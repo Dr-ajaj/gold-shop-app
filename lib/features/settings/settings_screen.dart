@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../widgets/placeholder_view.dart';
+import 'package:gold_shop_app/core/widgets/placeholder_view.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});

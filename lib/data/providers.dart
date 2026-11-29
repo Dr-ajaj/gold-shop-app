@@ -1,0 +1,97 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'contracts.dart';
+import 'fake/fake_backend.dart';
+
+/// Every repository/service of one backend (fake or Supabase).
+class DataBackend {
+  const DataBackend({
+    required this.clock,
+    required this.auth,
+    required this.sales,
+    required this.purchases,
+    required this.customers,
+    required this.expenses,
+    required this.cashCloses,
+    required this.stock,
+    required this.members,
+    required this.activity,
+    required this.settings,
+    required this.priceSnapshots,
+    required this.prices,
+    required this.sync,
+    required this.freeVersion,
+  });
+
+  factory DataBackend.fake(FakeBackend f) => DataBackend(
+    clock: f.clock,
+    auth: f.auth,
+    sales: f.sales,
+    purchases: f.purchases,
+    customers: f.customers,
+    expenses: f.expenses,
+    cashCloses: f.cashCloses,
+    stock: f.stock,
+    members: f.members,
+    activity: f.activity,
+    settings: f.settings,
+    priceSnapshots: f.priceSnapshots,
+    prices: f.prices,
+    sync: f.sync,
+    freeVersion: f.freeVersion,
+  );
+
+  final AppClock clock;
+  final AuthService auth;
+  final SalesRepository sales;
+  final PurchasesRepository purchases;
+  final CustomersRepository customers;
+  final ExpensesRepository expenses;
+  final CashClosesRepository cashCloses;
+  final StockRepository stock;
+  final MembersRepository members;
+  final ActivityRepository activity;
+  final SettingsRepository settings;
+  final PriceSnapshotsRepository priceSnapshots;
+  final PricesService prices;
+  final SyncService sync;
+  final FreeVersionService freeVersion;
+}
+
+/// Overridden in `main()` with the Supabase backend when configured.
+/// Default: in-memory demo data (tests: override with
+/// `dataBackendProvider.overrideWithValue(DataBackend.fake(FakeBackend(signedInAs: Role.owner)))`).
+final dataBackendProvider = Provider<DataBackend>((ref) => DataBackend.fake(FakeBackend()));
+
+final clockProvider = Provider<AppClock>((ref) => ref.watch(dataBackendProvider).clock);
+final authServiceProvider = Provider<AuthService>((ref) => ref.watch(dataBackendProvider).auth);
+final salesRepoProvider = Provider<SalesRepository>((ref) => ref.watch(dataBackendProvider).sales);
+final purchasesRepoProvider = Provider<PurchasesRepository>((ref) => ref.watch(dataBackendProvider).purchases);
+final customersRepoProvider = Provider<CustomersRepository>((ref) => ref.watch(dataBackendProvider).customers);
+final expensesRepoProvider = Provider<ExpensesRepository>((ref) => ref.watch(dataBackendProvider).expenses);
+final cashClosesRepoProvider = Provider<CashClosesRepository>((ref) => ref.watch(dataBackendProvider).cashCloses);
+final stockRepoProvider = Provider<StockRepository>((ref) => ref.watch(dataBackendProvider).stock);
+final membersRepoProvider = Provider<MembersRepository>((ref) => ref.watch(dataBackendProvider).members);
+final activityRepoProvider = Provider<ActivityRepository>((ref) => ref.watch(dataBackendProvider).activity);
+final settingsRepoProvider = Provider<SettingsRepository>((ref) => ref.watch(dataBackendProvider).settings);
+final priceSnapshotsRepoProvider = Provider<PriceSnapshotsRepository>((ref) => ref.watch(dataBackendProvider).priceSnapshots);
+final pricesServiceProvider = Provider<PricesService>((ref) => ref.watch(dataBackendProvider).prices);
+final syncServiceProvider = Provider<SyncService>((ref) => ref.watch(dataBackendProvider).sync);
+final freeVersionServiceProvider = Provider<FreeVersionService>((ref) => ref.watch(dataBackendProvider).freeVersion);
+
+// ---- ready-made streams ----
+
+final authStateProvider = StreamProvider<AuthState>((ref) => ref.watch(authServiceProvider).watch());
+
+/// Signed-in user (null while signed out / loading).
+final currentUserProvider = Provider<AppUser?>((ref) => ref.watch(authStateProvider).value?.user);
+
+/// Role of the signed-in user; use `role?.canEditSales ?? false` etc.
+final currentRoleProvider = Provider<Role?>((ref) => ref.watch(currentUserProvider)?.role);
+
+final pricesStateProvider = StreamProvider<PricesState>((ref) => ref.watch(pricesServiceProvider).watch());
+final syncStateProvider = StreamProvider<SyncState>((ref) => ref.watch(syncServiceProvider).watch());
+final shopSettingsProvider = StreamProvider<ShopSettings>((ref) => ref.watch(settingsRepoProvider).watchSettings());
+
+/// Today's ISO date per [clockProvider] (demo: 2026-11-05).
+final todayProvider = Provider<String>((ref) => ref.watch(clockProvider).today());

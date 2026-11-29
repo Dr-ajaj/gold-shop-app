@@ -1,8 +1,4 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+/// Moved to lib/core/providers.dart — kept so older imports still compile.
+library;
 
-import 'config/shop_config.dart';
-
-/// The selected shop; overridden in `main()` after shop.json is loaded.
-final shopConfigProvider = Provider<ShopConfig>(
-  (ref) => throw UnimplementedError('shopConfigProvider must be overridden in main()'),
-);
+export 'package:gold_shop_app/core/providers.dart';

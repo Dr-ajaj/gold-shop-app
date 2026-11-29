@@ -1,8 +1,4 @@
-/// Route paths.
-abstract final class Routes {
-  static const login = '/login';
-  static const main = '/main';
-  static const reports = '/reports';
-  static const customers = '/customers';
-  static const settings = '/settings';
-}
+/// Moved to lib/app/routes.dart — kept so older imports still compile.
+library;
+
+export 'package:gold_shop_app/app/routes.dart';

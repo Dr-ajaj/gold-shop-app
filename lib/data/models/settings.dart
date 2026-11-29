@@ -1,0 +1,133 @@
+import 'package:gold_core/gold_core.dart';
+
+import 'common.dart';
+
+/// How SYP amounts are shown: جديدة / قديمة / الاثنتين (gold_core [LiraMode]).
+extension LiraModeX on LiraMode {
+  String get key => switch (this) {
+    LiraMode.newLira => 'new',
+    LiraMode.oldLira => 'old',
+    LiraMode.both => 'both',
+  };
+  String get labelAr => switch (this) {
+    LiraMode.newLira => 'جديدة',
+    LiraMode.oldLira => 'قديمة',
+    LiraMode.both => 'الاثنتين',
+  };
+  static LiraMode fromKey(Object? k) => switch (k) {
+    'new' => LiraMode.newLira,
+    'old' => LiraMode.oldLira,
+    _ => LiraMode.both,
+  };
+}
+
+/// Shop-wide settings (table `shop_settings`, one row per key).
+class ShopSettings {
+  const ShopSettings({
+    this.liraMode = LiraMode.both,
+    this.convSide = Side.sell,
+    this.pricePick = Side.sell,
+    this.selKarat = 21,
+    this.autoRefresh = true,
+    this.refreshMinutes = 30,
+    this.expenseCategories = const ['إيجار', 'كهرباء', 'رواتب', 'أخرى'],
+    this.manualGold,
+    this.manualFx,
+    this.extra = const {},
+  });
+
+  final LiraMode liraMode;
+
+  /// FX side used to turn USD grams into SYP (default مبيع).
+  final Side convSide;
+
+  /// Which gold side pre-fills a new sale's price (default مبيع).
+  final Side pricePick;
+
+  /// Karat pre-selected in forms.
+  final int selKarat;
+
+  /// Fetch prices automatically on open / every [refreshMinutes].
+  final bool autoRefresh;
+  final int refreshMinutes;
+  final List<String> expenseCategories;
+
+  /// Manual override, when set (wins over fetched values).
+  final Map<int, KaratPrice>? manualGold;
+  final FxRate? manualFx;
+
+  /// Any other key (forward compatible).
+  final Map<String, Object?> extra;
+
+  ShopSettings copyWith({
+    LiraMode? liraMode,
+    Side? convSide,
+    Side? pricePick,
+    int? selKarat,
+    bool? autoRefresh,
+    int? refreshMinutes,
+    List<String>? expenseCategories,
+    Map<int, KaratPrice>? Function()? manualGold,
+    FxRate? Function()? manualFx,
+    Map<String, Object?>? extra,
+  }) => ShopSettings(
+    liraMode: liraMode ?? this.liraMode,
+    convSide: convSide ?? this.convSide,
+    pricePick: pricePick ?? this.pricePick,
+    selKarat: selKarat ?? this.selKarat,
+    autoRefresh: autoRefresh ?? this.autoRefresh,
+    refreshMinutes: refreshMinutes ?? this.refreshMinutes,
+    expenseCategories: expenseCategories ?? this.expenseCategories,
+    manualGold: manualGold != null ? manualGold() : this.manualGold,
+    manualFx: manualFx != null ? manualFx() : this.manualFx,
+    extra: extra ?? this.extra,
+  );
+
+  /// key → jsonb value, as stored.
+  Map<String, Object?> toKv() => {
+    ...extra,
+    'lira_mode': liraMode.key,
+    'conv_side': convSide.name,
+    'price_pick': pricePick.name,
+    'sel_karat': selKarat,
+    'auto_refresh': autoRefresh,
+    'refresh_minutes': refreshMinutes,
+    'expense_categories': expenseCategories,
+    'manual_gold': manualGold == null
+        ? null
+        : {for (final e in manualGold!.entries) '${e.key}': {'usd_buy': e.value.usdBuy, 'usd_sell': e.value.usdSell}},
+    'manual_fx': manualFx == null ? null : {'buy': manualFx!.buy, 'sell': manualFx!.sell},
+  };
+
+  static const _known = {
+    'lira_mode', 'conv_side', 'price_pick', 'sel_karat', 'auto_refresh', 'refresh_minutes', //
+    'expense_categories', 'manual_gold', 'manual_fx',
+  };
+
+  factory ShopSettings.fromKv(Map<String, Object?> kv) {
+    Side side(Object? v) => v == 'buy' ? Side.buy : Side.sell;
+    Map<int, KaratPrice>? gold;
+    if (kv['manual_gold'] is Map) {
+      gold = {};
+      for (final e in (kv['manual_gold'] as Map).entries) {
+        final v = (e.value as Map).cast<String, Object?>();
+        final k = int.tryParse('${e.key}');
+        if (k != null) gold[k] = KaratPrice(usdBuy: numOr0(v['usd_buy']), usdSell: numOr0(v['usd_sell']));
+      }
+    }
+    final fx = kv['manual_fx'] is Map ? (kv['manual_fx'] as Map).cast<String, Object?>() : null;
+    return ShopSettings(
+      liraMode: LiraModeX.fromKey(kv['lira_mode']),
+      convSide: side(kv['conv_side']),
+      pricePick: side(kv['price_pick']),
+      selKarat: (numOrNull(kv['sel_karat']) ?? 21).toInt(),
+      autoRefresh: kv['auto_refresh'] != false,
+      refreshMinutes: (numOrNull(kv['refresh_minutes']) ?? 30).toInt(),
+      expenseCategories: (kv['expense_categories'] as List?)?.map((e) => '$e').toList() ??
+          const ['إيجار', 'كهرباء', 'رواتب', 'أخرى'],
+      manualGold: gold,
+      manualFx: fx == null ? null : FxRate(buy: numOr0(fx['buy']), sell: numOr0(fx['sell'])),
+      extra: {for (final e in kv.entries) if (!_known.contains(e.key)) e.key: e.value},
+    );
+  }
+}

@@ -1,0 +1,190 @@
+/// Data-layer contracts every feature codes against.
+///
+/// * Reads are `watch…` streams: they emit the current value immediately and
+///   again after every local or remote change (offline-first: the local cache
+///   answers first, the server refreshes it).
+/// * Mutations are `Future`s that complete once the write is safely stored
+///   locally (queued for sync when offline). They throw [DataException]
+///   (e.g. [DataException.permission]) when the role may not do it.
+/// * Ids are generated on the device (`Sale.create`, `newId()`…).
+///
+/// Get them through Riverpod: `ref.watch(salesRepoProvider)` etc. (see
+/// `providers.dart`). Without a backend the providers serve [FakeBackend]
+/// seeded with the PDF demo data, so UI runs right away.
+library;
+
+import 'package:gold_core/gold_core.dart';
+
+import 'models/common.dart';
+import 'models/prices.dart';
+import 'models/records.dart';
+import 'models/sale.dart';
+import 'models/session.dart';
+import 'models/settings.dart';
+
+export 'package:gold_core/gold_core.dart';
+
+export 'models/common.dart';
+export 'models/prices.dart';
+export 'models/records.dart';
+export 'models/sale.dart';
+export 'models/session.dart';
+export 'models/settings.dart';
+
+abstract interface class SalesRepository {
+  /// Non-deleted sales, newest first (date desc, then createdAt desc).
+  /// Sales role: only its own sales of today (RLS).
+  Stream<List<Sale>> watchSales({DateRange? range, String? customerId});
+  Stream<Sale?> watchSale(String id);
+
+  /// Stores the sale and its payment lines. If `debtUsd > 0` and a customer is
+  /// set, it shows up as a [Debt] of that customer.
+  Future<Sale> add(Sale sale);
+  Future<Sale> update(Sale sale);
+
+  /// Soft delete (`deleted_at`).
+  Future<void> delete(String id);
+}
+
+abstract interface class PurchasesRepository {
+  Stream<List<Purchase>> watchPurchases({DateRange? range});
+  Future<Purchase> add(Purchase p);
+  Future<Purchase> update(Purchase p);
+  Future<void> delete(String id);
+}
+
+abstract interface class CustomersRepository {
+  /// Sorted by name.
+  Stream<List<Customer>> watchCustomers();
+  Stream<Customer?> watchCustomer(String id);
+
+  /// Every customer with debt/paid totals, sorted by balance desc then name.
+  Stream<List<CustomerBalance>> watchBalances();
+
+  /// Debts (sales with debtUsd > 0) of [customerId], newest first.
+  Stream<List<Debt>> watchDebts(String customerId);
+  Stream<List<DebtPayment>> watchDebtPayments(String customerId);
+
+  Future<Customer> add(Customer c);
+  Future<Customer> update(Customer c);
+  Future<void> delete(String id);
+
+  Future<DebtPayment> addDebtPayment(DebtPayment p);
+  Future<void> deleteDebtPayment(String id);
+}
+
+abstract interface class ExpensesRepository {
+  Stream<List<Expense>> watchExpenses({DateRange? range});
+  Future<Expense> add(Expense e);
+  Future<Expense> update(Expense e);
+  Future<void> delete(String id);
+}
+
+abstract interface class CashClosesRepository {
+  Stream<List<CashClose>> watchCloses({DateRange? range});
+
+  /// Latest close of [date], or null.
+  Stream<CashClose?> watchForDate(String date);
+  Future<CashClose> add(CashClose c);
+}
+
+abstract interface class StockRepository {
+  /// Opening stock (grams) per karat; missing karats = 0.
+  Stream<Map<int, double>> watchOpening();
+  Future<void> setOpening(int karat, double grams);
+}
+
+abstract interface class MembersRepository {
+  /// Owner/manager see everyone; others only themselves (RLS).
+  Stream<List<Member>> watchMembers();
+
+  /// Adds a pending member; they become active on first sign-in with [email].
+  Future<Member> invite({required String email, required Role role, String displayName = ''});
+  Future<Member> update(Member m);
+  Future<void> remove(String memberId);
+}
+
+abstract interface class ActivityRepository {
+  /// Newest first.
+  Stream<List<ActivityEntry>> watchActivity({int limit = 200});
+
+  /// Only login/logout are written by the client; the rest come from DB triggers.
+  Future<void> log(ActivityAction action);
+}
+
+abstract interface class SettingsRepository {
+  Stream<ShopSettings> watchSettings();
+  ShopSettings get current;
+  Future<void> save(ShopSettings s);
+}
+
+abstract interface class PriceSnapshotsRepository {
+  /// Latest gold-bearing and fx-bearing snapshot (may be the same row).
+  Stream<({PriceSnapshot? gold, PriceSnapshot? fx})> watchLatest();
+  Stream<List<PriceSnapshot>> watchHistory({int limit = 50});
+  Future<void> add(PriceSnapshot s);
+}
+
+/// Live prices: gold USD/g per karat from sp-today, USD/SYP from the Telegram
+/// channel, optional manual override, last-updated and failure states.
+abstract interface class PricesService {
+  Stream<PricesState> watch();
+  PricesState get current;
+
+  /// Fetch both sources now. Never throws: failures land in the state, and the
+  /// last snapshot stays on screen.
+  Future<void> refresh();
+
+  /// Manual override (owner/manager). Null leaves that part unchanged.
+  Future<void> setManual({Map<int, KaratPrice>? gold, FxRate? fx});
+
+  /// Back to fetched prices.
+  Future<void> clearManual();
+}
+
+abstract interface class AuthService {
+  Stream<AuthState> watch();
+  AuthState get current;
+
+  /// Throws [AuthException] ([AuthErrorKind.unknownEmail] when the e-mail is
+  /// not a member of this shop).
+  Future<AppUser> signInWithEmail(String email, String password);
+
+  /// Opens Google via Supabase OAuth; completes when the session arrives.
+  Future<AppUser> signInWithGoogle();
+  Future<void> signOut();
+}
+
+/// Permission helpers for the current user (false when signed out).
+extension AuthPermissions on AuthService {
+  AppUser? get user => current.user;
+  Role? get role => current.user?.role;
+  bool get canAddSales => role?.canAddSales ?? false;
+  bool get canEditSales => role?.canEditSales ?? false;
+  bool get canSeeReports => role?.canSeeReports ?? false;
+  bool get canManageMembers => role?.canManageMembers ?? false;
+  bool get canManagePurchases => role?.canManagePurchases ?? false;
+  bool get canEditSettings => role?.canEditSettings ?? false;
+  bool get canEditPrices => role?.canEditPrices ?? false;
+}
+
+/// Offline queue status.
+abstract interface class SyncService {
+  Stream<SyncState> watch();
+  SyncState get current;
+
+  /// Push queued writes and pull fresh data now.
+  Future<void> syncNow();
+}
+
+/// Free (sideloaded, 7-day) iOS build. Hidden on Android/Windows.
+abstract interface class FreeVersionService {
+  /// True on iOS builds that carry an embedded.mobileprovision.
+  bool get supported;
+
+  /// Null when unknown / not supported.
+  Future<FreeExpiry?> expiry();
+
+  /// Opens SideStore (`sidestore://`) to refresh the app. False if it can't.
+  Future<bool> renew();
+}

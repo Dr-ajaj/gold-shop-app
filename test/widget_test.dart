@@ -3,11 +3,11 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:gold_shop_app/src/app.dart';
-import 'package:gold_shop_app/src/config/shop_config.dart';
-import 'package:gold_shop_app/src/providers.dart';
-import 'package:gold_shop_app/src/router/app_router.dart';
-import 'package:gold_shop_app/src/router/routes.dart';
+import 'package:gold_shop_app/app/app.dart';
+import 'package:gold_shop_app/app/router.dart';
+import 'package:gold_shop_app/app/routes.dart';
+import 'package:gold_shop_app/core/config/shop_config.dart';
+import 'package:gold_shop_app/core/providers.dart';
 
 void main() {
   final shop = ShopConfig.fromJson(

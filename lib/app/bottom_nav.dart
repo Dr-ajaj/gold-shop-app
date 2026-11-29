@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_theme.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart';
 
 class _Tab {
   const _Tab(this.label, this.icon, this.activeIcon);

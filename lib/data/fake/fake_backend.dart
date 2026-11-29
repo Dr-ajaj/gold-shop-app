@@ -1,0 +1,751 @@
+import 'dart:async';
+
+import '../contracts.dart';
+import '../watch.dart';
+
+/// In-memory backend seeded with the PDF / prototype demo data
+/// (demo "today" = 2026-11-05). Every repository and service of
+/// `contracts.dart` is available as a field. Permissions follow the
+/// signed-in role exactly like the real RLS.
+///
+/// Demo accounts (any non-empty password):
+/// * abdulrahman@dardahab.com — owner (عبد الرحمن)
+/// * samer@dardahab.com — sales (سامر)
+/// * layla@dardahab.com — viewer (ليلى)
+class FakeBackend {
+  FakeBackend({AppClock? clock, bool seed = true, Role? signedInAs})
+    : clock = clock ?? FixedDayClock(DateTime(2026, 11, 5)) {
+    auth = FakeAuthService(this);
+    sales = _FakeSales(this);
+    purchases = _FakePurchases(this);
+    customers = _FakeCustomers(this);
+    expenses = _FakeExpenses(this);
+    cashCloses = _FakeCashCloses(this);
+    stock = _FakeStock(this);
+    members = _FakeMembers(this);
+    activity = _FakeActivity(this);
+    settings = _FakeSettings(this);
+    priceSnapshots = _FakeSnapshots(this);
+    prices = FakePricesService(this);
+    sync = FakeSyncService();
+    freeVersion = FakeFreeVersionService(this.clock);
+    if (seed) _seed();
+    if (signedInAs != null) auth.signInAs(signedInAs);
+  }
+
+  final AppClock clock;
+  final hub = ChangeHub();
+
+  late final FakeAuthService auth;
+  late final SalesRepository sales;
+  late final PurchasesRepository purchases;
+  late final CustomersRepository customers;
+  late final ExpensesRepository expenses;
+  late final CashClosesRepository cashCloses;
+  late final StockRepository stock;
+  late final MembersRepository members;
+  late final ActivityRepository activity;
+  late final SettingsRepository settings;
+  late final PriceSnapshotsRepository priceSnapshots;
+  late final FakePricesService prices;
+  late final FakeSyncService sync;
+  late final FakeFreeVersionService freeVersion;
+
+  // ---- tables ----
+  final Map<String, Sale> salesT = {};
+  final Map<String, Purchase> purchasesT = {};
+  final Map<String, Customer> customersT = {};
+  final Map<String, DebtPayment> debtPaymentsT = {};
+  final Map<String, Expense> expensesT = {};
+  final Map<String, CashClose> closesT = {};
+  final Map<int, double> openingT = {for (final k in karats) k: 0};
+  final Map<String, Member> membersT = {};
+  final List<ActivityEntry> activityT = [];
+  final List<PriceSnapshot> snapshotsT = [];
+  ShopSettings settingsV = const ShopSettings();
+
+  Role? get role => auth.current.user?.role;
+
+  void require(bool Function(Role r) allowed) {
+    final r = role;
+    if (r == null || !allowed(r)) throw DataException.permission;
+  }
+
+  void log(ActivityAction a, String entity, String id, String summary) {
+    final u = auth.current.user;
+    activityT.insert(
+      0,
+      ActivityEntry(
+        id: newId(),
+        at: clock.now(),
+        action: a,
+        userId: u?.id,
+        email: u?.email,
+        who: u?.displayName ?? '—',
+        entity: entity,
+        entityId: id,
+        summary: summary,
+      ),
+    );
+  }
+
+  void changed() => hub.notify();
+
+  void _seed() {
+    final t0 = DateTime.utc(2026, 11, 4, 8);
+    PaymentLine cash(double v) => PaymentLine(method: PayMethod.cash, currency: Currency.usd, amount: v);
+    Sale s(String id, int dt, String date, double price, double w, double rec, String note, [String? cust, double debt = 0]) =>
+        Sale(
+          id: id,
+          date: date,
+          karat: 21,
+          price: price,
+          weight: w,
+          receivedUsd: rec,
+          note: note,
+          customerId: cust,
+          debtUsd: debt,
+          payments: [cash(rec)],
+          rate: 154.75,
+          createdAt: t0.add(Duration(milliseconds: dt)),
+          createdBy: 'u-owner',
+        );
+    for (final x in [
+      s('s1', 1, '2026-11-04', 110.5, 4.31, 535, ''),
+      s('s2', 2, '2026-11-04', 110.5, 4.31, 535, 'خاتم', 'c2', 100),
+      s('s3', 86400001, '2026-11-05', 110, 5.10, 650, 'طوق', 'c1'),
+      s('s4', 86400002, '2026-11-05', 116.5, 5.20, 650, 'عقد'),
+    ]) {
+      salesT[x.id] = x;
+    }
+    for (final p in [
+      Purchase(id: 'p1', date: '2026-11-02', karat: 21, price: 109.8, weight: 10, total: 109.8 * 10, createdAt: t0.subtract(const Duration(milliseconds: 200000000))),
+      Purchase(id: 'p2', date: '2026-11-03', karat: 24, price: 125.5, weight: 3, total: 125.5 * 3, createdAt: t0.subtract(const Duration(milliseconds: 100000000))),
+      Purchase(id: 'p3', date: '2026-11-04', karat: 21, price: 110.2, weight: 6.5, total: 110.2 * 6.5, createdAt: t0.add(const Duration(milliseconds: 5))),
+    ]) {
+      purchasesT[p.id] = p;
+    }
+    customersT['c1'] = Customer(id: 'c1', name: 'أبو خالد', phone: '0933123456', createdAt: DateTime.utc(2026, 11, 1));
+    customersT['c2'] = Customer(id: 'c2', name: 'أم سامر', phone: '0944765432', createdAt: DateTime.utc(2026, 11, 1, 0, 1));
+    for (final e in [
+      const Expense(id: 'e1', date: '2026-11-02', category: 'كهرباء', amountUsd: 35, note: 'فاتورة تشرين ١'),
+      const Expense(id: 'e2', date: '2026-11-03', category: 'أخرى', amountUsd: 20, note: 'صيانة الميزان'),
+      const Expense(id: 'e3', date: '2026-11-04', category: 'أخرى', amountUsd: 12, note: 'ضيافة'),
+    ]) {
+      expensesT[e.id] = e;
+    }
+    openingT.addAll({24: 25, 22: 0, 21: 150, 18: 40, 14: 0});
+    for (final m in [
+      const Member(id: 'm0', email: 'abdulrahman@dardahab.com', role: Role.owner, userId: 'u-owner', displayName: 'عبد الرحمن'),
+      const Member(id: 'm1', email: 'samer@dardahab.com', role: Role.sales, userId: 'u-samer', displayName: 'سامر'),
+      const Member(id: 'm2', email: 'layla@dardahab.com', role: Role.viewer, userId: 'u-layla', displayName: 'ليلى'),
+    ]) {
+      membersT[m.id] = m;
+    }
+    ActivityEntry a(String when, String who, ActivityAction k, String what) =>
+        ActivityEntry(id: newId(), at: DateTime.parse(when), action: k, who: who, summary: what);
+    activityT.addAll([
+      a('2026-11-05 13:20', 'عبد الرحمن', ActivityAction.add, 'بيع: عقد · 5.20 غ · 650 \$'),
+      a('2026-11-05 11:05', 'سامر', ActivityAction.add, 'بيع: طوق · 5.10 غ · 650 \$'),
+      a('2026-11-04 17:42', 'عبد الرحمن', ActivityAction.edit, 'بيع: خاتم · ربط بالزبون أم سامر'),
+      a('2026-11-04 16:30', 'سامر', ActivityAction.add, 'بيع: خاتم · 4.31 غ · 535 \$'),
+      a('2026-11-04 12:10', 'سامر', ActivityAction.add, 'بيع: قطعة · 4.31 غ · 535 \$'),
+      a('2026-11-04 09:00', 'عبد الرحمن', ActivityAction.add, 'شراء: 6.50 غ عيار 21 · 110.20 \$/غ'),
+      a('2026-11-03 18:15', 'عبد الرحمن', ActivityAction.delete, 'مصروف: أخرى · 8 \$'),
+      a('2026-11-03 10:02', 'عبد الرحمن', ActivityAction.add, 'موظفة: layla@dardahab.com (مشاهدة التقارير)'),
+    ]);
+    final now = clock.now();
+    snapshotsT.add(
+      PriceSnapshot(
+        id: newId(),
+        takenAt: DateTime(now.year, now.month, now.day, 10),
+        source: PriceSourceKind.spToday,
+        gold: demoGold,
+      ),
+    );
+    snapshotsT.add(
+      PriceSnapshot(
+        id: newId(),
+        takenAt: DateTime(now.year, now.month, now.day, 10, 2),
+        source: PriceSourceKind.telegram,
+        fx: demoFx,
+      ),
+    );
+  }
+
+  static const demoGold = {
+    24: KaratPrice(usdBuy: 118.50, usdSell: 120.50),
+    22: KaratPrice(usdBuy: 106.00, usdSell: 108.00),
+    21: KaratPrice(usdBuy: 103.00, usdSell: 105.00),
+    18: KaratPrice(usdBuy: 88.00, usdSell: 90.00),
+    14: KaratPrice(usdBuy: 67.00, usdSell: 69.00),
+  };
+  static const demoFx = FxRate(buy: 154.25, sell: 154.75);
+}
+
+int _bySaleDesc(Sale a, Sale b) {
+  final d = b.date.compareTo(a.date);
+  if (d != 0) return d;
+  return (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0));
+}
+
+class _FakeSales implements SalesRepository {
+  _FakeSales(this.b);
+  final FakeBackend b;
+
+  List<Sale> _visible() {
+    final r = b.role;
+    final today = b.clock.today();
+    final uid = b.auth.current.user?.id;
+    return b.salesT.values.where((s) {
+      if (s.isDeleted) return false;
+      if (r == Role.sales) return s.createdBy == uid && (s.createdAt == null || isoDate(s.createdAt!.toLocal()) == today || s.date == today);
+      return r != null;
+    }).toList()
+      ..sort(_bySaleDesc);
+  }
+
+  @override
+  Stream<List<Sale>> watchSales({DateRange? range, String? customerId}) => b.hub.watch(
+    () => _visible()
+        .where((s) => (range == null || range.contains(s.date)) && (customerId == null || s.customerId == customerId))
+        .toList(),
+  );
+
+  @override
+  Stream<Sale?> watchSale(String id) => b.hub.watch(() => _visible().where((s) => s.id == id).firstOrNull);
+
+  @override
+  Future<Sale> add(Sale sale) async {
+    b.require((r) => r.canAddSales);
+    final u = b.auth.current.user!;
+    final s = Sale(
+      id: sale.id,
+      date: sale.date,
+      karat: sale.karat,
+      price: sale.price,
+      weight: sale.weight,
+      receivedUsd: sale.receivedUsd,
+      fee: sale.fee,
+      note: sale.note,
+      customerId: sale.customerId,
+      debtUsd: sale.debtUsd,
+      payments: sale.payments,
+      rate: sale.rate,
+      createdBy: u.id,
+      createdByEmail: u.email,
+      createdAt: b.clock.now(),
+    );
+    b.salesT[s.id] = s;
+    b.log(ActivityAction.add, 'sales', s.id, 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ · ${f2(s.receivedUsd)} \$');
+    b.changed();
+    return s;
+  }
+
+  @override
+  Future<Sale> update(Sale sale) async {
+    b.require((r) => r.canEditSales);
+    if (!b.salesT.containsKey(sale.id)) throw DataException.notFound;
+    final s = sale.copyWith(updatedAt: b.clock.now());
+    b.salesT[s.id] = s;
+    b.log(ActivityAction.edit, 'sales', s.id, 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ · ${f2(s.receivedUsd)} \$');
+    b.changed();
+    return s;
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    b.require((r) => r.canDeleteSales);
+    final s = b.salesT[id];
+    if (s == null) throw DataException.notFound;
+    b.salesT[id] = s.copyWith(deletedAt: () => b.clock.now());
+    b.log(ActivityAction.delete, 'sales', id, 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ');
+    b.changed();
+  }
+}
+
+class _FakePurchases implements PurchasesRepository {
+  _FakePurchases(this.b);
+  final FakeBackend b;
+
+  @override
+  Stream<List<Purchase>> watchPurchases({DateRange? range}) => b.hub.watch(() {
+    if (b.role == null || b.role == Role.sales) return const <Purchase>[];
+    return b.purchasesT.values.where((p) => p.deletedAt == null && (range == null || range.contains(p.date))).toList()
+      ..sort((x, y) {
+        final d = y.date.compareTo(x.date);
+        return d != 0 ? d : (y.createdAt ?? DateTime(0)).compareTo(x.createdAt ?? DateTime(0));
+      });
+  });
+
+  @override
+  Future<Purchase> add(Purchase p) async {
+    b.require((r) => r.canManagePurchases);
+    final x = Purchase(id: p.id, date: p.date, karat: p.karat, price: p.price, weight: p.weight, total: p.total, createdAt: b.clock.now(), createdBy: b.auth.current.user?.id);
+    b.purchasesT[x.id] = x;
+    b.log(ActivityAction.add, 'purchases', x.id, 'شراء: ${f2(x.weight)} غ عيار ${x.karat} · ${f2(x.price)} \$/غ');
+    b.changed();
+    return x;
+  }
+
+  @override
+  Future<Purchase> update(Purchase p) async {
+    b.require((r) => r.canManagePurchases);
+    if (!b.purchasesT.containsKey(p.id)) throw DataException.notFound;
+    b.purchasesT[p.id] = p;
+    b.log(ActivityAction.edit, 'purchases', p.id, 'شراء: ${f2(p.weight)} غ عيار ${p.karat} · ${f2(p.price)} \$/غ');
+    b.changed();
+    return p;
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    b.require((r) => r.canManagePurchases);
+    final p = b.purchasesT[id];
+    if (p == null) throw DataException.notFound;
+    b.purchasesT[id] = p.copyWith(deletedAt: () => b.clock.now());
+    b.log(ActivityAction.delete, 'purchases', id, 'شراء: ${f2(p.weight)} غ عيار ${p.karat}');
+    b.changed();
+  }
+}
+
+class _FakeCustomers implements CustomersRepository {
+  _FakeCustomers(this.b);
+  final FakeBackend b;
+
+  List<Customer> _all() => b.role == null ? const [] : (b.customersT.values.toList()..sort((x, y) => x.name.compareTo(y.name)));
+  Iterable<Sale> _liveSales() => b.salesT.values.where((s) => !s.isDeleted);
+
+  @override
+  Stream<List<Customer>> watchCustomers() => b.hub.watch(_all);
+
+  @override
+  Stream<Customer?> watchCustomer(String id) => b.hub.watch(() => _all().where((c) => c.id == id).firstOrNull);
+
+  @override
+  Stream<List<CustomerBalance>> watchBalances() => b.hub.watch(() {
+    final list = [
+      for (final c in _all())
+        CustomerBalance(
+          customer: c,
+          debtUsd: _liveSales().where((s) => s.customerId == c.id).fold(0.0, (a, s) => a + s.debtUsd),
+          paidUsd: b.debtPaymentsT.values.where((p) => p.customerId == c.id).fold(0.0, (a, p) => a + p.amountUsd),
+          salesCount: _liveSales().where((s) => s.customerId == c.id).length,
+        ),
+    ];
+    list.sort((x, y) {
+      final d = y.balanceUsd.compareTo(x.balanceUsd);
+      return d != 0 ? d : x.customer.name.compareTo(y.customer.name);
+    });
+    return list;
+  });
+
+  @override
+  Stream<List<Debt>> watchDebts(String customerId) => b.hub.watch(() {
+    if (b.role == null) return const <Debt>[];
+    final sales = _liveSales().where((s) => s.customerId == customerId && s.debtUsd > 0).toList()..sort(_bySaleDesc);
+    return [
+      for (final s in sales)
+        Debt(sale: s, paidUsd: b.debtPaymentsT.values.where((p) => p.saleId == s.id).fold(0.0, (a, p) => a + p.amountUsd)),
+    ];
+  });
+
+  @override
+  Stream<List<DebtPayment>> watchDebtPayments(String customerId) => b.hub.watch(
+    () => b.role == null
+        ? const <DebtPayment>[]
+        : (b.debtPaymentsT.values.where((p) => p.customerId == customerId).toList()..sort((x, y) => y.paidAt.compareTo(x.paidAt))),
+  );
+
+  @override
+  Future<Customer> add(Customer c) async {
+    b.require((r) => r.canAddCustomers);
+    final x = Customer(id: c.id, name: c.name, phone: c.phone, notes: c.notes, createdAt: b.clock.now());
+    b.customersT[x.id] = x;
+    b.log(ActivityAction.add, 'customers', x.id, 'زبون: ${x.name}');
+    b.changed();
+    return x;
+  }
+
+  @override
+  Future<Customer> update(Customer c) async {
+    b.require((r) => r.canEditCustomers);
+    if (!b.customersT.containsKey(c.id)) throw DataException.notFound;
+    b.customersT[c.id] = c;
+    b.log(ActivityAction.edit, 'customers', c.id, 'زبون: ${c.name}');
+    b.changed();
+    return c;
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    b.require((r) => r.canEditCustomers);
+    final c = b.customersT.remove(id);
+    if (c == null) throw DataException.notFound;
+    b.log(ActivityAction.delete, 'customers', id, 'زبون: ${c.name}');
+    b.changed();
+  }
+
+  @override
+  Future<DebtPayment> addDebtPayment(DebtPayment p) async {
+    b.require((r) => r.canRecordDebtPayments);
+    b.debtPaymentsT[p.id] = p;
+    b.changed();
+    return p;
+  }
+
+  @override
+  Future<void> deleteDebtPayment(String id) async {
+    b.require((r) => r.canRecordDebtPayments);
+    b.debtPaymentsT.remove(id);
+    b.changed();
+  }
+}
+
+class _FakeExpenses implements ExpensesRepository {
+  _FakeExpenses(this.b);
+  final FakeBackend b;
+
+  @override
+  Stream<List<Expense>> watchExpenses({DateRange? range}) => b.hub.watch(() {
+    if (b.role == null || b.role == Role.sales) return const <Expense>[];
+    return b.expensesT.values.where((e) => range == null || range.contains(e.date)).toList()
+      ..sort((x, y) => y.date.compareTo(x.date));
+  });
+
+  @override
+  Future<Expense> add(Expense e) async {
+    b.require((r) => r.canManageExpenses);
+    b.expensesT[e.id] = e;
+    b.log(ActivityAction.add, 'expenses', e.id, 'مصروف: ${e.category} · ${f2(e.amountUsd)} \$');
+    b.changed();
+    return e;
+  }
+
+  @override
+  Future<Expense> update(Expense e) async {
+    b.require((r) => r.canManageExpenses);
+    b.expensesT[e.id] = e;
+    b.log(ActivityAction.edit, 'expenses', e.id, 'مصروف: ${e.category} · ${f2(e.amountUsd)} \$');
+    b.changed();
+    return e;
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    b.require((r) => r.canManageExpenses);
+    final e = b.expensesT.remove(id);
+    if (e != null) b.log(ActivityAction.delete, 'expenses', id, 'مصروف: ${e.category} · ${f2(e.amountUsd)} \$');
+    b.changed();
+  }
+}
+
+class _FakeCashCloses implements CashClosesRepository {
+  _FakeCashCloses(this.b);
+  final FakeBackend b;
+
+  List<CashClose> _all() => b.role == null || b.role == Role.sales
+      ? const []
+      : (b.closesT.values.toList()..sort((x, y) => (y.createdAt ?? DateTime(0)).compareTo(x.createdAt ?? DateTime(0))));
+
+  @override
+  Stream<List<CashClose>> watchCloses({DateRange? range}) =>
+      b.hub.watch(() => _all().where((c) => range == null || range.contains(c.date)).toList());
+
+  @override
+  Stream<CashClose?> watchForDate(String date) => b.hub.watch(() => _all().where((c) => c.date == date).firstOrNull);
+
+  @override
+  Future<CashClose> add(CashClose c) async {
+    b.require((r) => r.canCloseCash);
+    final x = CashClose(id: c.id, date: c.date, expected: c.expected, counted: c.counted, note: c.note, closedBy: b.auth.current.user?.id, createdAt: b.clock.now());
+    b.closesT[x.id] = x;
+    b.changed();
+    return x;
+  }
+}
+
+class _FakeStock implements StockRepository {
+  _FakeStock(this.b);
+  final FakeBackend b;
+
+  @override
+  Stream<Map<int, double>> watchOpening() => b.hub.watch(() => Map.unmodifiable(b.openingT));
+
+  @override
+  Future<void> setOpening(int karat, double grams) async {
+    b.require((r) => r.canEditStock);
+    b.openingT[karat] = grams;
+    b.changed();
+  }
+}
+
+class _FakeMembers implements MembersRepository {
+  _FakeMembers(this.b);
+  final FakeBackend b;
+
+  @override
+  Stream<List<Member>> watchMembers() => b.hub.watch(() {
+    final r = b.role;
+    if (r == null) return const <Member>[];
+    final all = b.membersT.values.toList()..sort((x, y) => x.role.index.compareTo(y.role.index));
+    return r.isAdmin ? all : all.where((m) => m.userId == b.auth.current.user?.id).toList();
+  });
+
+  @override
+  Future<Member> invite({required String email, required Role role, String displayName = ''}) async {
+    b.require((r) => r.canManageMembers);
+    final e = email.trim().toLowerCase();
+    if (b.membersT.values.any((m) => m.email.toLowerCase() == e)) {
+      throw const DataException('conflict', 'هالإيميل مضاف من قبل');
+    }
+    final m = Member(id: newId(), email: e, role: role, displayName: displayName, createdAt: b.clock.now());
+    b.membersT[m.id] = m;
+    b.log(ActivityAction.add, 'members', m.id, 'عضو: ${m.email} (${role.labelAr})');
+    b.changed();
+    return m;
+  }
+
+  void _guardLastOwner(Member old, {Member? next}) {
+    final stillOwner = next != null && next.role == Role.owner && next.active;
+    if (old.role == Role.owner && old.active && !stillOwner &&
+        !b.membersT.values.any((m) => m.id != old.id && m.role == Role.owner && m.active)) {
+      throw const DataException('last_owner', 'لازم يضل في مالك واحد عالأقل');
+    }
+  }
+
+  @override
+  Future<Member> update(Member m) async {
+    b.require((r) => r.canManageMembers);
+    final old = b.membersT[m.id];
+    if (old == null) throw DataException.notFound;
+    _guardLastOwner(old, next: m);
+    b.membersT[m.id] = m;
+    b.log(ActivityAction.edit, 'members', m.id, 'عضو: ${m.email} (${m.role.labelAr})');
+    b.changed();
+    return m;
+  }
+
+  @override
+  Future<void> remove(String memberId) async {
+    b.require((r) => r.canManageMembers);
+    final old = b.membersT[memberId];
+    if (old == null) throw DataException.notFound;
+    _guardLastOwner(old);
+    b.membersT.remove(memberId);
+    b.log(ActivityAction.delete, 'members', memberId, 'عضو: ${old.email}');
+    b.changed();
+  }
+}
+
+class _FakeActivity implements ActivityRepository {
+  _FakeActivity(this.b);
+  final FakeBackend b;
+
+  @override
+  Stream<List<ActivityEntry>> watchActivity({int limit = 200}) =>
+      b.hub.watch(() => (b.role?.canSeeActivity ?? false) ? b.activityT.take(limit).toList() : const <ActivityEntry>[]);
+
+  @override
+  Future<void> log(ActivityAction action) async {
+    final u = b.auth.current.user;
+    if (u == null) return;
+    b.activityT.insert(0, ActivityEntry(id: newId(), at: b.clock.now(), action: action, userId: u.id, email: u.email, who: u.displayName, summary: action.labelAr));
+    b.changed();
+  }
+}
+
+class _FakeSettings implements SettingsRepository {
+  _FakeSettings(this.b);
+  final FakeBackend b;
+
+  @override
+  ShopSettings get current => b.settingsV;
+
+  @override
+  Stream<ShopSettings> watchSettings() => b.hub.watch(() => b.settingsV);
+
+  @override
+  Future<void> save(ShopSettings s) async {
+    b.require((r) => r.canEditSettings);
+    b.settingsV = s;
+    b.changed();
+  }
+}
+
+class _FakeSnapshots implements PriceSnapshotsRepository {
+  _FakeSnapshots(this.b);
+  final FakeBackend b;
+
+  @override
+  Stream<({PriceSnapshot? gold, PriceSnapshot? fx})> watchLatest() => b.hub.watch(() {
+    final sorted = b.snapshotsT.toList()..sort((x, y) => y.takenAt.compareTo(x.takenAt));
+    return (gold: sorted.where((s) => s.gold.isNotEmpty).firstOrNull, fx: sorted.where((s) => s.fx != null).firstOrNull);
+  });
+
+  @override
+  Stream<List<PriceSnapshot>> watchHistory({int limit = 50}) =>
+      b.hub.watch(() => (b.snapshotsT.toList()..sort((x, y) => y.takenAt.compareTo(x.takenAt))).take(limit).toList());
+
+  @override
+  Future<void> add(PriceSnapshot s) async {
+    b.snapshotsT.add(s);
+    b.changed();
+  }
+}
+
+class FakeAuthService implements AuthService {
+  FakeAuthService(this.b);
+  final FakeBackend b;
+  AuthState _state = const AuthState.signedOut();
+  final _ctl = StreamController<AuthState>.broadcast(sync: true);
+
+  @override
+  AuthState get current => _state;
+
+  @override
+  Stream<AuthState> watch() async* {
+    yield _state;
+    yield* _ctl.stream;
+  }
+
+  void _set(AuthState s) {
+    _state = s;
+    _ctl.add(s);
+    b.changed();
+  }
+
+  AppUser _userOf(Member m) =>
+      AppUser(id: m.userId ?? 'u-${m.id}', email: m.email, role: m.role, name: m.displayName, memberId: m.id);
+
+  /// Tests / demo: sign straight in as the first member with [role].
+  AppUser signInAs(Role role) {
+    final m = b.membersT.values.firstWhere((m) => m.role == role, orElse: () => Member(id: 'm-$role', email: '${role.key}@demo.local', role: role, userId: 'u-${role.key}'));
+    final u = _userOf(m);
+    _set(AuthState(AuthStatus.signedIn, user: u));
+    return u;
+  }
+
+  @override
+  Future<AppUser> signInWithEmail(String email, String password) async {
+    final e = email.trim().toLowerCase();
+    final m = b.membersT.values.where((m) => m.email.toLowerCase() == e && m.active).firstOrNull;
+    if (m == null) throw const AuthException(AuthErrorKind.unknownEmail);
+    if (password.isEmpty) throw const AuthException(AuthErrorKind.wrongPassword);
+    final u = _userOf(m);
+    _set(AuthState(AuthStatus.signedIn, user: u));
+    await b.activity.log(ActivityAction.login);
+    return u;
+  }
+
+  @override
+  Future<AppUser> signInWithGoogle() async => signInAs(Role.owner);
+
+  @override
+  Future<void> signOut() async {
+    await b.activity.log(ActivityAction.logout);
+    _set(const AuthState.signedOut());
+  }
+}
+
+class FakePricesService implements PricesService {
+  FakePricesService(this.b)
+    : _state = PricesState(
+        gold: FakeBackend.demoGold,
+        fx: FakeBackend.demoFx,
+        goldUpdatedAt: DateTime(b.clock.now().year, b.clock.now().month, b.clock.now().day, 10),
+        fxUpdatedAt: DateTime(b.clock.now().year, b.clock.now().month, b.clock.now().day, 10, 2),
+        goldStatus: SourceStatus.ok,
+        fxStatus: SourceStatus.ok,
+      );
+  final FakeBackend b;
+  PricesState _state;
+  final _hub = ChangeHub();
+
+  /// Set by tests to simulate a source failure on the next [refresh].
+  SourceStatus? nextGoldStatus;
+  SourceStatus? nextFxStatus;
+
+  @override
+  PricesState get current => _state.copyWith(convSide: b.settingsV.convSide);
+
+  @override
+  Stream<PricesState> watch() => _hub.watch(() => current);
+
+  void _set(PricesState s) {
+    _state = s;
+    _hub.notify();
+  }
+
+  @override
+  Future<void> refresh() async {
+    _set(_state.copyWith(goldStatus: SourceStatus.loading, fxStatus: SourceStatus.loading));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final now = b.clock.now();
+    final g = nextGoldStatus ?? SourceStatus.ok, f = nextFxStatus ?? SourceStatus.ok;
+    _set(
+      _state.copyWith(
+        goldStatus: g,
+        fxStatus: f,
+        goldUpdatedAt: g == SourceStatus.ok ? () => now : null,
+        fxUpdatedAt: f == SourceStatus.ok ? () => now : null,
+      ),
+    );
+  }
+
+  @override
+  Future<void> setManual({Map<int, KaratPrice>? gold, FxRate? fx}) async {
+    b.require((r) => r.canEditPrices);
+    final now = b.clock.now();
+    _set(
+      _state.copyWith(
+        gold: gold != null ? {..._state.gold, ...gold} : null,
+        fx: fx != null ? () => fx : null,
+        manualGold: gold != null ? true : null,
+        manualFx: fx != null ? true : null,
+        goldUpdatedAt: gold != null ? () => now : null,
+        fxUpdatedAt: fx != null ? () => now : null,
+      ),
+    );
+  }
+
+  @override
+  Future<void> clearManual() async {
+    _set(_state.copyWith(gold: FakeBackend.demoGold, fx: () => FakeBackend.demoFx, manualGold: false, manualFx: false));
+  }
+}
+
+class FakeSyncService implements SyncService {
+  SyncState _s = const SyncState();
+  final _hub = ChangeHub();
+
+  @override
+  SyncState get current => _s;
+
+  @override
+  Stream<SyncState> watch() => _hub.watch(() => _s);
+
+  /// Demo: show «N عمليات ناطرة النت».
+  void simulate(SyncState s) {
+    _s = s;
+    _hub.notify();
+  }
+
+  @override
+  Future<void> syncNow() async => simulate(_s.copyWith(pending: 0, online: true, lastSyncedAt: DateTime.now()));
+}
+
+class FakeFreeVersionService implements FreeVersionService {
+  FakeFreeVersionService(this.clock);
+  final AppClock clock;
+  late final DateTime _exp = clock.now().add(const Duration(days: 4, hours: 21, minutes: 12));
+
+  @override
+  bool get supported => true;
+
+  @override
+  Future<FreeExpiry?> expiry() async => FreeExpiry(expiresAt: _exp, now: clock.now());
+
+  @override
+  Future<bool> renew() async => true;
+}

@@ -1,12 +1,13 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../features/customers/customers_screen.dart';
-import '../features/login/login_screen.dart';
-import '../features/main/main_screen.dart';
-import '../features/reports/reports_screen.dart';
-import '../features/settings/settings_screen.dart';
-import '../widgets/bottom_nav.dart';
+import 'package:gold_shop_app/features/auth/login_screen.dart';
+import 'package:gold_shop_app/features/customers/customers_screen.dart';
+import 'package:gold_shop_app/features/reports/reports_screen.dart';
+import 'package:gold_shop_app/features/sales/sales_screen.dart';
+import 'package:gold_shop_app/features/settings/settings_screen.dart';
+
+import 'bottom_nav.dart';
 import 'routes.dart';
 
 GoRouter buildRouter({String initialLocation = Routes.login}) => GoRouter(
@@ -24,7 +25,7 @@ GoRouter buildRouter({String initialLocation = Routes.login}) => GoRouter(
       ),
       branches: [
         StatefulShellBranch(
-          routes: [GoRoute(path: Routes.main, builder: (_, _) => const MainScreen())],
+          routes: [GoRoute(path: Routes.main, builder: (_, _) => const SalesScreen())],
         ),
         StatefulShellBranch(
           routes: [GoRoute(path: Routes.reports, builder: (_, _) => const ReportsScreen())],

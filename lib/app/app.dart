@@ -2,9 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'providers.dart';
-import 'router/app_router.dart';
-import 'theme/app_theme.dart';
+import 'package:gold_shop_app/app/router.dart';
+import 'package:gold_shop_app/core/providers.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart';
 
 class GoldShopApp extends ConsumerStatefulWidget {
   const GoldShopApp({super.key, this.router});

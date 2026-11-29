@@ -2,9 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../providers.dart';
-import '../../router/routes.dart';
-import '../../theme/app_theme.dart';
+import 'package:gold_shop_app/core/providers.dart';
+import 'package:gold_shop_app/app/routes.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart';
 
 /// Placeholder login gate (real Supabase auth comes in a later task).
 class LoginScreen extends ConsumerWidget {

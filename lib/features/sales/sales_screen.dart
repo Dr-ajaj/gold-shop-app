@@ -1,17 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../theme/app_theme.dart';
-import '../../widgets/placeholder_view.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/widgets/placeholder_view.dart';
 
 /// Main page: بيع / شراء segments (screens come in a later task).
-class MainScreen extends StatefulWidget {
-  const MainScreen({super.key});
+class SalesScreen extends StatefulWidget {
+  const SalesScreen({super.key});
 
   @override
-  State<MainScreen> createState() => _MainScreenState();
+  State<SalesScreen> createState() => _SalesScreenState();
 }
 
-class _MainScreenState extends State<MainScreen> {
+class _SalesScreenState extends State<SalesScreen> {
   bool _sale = true;
 
   @override
