@@ -1,0 +1,137 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../config/shop_config.dart';
+
+/// Font families bundled in assets/fonts (see pubspec.yaml).
+abstract final class AppFonts {
+  /// Body text (Arabic UI).
+  static const body = 'IBM Plex Sans Arabic';
+
+  /// Headings (`--fh`).
+  static const heading = 'Noto Naskh Arabic';
+
+  /// Numbers (`--fn`): Montserrat with Arabic fallback.
+  static const numbers = 'Montserrat';
+}
+
+/// Shop colours available anywhere via `Theme.of(context).extension<ShopTokens>()!`.
+@immutable
+class ShopTokens extends ThemeExtension<ShopTokens> {
+  const ShopTokens(this.c);
+  final ShopColors c;
+
+  @override
+  ShopTokens copyWith({ShopColors? c}) => ShopTokens(c ?? this.c);
+
+  @override
+  ShopTokens lerp(ShopTokens? other, double t) => t < .5 ? this : (other ?? this);
+}
+
+extension ShopTokensX on BuildContext {
+  ShopColors get shop => Theme.of(this).extension<ShopTokens>()!.c;
+}
+
+/// Number style: Montserrat, LTR digits.
+TextStyle numberStyle(ShopColors c, {double size = 18, FontWeight weight = FontWeight.w700}) => TextStyle(
+  fontFamily: AppFonts.numbers,
+  fontFamilyFallback: const [AppFonts.body],
+  fontSize: size,
+  fontWeight: weight,
+  color: c.value,
+);
+
+ThemeData buildTheme(ShopColors c) {
+  final scheme = ColorScheme(
+    brightness: Brightness.light,
+    primary: c.primary,
+    onPrimary: c.text,
+    secondary: c.primaryPress,
+    onSecondary: c.text,
+    error: c.danger,
+    onError: Colors.white,
+    surface: c.card,
+    onSurface: c.text,
+    surfaceContainerHighest: c.soft,
+    outline: c.line,
+  );
+  final base = ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    fontFamily: AppFonts.body,
+    scaffoldBackgroundColor: c.bg,
+    splashFactory: NoSplash.splashFactory,
+  );
+  final heading = TextStyle(fontFamily: AppFonts.heading, color: c.value, fontWeight: FontWeight.w700);
+  return base.copyWith(
+    extensions: [ShopTokens(c)],
+    textTheme: base.textTheme
+        .apply(bodyColor: c.text, displayColor: c.value)
+        .copyWith(
+          headlineLarge: heading.copyWith(fontSize: 30, height: 1.3),
+          headlineMedium: heading.copyWith(fontSize: 24, height: 1.3),
+          titleMedium: heading.copyWith(fontSize: 17, color: c.label),
+          bodyMedium: TextStyle(fontSize: 16, height: 1.5, color: c.text),
+          bodySmall: TextStyle(fontSize: 13, color: c.label),
+        ),
+    appBarTheme: AppBarTheme(
+      backgroundColor: c.bg,
+      foregroundColor: c.value,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      titleTextStyle: heading.copyWith(fontSize: 22),
+    ),
+    cardTheme: CardThemeData(
+      color: c.card,
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 16),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: c.line, width: .5),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: c.primary,
+        foregroundColor: c.text,
+        minimumSize: const Size(0, 48),
+        textStyle: const TextStyle(fontFamily: AppFonts.body, fontWeight: FontWeight.w700, fontSize: 16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        backgroundColor: c.card,
+        foregroundColor: c.value,
+        minimumSize: const Size(0, 48),
+        side: BorderSide(color: c.line, width: .5),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: c.card,
+      labelStyle: TextStyle(color: c.label, fontSize: 13),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: c.line, width: .5),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: c.line, width: .5),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: c.value, width: 1.5),
+      ),
+    ),
+    dividerTheme: DividerThemeData(color: c.line, thickness: .5, space: 1),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: c.text,
+      contentTextStyle: const TextStyle(fontFamily: AppFonts.body, color: Colors.white),
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ),
+  );
+}
