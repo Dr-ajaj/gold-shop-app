@@ -1,0 +1,15 @@
+{
+  "shop": "dar_dahab",
+  "name_ar": "دار دهب",
+  "name_en": "Dar Dahab",
+  "version": "0.0.0",
+  "date": "1970-01-01T00:00:00Z",
+  "release_page": "https://github.com/mohammed0509152608-dot/gold-shop-app/releases",
+  "page_url": "https://mohammed0509152608-dot.github.io/gold-shop-app/dar_dahab/",
+  "sidestore_source": "https://mohammed0509152608-dot.github.io/gold-shop-app/dar_dahab/sidestore-source.json",
+  "platforms": {
+    "android": { "version": "0.0.0", "url": null, "size": null },
+    "ios": { "version": "0.0.0", "url": null, "size": null },
+    "windows": { "version": "0.0.0", "url": null, "installer_url": null, "zip_url": null, "size": null }
+  }
+}

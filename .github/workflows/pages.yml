@@ -1,0 +1,36 @@
+name: Deploy download pages
+
+on:
+  push:
+    branches: [main]
+    paths: ['distribution/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Stage site (without helper scripts)
+        run: |
+          mkdir -p _site
+          cp -R distribution/. _site/
+          rm -rf _site/scripts _site/windows
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,227 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      shop:
+        description: 'Shop id (folder under shops/)'
+        required: true
+        default: dar_dahab
+  push:
+    tags: ['v*']
+
+concurrency:
+  group: release-${{ github.event.inputs.shop || 'dar_dahab' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  SHOP: ${{ github.event.inputs.shop || 'dar_dahab' }}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      shop: ${{ steps.meta.outputs.shop }}
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        run: |
+          test -f pubspec.yaml || { echo "pubspec.yaml missing"; exit 1; }
+          test -f "shops/$SHOP/shop.json" || { echo "shops/$SHOP/shop.json missing"; exit 1; }
+          full=$(grep -E '^version:' pubspec.yaml | head -1 | awk '{print $2}' | tr -d '\r')
+          version="${full%%+*}"
+          echo "shop=$SHOP" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$SHOP-v$version" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SHOP: ${{ needs.prepare.outputs.shop }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Configure release signing (optional)
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            cat > android/key.properties <<PROPS
+          storeFile=$RUNNER_TEMP/release.jks
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
+          PROPS
+            echo "Using release keystore."
+          else
+            echo "No keystore secret - the build falls back to debug signing."
+          fi
+      - run: flutter pub get
+      - name: Build APK
+        run: |
+          defines=(--dart-define=SHOP="$SHOP")
+          [ -n "$SUPABASE_URL" ] && defines+=(--dart-define=SUPABASE_URL="$SUPABASE_URL")
+          [ -n "$SUPABASE_ANON_KEY" ] && defines+=(--dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY")
+          flutter build apk --release "${defines[@]}"
+          mkdir -p out
+          cp build/app/outputs/flutter-apk/app-release.apk "out/$SHOP-$VERSION.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: out/*
+          if-no-files-found: error
+
+  ios:
+    needs: prepare
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      SHOP: ${{ needs.prepare.outputs.shop }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build iOS (unsigned)
+        run: |
+          defines=(--dart-define=SHOP="$SHOP")
+          [ -n "$SUPABASE_URL" ] && defines+=(--dart-define=SUPABASE_URL="$SUPABASE_URL")
+          [ -n "$SUPABASE_ANON_KEY" ] && defines+=(--dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY")
+          flutter build ios --release --no-codesign "${defines[@]}"
+      - name: Package unsigned IPA (for SideStore)
+        run: |
+          mkdir -p out Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
+          zip -qry "out/$SHOP-$VERSION.ipa" Payload
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" Payload/Runner.app/Info.plist > out/ios-bundle-id.txt
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" Payload/Runner.app/Info.plist > out/ios-min-os.txt || echo "13.0" > out/ios-min-os.txt
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: out/*
+          if-no-files-found: error
+
+  windows:
+    needs: prepare
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      SHOP: ${{ needs.prepare.outputs.shop }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build Windows
+        run: |
+          $defines = @("--dart-define=SHOP=$env:SHOP")
+          if ($env:SUPABASE_URL) { $defines += "--dart-define=SUPABASE_URL=$env:SUPABASE_URL" }
+          if ($env:SUPABASE_ANON_KEY) { $defines += "--dart-define=SUPABASE_ANON_KEY=$env:SUPABASE_ANON_KEY" }
+          flutter build windows --release @defines
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Zip release folder
+        run: |
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          $dir = (Get-ChildItem -Path build/windows -Recurse -Directory -Filter Release | Select-Object -First 1).FullName
+          Write-Host "Release dir: $dir"
+          Compress-Archive -Path "$dir\*" -DestinationPath "out/$env:SHOP-$env:VERSION-windows.zip" -Force
+          "$dir" | Out-File -FilePath "$env:RUNNER_TEMP/reldir.txt" -Encoding ascii
+      - name: Build Inno Setup installer (optional)
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
+          if (-not (Test-Path $iscc)) { Write-Host "Inno Setup unavailable - skipping installer."; exit 0 }
+          $dir = (Get-Content "$env:RUNNER_TEMP/reldir.txt").Trim()
+          $shopJson = Get-Content "shops/$env:SHOP/shop.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+          $nameEn = if ($shopJson.name_en) { $shopJson.name_en } else { $env:SHOP }
+          $exe = (Get-ChildItem -Path $dir -Filter *.exe | Select-Object -First 1).Name
+          & $iscc "/DAppName=$nameEn" "/DAppVersion=$env:VERSION" "/DAppExe=$exe" "/DSourceDir=$dir" "/DOutDir=$((Resolve-Path out).Path)" "/DOutName=$env:SHOP-$env:VERSION-setup" "/DAppId=$env:SHOP" distribution/windows/installer.iss
+          if ($LASTEXITCODE -ne 0) { Write-Host "Installer build failed - continuing with zip only."; exit 0 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: out/*
+          if-no-files-found: error
+
+  publish:
+    needs: [prepare, android, ios, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    env:
+      SHOP: ${{ needs.prepare.outputs.shop }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - run: ls -la dist
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          name: ${{ env.SHOP }} v${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          files: |
+            dist/*.apk
+            dist/*.ipa
+            dist/*.zip
+            dist/*.exe
+          fail_on_unmatched_files: false
+      - name: Update distribution manifests
+        run: |
+          python3 distribution/scripts/update_manifests.py \
+            --shop "$SHOP" --version "$VERSION" --tag "$TAG" \
+            --repo "${{ github.repository }}" --assets dist
+      - name: Commit manifests
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add distribution
+          if git diff --cached --quiet; then echo "No manifest changes."; exit 0; fi
+          git commit -m "chore(release): $SHOP v$VERSION manifests [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main
+      - name: Redeploy download pages
+        run: gh workflow run pages.yml --ref main

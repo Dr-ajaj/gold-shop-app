@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect Flutter project
+        id: detect
+        run: |
+          if [ -f pubspec.yaml ]; then echo "app=true" >> "$GITHUB_OUTPUT"; else echo "app=false" >> "$GITHUB_OUTPUT"; echo "No pubspec.yaml yet - skipping."; fi
+          if [ -f packages/gold_core/pubspec.yaml ]; then echo "core=true" >> "$GITHUB_OUTPUT"; else echo "core=false" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: subosito/flutter-action@v2
+        if: steps.detect.outputs.app == 'true'
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        if: steps.detect.outputs.app == 'true'
+        run: flutter pub get
+
+      - name: Install gold_core dependencies
+        if: steps.detect.outputs.core == 'true'
+        working-directory: packages/gold_core
+        run: dart pub get
+
+      - name: Analyze
+        if: steps.detect.outputs.app == 'true'
+        run: flutter analyze
+
+      - name: Test gold_core
+        if: steps.detect.outputs.core == 'true'
+        run: dart test packages/gold_core
+
+      - name: Test app
+        if: steps.detect.outputs.app == 'true'
+        run: |
+          if [ -d test ]; then flutter test; else echo "No test/ directory - skipping."; fi
