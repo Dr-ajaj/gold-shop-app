@@ -156,7 +156,7 @@ jobs:
       - name: Zip release folder
         run: |
           New-Item -ItemType Directory -Force -Path out | Out-Null
-          $dir = (Get-ChildItem -Path build/windows -Recurse -Directory -Filter Release | Select-Object -First 1).FullName
+          $dir = (Resolve-Path 'build/windows/x64/runner/Release').Path
           Write-Host "Release dir: $dir"
           Compress-Archive -Path "$dir\*" -DestinationPath "out/$env:SHOP-$env:VERSION-windows.zip" -Force
           "$dir" | Out-File -FilePath "$env:RUNNER_TEMP/reldir.txt" -Encoding ascii
