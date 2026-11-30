@@ -160,7 +160,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     _price.removeListener(_bump);
     _price.text = p == null ? '' : jsNum(p);
     _price.addListener(_bump);
-    _priceHint = p == null ? '' : 'من أسعار اليوم · عيار $_karat · الليرة اليوم · ${pick == Side.sell ? 'مبيع' : 'شراء'}';
+    _priceHint = '';
     _bump();
   }
 
