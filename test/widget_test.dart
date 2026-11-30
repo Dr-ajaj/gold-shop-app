@@ -9,6 +9,9 @@ import 'package:gold_shop_app/app/router.dart';
 import 'package:gold_shop_app/core/config/shop_config.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/settings/data/app_lock.dart';
+import 'package:gold_shop_app/features/settings/data/lock_store.dart';
+import 'package:gold_shop_app/features/settings/settings_providers.dart';
 
 void main() {
   final shop = ShopConfig.fromJson(
@@ -33,6 +36,8 @@ void main() {
       ProviderScope(
         overrides: [
           shopConfigProvider.overrideWithValue(shop),
+          lockStoreProvider.overrideWithValue(InMemoryLockStore()),
+          biometricProvider.overrideWithValue(_NoBiometric()),
           dataBackendProvider.overrideWithValue(DataBackend.fake(fake)),
         ],
         child: GoldShopApp(router: buildRouter(auth: fake.auth)),
@@ -85,4 +90,11 @@ void main() {
     expect(authRedirect(sales, '/login'), '/main');
     expect(authRedirect(sales, '/customers'), isNull);
   });
+}
+
+class _NoBiometric implements BiometricAuth {
+  @override
+  Future<Set<BiometricKind>> available() async => {};
+  @override
+  Future<bool> authenticate(String reasonAr) async => false;
 }

@@ -27,24 +27,14 @@ if (hasReleaseKey) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
-// White-label: app name from shops/<SHOP>/shop.json (SHOP comes from --dart-define).
-val dartDefines: Map<String, String> =
-    ((project.findProperty("dart-defines") as String?) ?: "")
-        .split(",")
-        .filter { it.isNotBlank() }
-        .map { String(Base64.getDecoder().decode(it)) }
-        .associate { it.substringBefore("=") to it.substringAfter("=") }
-val shopId = dartDefines["SHOP"] ?: "dar_dahab"
-val shopJson = rootProject.file("../shops/$shopId/shop.json")
-@Suppress("UNCHECKED_CAST")
-val shopConf: Map<String, Any?> =
-    if (shopJson.exists()) groovy.json.JsonSlurper().parse(shopJson, "UTF-8") as Map<String, Any?> else emptyMap()
-val appLabel = (shopConf["name_ar"] as String?) ?: "Gold Shop"
-
 android {
     namespace = "app.goldshop.gold_shop_app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
+
+    buildFeatures {
+        resValues = true
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -64,7 +54,6 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        manifestPlaceholders["appLabel"] = appLabel
     }
 
     signingConfigs {

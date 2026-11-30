@@ -6,6 +6,7 @@ import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/export/invoice_image.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../sales/sales_providers.dart' show MainSegment, SaleFormRequest, mainSegmentProvider, saleFormProvider;
 import '../settings/widgets/kit.dart';
 import 'customer_form.dart';
 import 'customers_providers.dart';
@@ -87,6 +88,8 @@ class CustomerDetailScreen extends ConsumerWidget {
               const SizedBox(width: 10),
               if (role?.canAddSales ?? false)
                 Expanded(child: PillButton('+ بيع لهالزبون', key: const ValueKey('cuSale'), onPressed: () {
+                  ref.read(mainSegmentProvider.notifier).set(MainSegment.sale);
+                  ref.read(saleFormProvider.notifier).open(SaleFormRequest.create(customerId: cust.id));
                   Navigator.of(context).popUntil((r) => r.isFirst);
                   context.go(Routes.main);
                 })),

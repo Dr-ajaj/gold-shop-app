@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../domain/dates.dart';
 import '../widgets/kit.dart';
@@ -58,6 +59,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                     title: 'الذهب: الليرة اليوم',
                     subtitle: 'sp-today.com · ${freshness(ps.goldUpdatedAt, now, manual: ps.manualGold)}',
                     subtitleLtr: true,
+                    trailing: PillButton('فتح الليرة اليوم', size: BtnSize.xs, kind: BtnKind.ghost, onPressed: () => launchUrl(Uri.parse('https://sp-today.com'), mode: LaunchMode.externalApplication)),
                   ),
                   ListRow(
                     leading: const IconBox(Icons.payments_outlined, gold: true),

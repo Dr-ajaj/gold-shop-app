@@ -6,6 +6,7 @@ import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:gold_shop_app/features/export/invoice_image.dart';
 import '../sales_providers.dart';
 import 'ui.dart';
 
@@ -58,6 +59,22 @@ class SaleCard extends ConsumerWidget {
               Kv('أجور الورشة الإجمالية (غ)', '- ${f4(e.feeGrams)}'),
             ],
             HeroBox(label: 'صافي الربح (غرام)', child: NetText(e.net)),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: PillButton(
+                label: 'إرسال الفاتورة',
+                kind: BtnKind.wa,
+                small: true,
+                semanticsLabel: 'إرسال فاتورة $name',
+                onPressed: () async {
+                  try {
+                    await shareSaleInvoice(ref, s);
+                  } on Object {
+                    if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('تعذّر التصدير')));
+                  }
+                },
+              ),
+            ),
             if (onEdit != null || onDelete != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
