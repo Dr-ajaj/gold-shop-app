@@ -124,6 +124,7 @@ class _Body extends ConsumerWidget {
                   nav(Icons.chevron_left, 'الشهر التالي', ymShift(ym, 1), ym.compareTo(cur) < 0),
                 ],
               ),
+              if (ym != cur) Padding(padding: const EdgeInsets.only(top: 10), child: PillButton(label: 'الشهر الحالي', expand: true, onPressed: () => go(cur))),
               const SizedBox(height: 12),
               StatGrid(
                 wide: const {0, 3, 4},

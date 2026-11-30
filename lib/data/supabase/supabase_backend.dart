@@ -20,6 +20,9 @@ import 'free_version.dart';
 /// queued in a durable [SyncQueue]. [SyncEngine] pushes the queue in order
 /// when online, then pulls fresh rows. Nothing leaves the queue until the
 /// server accepted it; RLS rejections are parked, not dropped.
+const _confirmUrl = 'https://mohammed0509152608-dot.github.io/gold-shop-app/dar_dahab/confirmed.html';
+const _resetUrl = 'https://mohammed0509152608-dot.github.io/gold-shop-app/dar_dahab/reset.html';
+
 class SupabaseBackend {
   SupabaseBackend._(this.client, this.store, this.local, this.queue, this.appVersion);
 
@@ -438,7 +441,7 @@ class SupabaseAuthService implements AuthService {
   @override
   Future<bool> signUpWithEmail(String email, String password) async {
     try {
-      final r = await b.client.auth.signUp(email: email.trim(), password: password);
+      final r = await b.client.auth.signUp(email: email.trim(), password: password, emailRedirectTo: _confirmUrl);
       if (r.session == null) return true; // confirmation e-mail sent
       // Confirmation disabled: a session exists. _resolve() runs on signedIn.
       return false;
@@ -452,7 +455,7 @@ class SupabaseAuthService implements AuthService {
   @override
   Future<void> resetPassword(String email) async {
     try {
-      await b.client.auth.resetPasswordForEmail(email.trim());
+      await b.client.auth.resetPasswordForEmail(email.trim(), redirectTo: _resetUrl);
     } on sb.AuthException catch (e) {
       throw AuthException(AuthErrorKind.other, e.message);
     } catch (_) {

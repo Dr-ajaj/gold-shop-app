@@ -34,14 +34,16 @@ DocImageSpec buildInvoiceSpec({
   required Sale sale,
   required ShopConfig shop,
   String? customerName,
+  String? customerPhone,
   double remainingUsd = 0,
   ExportOptions options = const ExportOptions(),
 }) {
   final rate = options.rateOf(sale);
   final lines = sale.lines;
   final rows = <(String, String)>[
+    if (customerName != null && customerName.trim().isNotEmpty) ('الاسم', customerName.trim()),
+    if (customerPhone != null && customerPhone.trim().isNotEmpty) ('رقم الهاتف', customerPhone.trim()),
     ('التاريخ', '${sale.date} · ${dayNameAr(sale.date)}'),
-    if (customerName != null && customerName.trim().isNotEmpty) ('الزبون', customerName.trim()),
     ('القطعة', sale.itemLabel),
     ('العيار', '${sale.karat}'),
     ('الوزن', '${fw(sale.weight)} غ'),
@@ -118,11 +120,12 @@ Future<Uint8List> renderInvoicePng({
   required Sale sale,
   required ShopConfig shop,
   String? customerName,
+  String? customerPhone,
   double remainingUsd = 0,
   ExportOptions options = const ExportOptions(),
   AssetBundle? bundle,
 }) => _render(
-  buildInvoiceSpec(sale: sale, shop: shop, customerName: customerName, remainingUsd: remainingUsd, options: options),
+  buildInvoiceSpec(sale: sale, shop: shop, customerName: customerName, customerPhone: customerPhone, remainingUsd: remainingUsd, options: options),
   shop,
   bundle: bundle,
 );
@@ -146,6 +149,7 @@ Future<DeliveryResult> shareInvoiceImage({
   required Sale sale,
   required ShopConfig shop,
   String? customerName,
+  String? customerPhone,
   double remainingUsd = 0,
   ExportOptions options = const ExportOptions(),
   FileDelivery delivery = const PlatformFileDelivery(),
@@ -156,6 +160,7 @@ Future<DeliveryResult> shareInvoiceImage({
     sale: sale,
     shop: shop,
     customerName: customerName,
+    customerPhone: customerPhone,
     remainingUsd: remainingUsd,
     options: options,
     bundle: bundle,
@@ -207,12 +212,14 @@ ExportOptions exportOptionsOf(WidgetRef ref) {
 ///
 /// Looks up the customer's name and the part of the price still owed itself.
 Future<DeliveryResult> shareSaleInvoice(WidgetRef ref, Sale sale, {Rect? sharePositionOrigin}) async {
-  String? name;
+  String? name, phone;
   var remaining = 0.0;
   final cid = sale.customerId;
   if (cid != null) {
     final repo = ref.read(customersRepoProvider);
-    name = (await repo.watchCustomer(cid).first)?.name;
+    final cu = await repo.watchCustomer(cid).first;
+    name = cu?.name;
+    phone = cu?.phone;
     for (final d in await repo.watchDebts(cid).first) {
       if (d.saleId == sale.id) remaining = d.remainingUsd;
     }
@@ -221,6 +228,7 @@ Future<DeliveryResult> shareSaleInvoice(WidgetRef ref, Sale sale, {Rect? sharePo
     sale: sale,
     shop: ref.read(shopConfigProvider),
     customerName: name,
+    customerPhone: phone,
     remainingUsd: remaining,
     options: exportOptionsOf(ref),
     delivery: ref.read(fileDeliveryProvider),

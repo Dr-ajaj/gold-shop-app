@@ -46,6 +46,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
     final version = ref.watch(appVersionProvider);
     final paid = ref.watch(freeExpiryProvider).value == null;
     final url = downloadPageUrl(shop.shopId);
+    final ownerName = shop.owner.isNotEmpty ? shop.owner : shop.nameAr;
     return SubPage(
       title: 'حول التطبيق',
       child: Column(
@@ -65,7 +66,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
           ListCard(
             children: [
               ListRow(title: 'الإصدار', trailing: Text('v$version', key: const ValueKey('aboutVersion'), textDirection: TextDirection.ltr, style: numberStyle(c, size: 14, weight: FontWeight.w500))),
-              ListRow(title: 'الزبون', trailing: Text('#${shop.customerNo} · ${shop.owner} · ${shop.nameAr}', key: const ValueKey('aboutCustomer'), style: TextStyle(fontSize: 13, color: c.label))),
+              ListRow(title: 'المالك: $ownerName', trailing: Text('#${shop.customerNo}', key: const ValueKey('aboutCustomer'), style: TextStyle(fontSize: 13, color: c.label))),
               ListRow(title: 'النوع', trailing: Text(paid ? 'نسخة مدفوعة' : 'نسخة مجانية (SideStore)', style: TextStyle(fontSize: 13, color: c.label))),
             ],
           ),
@@ -89,8 +90,6 @@ class _AboutPageState extends ConsumerState<AboutPage> {
                     semanticsLabel: 'QR: $url',
                   ),
                 ),
-                const SizedBox(height: 8),
-                Text(url, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
               ],
             ),
           ),

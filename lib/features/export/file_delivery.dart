@@ -68,7 +68,8 @@ class PlatformFileDelivery implements FileDelivery {
         files: [XFile(file.path, mimeType: mime, name: filename)],
         subject: filename,
         text: text,
-        sharePositionOrigin: sharePositionOrigin,
+        // iOS/iPadOS needs a non-empty origin rect or the sheet never shows.
+        sharePositionOrigin: sharePositionOrigin ?? const Rect.fromLTWH(0, 0, 1, 1),
       ),
     );
     if (r.status == ShareResultStatus.dismissed) {

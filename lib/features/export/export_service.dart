@@ -3,6 +3,8 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show debugPrint;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
@@ -84,8 +86,10 @@ Future<ExportOutcome> runExport(WidgetRef ref, ExportKind kind, String? from, St
       mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     );
     return ExportOutcome(r.message, ok: !r.cancelled);
-  } catch (_) {
-    return ExportOutcome(kind == ExportKind.pdf ? 'حدث خطأ أثناء إنشاء ملف PDF' : 'حدث خطأ أثناء إنشاء الملف');
+  } catch (e, st) {
+    debugPrint('export failed: $e\n$st');
+    final base = kind == ExportKind.pdf ? 'حدث خطأ أثناء إنشاء ملف PDF' : 'حدث خطأ أثناء إنشاء الملف';
+    return ExportOutcome('$base ($e)');
   }
 }
 

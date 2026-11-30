@@ -77,6 +77,7 @@ jobs:
             echo "No keystore secret - the build falls back to debug signing."
           fi
       - run: flutter pub get
+      - run: dart run flutter_launcher_icons
       - name: Build APK
         run: |
           defines=(--dart-define=SHOP="$SHOP")
@@ -107,6 +108,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      - run: dart run flutter_launcher_icons
       - name: Build iOS (unsigned)
         run: |
           defines=(--dart-define=SHOP="$SHOP")
@@ -146,6 +148,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      - run: dart run flutter_launcher_icons
       - name: Build Windows
         run: |
           $defines = @("--dart-define=SHOP=$env:SHOP")
