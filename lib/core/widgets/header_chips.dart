@@ -32,7 +32,7 @@ class _HeaderChip extends StatelessWidget {
               padding: const EdgeInsetsDirectional.only(start: 5, end: 12),
               child: DefaultTextStyle.merge(
                 style: TextStyle(fontSize: 12, color: c.value),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [child]),
+                child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [child])),
               ),
             ),
           ),
@@ -58,7 +58,8 @@ class AccountChip extends ConsumerWidget {
       child: _HeaderChip(
         label: 'الحساب: ${u.displayName}',
         onTap: onTap ?? () => showAccountSheet(context),
-        child: Flexible(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 180),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
