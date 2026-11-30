@@ -6,6 +6,17 @@
 	<array>
 		<string>sidestore</string>
 	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>app.goldshop.login</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>app.goldshop</string>
+			</array>
+		</dict>
+	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

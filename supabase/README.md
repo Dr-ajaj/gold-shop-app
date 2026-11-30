@@ -38,8 +38,8 @@ EN:
 3. Authorized redirect URI: `https://llzpjbbgmauobyykajtg.supabase.co/auth/v1/callback`. Authorized JavaScript origins: the app's site URL.
 4. Copy the Client ID and Client Secret.
 5. Supabase Dashboard > Authentication > Providers > Google: enable, paste Client ID + Secret, save.
-6. Authentication > URL Configuration: set Site URL and add the app's redirect URLs.
-7. In the app: `supabase.auth.signInWithOAuth({ provider: 'google' })`.
+6. Authentication > URL Configuration: set Site URL and add `app.goldshop://login-callback` to **Additional Redirect URLs** (the app's deep link; registered in Info.plist and AndroidManifest).
+7. In the app: set `"google_enabled": true` in `shops/<shop>/shop.json` (the button is hidden otherwise). Check `GET /auth/v1/settings` shows `external.google: true`.
 
 AR:
 1. في Google Cloud Console > APIs & Services > OAuth consent screen: أعدّ الشاشة (External) مع اسم التطبيق وبريد الدعم.

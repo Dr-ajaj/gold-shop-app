@@ -329,7 +329,7 @@ class SupabaseAuthService implements AuthService {
   Future<AppUser> signInWithGoogle() async {
     _oauth = Completer<AppUser>();
     try {
-      final ok = await b.client.auth.signInWithOAuth(sb.OAuthProvider.google, redirectTo: oauthRedirect);
+      final ok = await b.client.auth.signInWithOAuth(sb.OAuthProvider.google, redirectTo: oauthRedirect, authScreenLaunchMode: sb.LaunchMode.externalApplication);
       if (!ok) throw const AuthException(AuthErrorKind.cancelled);
     } on sb.AuthException catch (e) {
       _oauth = null;
