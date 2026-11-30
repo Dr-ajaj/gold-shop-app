@@ -1,0 +1,119 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+/// GitHub Pages root of the distribution site (`distribution/` is published as its root).
+const kPagesBase = 'https://mohammed0509152608-dot.github.io/gold-shop-app';
+
+/// `https://…/gold-shop-app/<shop>/latest.json` (source: `distribution/<shop>/latest.json`).
+Uri latestJsonUrl(String shopId) => Uri.parse('$kPagesBase/$shopId/latest.json');
+
+/// Download page of a shop (also the QR in حول التطبيق).
+String downloadPageUrl(String shopId) => '$kPagesBase/$shopId/';
+
+/// Staff invite link: `…/<shop>/?join=<code>`.
+String inviteUrl(String shopId, String code) => '${downloadPageUrl(shopId)}?join=$code';
+
+@immutable
+class UpdateInfo {
+  const UpdateInfo({required this.version, this.releasePage, this.pageUrl, this.downloadUrl});
+  final String version;
+  final String? releasePage;
+  final String? pageUrl;
+
+  /// Direct link for this platform when the release has one.
+  final String? downloadUrl;
+}
+
+sealed class UpdateResult {
+  const UpdateResult();
+}
+
+class UpdateAvailable extends UpdateResult {
+  const UpdateAvailable(this.info);
+  final UpdateInfo info;
+}
+
+class UpToDate extends UpdateResult {
+  const UpToDate(this.version);
+  final String version;
+}
+
+/// Nothing published yet (version 0.0.0) or the file is unreadable/offline.
+class UpdateUnknown extends UpdateResult {
+  const UpdateUnknown(this.reasonAr);
+  final String reasonAr;
+}
+
+/// Compares dotted versions (`1.2.3`, a `+build` or `-pre` suffix is ignored); true when [a] > [b].
+bool isNewerVersion(String a, String b) {
+  List<int> parts(String v) => v
+      .split(RegExp(r'[+-]'))
+      .first
+      .split('.')
+      .map((x) => int.tryParse(x.trim()) ?? 0)
+      .toList();
+  final pa = parts(a), pb = parts(b);
+  for (var i = 0; i < 3; i++) {
+    final x = i < pa.length ? pa[i] : 0, y = i < pb.length ? pb[i] : 0;
+    if (x != y) return x > y;
+  }
+  return false;
+}
+
+typedef JsonFetcher = Future<String> Function(Uri url);
+
+Future<String> _httpGet(Uri url) async {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+  try {
+    final req = await client.getUrl(url);
+    final res = await req.close().timeout(const Duration(seconds: 15));
+    if (res.statusCode != 200) throw HttpException('HTTP ${res.statusCode}', uri: url);
+    return await utf8.decodeStream(res);
+  } finally {
+    client.close(force: true);
+  }
+}
+
+/// Reads `latest.json` and says whether a newer build exists.
+class UpdateChecker {
+  UpdateChecker({JsonFetcher? fetch, this.platformKey}) : _fetch = fetch ?? _httpGet;
+  final JsonFetcher _fetch;
+
+  /// `android` / `ios` / `windows`; derived from the platform when null.
+  final String? platformKey;
+
+  String get _platform =>
+      platformKey ??
+      (Platform.isAndroid
+          ? 'android'
+          : Platform.isIOS
+          ? 'ios'
+          : Platform.isWindows
+          ? 'windows'
+          : 'android');
+
+  Future<UpdateResult> check({required String shopId, required String currentVersion}) async {
+    try {
+      final raw = await _fetch(latestJsonUrl(shopId));
+      final j = (jsonDecode(raw) as Map).cast<String, Object?>();
+      final platforms = (j['platforms'] as Map?)?.cast<String, Object?>() ?? const {};
+      final mine = (platforms[_platform] as Map?)?.cast<String, Object?>() ?? const {};
+      final version = ((mine['version'] as String?) ?? (j['version'] as String?) ?? '0.0.0');
+      final url = (mine['installer_url'] ?? mine['url']) as String?;
+      if (version == '0.0.0') return const UpdateUnknown('ما في إصدار منشور بعد');
+      if (!isNewerVersion(version, currentVersion)) return UpToDate(currentVersion);
+      return UpdateAvailable(
+        UpdateInfo(
+          version: version,
+          releasePage: j['release_page'] as String?,
+          pageUrl: j['page_url'] as String?,
+          downloadUrl: url,
+        ),
+      );
+    } on Object {
+      return const UpdateUnknown('تعذّر الاتصال، جرّب لاحقاً');
+    }
+  }
+}

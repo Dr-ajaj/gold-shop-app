@@ -1,0 +1,328 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/data/data.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../domain/dates.dart';
+import '../widgets/kit.dart';
+
+/// `اليوم 10:00` / `2026-11-04 10:00` / `—`, with `· يدوي` for manual prices.
+String freshness(DateTime? at, DateTime now, {bool manual = false}) {
+  if (at == null) return '—';
+  final sameDay = at.year == now.year && at.month == now.month && at.day == now.day;
+  final t = sameDay ? 'اليوم ${hmOf(at)}' : '${ymdOf(at)} ${hmOf(at)}';
+  return manual ? '$t · يدوي' : t;
+}
+
+/// الأسعار ومصدرها.
+class PricesPage extends ConsumerStatefulWidget {
+  const PricesPage({super.key});
+
+  @override
+  ConsumerState<PricesPage> createState() => _PricesPageState();
+}
+
+class _PricesPageState extends ConsumerState<PricesPage> {
+  bool _howOpen = false;
+  bool _refreshing = false;
+
+  Future<void> _refresh() async {
+    setState(() => _refreshing = true);
+    try {
+      await ref.read(pricesServiceProvider).refresh();
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    final ps = ref.watch(pricesStateProvider).value ?? const PricesState();
+    final prefs = ref.watch(shopSettingsProvider).value ?? const ShopSettings();
+    final now = ref.watch(clockProvider).now();
+    Future<void> save(ShopSettings s) => ref.read(settingsRepoProvider).save(s);
+    return SubPage(
+      title: 'الأسعار ومصدرها',
+      child: Builder(
+        builder: (context) {
+          final k21 = ps.gold[21];
+          final rate = ps.fx?.pick(prefs.convSide) ?? 0;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ListCard(
+                children: [
+                  ListRow(
+                    leading: const IconBox(Icons.sell_outlined, gold: true),
+                    title: 'الذهب: الليرة اليوم',
+                    subtitle: 'sp-today.com · ${freshness(ps.goldUpdatedAt, now, manual: ps.manualGold)}',
+                    subtitleLtr: true,
+                  ),
+                  ListRow(
+                    leading: const IconBox(Icons.payments_outlined, gold: true),
+                    title: 'الصرف: قناة الليرة الآن',
+                    subtitle: 't.me/sy2naw · ${freshness(ps.fxUpdatedAt, now, manual: ps.manualFx)}',
+                    subtitleLtr: true,
+                    trailing: PillButton(_refreshing ? '…' : 'تحديث الآن', size: BtnSize.xs, onPressed: _refreshing ? null : _refresh),
+                  ),
+                  ToggleRow(
+                    key: const ValueKey('prAuto'),
+                    title: 'تحديث تلقائي',
+                    subtitle: 'كل ما تفتح التطبيق',
+                    value: prefs.autoRefresh,
+                    onChanged: (v) {
+                      save(prefs.copyWith(autoRefresh: v));
+                      showToast(context, v ? 'التحديث التلقائي شغّال' : 'التحديث التلقائي موقّف');
+                    },
+                  ),
+                ],
+              ),
+              if (ps.formatChanged)
+                ShopCard(child: Text(PricesState.formatChangedMessage, key: const ValueKey('formatChanged'), style: TextStyle(color: c.danger, fontSize: 13))),
+              _HowGroup(open: _howOpen, onToggle: () => setState(() => _howOpen = !_howOpen)),
+              ShopCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const CardTitle('سعر البيع الجديد بينعبّى من'),
+                    if (k21 != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text('سعر الغرام بالدولار: من الليرة اليوم (عيار 21: ${f2(k21.usdBuy)} / ${f2(k21.usdSell)} \$)', style: TextStyle(fontSize: 13, color: c.label)),
+                      ),
+                    Seg<Side>(
+                      key: const ValueKey('prPick'),
+                      small: true,
+                      options: const [(Side.sell, 'سعر المبيع'), (Side.buy, 'سعر الشراء')],
+                      value: prefs.pricePick,
+                      onChanged: (v) => save(prefs.copyWith(pricePick: v)),
+                    ),
+                  ],
+                ),
+              ),
+              ShopCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const CardTitle('تحويل دفعات الليرة على سعر'),
+                    Seg<Side>(
+                      key: const ValueKey('prConv'),
+                      small: true,
+                      options: const [(Side.sell, 'دولار المبيع (افتراضي)'), (Side.buy, 'دولار الشراء')],
+                      value: prefs.convSide,
+                      onChanged: (v) => save(prefs.copyWith(convSide: v)),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text('اليوم: 1 \$ = ${liraText(rate, prefs.liraMode)}', key: const ValueKey('convToday'), style: TextStyle(fontSize: 13, color: c.label)),
+                    ),
+                  ],
+                ),
+              ),
+              ShopCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const CardTitle('عرض الليرة'),
+                    Seg<LiraMode>(
+                      key: const ValueKey('prLira'),
+                      small: true,
+                      options: const [(LiraMode.newLira, 'جديدة'), (LiraMode.oldLira, 'قديمة'), (LiraMode.both, 'الاثنتين')],
+                      value: prefs.liraMode,
+                      onChanged: (v) => save(prefs.copyWith(liraMode: v)),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text('مثال: ${liraText(928.5, prefs.liraMode)}', key: const ValueKey('liraExample'), style: TextStyle(fontSize: 13, color: c.label)),
+                    ),
+                  ],
+                ),
+              ),
+              PillButton('تعديل يدوي', kind: BtnKind.ghost, block: true, onPressed: () => _editManually(context, ref, ps)),
+              if (ps.manualGold || ps.manualFx) ...[
+                const SizedBox(height: 10),
+                PillButton('رجوع للأسعار المسحوبة', kind: BtnKind.ghost, block: true, onPressed: () => ref.read(pricesServiceProvider).clearManual()),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _HowGroup extends StatelessWidget {
+  const _HowGroup({required this.open, required this.onToggle});
+  final bool open;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    final style = TextStyle(fontSize: 13, height: 1.9, color: c.text);
+    const b = TextStyle(fontWeight: FontWeight.w700);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        children: [
+          Semantics(
+            button: true,
+            expanded: open,
+            child: GestureDetector(
+              key: const ValueKey('prHowH'),
+              onTap: onToggle,
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                height: 50,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(
+                  color: c.card,
+                  border: Border.all(color: c.line, width: .5),
+                  borderRadius: open ? const BorderRadius.vertical(top: Radius.circular(16)) : BorderRadius.circular(999),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(child: Text('كيف بيقرأ التطبيق الأسعار', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.value))),
+                    AnimatedRotation(turns: open ? .5 : 0, duration: const Duration(milliseconds: 200), child: Icon(Icons.expand_more, color: c.label)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (open)
+            Container(
+              key: const ValueKey('prHow'),
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: c.card,
+                border: Border(left: BorderSide(color: c.line, width: .5), right: BorderSide(color: c.line, width: .5), bottom: BorderSide(color: c.line, width: .5)),
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
+              ),
+              child: Text.rich(
+                TextSpan(
+                  style: style,
+                  children: [
+                    const TextSpan(text: 'الذهب', style: b),
+                    const TextSpan(
+                      text:
+                          ' من موقع الليرة اليوم: صفحة لكل عيار (24، 22، 21، 18، 14)، بياخد منها سعر الغرام بالدولار (شراء ومبيع) وهو اللي بيدخل بالحسبة. قيمة الغرام بالليرة بيحسبها التطبيق = الدولار × سعر الصرف من قناة الليرة الآن (المبيع افتراضياً)، ونفس السعر بيحوّل دفعات الليرة لدولار.\n',
+                    ),
+                    const TextSpan(text: 'الصرف', style: b),
+                    const TextSpan(
+                      text:
+                          ' من قناة «الليرة الآن» على تيليجرام: بيقرأ آخر المنشورات من الأحدث للأقدم، وبياخد أول منشور عنوانو «$fxPostTitle» وبيقرأ منو سطر «الدولار الأمريكي: شراء X | مبيع Y». باقي المنشورات (ذهب، محروقات…) بيتجاهلها.\n',
+                    ),
+                    const TextSpan(
+                      text:
+                          'إذا ما قدر يقرأ أي مصدر (تغيّر شكل الصفحة أو المنشور) بيضل على آخر سعر محفوظ، وبيطلع تحذير «تغيّر شكل المصدر — حدّث التطبيق»، وفيك تدخل السعر يدوي.',
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> _editManually(BuildContext context, WidgetRef ref, PricesState ps) {
+  return showShopSheet<void>(context, (ctx) {
+    return _ManualPrices(
+      gold: ps.gold,
+      fx: ps.fx,
+      onSave: (gold, fx) async {
+        try {
+          await ref.read(pricesServiceProvider).setManual(gold: gold, fx: fx);
+          if (ctx.mounted) {
+            Navigator.pop(ctx);
+            showToast(context, 'تم الحفظ ✓');
+          }
+        } on DataException catch (e) {
+          if (ctx.mounted) showToast(ctx, e.messageAr);
+        }
+      },
+    );
+  });
+}
+
+class _ManualPrices extends StatefulWidget {
+  const _ManualPrices({required this.gold, required this.fx, required this.onSave});
+  final Map<int, KaratPrice> gold;
+  final FxRate? fx;
+  final Future<void> Function(Map<int, KaratPrice>, FxRate) onSave;
+
+  @override
+  State<_ManualPrices> createState() => _ManualPricesState();
+}
+
+class _ManualPricesState extends State<_ManualPrices> {
+  final _ctl = <String, TextEditingController>{};
+  String? _error;
+
+  TextEditingController _c(String k, double v) => _ctl.putIfAbsent(k, () => TextEditingController(text: v == 0 ? '' : v.toString()));
+
+  @override
+  void dispose() {
+    for (final c in _ctl.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _save() {
+    final byKarat = <int, KaratPrice>{};
+    var bad = false;
+    for (final k in karats) {
+      final b = parseNum(_ctl['b$k']?.text ?? ''), s = parseNum(_ctl['s$k']?.text ?? '');
+      if (!(b > 0 && s > 0)) bad = true;
+      byKarat[k] = KaratPrice(usdBuy: b, usdSell: s);
+    }
+    final ub = parseNum(_ctl['ub']?.text ?? ''), us = parseNum(_ctl['us']?.text ?? '');
+    if (!(ub > 0 && us > 0)) bad = true;
+    if (bad) {
+      setState(() => _error = 'تأكد إنو كل الأسعار أرقام أكبر من صفر');
+      return;
+    }
+    widget.onSave(byKarat, FxRate(buy: ub, sell: us));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SheetTitle('تعديل الأسعار يدوياً'),
+        for (final k in karats) ...[
+          Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 6), child: Text('عيار $k', style: TextStyle(fontWeight: FontWeight.w700, color: c.value))),
+          Row(
+            children: [
+              Expanded(child: LabeledField(label: r'شراء $', numeric: true, controller: _c('b$k', widget.gold[k]?.usdBuy ?? 0), fieldKey: ValueKey('ep${k}b'))),
+              const SizedBox(width: 10),
+              Expanded(child: LabeledField(label: r'مبيع $', numeric: true, controller: _c('s$k', widget.gold[k]?.usdSell ?? 0), fieldKey: ValueKey('ep${k}s'))),
+            ],
+          ),
+        ],
+        Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 6), child: Text('الدولار (ل.س جديدة)', style: TextStyle(fontWeight: FontWeight.w700, color: c.value))),
+        Row(
+          children: [
+            Expanded(child: LabeledField(label: 'شراء', numeric: true, controller: _c('ub', widget.fx?.buy ?? 0), fieldKey: const ValueKey('epub'))),
+            const SizedBox(width: 10),
+            Expanded(child: LabeledField(label: 'مبيع', numeric: true, controller: _c('us', widget.fx?.sell ?? 0), fieldKey: const ValueKey('epus'))),
+          ],
+        ),
+        ErrorLine(_error),
+        Row(
+          children: [
+            Expanded(child: PillButton('حفظ', onPressed: _save)),
+            const SizedBox(width: 10),
+            Expanded(child: PillButton('إلغاء', kind: BtnKind.ghost, onPressed: () => Navigator.pop(context))),
+          ],
+        ),
+      ],
+    );
+  }
+}

@@ -1,0 +1,57 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/providers.dart';
+import 'package:gold_shop_app/data/data.dart';
+
+import 'data/app_lock.dart';
+import 'data/lock_store.dart';
+import 'data/update_service.dart';
+
+// ---- app lock (device-local, not part of the data contracts) ----
+
+final lockStoreProvider = Provider<LockStore>((ref) => FileLockStore());
+final biometricProvider = Provider<BiometricAuth>((ref) => LocalAuthBiometric());
+
+/// App lock controller; the lock gate calls `init()` once at startup.
+final appLockProvider = Provider<AppLockController>((ref) {
+  final c = AppLockController(store: ref.watch(lockStoreProvider), biometric: ref.watch(biometricProvider));
+  ref.onDispose(c.dispose);
+  return c;
+});
+
+// ---- updates ----
+
+final updateCheckerProvider = Provider<UpdateChecker>((ref) => UpdateChecker());
+
+/// Dotted app version shown in حول التطبيق and compared with latest.json
+/// (override in `main()` from the build, defaults to pubspec's 1.0.0).
+final appVersionProvider = Provider<String>((ref) => '1.0.0');
+
+/// Result of the latest.json check (re-run with `ref.invalidate`).
+final updateStatusProvider = FutureProvider<UpdateResult>((ref) {
+  final shop = ref.watch(shopConfigProvider);
+  return ref.watch(updateCheckerProvider).check(shopId: shop.shopId, currentVersion: ref.watch(appVersionProvider));
+});
+
+// ---- data (streams from the contracts) ----
+
+final stockOpeningProvider = StreamProvider<Map<int, double>>((ref) => ref.watch(stockRepoProvider).watchOpening());
+final allSalesProvider = StreamProvider<List<Sale>>((ref) => ref.watch(salesRepoProvider).watchSales());
+final allPurchasesProvider = StreamProvider<List<Purchase>>((ref) => ref.watch(purchasesRepoProvider).watchPurchases());
+
+final salesOfDayProvider = StreamProvider.family<List<Sale>, String>(
+  (ref, day) => ref.watch(salesRepoProvider).watchSales(range: DateRange.day(day)),
+);
+
+final monthExpensesProvider = StreamProvider.family<List<Expense>, String>(
+  (ref, ym) => ref.watch(expensesRepoProvider).watchExpenses(range: DateRange.month(ym)),
+);
+
+final closeOfDayProvider = StreamProvider.family<CashClose?, String>(
+  (ref, day) => ref.watch(cashClosesRepoProvider).watchForDate(day),
+);
+
+final membersProvider = StreamProvider<List<Member>>((ref) => ref.watch(membersRepoProvider).watchMembers());
+final activityLogProvider = StreamProvider<List<ActivityEntry>>((ref) => ref.watch(activityRepoProvider).watchActivity());
+
+/// When the free (sideloaded) build stops opening; `null` = unknown/paid. Invalidate after renewing.
+final freeExpiryProvider = FutureProvider<FreeExpiry?>((ref) => ref.watch(freeVersionServiceProvider).expiry());

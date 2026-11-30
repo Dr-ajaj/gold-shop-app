@@ -1,0 +1,83 @@
+import 'package:gold_shop_app/data/data.dart';
+
+/// One (method, currency) drawer of the daily cash close.
+class CashBucket {
+  const CashBucket(this.key, this.method, this.currency, this.label);
+
+  /// Key stored in `cash_closes.expected/counted`: `usd_cash`, `syp_cash`,
+  /// `shamcash`, `card` (USD) and `shamcash_syp`, `card_syp`.
+  final String key;
+  final PayMethod method;
+  final Currency currency;
+  final String label;
+
+  bool get isSyp => currency == Currency.syp;
+
+  /// Unit shown beside the counted input.
+  String get unit => isSyp ? 'ل.س جديدة' : r'$';
+
+  /// Cash drawers always show; the other methods only when something was paid that way.
+  bool get alwaysShown => method == PayMethod.cash;
+}
+
+/// USD cash, SYP cash, شام كاش, بطاقة (SYP variants only appear when used).
+const cashBuckets = [
+  CashBucket('usd_cash', PayMethod.cash, Currency.usd, 'كاش دولار'),
+  CashBucket('syp_cash', PayMethod.cash, Currency.syp, 'كاش ليرة'),
+  CashBucket('shamcash', PayMethod.shamcash, Currency.usd, r'شام كاش ($)'),
+  CashBucket('shamcash_syp', PayMethod.shamcash, Currency.syp, 'شام كاش (ل.س)'),
+  CashBucket('card', PayMethod.card, Currency.usd, r'بطاقة بنك ($)'),
+  CashBucket('card_syp', PayMethod.card, Currency.syp, 'بطاقة بنك (ل.س)'),
+];
+
+String bucketKeyOf(PayMethod method, Currency currency) {
+  final m = method == PayMethod.change ? PayMethod.cash : method;
+  return cashBuckets.firstWhere((b) => b.method == m && b.currency == currency).key;
+}
+
+/// Expected amount per bucket from the day's sale payments.
+///
+/// The "الباقي للزبون" (change) line comes out of the cash drawer of its currency.
+/// The part of a sale left as a debt is not in the payment lines, so unpaid
+/// debts are never counted as money in the drawer.
+Map<String, double> expectedByBucket(Iterable<Sale> daySales) {
+  final exp = {for (final b in cashBuckets) b.key: 0.0};
+  for (final s in daySales.where((s) => !s.isDeleted)) {
+    for (final l in s.lines) {
+      final key = bucketKeyOf(l.method, l.currency);
+      exp[key] = (exp[key] ?? 0) + (l.isChange ? -l.amount : l.amount);
+    }
+  }
+  return exp;
+}
+
+/// Buckets to display for the day.
+List<CashBucket> visibleBuckets(Map<String, double> expected) =>
+    cashBuckets.where((b) => b.alwaysShown || (expected[b.key] ?? 0).abs() > 1e-9).toList();
+
+/// counted − expected.
+double cashDiff(double counted, double expected) => counted - expected;
+
+/// Inside rounding tolerance (half a cent / half a piastre).
+bool isBalanced(double diff) => diff.abs() < 0.005;
+
+/// `+1.50`, `-2.00`, `0.00 ✓` (SYP uses [fmtL]).
+String diffText(double diff, {required bool syp}) {
+  final n = syp ? fmtL(diff) : f2(diff);
+  return '${diff > 0 ? '+' : ''}$n${isBalanced(diff) ? ' ✓' : ''}';
+}
+
+/// Differences found when saving: `label diff` for every counted bucket that is off.
+List<String> closeDifferences({
+  required Map<String, double> counted,
+  required Map<String, double> expected,
+}) {
+  final out = <String>[];
+  for (final b in cashBuckets) {
+    final c = counted[b.key];
+    if (c == null) continue;
+    final d = cashDiff(c, expected[b.key] ?? 0);
+    if (!isBalanced(d)) out.add('${b.label} ${b.isSyp ? fmtL(d) : f2(d)}');
+  }
+  return out;
+}

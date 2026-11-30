@@ -1,9 +1,91 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:gold_shop_app/core/widgets/placeholder_view.dart';
+import '../settings/widgets/kit.dart';
+import 'customer_detail_screen.dart';
+import 'customer_form.dart';
+import 'customers_logic.dart';
+import 'customers_providers.dart';
 
-class CustomersScreen extends StatelessWidget {
+/// الزبائن tab: search, add, list with debts.
+class CustomersScreen extends ConsumerStatefulWidget {
   const CustomersScreen({super.key});
+
   @override
-  Widget build(BuildContext context) => const SafeArea(child: PlaceholderView(title: 'الزبائن'));
+  ConsumerState<CustomersScreen> createState() => _CustomersScreenState();
+}
+
+class _CustomersScreenState extends ConsumerState<CustomersScreen> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    final all = ref.watch(customerBalancesProvider).value ?? const <CustomerBalance>[];
+    final list = filterCustomers(all, _q);
+    final owed = totalOwed(all);
+    final canAdd = ref.watch(currentRoleProvider)?.canAddCustomers ?? false;
+    return SafeArea(
+      bottom: false,
+      child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: Text('الزبائن', style: Theme.of(context).textTheme.headlineLarge)),
+                    if (canAdd) PillButton('+ زبون', key: const ValueKey('cAdd'), size: BtnSize.sm, onPressed: () => showCustomerForm(context, ref)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  key: const ValueKey('cSearch'),
+                  onChanged: (v) => setState(() => _q = v),
+                  decoration: InputDecoration(
+                    hintText: 'ابحث بالاسم أو الرقم',
+                    prefixIcon: const Icon(Icons.search),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide(color: c.line, width: .5)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide(color: c.line, width: .5)),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(child: StatTile(label: 'عدد الزبائن', value: '${all.length}')),
+                    const SizedBox(width: 10),
+                    Expanded(child: StatTile(label: r'ديون غير مدفوعة $', value: f2(owed), negative: owed > 0)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                if (list.isEmpty)
+                  Padding(padding: const EdgeInsets.all(24), child: Center(child: Text('ما في زبائن', style: TextStyle(color: c.label))))
+                else
+                  ListCard(
+                    children: [
+                      for (final b in list)
+                        ListRow(
+                          key: ValueKey('cust_${b.customer.id}'),
+                          leading: IconBox(null, soft: true, round: true, text: b.customer.name.trim().isEmpty ? '؟' : String.fromCharCode(b.customer.name.trim().runes.first)),
+                          title: b.customer.name,
+                          subtitle: b.customer.phone.isEmpty ? null : b.customer.phone,
+                          subtitleLtr: true,
+                          trailing: b.balanceUsd > 0.005 ? TagPill('باقي ${ltr(f2(b.balanceUsd))} \$', kind: TagKind.debt) : Text('${b.salesCount} عملية', style: TextStyle(fontSize: 12, color: c.label)),
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CustomerDetailScreen(customerId: b.customer.id))),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

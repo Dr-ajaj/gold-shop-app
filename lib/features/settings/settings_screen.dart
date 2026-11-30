@@ -1,9 +1,263 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/providers.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:gold_shop_app/core/widgets/placeholder_view.dart';
+import 'data/update_service.dart';
+import 'domain/dates.dart';
+import 'domain/free_logic.dart';
+import 'domain/stock_logic.dart';
+import 'pages/about_page.dart';
+import 'pages/activity_page.dart';
+import 'pages/cash_close_page.dart';
+import 'pages/employees_page.dart';
+import 'pages/expenses_page.dart';
+import 'pages/free_version_page.dart';
+import 'pages/prices_page.dart';
+import 'pages/security_page.dart';
+import 'pages/stock_page.dart';
+import 'settings_providers.dart';
+import 'widgets/kit.dart';
 
-class SettingsScreen extends StatelessWidget {
+/// الإعدادات tab: three collapsed groups (أدوات المحل / الأمان والفريق / التطبيق).
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
+
   @override
-  Widget build(BuildContext context) => const SafeArea(child: PlaceholderView(title: 'الإعدادات'));
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  final _open = <String, bool>{};
+
+  void _push(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+
+  Future<void> _logout() async {
+    final name = ref.read(currentUserProvider)?.displayName ?? '';
+    final ok = await confirmDialog(context, title: 'تسجيل الخروج', message: 'بدك تطلع من حساب $name؟', confirmLabel: 'خروج', danger: true);
+    if (ok) await ref.read(authServiceProvider).signOut();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    final shop = ref.watch(shopConfigProvider);
+    final user = ref.watch(currentUserProvider);
+    final role = user?.role;
+    final canSee = role?.canEditSettings ?? false;
+    final version = ref.watch(appVersionProvider);
+    final now = ref.watch(clockProvider).now();
+    final today = ref.watch(todayProvider);
+    final lock = ref.watch(appLockProvider);
+
+    // Only subscribe to the data the groups need once the user may see them.
+    final opening = canSee ? ref.watch(stockOpeningProvider).value ?? const <int, double>{} : const <int, double>{};
+    final purchases = canSee ? ref.watch(allPurchasesProvider).value ?? const <Purchase>[] : const <Purchase>[];
+    final sales = canSee ? ref.watch(allSalesProvider).value ?? const <Sale>[] : const <Sale>[];
+    final monthExp = canSee ? ref.watch(monthExpensesProvider(today.substring(0, 7))).value ?? const <Expense>[] : const <Expense>[];
+    final members = canSee ? ref.watch(membersProvider).value ?? const <Member>[] : const <Member>[];
+    final activity = canSee ? ref.watch(activityLogProvider).value ?? const <ActivityEntry>[] : const <ActivityEntry>[];
+    final free = canSee ? ref.watch(freeVersionServiceProvider) : null;
+    final exp = canSee && (free?.supported ?? false) ? ref.watch(freeExpiryProvider).value : null;
+    final update = canSee ? ref.watch(updateStatusProvider) : null;
+
+    return SafeArea(
+      bottom: false,
+      child: ListenableBuilder(
+        listenable: lock,
+        builder: (context, _) {
+          String stockSub() {
+            final lines = stockLines(opening: opening, purchases: purchases, sales: sales);
+            String g(int k) => f2(lines.firstWhere((l) => l.karat == k).current);
+            return '21: ${g(21)} غ · 24: ${g(24)} غ';
+          }
+
+          String lockSub() {
+            final cfg = lock.config;
+            final o = [if (cfg.face) 'Face ID', if (cfg.finger) 'البصمة', if (cfg.pin) 'PIN'];
+            return o.isEmpty ? 'القفل موقّف' : o.join(' · ');
+          }
+
+          final lastLog = activity.isEmpty ? null : (activity.toList()..sort((a, b) => b.at.compareTo(a.at))).first;
+          final updateSub = update == null
+              ? ''
+              : update.when(
+                  loading: () => 'جارٍ التحقق…',
+                  error: (_, _) => 'تعذّر الاتصال',
+                  data: (r) => switch (r) {
+                    UpdateAvailable(:final info) => 'تحديث متوفر · v${info.version}',
+                    UpToDate(:final version) => 'عندك آخر إصدار · v$version',
+                    UpdateUnknown(:final reasonAr) => reasonAr,
+                  },
+                );
+          final hasUpdate = update?.value is UpdateAvailable;
+
+          final groups = <_Group>[
+            _Group('tools', 'أدوات المحل', [
+              _Row(Icons.inventory_2_outlined, 'المخزون', stockSub, () => _push(const StockPage())),
+              _Row(Icons.receipt_long_outlined, 'المصاريف', () => 'هالشهر: ${f2(monthExpenseTotal(monthExp, today.substring(0, 7)))} \$', () => _push(const ExpensesPage())),
+              _Row(Icons.payments_outlined, 'إغلاق الصندوق اليومي', () => 'مبيعات اليوم: ${f2(sales.where((s) => s.date == today).fold<double>(0, (a, s) => a + s.receivedUsd))} \$', () => _push(const CashClosePage())),
+            ]),
+            _Group('team', 'الأمان والفريق', [
+              _Row(Icons.shield_outlined, 'الأمان', lockSub, () => _push(const SecurityPage())),
+              _Row(Icons.group_outlined, 'الموظفون', () => '${members.length} موظفين', () => _push(const EmployeesPage())),
+              if (role?.canSeeActivity ?? false)
+                _Row(Icons.format_list_bulleted, 'سجل النشاط', () => lastLog == null ? '—' : 'آخر نشاط: ${hmOf(lastLog.at)} · ${lastLog.who}', () => _push(const ActivityPage())),
+            ]),
+            _Group('app', 'التطبيق', [
+              _Row(Icons.sell_outlined, 'الأسعار ومصدرها', () => 'الذهب: الليرة اليوم · الصرف: الليرة الآن', () => _push(const PricesPage())),
+              if (free?.supported ?? false)
+                _Row(Icons.schedule, 'النسخة المجانية', () => exp == null ? '—' : freeLeft(exp.expiresAt, now).label, () => _push(const FreeVersionPage())),
+              _Row(Icons.system_update_alt, 'تحديث التطبيق', () => updateSub, () => _push(const UpdatePage()), badge: hasUpdate ? 'تحديث متوفر' : null),
+              _Row(Icons.info_outline, 'حول التطبيق', () => 'v$version · الزبون #${shop.customerNo}', () => _push(const AboutPage())),
+            ]),
+          ];
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(padding: const EdgeInsets.only(bottom: 14), child: Text('الإعدادات', style: Theme.of(context).textTheme.headlineLarge)),
+                    ShopCard(
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 64,
+                            height: 64,
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(color: c.value, borderRadius: BorderRadius.circular(16)),
+                            child: Image.asset(shop.logoAsset, fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox()),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(shop.nameAr, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: c.value)),
+                                Text(user == null ? '—' : '${user.displayName} · ${user.email}', key: const ValueKey('setWho'), textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: TextStyle(fontSize: 13, color: c.label)),
+                                const SizedBox(height: 4),
+                                if (role != null) TagPill(role.labelAr),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (!canSee)
+                      ShopCard(
+                        child: Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Text('الإعدادات متاحة لحساب المدير بس.\nصلاحيتك: ${role?.labelAr ?? '—'}', key: const ValueKey('noSettings'), textAlign: TextAlign.center, style: TextStyle(color: c.label)),
+                        ),
+                      )
+                    else
+                      for (final g in groups)
+                        _GroupTile(
+                          key: ValueKey('group_${g.id}'),
+                          group: g,
+                          open: _open[g.id] ?? false,
+                          onToggle: () => setState(() => _open[g.id] = !(_open[g.id] ?? false)),
+                        ),
+                    PillButton('تسجيل الخروج', kind: BtnKind.danger, block: true, onPressed: _logout),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Text('${shop.nameAr} · v$version', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _Row {
+  const _Row(this.icon, this.title, this.sub, this.onTap, {this.badge});
+  final IconData icon;
+  final String title;
+  final String Function() sub;
+  final VoidCallback onTap;
+  final String? badge;
+}
+
+class _Group {
+  const _Group(this.id, this.title, this.rows);
+  final String id;
+  final String title;
+  final List<_Row> rows;
+}
+
+/// Collapsed group: pill header that expands into its rows.
+class _GroupTile extends StatelessWidget {
+  const _GroupTile({super.key, required this.group, required this.open, required this.onToggle});
+  final _Group group;
+  final bool open;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        children: [
+          Semantics(
+            button: true,
+            expanded: open,
+            child: GestureDetector(
+              key: ValueKey('groupHeader_${group.id}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: onToggle,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                height: 52,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(
+                  color: c.card,
+                  borderRadius: open ? const BorderRadius.vertical(top: Radius.circular(16)) : BorderRadius.circular(999),
+                  border: Border.all(color: c.line, width: .5),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(group.title, style: TextStyle(fontFamily: AppFonts.heading, fontSize: 16, fontWeight: FontWeight.w700, color: c.value))),
+                    Text('${group.rows.length}', style: TextStyle(fontSize: 12, color: c.label)),
+                    const SizedBox(width: 10),
+                    AnimatedRotation(turns: open ? .5 : 0, duration: const Duration(milliseconds: 200), child: Icon(Icons.expand_more, size: 20, color: c.label)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            alignment: Alignment.topCenter,
+            child: open
+                ? ListCard(
+                    flatTop: true,
+                    children: [
+                      for (final r in group.rows)
+                        ListRow(
+                          key: ValueKey('row_${r.title}'),
+                          leading: IconBox(r.icon),
+                          title: r.title,
+                          subtitle: r.sub(),
+                          trailing: r.badge == null ? null : TagPill(r.badge!, kind: TagKind.paid),
+                          onTap: r.onTap,
+                        ),
+                    ],
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
+    );
+  }
 }

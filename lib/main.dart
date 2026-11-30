@@ -10,12 +10,14 @@ import 'core/config/shop_config.dart';
 import 'core/providers.dart';
 import 'data/providers.dart';
 import 'data/supabase/supabase_backend.dart';
+import 'features/export/home_export_slot.dart';
+import 'features/sales/widgets/sales_view.dart' show homeExportSlotProvider;
 import 'data/sync/sync_queue.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final shop = await ShopConfig.load();
-  final overrides = [shopConfigProvider.overrideWithValue(shop)];
+  final overrides = [shopConfigProvider.overrideWithValue(shop), homeExportSlotProvider.overrideWithValue(homeExportSlotBuilder)];
   if (shop.hasBackend) {
     // Session is persisted by supabase_flutter (stays signed in).
     await Supabase.initialize(url: shop.supabaseUrl, publishableKey: shop.supabaseAnonKey);

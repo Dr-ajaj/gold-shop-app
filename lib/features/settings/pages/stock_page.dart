@@ -1,0 +1,129 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/data/data.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../domain/stock_logic.dart';
+import '../settings_providers.dart';
+import '../widgets/kit.dart';
+
+/// المخزون: grams per karat = opening + purchases − sales (opening is editable).
+class StockPage extends ConsumerWidget {
+  const StockPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.shop;
+    final opening = ref.watch(stockOpeningProvider).value ?? const <int, double>{};
+    final purchases = ref.watch(allPurchasesProvider).value ?? const <Purchase>[];
+    final sales = ref.watch(allSalesProvider).value ?? const <Sale>[];
+    final canEdit = ref.watch(currentRoleProvider)?.canEditStock ?? false;
+    return SubPage(
+      title: 'المخزون',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+            child: Text('المخزون = الرصيد الافتتاحي + المشتريات − المبيعات (بالغرام)', style: TextStyle(fontSize: 13, color: c.label)),
+          ),
+          for (final k in karats)
+            _KaratCard(
+              key: ValueKey('karat$k'),
+              karat: k,
+              saved: opening[k] ?? 0,
+              purchases: purchases,
+              sales: sales,
+              canEdit: canEdit,
+              onSave: (v) => ref.read(stockRepoProvider).setOpening(k, v),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _KaratCard extends StatefulWidget {
+  const _KaratCard({super.key, required this.karat, required this.saved, required this.purchases, required this.sales, required this.canEdit, required this.onSave});
+  final int karat;
+  final double saved;
+  final List<Purchase> purchases;
+  final List<Sale> sales;
+  final bool canEdit;
+  final Future<void> Function(double) onSave;
+
+  @override
+  State<_KaratCard> createState() => _KaratCardState();
+}
+
+class _KaratCardState extends State<_KaratCard> {
+  late final TextEditingController _ctl = TextEditingController(text: _fmt(widget.saved));
+  final _focus = FocusNode();
+  double? _draft; // typed value, shown live before it is saved
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (!_focus.hasFocus) _commit();
+    });
+  }
+
+  @override
+  void dispose() {
+    _ctl.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  static String _fmt(double v) => v == 0 ? '' : (v == v.roundToDouble() ? v.toInt().toString() : v.toString());
+
+  void _commit() {
+    final txt = _ctl.text.trim();
+    final v = txt.isEmpty ? 0.0 : parseNum(txt);
+    if (v.isFinite && v >= 0) {
+      if (v != widget.saved) widget.onSave(v);
+    } else {
+      _ctl.text = _fmt(widget.saved);
+    }
+    setState(() => _draft = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    final line = stockLine(widget.karat, opening: _draft ?? widget.saved, purchases: widget.purchases, sales: widget.sales);
+    return ShopCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CardTitle(
+            'عيار ${widget.karat}',
+            trailing: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(color: c.value, borderRadius: BorderRadius.circular(999)),
+              child: Text('${f2(line.current)} g', textDirection: TextDirection.ltr, style: numberStyle(c, size: 13).copyWith(color: const Color(0xFFF7F3ED))),
+            ),
+          ),
+          LabeledField(
+            label: 'الرصيد الافتتاحي (غ)',
+            controller: _ctl,
+            focusNode: _focus,
+            numeric: true,
+            readOnly: !widget.canEdit,
+            hint: '0',
+            fieldKey: ValueKey('opening${widget.karat}'),
+            onChanged: (t) {
+              final v = t.trim().isEmpty ? 0.0 : parseNum(t);
+              setState(() => _draft = (v.isFinite && v >= 0) ? v : null);
+            },
+          ),
+          KvRow('+ المشتريات', '${f2(line.purchased)} غ'),
+          KvRow('− المبيعات', '${f2(line.sold)} غ'),
+          const SizedBox(height: 6),
+          HeroValue(label: 'المخزون الحالي', value: '${f2(line.current)} غ', caption: weightWords(line.current.abs()), negative: line.current < 0),
+        ],
+      ),
+    );
+  }
+}
