@@ -3,11 +3,12 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/app/app.dart';
 import 'package:gold_shop_app/app/router.dart';
-import 'package:gold_shop_app/app/routes.dart';
 import 'package:gold_shop_app/core/config/shop_config.dart';
 import 'package:gold_shop_app/core/providers.dart';
+import 'package:gold_shop_app/data/data.dart';
 
 void main() {
   final shop = ShopConfig.fromJson(
@@ -23,23 +24,65 @@ void main() {
     expect(shop.colors.primary.toARGB32(), 0xFFC9A44A);
   });
 
-  testWidgets('tabs switch between placeholder screens', (tester) async {
+  Future<FakeBackend> pumpApp(WidgetTester tester, {Role? as, Size size = const Size(393, 852)}) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final fake = FakeBackend(signedInAs: as);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [shopConfigProvider.overrideWithValue(shop)],
-        child: GoldShopApp(router: buildRouter(initialLocation: Routes.main)),
+        overrides: [
+          shopConfigProvider.overrideWithValue(shop),
+          dataBackendProvider.overrideWithValue(DataBackend.fake(fake)),
+        ],
+        child: GoldShopApp(router: buildRouter(auth: fake.auth)),
       ),
     );
-    await tester.pumpAndSettle();
-    expect(find.text('بيع'), findsOneWidget);
-    expect(find.text('المبيعات'), findsOneWidget);
-    await tester.tap(find.text('شراء'));
-    await tester.pumpAndSettle();
-    expect(find.text('المشتريات'), findsOneWidget);
-    for (final t in ['التقارير', 'الزبائن', 'الإعدادات']) {
-      await tester.tap(find.text(t));
-      await tester.pumpAndSettle();
-      expect(find.text(t), findsNWidgets(2), reason: t); // tab label + title
-    }
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    return fake;
+  }
+
+  testWidgets('nothing but the login gate before sign-in; e-mail login', (tester) async {
+    await pumpApp(tester);
+    expect(find.text('تسجيل الدخول'), findsOneWidget);
+    expect(find.text('الدخول بحساب Apple متاح بالنسخة المدفوعة'), findsOneWidget);
+    expect(find.text('الرئيسية'), findsNothing);
+    await tester.tap(find.text('الدخول بالإيميل'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).first, 'nobody@x.com');
+    await tester.enterText(find.byType(TextField).last, 'pw');
+    await tester.tap(find.text('دخول'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('مو مسجّل بالمحل'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'layla@dardahab.com');
+    await tester.tap(find.text('دخول'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('الرئيسية'), findsOneWidget);
+    expect(find.text('التقارير'), findsWidgets);
+  });
+
+  testWidgets('sales role does not see the reports tab', (tester) async {
+    await pumpApp(tester, as: Role.sales);
+    expect(find.text('الرئيسية'), findsOneWidget);
+    expect(find.text('الزبائن'), findsOneWidget);
+    expect(find.text('التقارير'), findsNothing);
+  });
+
+  testWidgets('wide screens use a navigation rail', (tester) async {
+    await pumpApp(tester, as: Role.owner, size: const Size(1200, 800));
+    expect(find.byType(NavigationRail), findsOneWidget);
+  });
+
+  test('redirect rules', () {
+    const out = AuthState.signedOut();
+    expect(authRedirect(out, '/main'), '/login');
+    expect(authRedirect(const AuthState.unknown(), '/main'), '/splash');
+    const sales = AuthState(AuthStatus.signedIn, user: AppUser(id: 'u', email: 'e', role: Role.sales));
+    expect(authRedirect(sales, '/reports'), '/main');
+    expect(authRedirect(sales, '/login'), '/main');
+    expect(authRedirect(sales, '/customers'), isNull);
   });
 }

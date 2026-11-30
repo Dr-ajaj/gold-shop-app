@@ -96,7 +96,7 @@ ThemeData buildTheme(ShopColors c) {
         foregroundColor: c.text,
         minimumSize: const Size(0, 48),
         textStyle: const TextStyle(fontFamily: AppFonts.body, fontWeight: FontWeight.w700, fontSize: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: const StadiumBorder(),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -105,7 +105,7 @@ ThemeData buildTheme(ShopColors c) {
         foregroundColor: c.value,
         minimumSize: const Size(0, 48),
         side: BorderSide(color: c.line, width: .5),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: const StadiumBorder(),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -114,15 +114,15 @@ ThemeData buildTheme(ShopColors c) {
       labelStyle: TextStyle(color: c.label, fontSize: 13),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: c.line, width: .5),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: c.line, width: .5),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(color: c.value, width: 1.5),
       ),
     ),
@@ -131,7 +131,7 @@ ThemeData buildTheme(ShopColors c) {
       backgroundColor: c.text,
       contentTextStyle: const TextStyle(fontFamily: AppFonts.body, color: Colors.white),
       behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      shape: const StadiumBorder(),
     ),
   );
 }

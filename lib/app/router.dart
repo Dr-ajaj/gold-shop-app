@@ -1,42 +1,78 @@
+import 'dart:async';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:gold_shop_app/core/widgets/gold_logo.dart';
+import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/auth/login_screen.dart';
 import 'package:gold_shop_app/features/customers/customers_screen.dart';
 import 'package:gold_shop_app/features/reports/reports_screen.dart';
 import 'package:gold_shop_app/features/sales/sales_screen.dart';
 import 'package:gold_shop_app/features/settings/settings_screen.dart';
 
-import 'bottom_nav.dart';
 import 'routes.dart';
+import 'shell.dart';
 
-GoRouter buildRouter({String initialLocation = Routes.login}) => GoRouter(
-  initialLocation: initialLocation,
-  routes: [
-    GoRoute(path: '/', redirect: (_, _) => Routes.login),
-    GoRoute(path: Routes.login, builder: (_, _) => const LoginScreen()),
-    StatefulShellRoute.indexedStack(
-      builder: (context, state, shell) => Scaffold(
-        body: shell,
-        bottomNavigationBar: BottomNav(
-          index: shell.currentIndex,
-          onTap: (i) => shell.goBranch(i, initialLocation: i == shell.currentIndex),
-        ),
+/// Turns the auth stream into a [Listenable] for go_router.
+class AuthRefresh extends ChangeNotifier {
+  AuthRefresh(AuthService auth) {
+    _sub = auth.watch().listen((_) => notifyListeners());
+  }
+  late final StreamSubscription<AuthState> _sub;
+  @override
+  void dispose() {
+    _sub.cancel();
+    super.dispose();
+  }
+}
+
+/// Redirect rules: nothing but the login gate before sign-in, tabs per role.
+String? authRedirect(AuthState s, String location) {
+  final atLogin = location == Routes.login, atSplash = location == Routes.splash;
+  switch (s.status) {
+    case AuthStatus.unknown:
+      return atSplash ? null : Routes.splash;
+    case AuthStatus.signedOut:
+    case AuthStatus.notMember:
+      return atLogin ? null : Routes.login;
+    case AuthStatus.signedIn:
+      if (atLogin || atSplash || location == '/') return Routes.main;
+      final role = s.user!.role;
+      if (location.startsWith(Routes.reports) && !role.canSeeReports) return Routes.main;
+      return null;
+  }
+}
+
+/// App router. Feature screens are the tab roots:
+/// [SalesScreen] (الرئيسية) · [ReportsScreen] · [CustomersScreen] · [SettingsScreen].
+/// Sub pages can be pushed with `Navigator.push` or added as child routes here.
+GoRouter buildRouter({required AuthService auth, String? initialLocation}) {
+  final refresh = AuthRefresh(auth);
+  return GoRouter(
+    initialLocation: initialLocation ?? Routes.splash,
+    refreshListenable: refresh,
+    redirect: (context, state) => authRedirect(auth.current, state.matchedLocation),
+    routes: [
+      GoRoute(path: '/', redirect: (_, _) => Routes.main),
+      GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
+      GoRoute(path: Routes.login, builder: (_, _) => const LoginScreen()),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) => AppShell(shell: shell),
+        branches: [
+          StatefulShellBranch(routes: [GoRoute(path: Routes.main, builder: (_, _) => const SalesScreen())]),
+          StatefulShellBranch(routes: [GoRoute(path: Routes.reports, builder: (_, _) => const ReportsScreen())]),
+          StatefulShellBranch(routes: [GoRoute(path: Routes.customers, builder: (_, _) => const CustomersScreen())]),
+          StatefulShellBranch(routes: [GoRoute(path: Routes.settings, builder: (_, _) => const SettingsScreen())]),
+        ],
       ),
-      branches: [
-        StatefulShellBranch(
-          routes: [GoRoute(path: Routes.main, builder: (_, _) => const SalesScreen())],
-        ),
-        StatefulShellBranch(
-          routes: [GoRoute(path: Routes.reports, builder: (_, _) => const ReportsScreen())],
-        ),
-        StatefulShellBranch(
-          routes: [GoRoute(path: Routes.customers, builder: (_, _) => const CustomersScreen())],
-        ),
-        StatefulShellBranch(
-          routes: [GoRoute(path: Routes.settings, builder: (_, _) => const SettingsScreen())],
-        ),
-      ],
-    ),
-  ],
-);
+    ],
+  );
+}
+
+/// Shown while the saved session is restored.
+class SplashScreen extends StatelessWidget {
+  const SplashScreen({super.key});
+  @override
+  Widget build(BuildContext context) => const Scaffold(body: Center(child: GoldLogo(width: 180)));
+}

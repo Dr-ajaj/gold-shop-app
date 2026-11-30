@@ -1,0 +1,223 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/widgets/pill_button.dart';
+import 'package:gold_shop_app/data/data.dart';
+
+/// Rounded 30 px chip used in the header row (`.chip` / `.freeb`).
+class _HeaderChip extends StatelessWidget {
+  const _HeaderChip({required this.child, required this.onTap, required this.label, this.soft = false});
+  final Widget child;
+  final VoidCallback? onTap;
+  final String label;
+  final bool soft;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: soft ? c.soft : c.card,
+        shape: StadiumBorder(side: BorderSide(color: c.line, width: .5)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            height: 30,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 5, end: 12),
+              child: DefaultTextStyle.merge(
+                style: TextStyle(fontSize: 12, color: c.value),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [child]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Avatar initial + name of the signed-in user; tap opens the account sheet
+/// (name, e-mail, role, sign out) unless [onTap] is given.
+class AccountChip extends ConsumerWidget {
+  const AccountChip({super.key, this.onTap});
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final u = ref.watch(currentUserProvider);
+    if (u == null) return const SizedBox.shrink();
+    final c = context.shop;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .6),
+      child: _HeaderChip(
+        label: 'الحساب: ${u.displayName}',
+        onTap: onTap ?? () => showAccountSheet(context),
+        child: Flexible(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircleAvatar(
+                radius: 11,
+                backgroundColor: c.value,
+                child: Text(u.initial, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFF7F3ED))),
+              ),
+              const SizedBox(width: 6),
+              Flexible(child: Text(u.displayName, overflow: TextOverflow.ellipsis, maxLines: 1)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> showAccountSheet(BuildContext context) => showModalBottomSheet<void>(
+  context: context,
+  showDragHandle: true,
+  backgroundColor: context.shop.card,
+  builder: (_) => const _AccountSheet(),
+);
+
+class _AccountSheet extends ConsumerStatefulWidget {
+  const _AccountSheet();
+  @override
+  ConsumerState<_AccountSheet> createState() => _AccountSheetState();
+}
+
+class _AccountSheetState extends ConsumerState<_AccountSheet> {
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final u = ref.watch(currentUserProvider);
+    final sync = ref.watch(syncStateProvider).value;
+    final c = context.shop;
+    if (u == null) return const SizedBox(height: 80);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 26,
+                  backgroundColor: c.value,
+                  child: Text(u.initial, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFFF7F3ED))),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(u.displayName, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontFamily: AppFonts.heading, color: c.value)),
+                      Directionality(textDirection: TextDirection.ltr, child: Text(u.email, style: TextStyle(color: c.label, fontSize: 13))),
+                      const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(999), border: Border.all(color: c.line, width: .5)),
+                        child: Text(u.role.labelAr, style: TextStyle(fontSize: 12, color: c.value)),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (sync != null) ...[const SizedBox(height: 16), const SyncChip(expand: true)],
+            const SizedBox(height: 20),
+            PillButton(
+              label: 'تسجيل الخروج',
+              kind: PillKind.danger,
+              expand: true,
+              busy: _busy,
+              icon: const Icon(Icons.logout_rounded),
+              onPressed: () async {
+                setState(() => _busy = true);
+                final nav = Navigator.of(context);
+                try {
+                  await ref.read(authServiceProvider).signOut();
+                } finally {
+                  if (mounted) nav.pop();
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// «كل شي متزامن» / «N عمليات ناطرة النت»; tap = sync now.
+class SyncChip extends ConsumerWidget {
+  const SyncChip({super.key, this.expand = false});
+  final bool expand;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(syncStateProvider).value ?? const SyncState();
+    final c = context.shop;
+    final color = s.allSynced ? c.ok : (s.online ? c.primaryPress : c.danger);
+    final chip = _HeaderChip(
+      label: s.labelAr,
+      soft: !s.allSynced,
+      onTap: () => ref.read(syncServiceProvider).syncNow(),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(width: 6),
+          if (s.syncing)
+            SizedBox.square(dimension: 10, child: CircularProgressIndicator(strokeWidth: 1.5, color: color))
+          else
+            Icon(s.allSynced ? Icons.cloud_done_outlined : Icons.cloud_upload_outlined, size: 15, color: color),
+          const SizedBox(width: 6),
+          Text(s.labelAr),
+        ],
+      ),
+    );
+    return expand ? Align(alignment: AlignmentDirectional.centerStart, child: chip) : chip;
+  }
+}
+
+/// «مجانية · باقي N يوم» badge for the free iOS build (hidden elsewhere).
+/// Red dot when ≤ 2 days left. Tap → [onTap] (settings → التجديد).
+class FreeBadge extends ConsumerWidget {
+  const FreeBadge({super.key, this.onTap});
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final svc = ref.watch(freeVersionServiceProvider);
+    if (!svc.supported) return const SizedBox.shrink();
+    final exp = ref.watch(freeExpiryProvider).value;
+    if (exp == null) return const SizedBox.shrink();
+    final c = context.shop;
+    final d = exp.daysLeft;
+    final text = 'مجانية · باقي $d ${d >= 3 && d <= 10 ? 'أيام' : 'يوم'}';
+    return _HeaderChip(
+      label: text,
+      soft: true,
+      onTap: onTap,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(width: 7),
+          Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: d <= 2 ? c.danger : c.primary)),
+          const SizedBox(width: 6),
+          Text(text, style: const TextStyle(fontWeight: FontWeight.w500)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Days left of the free build (refreshed when the provider is invalidated).
+final freeExpiryProvider = FutureProvider<FreeExpiry?>((ref) => ref.watch(freeVersionServiceProvider).expiry());

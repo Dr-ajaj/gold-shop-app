@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/app/router.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/data/providers.dart';
 
 class GoldShopApp extends ConsumerStatefulWidget {
   const GoldShopApp({super.key, this.router});
@@ -17,7 +18,7 @@ class GoldShopApp extends ConsumerStatefulWidget {
 }
 
 class _GoldShopAppState extends ConsumerState<GoldShopApp> {
-  late final GoRouter _router = widget.router ?? buildRouter();
+  late final GoRouter _router = widget.router ?? buildRouter(auth: ref.read(authServiceProvider));
 
   @override
   Widget build(BuildContext context) {

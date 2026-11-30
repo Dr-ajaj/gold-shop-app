@@ -21,6 +21,7 @@ class DataBackend {
     required this.prices,
     required this.sync,
     required this.freeVersion,
+    this.demo = false,
   });
 
   factory DataBackend.fake(FakeBackend f) => DataBackend(
@@ -39,6 +40,7 @@ class DataBackend {
     prices: f.prices,
     sync: f.sync,
     freeVersion: f.freeVersion,
+    demo: true,
   );
 
   final AppClock clock;
@@ -56,6 +58,9 @@ class DataBackend {
   final PricesService prices;
   final SyncService sync;
   final FreeVersionService freeVersion;
+
+  /// In-memory demo data (login screen lists the demo accounts).
+  final bool demo;
 }
 
 /// Overridden in `main()` with the Supabase backend when configured.
