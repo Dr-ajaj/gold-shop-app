@@ -1,0 +1,229 @@
+/// Pure logic of the «بيع جديد» form (port of readPay / liveForm / saveForm
+/// checks of the prototype). No widgets here — every number comes from
+/// gold_core so the form shows exactly what the owner's page shows.
+library;
+
+import 'package:gold_core/gold_core.dart';
+
+/// One editable payment row of the form.
+class PayLineDraft {
+  const PayLineDraft({this.method = PayMethod.cash, this.currency = Currency.usd, this.amountText = ''});
+
+  final PayMethod method;
+  final Currency currency;
+
+  /// Raw text as typed (Arabic digits / `٫` accepted by [parseNum]).
+  final String amountText;
+
+  bool get isChange => method == PayMethod.change;
+
+  PayLineDraft copyWith({PayMethod? method, Currency? currency, String? amountText}) => PayLineDraft(
+    method: method ?? this.method,
+    currency: currency ?? this.currency,
+    amountText: amountText ?? this.amountText,
+  );
+
+  static PayLineDraft fromLine(PaymentLine l) =>
+      PayLineDraft(method: l.method, currency: l.currency, amountText: _num(l.amount));
+
+  static String _num(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toString();
+}
+
+/// Result of reading the payment rows (port of `readPay`).
+class PayRead {
+  const PayRead({required this.lines, required this.rate, required this.error, required this.sum});
+
+  /// Non-empty, valid lines in entry order.
+  final List<PaymentLine> lines;
+
+  /// Rate stored on the sale: the typed market rate, else the day's default.
+  final double rate;
+
+  /// Arabic error, or null when the payments are complete.
+  final String? error;
+
+  bool get ok => error == null;
+
+  /// Total received in USD; NaN when not [ok]. Summed with the typed rate
+  /// (or 1 when only USD lines exist), exactly like the page.
+  final double sum;
+}
+
+PayRead readPayments(List<PayLineDraft> drafts, String rateText, double defaultRate) {
+  final typedRate = parseNum(rateText);
+  final lines = <PaymentLine>[];
+  String? err;
+  for (final d in drafts) {
+    final raw = d.amountText.trim();
+    if (raw.isEmpty) continue;
+    final amt = parseNum(raw);
+    if (!(amt.isFinite && amt > 0)) {
+      err ??= 'مبلغ دفعة غير صحيح';
+      continue;
+    }
+    lines.add(PaymentLine(method: d.method, currency: d.currency, amount: amt));
+  }
+  final rateOk = typedRate.isFinite && typedRate > 0;
+  if (err == null && lines.any((l) => l.currency == Currency.syp) && !rateOk) err = 'أدخل سعر السوق للّيرة';
+  if (err == null && !lines.any((l) => !l.isChange)) err = 'أدخل المبلغ المستلم';
+  // The page sums with the typed rate (or 1 when only USD lines are present).
+  final sumRate = rateOk ? typedRate : 1.0;
+  final storedRate = rateOk ? typedRate : defaultRate;
+  return PayRead(
+    lines: lines,
+    rate: storedRate,
+    error: err,
+    sum: err == null ? receivedUSD(lines, sumRate) : double.nan,
+  );
+}
+
+/// Everything the live result box shows.
+class SaleFormPreview {
+  const SaleFormPreview({
+    required this.weightReading,
+    required this.receivedText,
+    required this.feeNote,
+    required this.calc,
+    required this.pay,
+    required this.paymentsText,
+    required this.receivedSyp,
+    required this.payError,
+  });
+
+  /// Arabic reading of the weight, '' when the weight is not valid.
+  final String weightReading;
+
+  /// Read-only «المبلغ المستلم $» field.
+  final String receivedText;
+
+  /// «= 0.3664 غ على القطعة (≈ 40.48 $)» or ''.
+  final String feeNote;
+
+  /// Null until price, weight and payments are all valid.
+  final SaleCalc? calc;
+  final PayRead pay;
+
+  /// Payment breakdown with "= total $".
+  final String paymentsText;
+
+  /// Received in new SYP at the day's rate (null when no rate known).
+  final double? receivedSyp;
+
+  /// Shown under the placeholder when lines exist but are incomplete.
+  final String? payError;
+
+  bool get hasFee => calc != null && calc!.fee > 0;
+}
+
+SaleFormPreview previewSale({
+  required String priceText,
+  required String weightText,
+  required String feeText,
+  required List<PayLineDraft> payLines,
+  required String rateText,
+  required double defaultRate,
+  double? dayRate,
+}) {
+  final w = parseNum(weightText);
+  final p = parseNum(priceText);
+  final pay = readPayments(payLines, rateText, defaultRate);
+  final r = pay.sum;
+  final fv = parseNum(feeText);
+  final fee = (fv.isFinite && fv > 0) ? fv : 0.0;
+  final wOk = w.isFinite && w > 0;
+  final pOk = p.isFinite && p > 0;
+  final feeNote = (fee > 0 && wOk) ? '= ${f4(fee * w)} غ على القطعة${pOk ? ' (≈ ${f2(fee * w * p)} \$)' : ''}' : '';
+  final ready = pOk && wOk && r.isFinite;
+  return SaleFormPreview(
+    weightReading: wOk ? weightWords(w) : '',
+    receivedText: pay.ok ? f2(r) : '',
+    feeNote: feeNote,
+    calc: ready ? calc(p, w, r, fee) : null,
+    pay: pay,
+    paymentsText: ready ? paymentsText(pay.lines, pay.rate, LiraMode.both, withTotal: true) : '',
+    receivedSyp: (ready && dayRate != null) ? r * dayRate : null,
+    payError: (!ready && pay.error != null && pay.lines.isNotEmpty) ? pay.error : null,
+  );
+}
+
+/// Validated values ready to be saved (port of saveForm checks).
+class SaleFormValues {
+  const SaleFormValues({
+    required this.date,
+    required this.karat,
+    required this.price,
+    required this.weight,
+    required this.received,
+    required this.fee,
+    required this.note,
+    required this.customerId,
+    required this.owed,
+    required this.payments,
+    required this.rate,
+  });
+  final String date;
+  final int karat;
+  final double price, weight, received, fee;
+  final String note;
+  final String? customerId;
+
+  /// Remaining debt in USD (0 = none).
+  final double owed;
+  final List<PaymentLine> payments;
+  final double rate;
+}
+
+/// Either an Arabic error or the validated values.
+({String? error, SaleFormValues? values}) validateSale({
+  required String date,
+  required int karat,
+  required String priceText,
+  required String weightText,
+  required String feeText,
+  required List<PayLineDraft> payLines,
+  required String rateText,
+  required double defaultRate,
+  required String note,
+  required String? customerId,
+  required String owedText,
+}) {
+  final price = parseNum(priceText);
+  final weight = parseNum(weightText);
+  final pay = readPayments(payLines, rateText, defaultRate);
+  final received = pay.sum;
+  final feeRaw = feeText.trim();
+  final fee = feeRaw.isEmpty ? 0.0 : parseNum(feeRaw);
+  String? e;
+  if (date.isEmpty) {
+    e = 'اختر التاريخ';
+  } else if (!(price > 0)) {
+    e = 'أدخل سعر الغرام';
+  } else if (!(weight > 0)) {
+    e = 'أدخل وزن القطعة';
+  } else if (!received.isFinite) {
+    e = pay.error ?? 'أدخل المبلغ المستلم';
+  } else if (!(fee.isFinite && fee >= 0)) {
+    e = 'أجرة الورشة غير صحيحة';
+  }
+  final owedRaw = owedText.trim();
+  final owed = owedRaw.isEmpty ? 0.0 : parseNum(owedRaw);
+  final cid = (customerId == null || customerId.isEmpty) ? null : customerId;
+  if (e == null && cid != null && !(owed.isFinite && owed >= 0)) e = 'مبلغ الدين غير صحيح';
+  if (e != null) return (error: e, values: null);
+  return (
+    error: null,
+    values: SaleFormValues(
+      date: date,
+      karat: karat,
+      price: price,
+      weight: weight,
+      received: received,
+      fee: fee,
+      note: note.trim(),
+      customerId: cid,
+      owed: cid == null ? 0 : owed,
+      payments: pay.lines,
+      rate: pay.rate,
+    ),
+  );
+}

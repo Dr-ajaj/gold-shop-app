@@ -1,0 +1,198 @@
+/// One sale (`saleCard` of the prototype) and the month view's day row.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/data/data.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../sales_providers.dart';
+import 'ui.dart';
+
+class SaleCard extends ConsumerWidget {
+  const SaleCard({super.key, required this.sale, this.onEdit, this.onDelete});
+  final Sale sale;
+  final VoidCallback? onEdit, onDelete;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.shop;
+    final s = sale;
+    final e = s.calc_;
+    final mode = ref.watch(liraModeProvider);
+    final name = s.note.isEmpty ? 'قطعة' : s.note;
+    final rate = s.rate ?? 1;
+    return Semantics(
+      container: true,
+      label: 'عملية بيع: $name',
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: c.line, width: .5),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(name, style: TextStyle(fontWeight: FontWeight.w700, color: c.text)),
+                ),
+                const SizedBox(width: 8),
+                Badge2('عيار ${s.karat}'),
+              ],
+            ),
+            if (s.customerId != null) _CustomerLine(sale: s),
+            Kv('الوزن', '${fw(s.weight)} غ'),
+            SmallText(weightWords(s.weight)),
+            Kv('المستلم', '${f2(s.receivedUsd)} \$'),
+            SmallText('الدفع: ${paymentsText(s.lines, rate, mode)}'),
+            Kv('الربح الإجمالي \$', f2(e.grossUSD)),
+            Kv('الربح الإجمالي (غ)', f4(e.grossGrams)),
+            if (s.fee > 0) ...[
+              Kv('أجرة الورشة (غ/غ)', jsNum(s.fee)),
+              Kv('أجور الورشة الإجمالية (غ)', '- ${f4(e.feeGrams)}'),
+            ],
+            HeroBox(label: 'صافي الربح (غرام)', child: NetText(e.net)),
+            if (onEdit != null || onDelete != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    if (onEdit != null)
+                      Expanded(
+                        child: PillButton(
+                          label: 'تعديل',
+                          kind: BtnKind.ghost,
+                          small: true,
+                          semanticsLabel: 'تعديل $name',
+                          onPressed: onEdit,
+                        ),
+                      ),
+                    if (onEdit != null && onDelete != null) const SizedBox(width: 8),
+                    if (onDelete != null)
+                      Expanded(
+                        child: PillButton(
+                          label: 'حذف',
+                          kind: BtnKind.danger,
+                          small: true,
+                          semanticsLabel: 'حذف $name',
+                          onPressed: onDelete,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// «الزبون: أم سامر  [باقي 100.00 $]».
+class _CustomerLine extends ConsumerWidget {
+  const _CustomerLine({required this.sale});
+  final Sale sale;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.shop;
+    final id = sale.customerId!;
+    final cust = ref.watch(customersProvider.select((v) => v.value?.where((x) => x.id == id).firstOrNull));
+    if (cust == null) return const SizedBox.shrink();
+    final debt = sale.debtUsd > 0
+        ? ref.watch(customerDebtsProvider(id).select((v) => v.value?.where((d) => d.saleId == sale.id).firstOrNull))
+        : null;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 6,
+        children: [
+          Text.rich(
+            TextSpan(
+              text: 'الزبون: ',
+              children: [TextSpan(text: cust.name, style: const TextStyle(fontWeight: FontWeight.w700))],
+            ),
+            style: TextStyle(fontSize: 13, color: c.label),
+          ),
+          if (debt != null)
+            debt.isPaid
+                ? Badge2('الدين مدفوع', bg: const Color(0xFFE5EAD9), fg: c.ok)
+                : Badge2('باقي ${f2(debt.remainingUsd)} \$', bg: const Color(0xFFF3E3D6), fg: const Color(0xFF6B2E1F)),
+        ],
+      ),
+    );
+  }
+}
+
+/// `.dayrow` of the month view.
+class DayRow extends StatelessWidget {
+  const DayRow({super.key, required this.date, required this.t, required this.onTap});
+  final String date;
+  final SaleTotals t;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: c.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: c.line, width: .5),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Semantics(
+          button: true,
+          label: '${dayNameAr(date)} $date · ${t.count} عملية · الصافي ${f4(t.net)} غ',
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: onTap,
+            highlightColor: c.soft,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Text('${dayNameAr(date)} ', style: TextStyle(fontWeight: FontWeight.w700, color: c.text)),
+                      Text(date, textDirection: TextDirection.ltr, style: TextStyle(fontWeight: FontWeight.w700, color: c.text)),
+                      const Spacer(),
+                      Text('${t.count} عملية', style: TextStyle(fontWeight: FontWeight.w700, color: c.text)),
+                    ],
+                  ),
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        const TextSpan(text: 'الوزن '),
+                        _ltr(fw(t.weight)),
+                        const TextSpan(text: ' غ · الصافي '),
+                        _ltr(f4(t.net)),
+                        const TextSpan(text: ' غ'),
+                      ],
+                    ),
+                    style: TextStyle(fontSize: 13, color: c.label),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Number inside Arabic text, isolated left-to-right.
+InlineSpan _ltr(String t) => TextSpan(text: '\u2066$t\u2069');
+
+InlineSpan ltrSpan(String t) => _ltr(t);

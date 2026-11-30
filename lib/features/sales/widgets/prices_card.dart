@@ -1,0 +1,509 @@
+/// «أسعار اليوم» card: karat pill + gram buy/sell in $ with SYP ≈ (Telegram
+/// rate), the dollar row, manual override and refresh. No source / last-update
+/// lines (the owner asked to drop them).
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/data/data.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../sales_providers.dart';
+import 'ui.dart';
+
+const _cream = Color(0xFFF7F3ED);
+
+class PricesCard extends ConsumerWidget {
+  const PricesCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.shop;
+    final ps = ref.watch(pricesStateProvider).value;
+    final karat = ref.watch(selKaratProvider);
+    final mode = ref.watch(liraModeProvider);
+    final canEdit = ref.watch(currentRoleProvider.select((r) => r?.canEditPrices ?? false));
+    final p = ps?.gold[karat];
+    final fx = ps?.fx;
+    final conv = fx?.pick(ps!.convSide);
+    final unit = mode == LiraMode.oldLira ? 'ل.س قديمة' : 'ل.س جديدة';
+    return GCard(
+      semanticsLabel: 'أسعار اليوم',
+      title: 'أسعار اليوم',
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (canEdit) ...[
+            IconCircleButton(
+              icon: Icons.edit_outlined,
+              label: 'تعديل يدوي',
+              onTap: ps == null ? null : () => openPriceEdit(context, ref, ps),
+            ),
+            const SizedBox(width: 8),
+          ],
+          _RefreshButton(loading: ps?.loading ?? false),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _PRow(
+            onTap: ps == null ? null : () => openKaratPicker(context, ref),
+            semanticsLabel: 'اختيار العيار',
+            pill: _KPill(label: 'عيار $karat', chevron: true),
+            a: _PriceValue(k: 'شراء / غ', usd: p?.usdBuy, conv: conv, mode: mode),
+            b: _PriceValue(k: 'مبيع / غ', usd: p?.usdSell, conv: conv, mode: mode),
+          ),
+          _PRow(
+            pill: const _KPill(label: 'الدولار', usd: true),
+            a: _FxValue(k: 'شراء ($unit)', v: fx?.buy, mode: mode),
+            b: _FxValue(k: 'مبيع ($unit)', v: fx?.sell, mode: mode),
+          ),
+          if (ps != null && !ps.hasPrices) SmallText('ما في أسعار محفوظة بعد', color: c.label),
+        ],
+      ),
+    );
+  }
+}
+
+/// Warning banner of the page (shown when a source changed its format).
+class SiteWarnBanner extends ConsumerStatefulWidget {
+  const SiteWarnBanner({super.key});
+  @override
+  ConsumerState<SiteWarnBanner> createState() => _SiteWarnBannerState();
+}
+
+class _SiteWarnBannerState extends ConsumerState<SiteWarnBanner> {
+  bool _hidden = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final ps = ref.watch(pricesStateProvider).value;
+    ref.listen(pricesStateProvider.select((s) => s.value?.formatChanged ?? false), (prev, next) {
+      if (next && prev != true) setState(() => _hidden = false);
+    });
+    if (ps == null || !ps.formatChanged || _hidden) return const SizedBox.shrink();
+    final fails = [
+      if (ps.goldStatus == SourceStatus.formatChanged) 'الذهب (الليرة اليوم)',
+      if (ps.fxStatus == SourceStatus.formatChanged) 'الصرف (قناة الليرة الآن)',
+    ];
+    const fg = Color(0xFF6B2E1F);
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF3E3D6),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFD9B9A2), width: .5),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    const TextSpan(
+                      text: '${PricesState.formatChangedMessage}\n',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    TextSpan(
+                      text:
+                          'ما قدرنا نقرأ ${fails.join(' و')}، فضلنا على آخر سعر محفوظ. فيك تدخلها يدوي لحتى يوصل التحديث.',
+                    ),
+                  ],
+                ),
+                style: const TextStyle(fontSize: 14, color: fg),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Semantics(
+              button: true,
+              label: 'إخفاء',
+              excludeSemantics: true,
+              child: InkResponse(
+                onTap: () => setState(() => _hidden = true),
+                child: Container(
+                  width: 30,
+                  height: 30,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: fg.withValues(alpha: .1), shape: BoxShape.circle),
+                  child: const Text('×', style: TextStyle(fontSize: 18, color: fg, height: 1)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RefreshButton extends ConsumerStatefulWidget {
+  const _RefreshButton({required this.loading});
+  final bool loading;
+  @override
+  ConsumerState<_RefreshButton> createState() => _RefreshButtonState();
+}
+
+class _RefreshButtonState extends ConsumerState<_RefreshButton> with SingleTickerProviderStateMixin {
+  late final _spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
+  @override
+  void didUpdateWidget(_RefreshButton old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _sync());
+  }
+
+  void _sync() {
+    if (!mounted) return;
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (widget.loading && !reduce) {
+      if (!_spin.isAnimating) _spin.repeat();
+    } else {
+      _spin.stop();
+      _spin.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _spin.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    if (widget.loading) return;
+    final svc = ref.read(pricesServiceProvider);
+    await svc.refresh();
+    if (!mounted) return;
+    final s = svc.current;
+    if (s.goldStatus == SourceStatus.offline || s.fxStatus == SourceStatus.offline) {
+      showToast(context, 'ما في نت — بقيت آخر أسعار محفوظة');
+    } else if (!s.formatChanged) {
+      showToast(context, 'تم تحديث الأسعار ✓');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => IconCircleButton(
+    icon: Icons.refresh_rounded,
+    label: widget.loading ? 'عم تتحدث الأسعار' : 'تحديث الأسعار',
+    onTap: _refresh,
+    child: RotationTransition(
+      turns: ReverseAnimation(_spin),
+      child: Icon(Icons.refresh_rounded, size: 18, color: context.shop.value),
+    ),
+  );
+}
+
+/// `.prow`
+class _PRow extends StatelessWidget {
+  const _PRow({required this.pill, required this.a, required this.b, this.onTap, this.semanticsLabel});
+  final Widget pill, a, b;
+  final VoidCallback? onTap;
+  final String? semanticsLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    final body = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Row(
+        children: [
+          pill,
+          const SizedBox(width: 10),
+          Expanded(child: a),
+          const SizedBox(width: 10),
+          Expanded(child: b),
+        ],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: c.bg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: c.line, width: .5),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: onTap == null
+            ? MergeSemantics(child: body)
+            : Semantics(
+                button: true,
+                hint: semanticsLabel,
+                child: InkWell(onTap: onTap, highlightColor: c.soft, child: body),
+              ),
+      ),
+    );
+  }
+}
+
+/// `.kpill` (dark) / `.kpill.usd` (soft).
+class _KPill extends StatelessWidget {
+  const _KPill({required this.label, this.usd = false, this.chevron = false});
+  final String label;
+  final bool usd, chevron;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    final fg = usd ? c.value : _cream;
+    return Container(
+      height: 32,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: usd ? c.soft : c.value,
+        borderRadius: BorderRadius.circular(999),
+        border: usd ? Border.all(color: c.line, width: .5) : null,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: fg)),
+          if (chevron) ...[const SizedBox(width: 4), Icon(Icons.expand_more_rounded, size: 14, color: fg)],
+        ],
+      ),
+    );
+  }
+}
+
+/// `.pv` with `priceCell`: «103.00 $» then «≈ 15,939.25 · 1,593,925 قديمة ل.س».
+class _PriceValue extends StatelessWidget {
+  const _PriceValue({required this.k, required this.usd, required this.conv, required this.mode, this.size = 19});
+  final String k;
+  final double? usd, conv;
+  final LiraMode mode;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    final syp = (usd != null && conv != null) ? usd! * conv! : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(k, style: TextStyle(fontSize: 11, color: c.label, height: 1.2)),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: NumText(usd == null ? '—' : '${f2(usd)} \$', size: size),
+        ),
+        if (syp != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              '≈ ${liraNumText(syp, mode)} ل.س',
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.right,
+              style: numberStyle(c, size: 11).copyWith(color: c.label.withValues(alpha: .8), height: 1.4),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _FxValue extends StatelessWidget {
+  const _FxValue({required this.k, required this.v, required this.mode});
+  final String k;
+  final double? v;
+  final LiraMode mode;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(k, style: TextStyle(fontSize: 11, color: c.label, height: 1.2)),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: v == null ? const NumText('—') : LiraNum(v!, mode: mode, size: 18),
+        ),
+      ],
+    );
+  }
+}
+
+/// Karat picker sheet (`openKaratPicker`).
+Future<void> openKaratPicker(BuildContext context, WidgetRef ref) async {
+  final picked = await showAppSheet<int>(
+    context,
+    title: 'اختر العيار',
+    builder: (ctx) => Consumer(
+      builder: (ctx, ref, _) {
+        final c = ctx.shop;
+        final ps = ref.watch(pricesStateProvider).value;
+        final sel = ref.watch(selKaratProvider);
+        final mode = ref.watch(liraModeProvider);
+        final conv = ps?.fx?.pick(ps.convSide);
+        return Column(
+          children: [
+            for (final k in karats)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Semantics(
+                  button: true,
+                  selected: k == sel,
+                  child: Material(
+                    color: c.bg,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(color: k == sel ? c.primary : c.line, width: k == sel ? 1.5 : .5),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => Navigator.of(ctx).pop(k),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          children: [
+                            _KPill(label: 'عيار $k'),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _PriceValue(
+                                k: 'شراء',
+                                usd: ps?.gold[k]?.usdBuy,
+                                conv: conv,
+                                mode: mode,
+                                size: 16,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _PriceValue(
+                                k: 'مبيع',
+                                usd: ps?.gold[k]?.usdSell,
+                                conv: conv,
+                                mode: mode,
+                                size: 16,
+                              ),
+                            ),
+                            SizedBox(
+                              width: 22,
+                              child: Text(
+                                k == sel ? '✓' : '',
+                                style: TextStyle(color: c.primaryPress, fontWeight: FontWeight.w700, fontSize: 18),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    ),
+  );
+  if (picked == null) return;
+  ref.read(selKaratProvider.notifier).set(picked);
+  if (context.mounted) showToast(context, 'عيار $picked ✓');
+}
+
+/// Manual price override sheet (`openPriceEdit`).
+Future<void> openPriceEdit(BuildContext context, WidgetRef ref, PricesState ps) =>
+    showAppSheet<void>(context, title: 'تعديل الأسعار يدوياً', builder: (_) => _PriceEditForm(ps: ps));
+
+class _PriceEditForm extends ConsumerStatefulWidget {
+  const _PriceEditForm({required this.ps});
+  final PricesState ps;
+  @override
+  ConsumerState<_PriceEditForm> createState() => _PriceEditFormState();
+}
+
+class _PriceEditFormState extends ConsumerState<_PriceEditForm> {
+  late final Map<int, (TextEditingController, TextEditingController)> _k = {
+    for (final k in karats)
+      k: (
+        TextEditingController(text: _s(widget.ps.gold[k]?.usdBuy)),
+        TextEditingController(text: _s(widget.ps.gold[k]?.usdSell)),
+      ),
+  };
+  late final _ub = TextEditingController(text: _s(widget.ps.fx?.buy));
+  late final _us = TextEditingController(text: _s(widget.ps.fx?.sell));
+  String _err = '';
+  bool _busy = false;
+
+  static String _s(double? v) => v == null ? '' : jsNum(v);
+
+  @override
+  void dispose() {
+    for (final p in _k.values) {
+      p.$1.dispose();
+      p.$2.dispose();
+    }
+    _ub.dispose();
+    _us.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final gold = <int, KaratPrice>{};
+    var bad = false;
+    for (final k in karats) {
+      final b = parseNum(_k[k]!.$1.text), s = parseNum(_k[k]!.$2.text);
+      if (!(b > 0 && s > 0)) bad = true;
+      gold[k] = KaratPrice(usdBuy: b, usdSell: s);
+    }
+    final ub = parseNum(_ub.text), us = parseNum(_us.text);
+    if (!(ub > 0 && us > 0)) bad = true;
+    if (bad) {
+      setState(() => _err = 'تأكد إنو كل الأسعار أرقام أكبر من صفر');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await ref.read(pricesServiceProvider).setManual(gold: gold, fx: FxRate(buy: ub, sell: us));
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      Navigator.of(context).pop();
+      messenger?.showSnackBar(const SnackBar(content: Text('تم الحفظ ✓', textAlign: TextAlign.center)));
+    } on DataException catch (e) {
+      setState(() {
+        _busy = false;
+        _err = e.messageAr;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget inp(String label, TextEditingController c) =>
+        Field(label: label, child: AppInput(controller: c, numeric: true, semanticsLabel: label));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final k in karats) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+            child: SmallText('عيار $k', size: 12, bold: true),
+          ),
+          TwoCols(inp('شراء \$', _k[k]!.$1), inp('مبيع \$', _k[k]!.$2)),
+        ],
+        const Padding(
+          padding: EdgeInsets.fromLTRB(4, 6, 4, 6),
+          child: SmallText('الدولار (ل.س جديدة)', size: 12, bold: true),
+        ),
+        TwoCols(inp('شراء', _ub), inp('مبيع', _us)),
+        ErrText(_err),
+        TwoCols(
+          PillButton(label: 'حفظ', onPressed: _busy ? null : _save),
+          PillButton(label: 'إلغاء', kind: BtnKind.ghost, onPressed: () => Navigator.of(context).pop()),
+        ),
+      ],
+    );
+  }
+}

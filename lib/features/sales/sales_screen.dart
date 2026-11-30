@@ -1,69 +1,98 @@
+/// الرئيسية tab: header, sticky month-net bar, prices card, بيع / شراء.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/purchases/purchases_view.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:gold_shop_app/core/theme/app_theme.dart';
-import 'package:gold_shop_app/core/widgets/placeholder_view.dart';
+import 'sales_providers.dart';
+import 'widgets/home_header.dart';
+import 'widgets/prices_card.dart';
+import 'widgets/sales_view.dart';
+import 'widgets/ui.dart';
 
-/// Main page: بيع / شراء segments (screens come in a later task).
-class SalesScreen extends StatefulWidget {
+class SalesScreen extends ConsumerStatefulWidget {
   const SalesScreen({super.key});
-
   @override
-  State<SalesScreen> createState() => _SalesScreenState();
+  ConsumerState<SalesScreen> createState() => _SalesScreenState();
 }
 
-class _SalesScreenState extends State<SalesScreen> {
-  bool _sale = true;
+class _SalesScreenState extends ConsumerState<SalesScreen> {
+  final _scroll = ScrollController();
+  final _saleFormKey = GlobalKey();
+  final _buyFormKey = GlobalKey();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _toTop() => _scroll.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
 
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
-    Widget seg(String label, bool selected, VoidCallback onTap) => Expanded(
-      child: Semantics(
-        selected: selected,
-        button: true,
-        child: GestureDetector(
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            height: 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: selected ? c.card : Colors.transparent,
-              borderRadius: BorderRadius.circular(9),
-              border: selected ? Border.all(color: c.line, width: .5) : null,
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                color: selected ? c.value : c.label,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+    final seg = ref.watch(mainSegmentProvider);
+    final canBuy = ref.watch(currentRoleProvider.select((r) => r?.canManagePurchases ?? false));
+    final showBuy = canBuy && seg == MainSegment.buy;
+    const h = EdgeInsets.symmetric(horizontal: 16);
+    return ColoredBox(
+      color: c.bg,
+      child: SafeArea(
+        bottom: false,
+        child: CustomScrollView(
+          controller: _scroll,
+          slivers: [
+            const SliverPadding(padding: h, sliver: SliverToBoxAdapter(child: HomeHeader())),
+            if (!showBuy) const SliverPersistentHeader(pinned: true, delegate: _BarDelegate()),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+              sliver: SliverToBoxAdapter(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SiteWarnBanner(),
+                        const PricesCard(),
+                        SegControl<MainSegment>(
+                          semanticsLabel: 'القسم',
+                          options: [
+                            (MainSegment.sale, 'بيع'),
+                            if (canBuy) (MainSegment.buy, 'شراء'),
+                          ],
+                          selected: showBuy ? MainSegment.buy : MainSegment.sale,
+                          onChanged: ref.read(mainSegmentProvider.notifier).set,
+                        ),
+                        if (showBuy)
+                          PurchasesView(formKey: _buyFormKey)
+                        else
+                          SalesView(scrollToTop: _toTop, formKey: _saleFormKey),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
-    return SafeArea(
-      bottom: false,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(12)),
-              child: Row(
-                children: [
-                  seg('بيع', _sale, () => setState(() => _sale = true)),
-                  const SizedBox(width: 4),
-                  seg('شراء', !_sale, () => setState(() => _sale = false)),
-                ],
-              ),
-            ),
-          ),
-          Expanded(child: PlaceholderView(title: _sale ? 'المبيعات' : 'المشتريات')),
-        ],
-      ),
-    );
   }
+}
+
+class _BarDelegate extends SliverPersistentHeaderDelegate {
+  const _BarDelegate();
+  @override
+  double get maxExtent => MonthNetBar.height;
+  @override
+  double get minExtent => MonthNetBar.height;
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) => const MonthNetBar();
+  @override
+  bool shouldRebuild(covariant SliverPersistentHeaderDelegate oldDelegate) => false;
 }
