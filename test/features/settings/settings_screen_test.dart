@@ -1,14 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_shop_app/core/config/shop_config.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
-import 'package:gold_shop_app/data/fake/fake_backend.dart';
 import 'package:gold_shop_app/features/customers/customers_screen.dart';
 import 'package:gold_shop_app/features/settings/data/lock_store.dart';
 import 'package:gold_shop_app/features/settings/settings_providers.dart';
