@@ -7,6 +7,10 @@ on:
         description: 'Shop id (folder under shops/)'
         required: true
         default: dar_dahab
+      android_preview:
+        description: 'Build Android APK only, do not publish'
+        type: boolean
+        default: false
   push:
     tags: ['v*']
 
@@ -93,6 +97,7 @@ jobs:
           if-no-files-found: error
 
   ios:
+    if: ${{ github.event.inputs.android_preview != 'true' }}
     needs: prepare
     runs-on: macos-latest
     timeout-minutes: 60
@@ -130,6 +135,7 @@ jobs:
           if-no-files-found: error
 
   windows:
+    if: ${{ github.event.inputs.android_preview != 'true' }}
     needs: prepare
     runs-on: windows-latest
     timeout-minutes: 45
@@ -181,6 +187,7 @@ jobs:
           if-no-files-found: error
 
   publish:
+    if: ${{ github.event.inputs.android_preview != 'true' }}
     needs: [prepare, android, ios, windows]
     runs-on: ubuntu-latest
     permissions:
