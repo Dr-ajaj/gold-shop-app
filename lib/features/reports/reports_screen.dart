@@ -1,9 +1,190 @@
+/// التقارير tab: monthly summary, 6-month chart, karat / item rankings and
+/// the export card.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:gold_shop_app/core/widgets/placeholder_view.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/widgets.dart';
+import '../../data/data.dart';
+import '../export/export_models.dart';
+import '../export/export_service.dart';
+import 'export_card.dart';
+import 'month_chart.dart';
+import 'report_stats.dart';
 
-class ReportsScreen extends StatelessWidget {
-  const ReportsScreen({super.key});
+/// Month shown (`yyyy-mm`); defaults to the current month.
+class ReportMonth extends Notifier<String> {
   @override
-  Widget build(BuildContext context) => const SafeArea(child: PlaceholderView(title: 'التقارير'));
+  String build() => ref.read(todayProvider).substring(0, 7);
+  void set(String ym) => state = ym;
+}
+
+final reportMonthProvider = NotifierProvider<ReportMonth, String>(ReportMonth.new);
+
+class ReportsScreen extends ConsumerWidget {
+  const ReportsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final data = ref.watch(exportDataProvider);
+    final ym = ref.watch(reportMonthProvider);
+    final cur = ref.watch(todayProvider).substring(0, 7);
+    return SafeArea(
+      bottom: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(2, 14, 2, 14),
+            child: Text('التقارير', style: Theme.of(context).textTheme.headlineLarge),
+          ),
+          data.when(
+            data: (d) => _Body(data: d, ym: ym, cur: cur),
+            loading: () => const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
+            error: (e, _) => const Padding(padding: EdgeInsets.all(24), child: Text('تعذّر تحميل البيانات')),
+          ),
+          ExportCard(initialFrom: '$ym-01'),
+        ],
+      ),
+    );
+  }
+}
+
+class _Card extends StatelessWidget {
+  const _Card({this.title, required this.child});
+  final String? title;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.line, width: .5)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (title != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(title!, style: Theme.of(context).textTheme.titleMedium)),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _Body extends ConsumerWidget {
+  const _Body({required this.data, required this.ym, required this.cur});
+  final ExportData data;
+  final String ym, cur;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.shop;
+    final r = monthReport(data, ym);
+    final t = r.totals, cmp = r.compare;
+    final months = lastSixMonths(data, ym);
+    void go(String m) => ref.read(reportMonthProvider.notifier).set(m);
+    Widget nav(IconData i, String tip, String target, bool on) => RoundIconButton(icon: i, tooltip: tip, onPressed: on ? () => go(target) : null);
+    Color neg(double v) => v < 0 ? c.danger : c.value;
+    Widget rank(String name, String sub, double frac, String value) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text.rich(TextSpan(text: name, children: [TextSpan(text: ' · $sub', style: TextStyle(fontSize: 12, color: c.label))]), style: const TextStyle(fontSize: 14)),
+          ),
+          Expanded(
+            flex: 1,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(value: frac.clamp(0, 1).toDouble(), minHeight: 8, color: c.primary, backgroundColor: c.soft),
+            ),
+          ),
+          const SizedBox(width: 10),
+          SizedBox(width: 78, child: NumText(value, size: 14, weight: FontWeight.w500, align: TextAlign.left)),
+        ],
+      ),
+    );
+    final mw = r.karats.fold(0.01, (a, k) => k.totals.weight > a ? k.totals.weight : a);
+    final mi = r.items.fold(0.0001, (a, k) => k.totals.net.abs() > a ? k.totals.net.abs() : a);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _Card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  nav(Icons.chevron_right, 'الشهر السابق', ymShift(ym, -1), true),
+                  Expanded(child: Center(child: Text(monthLabel(ym), style: TextStyle(fontWeight: FontWeight.w700, color: c.value)))),
+                  nav(Icons.chevron_left, 'الشهر التالي', ymShift(ym, 1), ym.compareTo(cur) < 0),
+                ],
+              ),
+              const SizedBox(height: 12),
+              StatGrid(
+                wide: const {0, 3, 4},
+                children: [
+                  StatCard(
+                    label: 'صافي الربح (غرام)',
+                    value: f4(t.net),
+                    unit: 'غ',
+                    valueColor: neg(t.net),
+                    reading: '${t.count} عملية بيع · الوزن ${fw(t.weight)} غ',
+                  ),
+                  StatCard(label: 'الربح الإجمالي \$', value: f2(t.profit), valueColor: neg(t.profit)),
+                  StatCard(label: 'المصاريف \$', value: '- ${f2(r.expenses)}', valueColor: c.danger),
+                  StatCard(
+                    label: 'الربح بعد خصم المصاريف \$',
+                    value: f2(r.profitAfterExpenses),
+                    valueColor: neg(r.profitAfterExpenses),
+                    reading: 'الربح الإجمالي \$ ناقص مصاريف الشهر — للمعلومة، ما بيأثر على صافي الغرامات',
+                  ),
+                  StatCard(
+                    label: 'الربح الإضافي من فرق التعويض (غرام)',
+                    value: sg(cmp.extra),
+                    reading:
+                        'مشتريات ${f4(cmp.boughtW)} غ · مبيعات ${f4(cmp.soldW)} غ · متوسط الشراء ${cmp.avg == null ? '—' : f4(cmp.avg)} \$',
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        _Card(
+          title: 'صافي الربح الشهري (غرام)',
+          child: Column(
+            children: [
+              MonthChart(months: months, selected: ym, onSelect: go),
+              Padding(padding: const EdgeInsets.only(top: 4), child: Text('اضغط على أي شهر لتشوف تفاصيله', style: TextStyle(fontSize: 13, color: c.label))),
+            ],
+          ),
+        ),
+        _Card(
+          title: 'حسب العيار',
+          child: r.karats.isEmpty
+              ? Center(child: Text('ما في مبيعات بهالشهر', style: TextStyle(color: c.label)))
+              : Column(
+                  children: [
+                    for (final k in r.karats)
+                      rank('عيار ${k.karat}', '${k.totals.count} عملية · صافي ${f4(k.totals.net)} غ', k.totals.weight / mw, '${fw(k.totals.weight)} غ'),
+                  ],
+                ),
+        ),
+        _Card(
+          title: 'أكثر القطع مبيعاً',
+          child: r.items.isEmpty
+              ? Center(child: Text('ما في مبيعات بهالشهر', style: TextStyle(color: c.label)))
+              : Column(
+                  children: [
+                    for (final i in r.items) rank(i.name, '${i.totals.count} ×', i.totals.net.abs() / mi, '${f4(i.totals.net)} غ'),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
 }

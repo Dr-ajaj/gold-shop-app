@@ -1,0 +1,91 @@
+/// Glue between the data layer and the PDF / Excel exporters.
+library;
+
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/providers.dart';
+import '../../data/data.dart';
+import 'export_assets.dart';
+import 'export_models.dart';
+import 'file_delivery.dart';
+import 'invoice_image.dart' show exportOptionsOf;
+import 'pdf_report.dart';
+import 'xlsx_report.dart';
+
+/// All records the reports/exports read, live (sales, purchases, expenses,
+/// customer names).
+final exportDataProvider = StreamProvider<ExportData>((ref) {
+  final sales = ref.watch(salesRepoProvider).watchSales();
+  final purchases = ref.watch(purchasesRepoProvider).watchPurchases();
+  final expenses = ref.watch(expensesRepoProvider).watchExpenses();
+  final customers = ref.watch(customersRepoProvider).watchCustomers();
+  final c = StreamController<ExportData>();
+  List<Sale>? s;
+  List<Purchase>? p;
+  List<Expense>? e;
+  List<Customer>? cu;
+  void emit() {
+    if (s == null || p == null || e == null || cu == null || c.isClosed) return;
+    c.add(ExportData(sales: s!, purchases: p!, expenses: e!, customerNames: {for (final x in cu!) x.id: x.name}));
+  }
+
+  final subs = [
+    sales.listen((v) { s = v; emit(); }, onError: c.addError),
+    purchases.listen((v) { p = v; emit(); }, onError: c.addError),
+    expenses.listen((v) { e = v; emit(); }, onError: c.addError),
+    customers.listen((v) { cu = v; emit(); }, onError: c.addError),
+  ];
+  ref.onDispose(() {
+    for (final x in subs) {
+      x.cancel();
+    }
+    c.close();
+  });
+  return c.stream;
+});
+
+enum ExportKind { pdf, xlsx }
+
+class ExportOutcome {
+  const ExportOutcome(this.message, {this.ok = false});
+  final String message;
+  final bool ok;
+}
+
+/// Validates the range, builds the file and delivers it. Never throws.
+Future<ExportOutcome> runExport(WidgetRef ref, ExportKind kind, String? from, String? to) async {
+  if (from == null || to == null || from.isEmpty || to.isEmpty) {
+    return const ExportOutcome('اختر تاريخ البداية والنهاية');
+  }
+  if (from.compareTo(to) > 0) return const ExportOutcome('تاريخ البداية بعد تاريخ النهاية');
+  try {
+    final data = await ref.read(exportDataProvider.future);
+    final hasSales = data.salesIn(from, to).isNotEmpty;
+    final hasAny = hasSales || data.purchasesIn(from, to).isNotEmpty;
+    if (kind == ExportKind.pdf ? !hasSales : !hasAny) {
+      return const ExportOutcome('لا توجد عمليات بيع في هذه الفترة');
+    }
+    final shop = ref.read(shopConfigProvider);
+    final options = exportOptionsOf(ref);
+    final stem = shop.shopId.replaceAll('_', '');
+    final delivery = ref.read(fileDeliveryProvider);
+    if (kind == ExportKind.pdf) {
+      final assets = await ExportAssets.load(shop);
+      final pdf = await buildSalesPdf(data: data, from: from, to: to, shop: shop, assets: assets, options: options);
+      final r = await delivery.deliver(bytes: pdf.bytes, filename: '${stem}_${from}_$to.pdf', mime: 'application/pdf');
+      return ExportOutcome(r.message, ok: !r.cancelled);
+    }
+    final bytes = buildLedgerXlsx(data: data, from: from, to: to, shopName: shop.nameAr, options: options);
+    final r = await delivery.deliver(
+      bytes: bytes,
+      filename: '${stem}_${from}_$to.xlsx',
+      mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    return ExportOutcome(r.message, ok: !r.cancelled);
+  } catch (_) {
+    return ExportOutcome(kind == ExportKind.pdf ? 'حدث خطأ أثناء إنشاء ملف PDF' : 'حدث خطأ أثناء إنشاء الملف');
+  }
+}
+

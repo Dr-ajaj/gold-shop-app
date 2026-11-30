@@ -1,0 +1,244 @@
+/// Invoice and customer-statement images (ivory 1080 px PNG) — shared with
+/// WhatsApp & co. through the system share sheet.
+///
+/// Typical use from a screen:
+/// ```dart
+/// await shareSaleInvoice(ref, sale);            // sales / customers screens
+/// await shareCustomerStatement(ref, customer);  // customer page
+/// ```
+/// The pure pieces ([buildInvoiceSpec], [buildStatementSpec],
+/// [renderInvoicePng], [renderStatementPng]) take everything explicitly, so
+/// they can be tested and reused.
+library;
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/config/shop_config.dart';
+import '../../core/providers.dart';
+import '../../data/data.dart';
+import 'doc_image.dart';
+import 'export_models.dart';
+import 'file_delivery.dart';
+
+String _brandLine(ShopConfig shop) => '${shop.nameAr} · ${shop.nameEn.toUpperCase()}';
+
+/// File-name stem of the shop: `dar_dahab` → `dardahab`.
+String _stem(ShopConfig shop) => shop.shopId.replaceAll('_', '');
+
+/// The invoice of one sale.
+///
+/// [remainingUsd] > 0 adds the «الباقي على الزبون» block. SYP lines are
+/// converted at the rate stored on the sale (else [ExportOptions.defaultRate]).
+DocImageSpec buildInvoiceSpec({
+  required Sale sale,
+  required ShopConfig shop,
+  String? customerName,
+  double remainingUsd = 0,
+  ExportOptions options = const ExportOptions(),
+}) {
+  final rate = options.rateOf(sale);
+  final lines = sale.lines;
+  final rows = <(String, String)>[
+    ('التاريخ', '${sale.date} · ${dayNameAr(sale.date)}'),
+    if (customerName != null && customerName.trim().isNotEmpty) ('الزبون', customerName.trim()),
+    ('القطعة', sale.itemLabel),
+    ('العيار', '${sale.karat}'),
+    ('الوزن', '${fw(sale.weight)} غ'),
+    ('سعر الغرام', '${f2(sale.price)} \$'),
+  ];
+  return DocImageSpec(
+    title: 'فاتورة مبيع',
+    sub: _brandLine(shop),
+    rows: rows,
+    sections: [
+      DocSection('القراءة', [weightWords(sale.weight)]),
+      DocSection('الدفع', [
+        for (var i = 0; i < lines.length; i++)
+          '${lines[i].isChange ? '− ' : (i > 0 ? '+ ' : '')}${paymentLineText(lines[i], rate, options.liraMode)}',
+        if (lines.any((l) => l.currency == Currency.syp)) 'سعر السوق: 1 \$ = ${liraText(rate, options.liraMode)}',
+      ]),
+      if (remainingUsd > 0.000001) DocSection('الباقي على الزبون', ['${f2(remainingUsd)} \$']),
+    ],
+    totalLabel: 'المجموع',
+    totalValue: '${f2(sale.receivedUsd)} \$',
+    footer: 'شكراً لزيارتكم ✦ أهلا وسهلا فيكم دايماً',
+  );
+}
+
+/// Account statement of one customer: his sales (newest first) and what he
+/// still owes ([openDebts] = unpaid [Debt]s).
+DocImageSpec buildStatementSpec({
+  required ShopConfig shop,
+  required String customerName,
+  required String today,
+  required List<Sale> sales,
+  required List<Debt> openDebts,
+}) {
+  final owed = openDebts.fold(0.0, (a, d) => a + d.remainingUsd);
+  return DocImageSpec(
+    title: 'كشف حساب',
+    sub: '$customerName · $today',
+    rows: sales.isEmpty
+        ? const [('—', 'ما في عمليات')]
+        : [
+            for (final s in sales)
+              ('${s.date} · ${s.itemLabel} · ${fw(s.weight)} غ', '${f2(s.receivedUsd)} \$'),
+          ],
+    sections: openDebts.isEmpty
+        ? const []
+        : [
+            DocSection('ديون غير مدفوعة', [
+              for (final d in openDebts)
+                '${d.date} · ${d.note.trim().isEmpty ? 'دين' : d.note.trim()} · ${f2(d.remainingUsd)} \$',
+            ]),
+          ],
+    totalLabel: 'الباقي عليك',
+    totalValue: '${f2(owed)} \$',
+    footer: owed > 0 ? 'شكراً لتعاملكم معنا ✦' : 'ما في عليك شي، شكراً ✦',
+    minHeight: 0,
+  );
+}
+
+Future<Uint8List> _render(DocImageSpec spec, ShopConfig shop, {AssetBundle? bundle}) async {
+  Uint8List? logoBytes;
+  try {
+    logoBytes = (await (bundle ?? rootBundle).load(shop.logoAsset)).buffer.asUint8List();
+  } catch (_) {}
+  final logo = await decodeLogo(logoBytes);
+  try {
+    return await renderDocPng(spec, shopName: shop.nameAr, footerBrand: _brandLine(shop), logo: logo);
+  } finally {
+    logo?.dispose();
+  }
+}
+
+/// PNG of the invoice (1080 × 1380, taller only when it needs to be).
+Future<Uint8List> renderInvoicePng({
+  required Sale sale,
+  required ShopConfig shop,
+  String? customerName,
+  double remainingUsd = 0,
+  ExportOptions options = const ExportOptions(),
+  AssetBundle? bundle,
+}) => _render(
+  buildInvoiceSpec(sale: sale, shop: shop, customerName: customerName, remainingUsd: remainingUsd, options: options),
+  shop,
+  bundle: bundle,
+);
+
+/// PNG of a customer's statement.
+Future<Uint8List> renderStatementPng({
+  required ShopConfig shop,
+  required String customerName,
+  required String today,
+  required List<Sale> sales,
+  required List<Debt> openDebts,
+  AssetBundle? bundle,
+}) => _render(
+  buildStatementSpec(shop: shop, customerName: customerName, today: today, sales: sales, openDebts: openDebts),
+  shop,
+  bundle: bundle,
+);
+
+/// Renders the invoice and opens the share sheet (WhatsApp shows up there).
+Future<DeliveryResult> shareInvoiceImage({
+  required Sale sale,
+  required ShopConfig shop,
+  String? customerName,
+  double remainingUsd = 0,
+  ExportOptions options = const ExportOptions(),
+  FileDelivery delivery = const PlatformFileDelivery(),
+  AssetBundle? bundle,
+  Rect? sharePositionOrigin,
+}) async {
+  final png = await renderInvoicePng(
+    sale: sale,
+    shop: shop,
+    customerName: customerName,
+    remainingUsd: remainingUsd,
+    options: options,
+    bundle: bundle,
+  );
+  return delivery.deliver(
+    bytes: png,
+    filename: '${_stem(shop)}_invoice_${sale.date}_${sale.id.substring(0, sale.id.length < 6 ? sale.id.length : 6)}.png',
+    mime: 'image/png',
+    text: customerName == null ? null : 'فاتورة: $customerName · ${sale.itemLabel}',
+    sharePositionOrigin: sharePositionOrigin,
+  );
+}
+
+Future<DeliveryResult> shareStatementImage({
+  required ShopConfig shop,
+  required String customerName,
+  required String today,
+  required List<Sale> sales,
+  required List<Debt> openDebts,
+  FileDelivery delivery = const PlatformFileDelivery(),
+  AssetBundle? bundle,
+  Rect? sharePositionOrigin,
+}) async {
+  final png = await renderStatementPng(
+    shop: shop,
+    customerName: customerName,
+    today: today,
+    sales: sales,
+    openDebts: openDebts,
+    bundle: bundle,
+  );
+  return delivery.deliver(
+    bytes: png,
+    filename: '${_stem(shop)}_statement_$today.png',
+    mime: 'image/png',
+    text: 'كشف حساب: $customerName',
+    sharePositionOrigin: sharePositionOrigin,
+  );
+}
+
+/// Export options from the live app state: the lira mode setting and the
+/// current dollar rate for sales that stored none.
+ExportOptions exportOptionsOf(WidgetRef ref) {
+  final fx = ref.read(pricesServiceProvider).current.fx;
+  return ExportOptions(liraMode: ref.read(settingsRepoProvider).current.liraMode, defaultRate: fx?.sell ?? 0);
+}
+
+/// One-liner for screens: share the invoice image of [sale].
+///
+/// Looks up the customer's name and the part of the price still owed itself.
+Future<DeliveryResult> shareSaleInvoice(WidgetRef ref, Sale sale, {Rect? sharePositionOrigin}) async {
+  String? name;
+  var remaining = 0.0;
+  final cid = sale.customerId;
+  if (cid != null) {
+    final repo = ref.read(customersRepoProvider);
+    name = (await repo.watchCustomer(cid).first)?.name;
+    for (final d in await repo.watchDebts(cid).first) {
+      if (d.saleId == sale.id) remaining = d.remainingUsd;
+    }
+  }
+  return shareInvoiceImage(
+    sale: sale,
+    shop: ref.read(shopConfigProvider),
+    customerName: name,
+    remainingUsd: remaining,
+    options: exportOptionsOf(ref),
+    delivery: ref.read(fileDeliveryProvider),
+    sharePositionOrigin: sharePositionOrigin,
+  );
+}
+
+/// One-liner for the customer page: share the account statement image.
+Future<DeliveryResult> shareCustomerStatement(WidgetRef ref, Customer customer, {Rect? sharePositionOrigin}) async {
+  final sales = await ref.read(salesRepoProvider).watchSales(customerId: customer.id).first;
+  final debts = await ref.read(customersRepoProvider).watchDebts(customer.id).first;
+  return shareStatementImage(
+    shop: ref.read(shopConfigProvider),
+    customerName: customer.name,
+    today: ref.read(todayProvider),
+    sales: sales,
+    openDebts: [for (final d in debts) if (!d.isPaid) d],
+    delivery: ref.read(fileDeliveryProvider),
+    sharePositionOrigin: sharePositionOrigin,
+  );
+}
