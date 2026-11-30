@@ -36,8 +36,24 @@ class UpdateAvailable extends UpdateResult {
 }
 
 class UpToDate extends UpdateResult {
-  const UpToDate(this.version);
+  const UpToDate(this.version, {this.comingSoon = kComingSoonFallback});
   final String version;
+
+  /// Arabic one-liners from `latest.json` `coming_soon` (what is being cooked), or the fallback list.
+  final List<String> comingSoon;
+}
+
+/// Shown when `latest.json` has no (or an empty) `coming_soon` list.
+const kComingSoonFallback = [
+  'تسجيل الدخول بحساب Google',
+  'لوحة تحكم المطوّر والترخيص',
+  'الديون المستقلة ودفعاتها بالصندوق',
+];
+
+/// The `coming_soon` array of latest.json (strings only), fallback when absent/empty.
+List<String> parseComingSoon(Object? v) {
+  final l = [if (v is List) for (final x in v) if (x is String && x.trim().isNotEmpty) x.trim()];
+  return l.isEmpty ? kComingSoonFallback : l;
 }
 
 /// Nothing published yet (version 0.0.0) or the file is unreadable/offline.
@@ -103,7 +119,7 @@ class UpdateChecker {
       final version = ((mine['version'] as String?) ?? (j['version'] as String?) ?? '0.0.0');
       final url = (mine['installer_url'] ?? mine['url']) as String?;
       if (version == '0.0.0') return const UpdateUnknown('ما في إصدار منشور بعد');
-      if (!isNewerVersion(version, currentVersion)) return UpToDate(currentVersion);
+      if (!isNewerVersion(version, currentVersion)) return UpToDate(currentVersion, comingSoon: parseComingSoon(j['coming_soon']));
       return UpdateAvailable(
         UpdateInfo(
           version: version,

@@ -42,6 +42,11 @@ final salesOfDayProvider = StreamProvider.family<List<Sale>, String>(
   (ref, day) => ref.watch(salesRepoProvider).watchSales(range: DateRange.day(day)),
 );
 
+/// Debt payments received on [day] (feeds the cash close).
+final debtPaymentsOfDayProvider = StreamProvider.family<List<DebtPayment>, String>(
+  (ref, day) => ref.watch(customersRepoProvider).watchAllDebtPayments(range: DateRange.day(day)),
+);
+
 final monthExpensesProvider = StreamProvider.family<List<Expense>, String>(
   (ref, ym) => ref.watch(expensesRepoProvider).watchExpenses(range: DateRange.month(ym)),
 );

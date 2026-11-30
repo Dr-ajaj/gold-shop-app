@@ -1,0 +1,267 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/data/data.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../sales/sale_form_logic.dart';
+import '../sales/widgets/sale_form.dart' show PayLineRow;
+import '../sales/widgets/ui.dart';
+
+/// Validation of the «+ دين» form: `null` when fine, else the Arabic error.
+String? validateStandaloneDebt(String amountText) {
+  final a = parseNum(amountText);
+  if (!(a.isFinite && a > 0)) return 'اكتب مبلغ الدين';
+  return null;
+}
+
+/// Result of reading the payment lines of a debt payment.
+class DebtPayRead {
+  const DebtPayRead({this.error, this.lines = const [], this.rate = 1, this.sumUsd = 0});
+  final String? error;
+  final List<PaymentLine> lines;
+  final double rate;
+  final double sumUsd;
+  bool get ok => error == null;
+}
+
+/// Reads the payment rows against [remainingUsd] (no change line; may not exceed what is left).
+DebtPayRead readDebtPayment(List<PayLineDraft> drafts, String rateText, double defaultRate, double remainingUsd) {
+  final r = readPayments([for (final d in drafts) d.copyWith(method: d.isChange ? PayMethod.cash : d.method)], rateText, defaultRate);
+  if (!r.ok) return DebtPayRead(error: r.error);
+  if (r.sum <= 0.000001) return const DebtPayRead(error: 'أدخل المبلغ المدفوع');
+  if (r.sum > remainingUsd + 0.005) return DebtPayRead(error: 'المبلغ أكبر من الباقي (${f2(remainingUsd)} \$)');
+  return DebtPayRead(lines: r.lines, rate: r.rate, sumUsd: r.sum);
+}
+
+/// «+ دين»: a debt not tied to a sale (amount in USD, date, note).
+Future<void> showDebtForm(BuildContext context, Customer customer) =>
+    showAppSheet<void>(context, title: 'دين جديد · ${customer.name}', builder: (_) => _DebtForm(customer: customer));
+
+class _DebtForm extends ConsumerStatefulWidget {
+  const _DebtForm({required this.customer});
+  final Customer customer;
+  @override
+  ConsumerState<_DebtForm> createState() => _DebtFormState();
+}
+
+class _DebtFormState extends ConsumerState<_DebtForm> {
+  final _amount = TextEditingController();
+  final _note = TextEditingController();
+  late String _date = ref.read(todayProvider);
+  String _err = '';
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final e = validateStandaloneDebt(_amount.text);
+    if (e != null) {
+      setState(() => _err = e);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _err = '';
+    });
+    try {
+      await ref.read(customersRepoProvider).addDebt(
+        CustomerDebt.create(customerId: widget.customer.id, date: _date, amountUsd: parseNum(_amount.text), note: _note.text.trim()),
+      );
+      if (!mounted) return;
+      Navigator.pop(context);
+      showToast(context, 'تم تسجيل الدين ✓');
+    } on DataException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _err = e.messageAr;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Field(label: r'المبلغ $', child: AppInput(controller: _amount, numeric: true, semanticsLabel: 'مبلغ الدين بالدولار', hint: '0')),
+        Field(
+          label: 'التاريخ',
+          child: PickerBox(
+            text: _date,
+            semanticsLabel: 'تاريخ الدين',
+            onTap: () async {
+              final d = await pickDay(context, _date);
+              if (d != null && mounted) setState(() => _date = d);
+            },
+          ),
+        ),
+        Field(label: 'ملاحظة', child: AppInput(controller: _note, semanticsLabel: 'ملاحظة', hint: 'مثلاً: سلفة')),
+        ErrText(_err),
+        TwoCols(
+          PillButton(label: 'حفظ', onPressed: _busy ? null : _save),
+          PillButton(label: 'إلغاء', kind: BtnKind.ghost, onPressed: () => Navigator.pop(context)),
+        ),
+      ],
+    );
+  }
+}
+
+/// «تم الدفع»: payment lines (method · currency · amount) against [debt].
+Future<void> showDebtPaymentSheet(BuildContext context, Customer customer, Debt debt) =>
+    showAppSheet<void>(context, title: 'تسجيل دفع · ${customer.name}', builder: (_) => _DebtPaymentForm(customer: customer, debt: debt));
+
+class _DebtPaymentForm extends ConsumerStatefulWidget {
+  const _DebtPaymentForm({required this.customer, required this.debt});
+  final Customer customer;
+  final Debt debt;
+  @override
+  ConsumerState<_DebtPaymentForm> createState() => _DebtPaymentFormState();
+}
+
+class _DebtPaymentFormState extends ConsumerState<_DebtPaymentForm> {
+  final _rate = TextEditingController();
+  List<PayLineDraft> _lines = [];
+  final _amounts = <TextEditingController>[];
+  final _focus = <FocusNode>[];
+  String _err = '';
+  bool _busy = false;
+
+  double get _remaining => widget.debt.remainingUsd;
+
+  @override
+  void initState() {
+    super.initState();
+    final fx = ref.read(pricesStateProvider).value?.fx?.sell;
+    _rate.text = fx == null ? '' : jsNum(fx);
+    _setLines([PayLineDraft(amountText: jsNum(_remaining))]);
+  }
+
+  void _setLines(List<PayLineDraft> l) {
+    for (final c in _amounts) {
+      c.dispose();
+    }
+    for (final f in _focus) {
+      f.dispose();
+    }
+    _amounts
+      ..clear()
+      ..addAll(l.map((x) => TextEditingController(text: x.amountText)));
+    _focus
+      ..clear()
+      ..addAll(l.map((_) => FocusNode()));
+    _lines = l;
+  }
+
+  List<PayLineDraft> get _drafts => [for (var i = 0; i < _lines.length; i++) _lines[i].copyWith(amountText: _amounts[i].text)];
+
+  @override
+  void dispose() {
+    _rate.dispose();
+    for (final c in _amounts) {
+      c.dispose();
+    }
+    for (final f in _focus) {
+      f.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_busy) return;
+    final fx = ref.read(pricesStateProvider).value?.fx?.sell ?? 1;
+    final r = readDebtPayment(_drafts, _rate.text, fx, _remaining);
+    if (!r.ok) {
+      setState(() => _err = r.error!);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _err = '';
+    });
+    final repo = ref.read(customersRepoProvider);
+    try {
+      for (final l in r.lines) {
+        await repo.addDebtPayment(
+          DebtPayment.create(
+            customerId: widget.customer.id,
+            amount: l.amount,
+            method: l.method,
+            currency: l.currency,
+            rate: l.currency == Currency.syp ? r.rate : null,
+            saleId: widget.debt.saleId,
+            debtId: widget.debt.debtId,
+          ),
+        );
+      }
+      if (!mounted) return;
+      Navigator.pop(context);
+      showToast(context, 'تم ✓');
+    } on DataException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _err = e.messageAr;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    final hasSyp = _lines.any((l) => l.currency == Currency.syp);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text('الباقي: ${f2(_remaining)} \$', style: TextStyle(fontWeight: FontWeight.w700, color: c.value)),
+        ),
+        Field(
+          label: 'الدفعات',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < _lines.length; i++)
+                PayLineRow(
+                  key: ObjectKey(_amounts[i]),
+                  line: _lines[i],
+                  amount: _amounts[i],
+                  focus: _focus[i],
+                  onChanged: (l) => setState(() => _lines = [..._lines]..[i] = l),
+                  onRemove: () {
+                    if (_lines.length <= 1) {
+                      _amounts[i].clear();
+                      return;
+                    }
+                    setState(() => _setLines(_drafts..removeAt(i)));
+                  },
+                ),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: PillButton(label: '+ دفعة', kind: BtnKind.ghost, small: true, onPressed: () => setState(() => _setLines(_drafts..add(const PayLineDraft())))),
+              ),
+            ],
+          ),
+        ),
+        if (hasSyp)
+          Field(
+            label: 'سعر السوق (ل.س جديدة / \$)',
+            child: AppInput(controller: _rate, numeric: true, semanticsLabel: 'سعر السوق ليرة جديدة لكل دولار'),
+          ),
+        ErrText(_err),
+        TwoCols(
+          PillButton(label: 'تم الدفع', onPressed: _busy ? null : _save),
+          PillButton(label: 'إلغاء', kind: BtnKind.ghost, onPressed: () => Navigator.pop(context)),
+        ),
+      ],
+    );
+  }
+}

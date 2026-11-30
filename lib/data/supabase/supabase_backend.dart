@@ -77,6 +77,7 @@ class SupabaseBackend {
       'purchases': [for (final p in local.purchasesT.values) p.toJson()],
       'customers': [for (final c in local.customersT.values) c.toJson()],
       'debt_payments': [for (final d in local.debtPaymentsT.values) d.toJson()],
+      'customer_debts': [for (final d in local.customerDebtsT.values) d.toJson()],
       'expenses': [for (final e in local.expensesT.values) e.toJson()],
       'cash_closes': [for (final c in local.closesT.values) c.toJson()],
       'stock': {for (final e in local.openingT.entries) '${e.key}': e.value},
@@ -107,6 +108,10 @@ class SupabaseBackend {
     for (final r in l('debt_payments')) {
       final d = DebtPayment.fromJson(r);
       local.debtPaymentsT[d.id] = d;
+    }
+    for (final r in l('customer_debts')) {
+      final d = CustomerDebt.fromJson(r);
+      local.customerDebtsT[d.id] = d;
     }
     for (final r in l('expenses')) {
       final e = Expense.fromJson(r);
@@ -221,6 +226,7 @@ class SyncEngine implements SyncService {
       replace(l.expensesT, await q('expenses'), Expense.fromRow, (e) => e.id);
       replace(l.closesT, await q('cash_closes'), CashClose.fromRow, (c) => c.id);
       replace(l.debtPaymentsT, await q('debt_payments'), DebtPayment.fromRow, (d) => d.id);
+      replace(l.customerDebtsT, await q('customer_debts'), CustomerDebt.fromRow, (d) => d.id);
       for (final r in await q('stock_opening')) {
         l.openingT[(r['karat'] as num).toInt()] = numOr0(r['grams']);
       }

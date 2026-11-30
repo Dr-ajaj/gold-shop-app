@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../sales/sales_providers.dart' show MainSegment, SaleFormRequest, mainSegmentProvider, saleFormProvider;
 import '../settings/widgets/kit.dart';
 import 'customer_form.dart';
+import 'debt_forms.dart';
 import 'customers_providers.dart';
 
 /// One customer: totals, debts with «تم الدفع», history, invoice/statement images.
@@ -25,17 +26,6 @@ class CustomerDetailScreen extends ConsumerWidget {
       }
     } on Object {
       if (context.mounted) showToast(context, 'تعذّر التصدير');
-    }
-  }
-
-  Future<void> _pay(BuildContext context, WidgetRef ref, Customer c, Debt d) async {
-    final ok = await confirmDialog(context, title: 'تسجيل دفع', message: 'تأكيد إنو ${c.name} دفع ${f2(d.remainingUsd)} \$؟', confirmLabel: 'تم الدفع');
-    if (!ok) return;
-    try {
-      await ref.read(customersRepoProvider).addDebtPayment(DebtPayment.create(customerId: c.id, amountUsd: d.remainingUsd, saleId: d.saleId));
-      if (context.mounted) showToast(context, 'تم ✓');
-    } on DataException catch (e) {
-      if (context.mounted) showToast(context, e.messageAr);
     }
   }
 
@@ -95,6 +85,10 @@ class CustomerDetailScreen extends ConsumerWidget {
                 })),
             ],
           ),
+          if (role?.canRecordDebtPayments ?? false) ...[
+            const SizedBox(height: 10),
+            PillButton('+ دين', key: const ValueKey('cuDebt'), kind: BtnKind.ghost, block: true, onPressed: () => showDebtForm(context, cust)),
+          ],
           const SizedBox(height: 16),
           ShopCard(
             child: Column(
@@ -114,7 +108,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(d.note.isEmpty ? 'باقي ثمن قطعة' : d.note),
+                                Text(d.note.isEmpty ? (d.isStandalone ? 'دين' : 'باقي ثمن قطعة') : d.note),
                                 Text(d.date, textDirection: TextDirection.ltr, style: TextStyle(fontSize: 12, color: c.label)),
                               ],
                             ),
@@ -125,7 +119,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                             Text('${f2(d.remainingUsd)} \$', style: const TextStyle(fontWeight: FontWeight.w700)),
                             if (role?.canRecordDebtPayments ?? false) ...[
                               const SizedBox(width: 8),
-                              PillButton('تم الدفع', key: ValueKey('pay_${d.saleId}'), size: BtnSize.xs, onPressed: () => _pay(context, ref, cust, d)),
+                              PillButton('تم الدفع', key: ValueKey('pay_${d.key}'), size: BtnSize.xs, onPressed: () => showDebtPaymentSheet(context, cust, d)),
                             ],
                           ],
                         ],

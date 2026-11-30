@@ -395,7 +395,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (var i = 0; i < _lines.length; i++)
-                  _PayLineRow(
+                  PayLineRow(
                     key: ObjectKey(_amounts[i]),
                     line: _lines[i],
                     amount: _amounts[i],
@@ -557,9 +557,9 @@ class _Results extends ConsumerWidget {
   }
 }
 
-/// One payment row: method · currency · amount · ×.
-class _PayLineRow extends StatelessWidget {
-  const _PayLineRow({
+/// One payment row: method · currency · amount · × (also used by the debt payment sheet).
+class PayLineRow extends StatelessWidget {
+  const PayLineRow({
     super.key,
     required this.line,
     required this.amount,

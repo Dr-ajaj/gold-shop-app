@@ -83,6 +83,10 @@ latest = {
         },
     },
 }
+# keep the hand-edited "coming_soon" list (shown in the app's About page) across releases
+_prev = load(os.path.join(ddir, "latest.json"), {})
+if _prev.get("coming_soon"):
+    latest["coming_soon"] = _prev["coming_soon"]
 save(os.path.join(ddir, "latest.json"), latest)
 
 # sidestore-source.json (AltStore / SideStore source format)

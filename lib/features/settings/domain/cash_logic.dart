@@ -39,14 +39,20 @@ String bucketKeyOf(PayMethod method, Currency currency) {
 ///
 /// The "الباقي للزبون" (change) line comes out of the cash drawer of its currency.
 /// The part of a sale left as a debt is not in the payment lines, so unpaid
-/// debts are never counted as money in the drawer.
-Map<String, double> expectedByBucket(Iterable<Sale> daySales) {
+/// debts are never counted as money in the drawer; money paid back against a
+/// debt that day ([dayDebtPayments]) goes into the drawer of its method and
+/// currency.
+Map<String, double> expectedByBucket(Iterable<Sale> daySales, [Iterable<DebtPayment> dayDebtPayments = const []]) {
   final exp = {for (final b in cashBuckets) b.key: 0.0};
   for (final s in daySales.where((s) => !s.isDeleted)) {
     for (final l in s.lines) {
       final key = bucketKeyOf(l.method, l.currency);
       exp[key] = (exp[key] ?? 0) + (l.isChange ? -l.amount : l.amount);
     }
+  }
+  for (final p in dayDebtPayments) {
+    final key = bucketKeyOf(p.method, p.currency);
+    exp[key] = (exp[key] ?? 0) + p.amount;
   }
   return exp;
 }

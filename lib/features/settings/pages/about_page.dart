@@ -12,11 +12,35 @@ import '../settings_providers.dart';
 import '../widgets/kit.dart';
 
 /// حول التطبيق: version, customer, download-page QR.
-class AboutPage extends ConsumerWidget {
+class AboutPage extends ConsumerStatefulWidget {
   const AboutPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AboutPage> createState() => _AboutPageState();
+}
+
+class _AboutPageState extends ConsumerState<AboutPage> {
+  bool _checking = false;
+  UpdateResult? _result;
+
+  Future<void> _check() async {
+    if (_checking) return;
+    setState(() {
+      _checking = true;
+      _result = null;
+    });
+    final shop = ref.read(shopConfigProvider);
+    final r = await ref.read(updateCheckerProvider).check(shopId: shop.shopId, currentVersion: ref.read(appVersionProvider));
+    if (!mounted) return;
+    setState(() {
+      _checking = false;
+      _result = r;
+    });
+    ref.invalidate(updateStatusProvider);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final c = context.shop;
     final shop = ref.watch(shopConfigProvider);
     final version = ref.watch(appVersionProvider);
@@ -45,6 +69,9 @@ class AboutPage extends ConsumerWidget {
               ListRow(title: 'النوع', trailing: Text(paid ? 'نسخة مدفوعة' : 'نسخة مجانية (SideStore)', style: TextStyle(fontSize: 13, color: c.label))),
             ],
           ),
+          PillButton(_checking ? 'عم نتحقق…' : 'تحقق من التحديثات', key: const ValueKey('aboutCheck'), kind: BtnKind.ghost, block: true, onPressed: _checking ? null : _check),
+          if (_checking) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
+          if (_result != null) _CheckResult(result: _result!, version: version),
           ShopCard(
             child: Column(
               children: [
@@ -69,6 +96,45 @@ class AboutPage extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Outcome of «تحقق من التحديثات»: update, up to date (+ soft «coming soon» hint) or error.
+class _CheckResult extends StatelessWidget {
+  const _CheckResult({required this.result, required this.version});
+  final UpdateResult result;
+  final String version;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    return ShopCard(
+      child: switch (result) {
+        UpdateAvailable(:final info) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [const TagPill('تحديث متوفر', kind: TagKind.paid), const Spacer(), Text('v${info.version}', key: const ValueKey('aboutNewVersion'), textDirection: TextDirection.ltr, style: numberStyle(c, size: 16))]),
+            const SizedBox(height: 6),
+            Text('الإصدار الحالي: v$version', style: TextStyle(fontSize: 13, color: c.label)),
+            if (info.downloadUrl != null || info.pageUrl != null) ...[
+              const SizedBox(height: 12),
+              PillButton('تنزيل التحديث', block: true, onPressed: () => launchUrl(Uri.parse(info.downloadUrl ?? info.pageUrl!), mode: LaunchMode.externalApplication)),
+            ],
+          ],
+        ),
+        UpToDate(:final comingSoon) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [Icon(Icons.check_circle_outline, color: c.ok), const SizedBox(width: 8), Text('عندك آخر إصدار · v$version', key: const ValueKey('aboutUpToDate'))]),
+            const SizedBox(height: 10),
+            Text('عم ننضّف ميزات جديدة، بتنزل قريباً:', key: const ValueKey('comingSoonTitle'), style: TextStyle(fontSize: 13, color: c.label)),
+            const SizedBox(height: 4),
+            for (final t in comingSoon) Padding(padding: const EdgeInsets.only(top: 2), child: Text('• $t', style: TextStyle(fontSize: 13, color: c.label))),
+          ],
+        ),
+        UpdateUnknown(:final reasonAr) => Text(reasonAr, key: const ValueKey('aboutCheckError'), style: TextStyle(color: c.danger)),
+      },
     );
   }
 }

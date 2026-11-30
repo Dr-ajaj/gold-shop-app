@@ -56,6 +56,7 @@ class FakeBackend {
   final Map<String, Purchase> purchasesT = {};
   final Map<String, Customer> customersT = {};
   final Map<String, DebtPayment> debtPaymentsT = {};
+  final Map<String, CustomerDebt> customerDebtsT = {};
   final Map<String, Expense> expensesT = {};
   final Map<String, CashClose> closesT = {};
   final Map<int, double> openingT = {for (final k in karats) k: 0};
@@ -338,7 +339,8 @@ class _FakeCustomers implements CustomersRepository {
       for (final c in _all())
         CustomerBalance(
           customer: c,
-          debtUsd: _liveSales().where((s) => s.customerId == c.id).fold(0.0, (a, s) => a + s.debtUsd),
+          debtUsd: _liveSales().where((s) => s.customerId == c.id).fold(0.0, (a, s) => a + s.debtUsd) +
+              b.customerDebtsT.values.where((d) => d.customerId == c.id).fold(0.0, (a, d) => a + d.amountUsd),
           paidUsd: b.debtPaymentsT.values.where((p) => p.customerId == c.id).fold(0.0, (a, p) => a + p.amountUsd),
           salesCount: _liveSales().where((s) => s.customerId == c.id).length,
         ),
@@ -353,11 +355,15 @@ class _FakeCustomers implements CustomersRepository {
   @override
   Stream<List<Debt>> watchDebts(String customerId) => b.hub.watch(() {
     if (b.role == null) return const <Debt>[];
+    double paid(bool Function(DebtPayment) f) => b.debtPaymentsT.values.where(f).fold(0.0, (a, p) => a + p.amountUsd);
     final sales = _liveSales().where((s) => s.customerId == customerId && s.debtUsd > 0).toList()..sort(_bySaleDesc);
-    return [
-      for (final s in sales)
-        Debt(sale: s, paidUsd: b.debtPaymentsT.values.where((p) => p.saleId == s.id).fold(0.0, (a, p) => a + p.amountUsd)),
-    ];
+    final own = b.customerDebtsT.values.where((d) => d.customerId == customerId).toList()
+      ..sort((x, y) => y.date.compareTo(x.date));
+    final all = <Debt>[
+      for (final s in sales) Debt(sale: s, paidUsd: paid((p) => p.saleId == s.id)),
+      for (final d in own) Debt(standalone: d, paidUsd: paid((p) => p.debtId == d.id)),
+    ]..sort((x, y) => y.date.compareTo(x.date));
+    return all;
   });
 
   @override
@@ -366,6 +372,34 @@ class _FakeCustomers implements CustomersRepository {
         ? const <DebtPayment>[]
         : (b.debtPaymentsT.values.where((p) => p.customerId == customerId).toList()..sort((x, y) => y.paidAt.compareTo(x.paidAt))),
   );
+
+  @override
+  Stream<List<DebtPayment>> watchAllDebtPayments({DateRange? range}) => b.hub.watch(() {
+    if (b.role == null) return const <DebtPayment>[];
+    return (b.debtPaymentsT.values.where((p) => range == null || range.contains(isoDate(p.paidAt.toLocal()))).toList()
+      ..sort((x, y) => y.paidAt.compareTo(x.paidAt)));
+  });
+
+  @override
+  Future<CustomerDebt> addDebt(CustomerDebt d) async {
+    b.require((r) => r.canRecordDebtPayments);
+    if (!b.customersT.containsKey(d.customerId)) throw DataException.notFound;
+    final x = CustomerDebt(id: d.id, customerId: d.customerId, date: d.date, amountUsd: d.amountUsd, note: d.note, createdAt: b.clock.now());
+    b.customerDebtsT[x.id] = x;
+    b.wrote('customer_debts', 'upsert', x.toRow(''));
+    b.log(ActivityAction.add, 'customer_debts', x.id, 'دين: ${x.amountUsd} \$');
+    b.changed();
+    return x;
+  }
+
+  @override
+  Future<void> deleteDebt(String id) async {
+    b.require((r) => r.canRecordDebtPayments);
+    if (b.customerDebtsT.remove(id) == null) throw DataException.notFound;
+    b.wrote('customer_debts', 'delete', {'id': id});
+    b.log(ActivityAction.delete, 'customer_debts', id, 'دين');
+    b.changed();
+  }
 
   @override
   Future<Customer> add(Customer c) async {

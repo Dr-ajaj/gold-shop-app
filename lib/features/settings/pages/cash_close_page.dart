@@ -62,12 +62,13 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
   Widget build(BuildContext context) {
     final c = context.shop;
     final day = ref.watch(salesOfDayProvider(_date)).value ?? const <Sale>[];
+    final dayDebts = ref.watch(debtPaymentsOfDayProvider(_date)).value ?? const <DebtPayment>[];
     final prev = ref.watch(closeOfDayProvider(_date)).value;
     return SubPage(
       title: 'إغلاق الصندوق اليومي',
       child: Builder(
         builder: (context) {
-          final expected = expectedByBucket(day);
+          final expected = expectedByBucket(day, dayDebts);
           final shown = visibleBuckets(expected);
           final total = day.fold<double>(0, (a, s) => a + s.receivedUsd);
           return Column(
@@ -80,7 +81,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
                     DateField(label: 'اليوم', value: _date, onChanged: _setDate, last: DateTime.now().add(const Duration(days: 1))),
                     Text('${dayNameAr(_date)} · ${day.length} عملية · المجموع ${f2(total)} \$', style: TextStyle(fontSize: 13, color: c.primaryPress, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
-                    Text('المفروض لكل طريقة دفع وعملة (من دفعات مبيعات اليوم، بعد خصم الباقي للزبون)', style: TextStyle(fontSize: 13, color: c.label)),
+                    Text('المفروض لكل طريقة دفع وعملة (من دفعات مبيعات اليوم ودفعات الديون، بعد خصم الباقي للزبون)', style: TextStyle(fontSize: 13, color: c.label)),
                   ],
                 ),
               ),

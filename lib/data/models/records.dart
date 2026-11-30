@@ -1,3 +1,5 @@
+import 'package:gold_core/gold_core.dart';
+
 import 'common.dart';
 import 'sale.dart';
 
@@ -30,7 +32,41 @@ class Customer {
   factory Customer.fromJson(Map<String, Object?> j) => Customer.fromRow(j);
 }
 
+/// A debt not tied to a sale (table `customer_debts`).
+class CustomerDebt {
+  const CustomerDebt({required this.id, required this.customerId, required this.date, required this.amountUsd, this.note = '', this.createdAt});
+
+  factory CustomerDebt.create({required String customerId, required String date, required double amountUsd, String note = ''}) =>
+      CustomerDebt(id: newId(), customerId: customerId, date: date, amountUsd: amountUsd, note: note);
+
+  final String id;
+  final String customerId;
+  final String date;
+  final double amountUsd;
+  final String note;
+  final DateTime? createdAt;
+
+  Map<String, Object?> toRow(String shopId) =>
+      {'id': id, 'shop_id': shopId, 'customer_id': customerId, 'date': date, 'amount_usd': amountUsd, 'note': note};
+  Map<String, Object?> toJson() =>
+      {...toRow(''), 'created_at': createdAt?.toUtc().toIso8601String()}..remove('shop_id');
+  factory CustomerDebt.fromRow(Map<String, Object?> r) => CustomerDebt(
+    id: r['id'] as String,
+    customerId: r['customer_id'] as String,
+    date: (r['date'] as String).substring(0, 10),
+    amountUsd: numOr0(r['amount_usd']),
+    note: (r['note'] as String?) ?? '',
+    createdAt: dtOrNull(r['created_at']),
+  );
+  factory CustomerDebt.fromJson(Map<String, Object?> j) => CustomerDebt.fromRow(j);
+}
+
 /// Money paid back against a customer's debt (table `debt_payments`).
+///
+/// Like a sale payment line it has a [method] (cash / Sham Cash / card) and a
+/// [currency]. [amount] is in that currency; SYP is converted at [rate] (new
+/// SYP per USD, the Telegram rate at that moment) into [amountUsd], the value
+/// that reduces the debt.
 class DebtPayment {
   const DebtPayment({
     required this.id,
@@ -38,20 +74,34 @@ class DebtPayment {
     required this.amountUsd,
     required this.paidAt,
     this.saleId,
+    this.debtId,
     this.note = '',
-  });
+    this.method = PayMethod.cash,
+    this.currency = Currency.usd,
+    double? amount,
+    this.rate,
+  }) : amount = amount ?? amountUsd;
 
   factory DebtPayment.create({
     required String customerId,
-    required double amountUsd,
+    required double amount,
+    PayMethod method = PayMethod.cash,
+    Currency currency = Currency.usd,
+    double? rate,
     String? saleId,
+    String? debtId,
     String note = '',
     DateTime? paidAt,
   }) => DebtPayment(
     id: newId(),
     customerId: customerId,
-    amountUsd: amountUsd,
+    amountUsd: currency == Currency.syp ? amount / (rate ?? 1) : amount,
+    amount: amount,
+    method: method,
+    currency: currency,
+    rate: currency == Currency.syp ? rate : null,
     saleId: saleId,
+    debtId: debtId,
     note: note,
     paidAt: paidAt ?? DateTime.now(),
   );
@@ -59,7 +109,14 @@ class DebtPayment {
   final String id;
   final String customerId;
   final String? saleId;
+  final String? debtId;
   final double amountUsd;
+  final PayMethod method;
+  final Currency currency;
+
+  /// In [currency].
+  final double amount;
+  final double? rate;
   final DateTime paidAt;
   final String note;
 
@@ -68,7 +125,12 @@ class DebtPayment {
     'shop_id': shopId,
     'customer_id': customerId,
     'sale_id': saleId,
+    'debt_id': debtId,
     'amount_usd': amountUsd,
+    'method': method.key,
+    'currency': currency.code,
+    'amount': amount,
+    'rate': rate,
     'paid_at': paidAt.toUtc().toIso8601String(),
     'note': note,
   };
@@ -77,24 +139,39 @@ class DebtPayment {
     id: r['id'] as String,
     customerId: r['customer_id'] as String,
     saleId: r['sale_id'] as String?,
+    debtId: r['debt_id'] as String?,
     amountUsd: numOr0(r['amount_usd']),
+    method: r['method'] == null ? PayMethod.cash : PayMethod.fromKey(r['method'] as String),
+    currency: Currency.fromCode((r['currency'] as String?) ?? 'USD'),
+    amount: numOrNull(r['amount']),
+    rate: numOrNull(r['rate']),
     paidAt: dtOrNull(r['paid_at']) ?? DateTime.fromMillisecondsSinceEpoch(0),
     note: (r['note'] as String?) ?? '',
   );
   factory DebtPayment.fromJson(Map<String, Object?> j) => DebtPayment.fromRow(j);
 }
 
-/// A debt as shown on the customer page: one sale with `debtUsd > 0` and what
-/// was paid against it (derived; not a table).
+/// A debt as shown on the customer page: either one sale with `debtUsd > 0`
+/// or a standalone [CustomerDebt], and what was paid against it (derived; not
+/// a table).
 class Debt {
-  const Debt({required this.sale, required this.paidUsd});
-  final Sale sale;
+  const Debt({this.sale, this.standalone, required this.paidUsd}) : assert((sale == null) != (standalone == null));
+  final Sale? sale;
+  final CustomerDebt? standalone;
   final double paidUsd;
 
-  String get saleId => sale.id;
-  String get date => sale.date;
-  String get note => sale.note;
-  double get amountUsd => sale.debtUsd;
+  /// Null for a standalone debt.
+  String? get saleId => sale?.id;
+
+  /// Null for a debt that comes from a sale.
+  String? get debtId => standalone?.id;
+
+  /// Unique key of either kind.
+  String get key => sale?.id ?? standalone!.id;
+  bool get isStandalone => standalone != null;
+  String get date => sale?.date ?? standalone!.date;
+  String get note => sale?.note ?? standalone!.note;
+  double get amountUsd => sale?.debtUsd ?? standalone!.amountUsd;
   double get remainingUsd => (amountUsd - paidUsd).clamp(0, double.infinity).toDouble();
   bool get isPaid => remainingUsd <= 0.000001;
 }

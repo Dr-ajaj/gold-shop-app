@@ -61,9 +61,18 @@ abstract interface class CustomersRepository {
   /// Every customer with debt/paid totals, sorted by balance desc then name.
   Stream<List<CustomerBalance>> watchBalances();
 
-  /// Debts (sales with debtUsd > 0) of [customerId], newest first.
+  /// Debts of [customerId], newest first: sales with debtUsd > 0 plus
+  /// standalone debts ([CustomerDebt]).
   Stream<List<Debt>> watchDebts(String customerId);
   Stream<List<DebtPayment>> watchDebtPayments(String customerId);
+
+  /// Every debt payment made on days in [range] (all customers, by `paidAt`
+  /// local day); used by the daily cash close.
+  Stream<List<DebtPayment>> watchAllDebtPayments({DateRange? range});
+
+  /// Standalone debt (not tied to a sale).
+  Future<CustomerDebt> addDebt(CustomerDebt d);
+  Future<void> deleteDebt(String id);
 
   Future<Customer> add(Customer c);
   Future<Customer> update(Customer c);

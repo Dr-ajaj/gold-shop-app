@@ -25,5 +25,10 @@
       "zip_url": "https://github.com/mohammed0509152608-dot/gold-shop-app/releases/download/dar_dahab-v1.0.1/dar_dahab-1.0.1-windows.zip",
       "size": 15113878
     }
-  }
+  },
+  "coming_soon": [
+    "تسجيل الدخول بحساب Google",
+    "لوحة تحكم المطوّر والترخيص",
+    "الديون المستقلة ودفعاتها بالصندوق"
+  ]
 }
