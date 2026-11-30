@@ -46,7 +46,8 @@ jobs:
 
       - name: Test gold_core
         if: steps.detect.outputs.core == 'true'
-        run: dart test packages/gold_core
+        working-directory: packages/gold_core
+        run: dart test
 
       - name: Test app
         if: steps.detect.outputs.app == 'true'

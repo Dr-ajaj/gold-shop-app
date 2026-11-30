@@ -63,8 +63,9 @@ class DataBackend {
   final bool demo;
 }
 
-/// Overridden in `main()` with the Supabase backend when configured.
-/// Default: in-memory demo data (tests: override with
+/// Overridden in `main()`: Supabase backend (production) or, only with
+/// `--dart-define=DEMO=true`, the fake. This default exists for tests only:
+/// in-memory demo data (tests: override with
 /// `dataBackendProvider.overrideWithValue(DataBackend.fake(FakeBackend(signedInAs: Role.owner)))`).
 final dataBackendProvider = Provider<DataBackend>((ref) => DataBackend.fake(FakeBackend()));
 

@@ -62,6 +62,7 @@ class ShopConfig {
     required this.logoMaskAsset,
     required this.supabaseUrl,
     required this.supabaseAnonKey,
+    this.googleEnabled = false,
   });
 
   final String shopId, nameAr, nameEn, owner, taglineAr;
@@ -72,8 +73,11 @@ class ShopConfig {
   final String logoAsset, logoMaskAsset;
   final String supabaseUrl;
 
-  /// From `--dart-define=SUPABASE_ANON_KEY` only.
+  /// `--dart-define=SUPABASE_ANON_KEY` if given, else `supabase_anon_key` of shop.json.
   final String supabaseAnonKey;
+
+  /// Show the Google sign-in button (provider must be enabled on Supabase).
+  final bool googleEnabled;
 
   bool get hasBackend => supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 
@@ -90,7 +94,8 @@ class ShopConfig {
       logoAsset: '$dir/${(j['logo'] as String?) ?? 'logo.png'}',
       logoMaskAsset: '$dir/${(j['logo_mask'] as String?) ?? 'logo_mask.png'}',
       supabaseUrl: Env.supabaseUrl.isNotEmpty ? Env.supabaseUrl : (j['supabase_url'] as String?) ?? '',
-      supabaseAnonKey: Env.supabaseAnonKey,
+      supabaseAnonKey: Env.supabaseAnonKey.isNotEmpty ? Env.supabaseAnonKey : (j['supabase_anon_key'] as String?) ?? '',
+      googleEnabled: (j['google_enabled'] as bool?) ?? false,
     );
   }
 

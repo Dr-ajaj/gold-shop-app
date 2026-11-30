@@ -152,6 +152,13 @@ abstract interface class AuthService {
 
   /// Opens Google via Supabase OAuth; completes when the session arrives.
   Future<AppUser> signInWithGoogle();
+
+  /// Creates an e-mail/password account. Returns true when the user must
+  /// confirm the e-mail first (no session yet).
+  Future<bool> signUpWithEmail(String email, String password);
+
+  /// Sends a password-reset e-mail.
+  Future<void> resetPassword(String email);
   Future<void> signOut();
 }
 

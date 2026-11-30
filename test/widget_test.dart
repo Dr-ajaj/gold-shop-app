@@ -23,7 +23,9 @@ void main() {
     expect(shop.nameAr, 'دار دهب');
     expect(shop.customerNo, 1);
     expect(shop.supabaseUrl, 'https://llzpjbbgmauobyykajtg.supabase.co');
-    expect(shop.hasBackend, isFalse); // no anon key without --dart-define
+    expect(shop.hasBackend, isTrue); // url + anon key come from shop.json
+    expect(shop.supabaseAnonKey, startsWith('sb_publishable_'));
+    expect(shop.googleEnabled, isFalse);
     expect(shop.colors.primary.toARGB32(), 0xFFC9A44A);
   });
 
@@ -53,8 +55,12 @@ void main() {
     expect(find.text('تسجيل الدخول'), findsOneWidget);
     expect(find.text('الدخول بحساب Apple متاح بالنسخة المدفوعة'), findsOneWidget);
     expect(find.text('الرئيسية'), findsNothing);
+    expect(find.text('الدخول بحساب Google'), findsNothing); // google_enabled=false
     await tester.tap(find.text('الدخول بالإيميل'));
     await tester.pump();
+    expect(find.textContaining('حسابات التجربة'), findsNothing);
+    expect(find.text('إنشاء حساب'), findsOneWidget);
+    expect(find.text('نسيت كلمة السر'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'nobody@x.com');
     await tester.enterText(find.byType(TextField).last, 'pw');
     await tester.tap(find.text('دخول'));

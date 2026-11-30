@@ -350,9 +350,36 @@ class SupabaseAuthService implements AuthService {
   }
 
   @override
+  Future<bool> signUpWithEmail(String email, String password) async {
+    try {
+      final r = await b.client.auth.signUp(email: email.trim(), password: password);
+      if (r.session == null) return true; // confirmation e-mail sent
+      // Confirmation disabled: a session exists. _resolve() runs on signedIn.
+      return false;
+    } on sb.AuthException catch (e) {
+      throw AuthException(AuthErrorKind.other, e.code == 'weak_password' ? 'كلمة السر ضعيفة (6 أحرف على الأقل)' : e.message);
+    } catch (_) {
+      throw const AuthException(AuthErrorKind.network);
+    }
+  }
+
+  @override
+  Future<void> resetPassword(String email) async {
+    try {
+      await b.client.auth.resetPasswordForEmail(email.trim());
+    } on sb.AuthException catch (e) {
+      throw AuthException(AuthErrorKind.other, e.message);
+    } catch (_) {
+      throw const AuthException(AuthErrorKind.network);
+    }
+  }
+
+  @override
   Future<void> signOut() async {
     await _logAuth('logout');
-    await b.client.auth.signOut();
+    try {
+      await b.client.auth.signOut(scope: sb.SignOutScope.local);
+    } catch (_) {}
     b.local.auth.publish(const AuthState.signedOut());
   }
 

@@ -7,8 +7,10 @@ import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
+import 'core/config/env.dart';
 import 'core/config/shop_config.dart';
 import 'core/providers.dart';
+import 'data/fake/fake_backend.dart';
 import 'data/providers.dart';
 import 'data/supabase/supabase_backend.dart';
 import 'features/export/home_export_slot.dart';
@@ -21,13 +23,45 @@ Future<void> main() async {
   final shop = await ShopConfig.load();
   final info = await PackageInfo.fromPlatform();
   final overrides = [appVersionProvider.overrideWithValue(info.version), shopConfigProvider.overrideWithValue(shop), homeExportSlotProvider.overrideWithValue(homeExportSlotBuilder)];
-  if (shop.hasBackend) {
+  if (Env.demo) {
+    // Explicit `--dart-define=DEMO=true` (tests / development only).
+    overrides.add(dataBackendProvider.overrideWithValue(DataBackend.fake(FakeBackend())));
+  } else if (shop.hasBackend) {
     // Session is persisted by supabase_flutter (stays signed in).
     await Supabase.initialize(url: shop.supabaseUrl, publishableKey: shop.supabaseAnonKey);
     final dir = Directory('${(await getApplicationSupportDirectory()).path}/${shop.shopId}');
     final backend = await SupabaseBackend.open(client: Supabase.instance.client, store: FileStore(dir));
     overrides.add(dataBackendProvider.overrideWithValue(backend.data));
     if (backend.local.settingsV.autoRefresh) backend.prices.refresh();
+  } else {
+    // Never fall back to the demo backend in a real build.
+    runApp(const ConfigErrorApp());
+    return;
   }
   runApp(ProviderScope(overrides: overrides, child: const GoldShopApp()));
+}
+
+/// Shown when Supabase is not configured (and DEMO is off).
+class ConfigErrorApp extends StatelessWidget {
+  const ConfigErrorApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => const MaterialApp(
+    debugShowCheckedModeBanner: false,
+    home: Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'إعدادات الاتصال بالسيرفر ناقصة.\nالتطبيق ما بيشتغل بدونها — تواصل مع الدعم.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 16, height: 1.8),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }

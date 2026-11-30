@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:gold_shop_app/core/config/env.dart';
 import 'package:gold_shop_app/core/config/shop_config.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
@@ -18,6 +19,8 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _emailMode = false;
+  bool _signUp = false;
+  String? _info;
   bool _busy = false;
   String? _error;
   final _email = TextEditingController();
@@ -36,6 +39,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() {
       _busy = true;
       _error = null;
+      _info = null;
     });
     try {
       await f();
@@ -59,14 +63,42 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _passFocus.requestFocus();
       return;
     }
+    if (_signUp) {
+      if (_pass.text.length < 6) {
+        setState(() => _error = 'كلمة السر 6 أحرف على الأقل');
+        return;
+      }
+      _run(() async {
+        final needsConfirm = await ref.read(authServiceProvider).signUpWithEmail(email, _pass.text);
+        if (needsConfirm && mounted) {
+          setState(() {
+            _info = 'تأكد من إيميلك — أرسلنا لك رابط التأكيد، وبعدها ارجع سجّل دخولك';
+            _signUp = false;
+          });
+        }
+      });
+      return;
+    }
     _run(() => ref.read(authServiceProvider).signInWithEmail(email, _pass.text));
+  }
+
+  void _forgot() {
+    final email = _email.text.trim();
+    if (!email.contains('@')) {
+      setState(() => _error = 'اكتب إيميلك أول');
+      return;
+    }
+    _run(() async {
+      await ref.read(authServiceProvider).resetPassword(email);
+      if (mounted) setState(() => _info = 'تأكد من إيميلك — أرسلنا لك رابط تغيير كلمة السر');
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final shop = ref.watch(shopConfigProvider);
     final auth = ref.watch(authStateProvider).value;
-    final demo = ref.watch(dataBackendProvider).demo;
+    final demo = ref.watch(dataBackendProvider).demo && Env.demo;
     final c = context.shop;
     final notMember = auth?.status == AuthStatus.notMember;
     final h2 = TextStyle(fontFamily: AppFonts.heading, fontSize: 22, fontWeight: FontWeight.w700, color: c.value);
@@ -103,6 +135,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ] else if (!_emailMode) ...[
                     Text('تسجيل الدخول', textAlign: TextAlign.center, style: h2),
                     const SizedBox(height: 14),
+                    if (shop.googleEnabled) ...[
                     PillButton(
                       label: 'الدخول بحساب Google',
                       kind: PillKind.ghost,
@@ -113,6 +146,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       onPressed: () => _run(() => ref.read(authServiceProvider).signInWithGoogle()),
                     ),
                     const SizedBox(height: 10),
+                    ],
                     PillButton(
                       label: 'الدخول بالإيميل',
                       kind: PillKind.dark,
@@ -125,13 +159,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       }),
                     ),
                     if (_error != null) _err(c),
+                    if (_info != null) _infoText(c),
                     const SizedBox(height: 14),
                     Opacity(
                       opacity: .85,
                       child: Text('الدخول بحساب Apple متاح بالنسخة المدفوعة', textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 12)),
                     ),
                   ] else ...[
-                    Text('الدخول بالإيميل', textAlign: TextAlign.center, style: h2),
+                    Text(_signUp ? 'إنشاء حساب' : 'الدخول بالإيميل', textAlign: TextAlign.center, style: h2),
                     const SizedBox(height: 14),
                     _field('الإيميل', TextField(
                       controller: _email,
@@ -154,16 +189,34 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       onSubmitted: (_) => _submit(),
                     ), c),
                     if (_error != null) _err(c),
+                    if (_info != null) _infoText(c),
                     const SizedBox(height: 14),
-                    PillButton(label: 'دخول', expand: true, busy: _busy, onPressed: _submit),
+                    PillButton(label: _signUp ? 'إنشاء حساب' : 'دخول', expand: true, busy: _busy, onPressed: _submit),
                     const SizedBox(height: 10),
+                    PillButton(
+                      label: _signUp ? 'عندي حساب' : 'إنشاء حساب',
+                      kind: PillKind.ghost,
+                      expand: true,
+                      onPressed: _busy ? null : () => setState(() {
+                        _signUp = !_signUp;
+                        _error = null;
+                        _info = null;
+                      }),
+                    ),
+                    if (!_signUp) ...[
+                      const SizedBox(height: 4),
+                      TextButton(onPressed: _busy ? null : _forgot, child: Text('نسيت كلمة السر', style: TextStyle(color: c.label, fontSize: 13))),
+                    ],
+                    const SizedBox(height: 6),
                     PillButton(
                       label: 'رجوع',
                       kind: PillKind.ghost,
                       expand: true,
                       onPressed: _busy ? null : () => setState(() {
                         _emailMode = false;
+                        _signUp = false;
                         _error = null;
+                        _info = null;
                       }),
                     ),
                     if (demo) ...[
@@ -189,6 +242,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     child: Semantics(
       liveRegion: true,
       child: Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: c.danger, fontSize: 13, height: 1.5)),
+    ),
+  );
+
+  Widget _infoText(ShopColors c) => Padding(
+    padding: const EdgeInsets.only(top: 10),
+    child: Semantics(
+      liveRegion: true,
+      child: Text(_info!, textAlign: TextAlign.center, style: TextStyle(color: c.ok, fontSize: 13, height: 1.5)),
     ),
   );
 

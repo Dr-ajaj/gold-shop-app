@@ -11,6 +11,11 @@ abstract final class Env {
   /// Overrides `supabase_url` from shop.json when given.
   static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 
-  /// Public anon key (RLS protects the data). Empty → app runs offline.
+  /// Overrides `supabase_anon_key` from shop.json when given (the key is
+  /// public-safe; RLS protects the data).
   static const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+
+  /// In-memory FAKE backend + demo accounts. Only for tests / development:
+  /// `--dart-define=DEMO=true`. Production builds never set this.
+  static const demo = bool.fromEnvironment('DEMO');
 }

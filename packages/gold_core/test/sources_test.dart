@@ -3,9 +3,16 @@ import 'dart:io';
 import 'package:gold_core/gold_core.dart';
 import 'package:test/test.dart';
 
+/// Fixture path that works from the package dir and from the repo root.
+String _fixture(String name) {
+  const rel = 'test/fixtures';
+  final base = Directory(rel).existsSync() ? rel : 'packages/gold_core/$rel';
+  return '$base/$name';
+}
+
 void main() {
   test('sp-today USD page: every karat buy/sell', () {
-    final html = File('test/fixtures/sp_today_21k_usd.html').readAsStringSync();
+    final html = File(_fixture('sp_today_21k_usd.html')).readAsStringSync();
     final r = const SpTodayGoldParser().parse({21: html});
     expect(r, isA<GoldOk>());
     final g = (r as GoldOk).byKarat;
@@ -20,7 +27,7 @@ void main() {
   });
 
   test('telegram preview → newest currency post', () {
-    final html = File('test/fixtures/telegram_sy2naw.html').readAsStringSync();
+    final html = File(_fixture('telegram_sy2naw.html')).readAsStringSync();
     final posts = telegramPreviewPosts(html);
     expect(posts, isNotEmpty);
     final r = pickFx(posts);

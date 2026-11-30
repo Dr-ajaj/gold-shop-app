@@ -670,6 +670,12 @@ class FakeAuthService implements AuthService {
   Future<AppUser> signInWithGoogle() async => signInAs(Role.owner);
 
   @override
+  Future<bool> signUpWithEmail(String email, String password) async => true;
+
+  @override
+  Future<void> resetPassword(String email) async {}
+
+  @override
   Future<void> signOut() async {
     await b.activity.log(ActivityAction.logout);
     _set(const AuthState.signedOut());
