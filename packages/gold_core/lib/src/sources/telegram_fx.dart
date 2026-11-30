@@ -69,3 +69,21 @@ FxParse pickFx(Iterable<String> posts) {
   }
   return const FxMissing();
 }
+
+/// Texts of the posts of a `t.me/s/<channel>` preview page, newest first.
+List<String> telegramPreviewPosts(String html) {
+  final re = RegExp(r'<div class="tgme_widget_message_text[^"]*"[^>]*>(.*?)</div>', dotAll: true);
+  final posts = <String>[];
+  for (final m in re.allMatches(html)) {
+    var t = m.group(1)!.replaceAll(RegExp(r'<br\s*/?>'), '\n').replaceAll(RegExp(r'<[^>]+>'), '');
+    t = t
+        .replaceAll('&amp;', '&')
+        .replaceAll('&quot;', '"')
+        .replaceAll('&#39;', "'")
+        .replaceAll('&lt;', '<')
+        .replaceAll('&gt;', '>')
+        .replaceAll('&nbsp;', ' ');
+    posts.add(t);
+  }
+  return posts.reversed.toList(); // page lists oldest → newest
+}
