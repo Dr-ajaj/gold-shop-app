@@ -1,6 +1,6 @@
 {
   "name": "دار دهب",
-  "identifier": "com.golddshop.dardahab.source",
+  "identifier": "app.goldshop.dardahab.source",
   "subtitle": "Dar Dahab",
   "description": "دار دهب",
   "iconURL": "https://mohammed0509152608-dot.github.io/gold-shop-app/dar_dahab/icon.png",
@@ -10,18 +10,28 @@
   "apps": [
     {
       "name": "دار دهب",
-      "bundleIdentifier": "com.golddshop.dardahab",
+      "bundleIdentifier": "app.goldshop.dardahab",
       "developerName": "دار دهب",
       "subtitle": "Dar Dahab",
       "localizedDescription": "دار دهب - Dar Dahab",
       "iconURL": "https://mohammed0509152608-dot.github.io/gold-shop-app/dar_dahab/icon.png",
       "tintColor": "B8892B",
       "screenshotURLs": [],
-      "versions": [],
-      "version": null,
-      "versionDate": null,
-      "downloadURL": null,
-      "size": null
+      "versions": [
+        {
+          "version": "1.0.0",
+          "buildVersion": "1.0.0",
+          "date": "2026-11-30T03:16:33Z",
+          "downloadURL": "https://github.com/mohammed0509152608-dot/gold-shop-app/releases/download/dar_dahab-v1.0.0/dar_dahab-1.0.0.ipa",
+          "size": 10980125,
+          "minOSVersion": "15.0",
+          "localizedDescription": "دار دهب 1.0.0"
+        }
+      ],
+      "version": "1.0.0",
+      "versionDate": "2026-11-30T03:16:33Z",
+      "downloadURL": "https://github.com/mohammed0509152608-dot/gold-shop-app/releases/download/dar_dahab-v1.0.0/dar_dahab-1.0.0.ipa",
+      "size": 10980125
     }
   ],
   "news": []
