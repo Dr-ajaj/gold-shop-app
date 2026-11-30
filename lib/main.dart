@@ -30,7 +30,7 @@ Future<void> main() async {
     // Session is persisted by supabase_flutter (stays signed in).
     await Supabase.initialize(url: shop.supabaseUrl, publishableKey: shop.supabaseAnonKey);
     final dir = Directory('${(await getApplicationSupportDirectory()).path}/${shop.shopId}');
-    final backend = await SupabaseBackend.open(client: Supabase.instance.client, store: FileStore(dir));
+    final backend = await SupabaseBackend.open(client: Supabase.instance.client, store: FileStore(dir), appVersion: info.version);
     overrides.add(dataBackendProvider.overrideWithValue(backend.data));
     if (backend.local.settingsV.autoRefresh) backend.prices.refresh();
   } else {

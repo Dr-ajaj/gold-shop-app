@@ -6,6 +6,7 @@ import 'package:gold_shop_app/app/router.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/providers.dart';
+import 'package:gold_shop_app/features/admin/license_gate.dart';
 import 'package:gold_shop_app/features/settings/widgets/lock_gate.dart';
 
 class GoldShopApp extends ConsumerStatefulWidget {
@@ -34,7 +35,7 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: _router,
       // Arabic UI is always right-to-left.
-      builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: AppLockGate(child: child!)),
+      builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: AppLockGate(child: LicenseGate(child: child!))),
     );
   }
 }

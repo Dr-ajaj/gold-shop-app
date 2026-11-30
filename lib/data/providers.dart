@@ -21,6 +21,8 @@ class DataBackend {
     required this.prices,
     required this.sync,
     required this.freeVersion,
+    required this.license,
+    required this.admin,
     this.demo = false,
   });
 
@@ -40,6 +42,8 @@ class DataBackend {
     prices: f.prices,
     sync: f.sync,
     freeVersion: f.freeVersion,
+    license: f.license,
+    admin: f.admin,
     demo: true,
   );
 
@@ -58,6 +62,8 @@ class DataBackend {
   final PricesService prices;
   final SyncService sync;
   final FreeVersionService freeVersion;
+  final LicenseService license;
+  final AdminRepository admin;
 
   /// In-memory demo data (login screen lists the demo accounts).
   final bool demo;
@@ -83,6 +89,8 @@ final settingsRepoProvider = Provider<SettingsRepository>((ref) => ref.watch(dat
 final priceSnapshotsRepoProvider = Provider<PriceSnapshotsRepository>((ref) => ref.watch(dataBackendProvider).priceSnapshots);
 final pricesServiceProvider = Provider<PricesService>((ref) => ref.watch(dataBackendProvider).prices);
 final syncServiceProvider = Provider<SyncService>((ref) => ref.watch(dataBackendProvider).sync);
+final licenseServiceProvider = Provider<LicenseService>((ref) => ref.watch(dataBackendProvider).license);
+final adminRepoProvider = Provider<AdminRepository>((ref) => ref.watch(dataBackendProvider).admin);
 final freeVersionServiceProvider = Provider<FreeVersionService>((ref) => ref.watch(dataBackendProvider).freeVersion);
 
 // ---- ready-made streams ----
@@ -96,6 +104,7 @@ final currentUserProvider = Provider<AppUser?>((ref) => ref.watch(authStateProvi
 final currentRoleProvider = Provider<Role?>((ref) => ref.watch(currentUserProvider)?.role);
 
 final pricesStateProvider = StreamProvider<PricesState>((ref) => ref.watch(pricesServiceProvider).watch());
+final licenseStateProvider = StreamProvider<LicenseState>((ref) => ref.watch(licenseServiceProvider).watch());
 final syncStateProvider = StreamProvider<SyncState>((ref) => ref.watch(syncServiceProvider).watch());
 final shopSettingsProvider = StreamProvider<ShopSettings>((ref) => ref.watch(settingsRepoProvider).watchSettings());
 

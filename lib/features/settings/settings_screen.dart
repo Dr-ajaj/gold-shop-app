@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/admin/admin_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/update_service.dart';
@@ -110,6 +111,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               if (free?.supported ?? false)
                 _Row(Icons.schedule, 'النسخة المجانية', () => exp == null ? '—' : freeLeft(exp.expiresAt, now).label, () => _push(const FreeVersionPage())),
               _Row(Icons.system_update_alt, 'تحديث التطبيق', () => updateSub, () => _push(const UpdatePage()), badge: hasUpdate ? 'تحديث متوفر' : null),
+              if (user?.isDeveloper ?? false)
+                _Row(Icons.admin_panel_settings_outlined, 'لوحة المطوّر', () => 'الترخيص والموظفين وسجل الدخول', () => _push(const AdminScreen())),
               _Row(Icons.info_outline, 'حول التطبيق', () => 'v$version · الزبون #${shop.customerNo}', () => _push(const AboutPage())),
             ]),
           ];

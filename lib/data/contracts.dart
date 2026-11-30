@@ -15,6 +15,7 @@ library;
 
 import 'package:gold_core/gold_core.dart';
 
+import 'models/admin.dart';
 import 'models/common.dart';
 import 'models/prices.dart';
 import 'models/records.dart';
@@ -24,6 +25,7 @@ import 'models/settings.dart';
 
 export 'package:gold_core/gold_core.dart';
 
+export 'models/admin.dart';
 export 'models/common.dart';
 export 'models/prices.dart';
 export 'models/records.dart';
@@ -108,7 +110,9 @@ abstract interface class MembersRepository {
   Stream<List<Member>> watchMembers();
 
   /// Adds a pending member; they become active on first sign-in with [email].
-  Future<Member> invite({required String email, required Role role, String displayName = ''});
+  /// [accessUntil] (`yyyy-MM-dd`, inclusive) limits access; null = open.
+  /// Owner role is granted by the developer only.
+  Future<Member> invite({required String email, required Role role, String displayName = '', String? accessUntil});
   Future<Member> update(Member m);
   Future<void> remove(String memberId);
 }
@@ -203,4 +207,40 @@ abstract interface class FreeVersionService {
 
   /// Opens SideStore (`sidestore://`) to refresh the app. False if it can't.
   Future<bool> renew();
+}
+
+/// License of the signed-in member's shop, cached on the device for the
+/// offline grace ([licenseOfflineGrace]).
+abstract interface class LicenseService {
+  Stream<LicenseState> watch();
+  LicenseState get current;
+
+  /// Re-checks license and membership with the server (start / resume).
+  /// Never throws: offline keeps the cached state.
+  Future<void> refresh();
+}
+
+/// Developer-only control (security-definer RPCs; RLS rejects everyone else).
+/// Online only; failures throw [DataException].
+abstract interface class AdminRepository {
+  Future<List<ShopLicense>> shops();
+  /// Type, last day, active and note.
+  Future<ShopLicense> setLicense(String shopId, LicenseInfo license);
+
+  /// Every member of [shopId] with who added them and the last successful sign-in.
+  Future<List<AdminMember>> members(String shopId);
+  Future<void> setBlocked(String memberId, {required bool blocked, String reason = ''});
+
+  /// Adds ([memberId] null) or updates a member of [shopId].
+  Future<void> saveMember({required String shopId, String? memberId, required String email, required Role role, bool active = true});
+  Future<void> removeMember(String memberId);
+
+  /// Sign-ups that never confirmed their e-mail.
+  Future<List<UnconfirmedUser>> unconfirmedUsers();
+
+  /// Confirms [email] (links a pending member row with it).
+  Future<void> confirmEmail(String email);
+
+  /// Newest first.
+  Future<List<AuthEvent>> authEvents([AuthEventFilter filter = const AuthEventFilter()]);
 }

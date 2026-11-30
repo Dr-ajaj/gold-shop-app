@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../contracts.dart';
 import '../watch.dart';
+import 'fake_admin.dart';
 
 /// In-memory backend seeded with the PDF / prototype demo data
 /// (demo "today" = 2026-11-05). Every repository and service of
@@ -29,6 +30,8 @@ class FakeBackend {
     prices = FakePricesService(this);
     sync = FakeSyncService();
     freeVersion = FakeFreeVersionService(this.clock);
+    license = FakeLicenseService(this.clock);
+    admin = FakeAdminRepository(this);
     if (seed) _seed();
     if (signedInAs != null) auth.signInAs(signedInAs);
   }
@@ -50,6 +53,12 @@ class FakeBackend {
   late final FakePricesService prices;
   late final FakeSyncService sync;
   late final FakeFreeVersionService freeVersion;
+  late final FakeLicenseService license;
+  late final FakeAdminRepository admin;
+
+  /// `public.developers` (demo: the developer's e-mail).
+  final Set<String> developerEmails = {'dev@dardahab.local'};
+  final List<AuthEvent> authEventsT = [];
 
   // ---- tables ----
   final Map<String, Sale> salesT = {};
@@ -547,15 +556,17 @@ class _FakeMembers implements MembersRepository {
   });
 
   @override
-  Future<Member> invite({required String email, required Role role, String displayName = ''}) async {
+  Future<Member> invite({required String email, required Role role, String displayName = '', String? accessUntil}) async {
     b.require((r) => r.canManageMembers);
     final e = email.trim().toLowerCase();
     if (b.membersT.values.any((m) => m.email.toLowerCase() == e)) {
       throw const DataException('conflict', 'هالإيميل مضاف من قبل');
     }
-    final m = Member(id: newId(), email: e, role: role, displayName: displayName, createdAt: b.clock.now());
+    if (role == Role.owner) throw DataException.permission; // owner comes from the developer only
+    if (b.developerEmails.contains(e)) throw const DataException('reserved', 'هالإيميل محجوز');
+    final m = Member(id: newId(), email: e, role: role, displayName: displayName, createdAt: b.clock.now(), accessUntil: accessUntil);
     b.membersT[m.id] = m;
-    b.wrote('members', 'upsert', {'id': m.id, 'email': m.email, 'role': m.role.key});
+    b.wrote('members', 'upsert', {'id': m.id, 'email': m.email, 'role': m.role.key, 'access_until': accessUntil});
     b.log(ActivityAction.add, 'members', m.id, 'عضو: ${m.email} (${role.labelAr})');
     b.changed();
     return m;
@@ -574,9 +585,12 @@ class _FakeMembers implements MembersRepository {
     b.require((r) => r.canManageMembers);
     final old = b.membersT[m.id];
     if (old == null) throw DataException.notFound;
+    if (m.role == Role.owner && old.role != Role.owner) throw DataException.permission;
+    if (m.role == Role.owner && m.accessUntil != null) throw DataException.permission;
+    if (old.blockedByDeveloper && m.blockedByDeveloper != old.blockedByDeveloper) throw DataException.permission;
     _guardLastOwner(old, next: m);
     b.membersT[m.id] = m;
-    b.wrote('members', 'upsert', {'id': m.id, 'email': m.email, 'role': m.role.key, 'active': m.active});
+    b.wrote('members', 'upsert', {'id': m.id, 'email': m.email, 'role': m.role.key, 'active': m.active, 'access_until': m.accessUntil});
     b.log(ActivityAction.edit, 'members', m.id, 'عضو: ${m.email} (${m.role.labelAr})');
     b.changed();
     return m;
@@ -688,12 +702,38 @@ class FakeAuthService implements AuthService {
     return u;
   }
 
+  /// Tests / demo: sign in as the developer (لوحة المطوّر only).
+  AppUser signInAsDeveloper([String email = 'dev@dardahab.local']) {
+    final u = AppUser(id: 'u-dev', email: email, role: Role.viewer, isDeveloper: true);
+    _set(AuthState(AuthStatus.developer, user: u));
+    return u;
+  }
+
   @override
   Future<AppUser> signInWithEmail(String email, String password) async {
     final e = email.trim().toLowerCase();
-    final m = b.membersT.values.where((m) => m.email.toLowerCase() == e && m.active).firstOrNull;
-    if (m == null) throw const AuthException(AuthErrorKind.unknownEmail);
     if (password.isEmpty) throw const AuthException(AuthErrorKind.wrongPassword);
+    if (b.developerEmails.contains(e)) {
+      recordFakeAuthEvent(b, e, 'email', AuthOutcome.success, developer: true);
+      return signInAsDeveloper(e);
+    }
+    final blocked = b.membersT.values.where((m) => m.email.toLowerCase() == e && m.blockedByDeveloper).firstOrNull;
+    if (blocked != null) {
+      recordFakeAuthEvent(b, e, 'email', AuthOutcome.blocked);
+      _set(AuthState(AuthStatus.blocked, email: e, reason: blocked.blockedReason));
+      throw const AuthException(AuthErrorKind.blocked);
+    }
+    final m = b.membersT.values.where((m) => m.email.toLowerCase() == e && m.active).firstOrNull;
+    if (m == null) {
+      recordFakeAuthEvent(b, e, 'email', AuthOutcome.notMember);
+      throw const AuthException(AuthErrorKind.unknownEmail);
+    }
+    if (m.expiredOn(b.clock.today())) {
+      recordFakeAuthEvent(b, e, 'email', AuthOutcome.notMember, detail: 'access_expired');
+      _set(AuthState(AuthStatus.expired, email: e));
+      throw const AuthException(AuthErrorKind.expired);
+    }
+    recordFakeAuthEvent(b, e, 'email', AuthOutcome.success);
     final u = _userOf(m);
     _set(AuthState(AuthStatus.signedIn, user: u));
     await b.activity.log(ActivityAction.login);

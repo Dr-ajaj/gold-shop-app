@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
@@ -9,6 +10,7 @@ import '../prices/live_prices_service.dart';
 import '../providers.dart';
 import '../sync/sync_queue.dart';
 import '../watch.dart';
+import 'admin_backend.dart';
 import 'free_version.dart';
 
 /// Offline-first Supabase backend.
@@ -19,7 +21,7 @@ import 'free_version.dart';
 /// when online, then pulls fresh rows. Nothing leaves the queue until the
 /// server accepted it; RLS rejections are parked, not dropped.
 class SupabaseBackend {
-  SupabaseBackend._(this.client, this.store, this.local, this.queue);
+  SupabaseBackend._(this.client, this.store, this.local, this.queue, this.appVersion);
 
   final sb.SupabaseClient client;
   final KeyValueStore store;
@@ -28,14 +30,20 @@ class SupabaseBackend {
   late final SyncEngine engine;
   late final SupabaseAuthService auth;
   late final LivePricesService prices;
+  late final SupabaseLicenseService license;
+
+  /// Dotted app version, sent with every sign-in record.
+  final String appVersion;
   String? shopId;
 
-  static Future<SupabaseBackend> open({required sb.SupabaseClient client, required KeyValueStore store}) async {
+  static Future<SupabaseBackend> open({required sb.SupabaseClient client, required KeyValueStore store, String appVersion = ''}) async {
     final local = FakeBackend(clock: const SystemClock(), seed: false);
     final q = SyncQueue(store);
     await q.load();
-    final b = SupabaseBackend._(client, store, local, q);
+    final b = SupabaseBackend._(client, store, local, q, appVersion);
     await b._loadCache();
+    b.license = SupabaseLicenseService(store: store, clock: local.clock, recheck: () => b.auth.recheck(), onChange: local.license.set);
+    await b.license.load();
     b.engine = SyncEngine(b);
     b.auth = SupabaseAuthService(b);
     b.prices = LivePricesService(settings: local.settings, snapshots: local.priceSnapshots, clock: local.clock);
@@ -60,6 +68,8 @@ class SupabaseBackend {
     prices: prices,
     sync: engine,
     freeVersion: platformFreeVersion(),
+    license: license,
+    admin: SupabaseAdminRepository(client),
   );
 
   // ---- local cache persistence ----
@@ -276,33 +286,98 @@ class SupabaseAuthService implements AuthService {
     await _resolve();
   }
 
-  /// Finds this user's membership; offline → uses the cached member row.
+  /// Re-checks membership, block and license with the server (app resume).
+  Future<void> recheck() async {
+    if (b.client.auth.currentSession != null) await _resolve();
+  }
+
+  /// Asks the server who this user is (`access_status`: developer flag,
+  /// member row incl. developer block, shop license). Offline → the cached
+  /// member row and developer flag.
   Future<AppUser?> _resolve() async {
     final u = b.client.auth.currentUser;
     if (u == null) return null;
-    Member? m;
+    AccessStatus? acc;
     try {
-      final rows = await b.client.from('members').select().eq('user_id', u.id).eq('active', true).limit(1);
-      if (rows.isNotEmpty) {
-        m = Member.fromRow(rows.first.cast());
-        b.shopId = rows.first['shop_id'] as String;
+      final r = await b.client.rpc('access_status');
+      acc = AccessStatus.fromJson((r as Map).cast());
+    } catch (_) {}
+    Member? m;
+    var dev = false;
+    var today = b.local.clock.today();
+    if (acc != null) {
+      today = acc.today ?? today;
+      dev = acc.developer;
+      m = acc.member;
+      if (m != null) {
+        b.shopId = acc.shopId;
+        await b.license.remember(acc.license);
       }
-    } catch (_) {
-      m = b.local.membersT.values.where((x) => x.userId == u.id && x.active).firstOrNull;
+      await b.store.write('access', jsonEncode({'user': u.id, 'developer': dev}));
+    } else {
+      m = b.local.membersT.values.where((x) => x.userId == u.id && (x.active || x.blockedByDeveloper)).firstOrNull;
+      final raw = await b.store.read('access');
+      if (raw != null) {
+        final j = (jsonDecode(raw) as Map).cast<String, Object?>();
+        dev = j['user'] == u.id && j['developer'] == true;
+      }
     }
-    if (m == null) {
-      b.local.auth.publish(AuthState(AuthStatus.notMember, email: u.email));
-      _oauth?.completeError(const AuthException(AuthErrorKind.unknownEmail));
+    await _logSignIn(u);
+
+    final email = u.email ?? m?.email ?? '';
+    AuthState next;
+    AppUser? user;
+    if (m != null && m.blockedByDeveloper) {
+      next = AuthState(AuthStatus.blocked, email: email, reason: m.blockedReason);
+    } else if (m != null && m.active && m.expiredOn(today) && !dev) {
+      next = AuthState(AuthStatus.expired, email: email);
+    } else if (m != null && m.active) {
+      b.local.membersT[m.id] = m;
+      user = AppUser(id: u.id, email: email, role: m.role, name: m.displayName, memberId: m.id, isDeveloper: dev);
+      next = AuthState(AuthStatus.signedIn, user: user);
+    } else if (dev) {
+      user = AppUser(id: u.id, email: email, role: Role.viewer, isDeveloper: true);
+      next = AuthState(AuthStatus.developer, user: user);
+    } else {
+      next = AuthState(AuthStatus.notMember, email: u.email);
+    }
+    if (!b.local.auth.current.sameAs(next)) b.local.auth.publish(next);
+    if (user == null) {
+      _oauth?.completeError(AuthException(switch (next.status) {
+        AuthStatus.blocked => AuthErrorKind.blocked,
+        AuthStatus.expired => AuthErrorKind.expired,
+        _ => AuthErrorKind.unknownEmail,
+      }));
       _oauth = null;
       return null;
     }
-    b.local.membersT[m.id] = m;
-    final user = AppUser(id: u.id, email: u.email ?? m.email, role: m.role, name: m.displayName, memberId: m.id);
-    b.local.auth.publish(AuthState(AuthStatus.signedIn, user: user));
     _oauth?.complete(user);
     _oauth = null;
-    unawaited(b.engine.syncNow());
+    if (next.status == AuthStatus.signedIn) unawaited(b.engine.syncNow());
     return user;
+  }
+
+  final _logged = <String>{};
+
+  /// Records each real sign-in once (keyed by Supabase's `last_sign_in_at`,
+  /// which a restored or refreshed session keeps). The server decides the
+  /// outcome (success / not a member / blocked / license).
+  Future<void> _logSignIn(sb.User u) async {
+    final key = '${u.id}|${u.lastSignInAt ?? ''}';
+    if (_logged.contains(key) || await b.store.read('auth_logged') == key) return;
+    _logged.add(key);
+    try {
+      final provider = '${u.appMetadata['provider'] ?? 'email'}';
+      await b.client.rpc('log_auth_event', params: {
+        'p_provider': provider == 'google' || provider == 'email' ? provider : 'other',
+        'p_platform': Platform.operatingSystem,
+        'p_device': Platform.operatingSystemVersion,
+        'p_app_version': b.appVersion,
+      });
+      await b.store.write('auth_logged', key);
+    } catch (_) {
+      _logged.remove(key); // offline: retried on the next check
+    }
   }
 
   @override
@@ -321,10 +396,15 @@ class SupabaseAuthService implements AuthService {
     }
     final u = await _resolve();
     if (u == null) {
+      final kind = switch (current.status) {
+        AuthStatus.blocked => AuthErrorKind.blocked,
+        AuthStatus.expired => AuthErrorKind.expired,
+        _ => AuthErrorKind.unknownEmail,
+      };
       await b.client.auth.signOut();
-      throw const AuthException(AuthErrorKind.unknownEmail);
+      throw AuthException(kind);
     }
-    unawaited(_logAuth('login'));
+    if (current.status == AuthStatus.signedIn) unawaited(_logAuth('login'));
     return u;
   }
 

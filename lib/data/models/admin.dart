@@ -1,0 +1,316 @@
+import 'common.dart';
+import 'records.dart';
+
+// Developer control (لوحة المطوّر) and per-shop licensing.
+
+enum LicenseType {
+  permanent('permanent', 'دائم'),
+  until('until', 'لحد تاريخ');
+
+  const LicenseType(this.key, this.labelAr);
+  final String key;
+  final String labelAr;
+  static LicenseType fromKey(String? k) => k == 'until' ? LicenseType.until : LicenseType.permanent;
+}
+
+/// License of one shop (columns `shops.license_*`).
+class LicenseInfo {
+  const LicenseInfo({this.type = LicenseType.permanent, this.until, this.active = true, this.note = '', this.membersUsed});
+
+  /// What a shop gets when nothing is known yet.
+  static const permanent = LicenseInfo();
+
+  final LicenseType type;
+
+  /// Last valid day `yyyy-MM-dd` (inclusive) when [type] is [LicenseType.until].
+  final String? until;
+  final bool active;
+  final String note;
+
+  /// Active (not blocked) members right now (server answer; null when unknown).
+  final int? membersUsed;
+
+  LicenseInfo copyWith({LicenseType? type, String? Function()? until, bool? active, String? note}) => LicenseInfo(
+    type: type ?? this.type,
+    until: until != null ? until() : this.until,
+    active: active ?? this.active,
+    note: note ?? this.note,
+    membersUsed: membersUsed,
+  );
+
+  factory LicenseInfo.fromJson(Map<String, Object?> j) => LicenseInfo(
+    type: LicenseType.fromKey(j['type'] as String?),
+    until: (j['until'] as String?)?.substring(0, 10),
+    active: (j['active'] as bool?) ?? true,
+    note: (j['note'] as String?) ?? '',
+    membersUsed: (j['members_used'] as num?)?.toInt(),
+  );
+  Map<String, Object?> toJson() => {'type': type.key, 'until': until, 'active': active, 'note': note, 'members_used': membersUsed};
+
+  @override
+  bool operator ==(Object other) =>
+      other is LicenseInfo && other.type == type && other.until == until && other.active == active && other.note == note;
+  @override
+  int get hashCode => Object.hash(type, until, active, note);
+}
+
+enum LicenseVerdict {
+  ok,
+
+  /// Fewer than [licenseWarnDays] days left: banner for the owner.
+  expiringSoon,
+
+  /// `license_active = false`.
+  suspended,
+
+  /// Past `license_until`.
+  expired,
+
+  /// No successful check for more than [licenseOfflineGrace].
+  needsCheck;
+
+  bool get locked => this == suspended || this == expired || this == needsCheck;
+}
+
+/// How long the cached license is trusted without reaching the server.
+const licenseOfflineGrace = Duration(days: 3);
+
+/// Owner banner shows from this many days before the last day.
+const licenseWarnDays = 7;
+
+class LicenseCheck {
+  const LicenseCheck(this.verdict, {this.daysLeft});
+  final LicenseVerdict verdict;
+
+  /// Days until the last valid day (0 = today is the last day); null for permanent.
+  final int? daysLeft;
+  bool get locked => verdict.locked;
+}
+
+/// Decides what the app shows for a cached license.
+///
+/// [checkedAt] is the last successful server check (or, before the first one,
+/// when this device first started without one). Suspension and expiry win over
+/// the offline grace, so a known-bad license stays locked offline too.
+LicenseCheck evaluateLicense(LicenseInfo? info, {required DateTime? checkedAt, required DateTime now}) {
+  final l = info ?? LicenseInfo.permanent;
+  if (!l.active) return const LicenseCheck(LicenseVerdict.suspended);
+  int? left;
+  if (l.type == LicenseType.until) {
+    final u = l.until;
+    if (u == null) return const LicenseCheck(LicenseVerdict.expired);
+    final p = u.split('-').map(int.parse).toList();
+    final today = DateTime.utc(now.year, now.month, now.day);
+    left = DateTime.utc(p[0], p[1], p[2]).difference(today).inDays;
+    if (left < 0) return LicenseCheck(LicenseVerdict.expired, daysLeft: left);
+  }
+  if (checkedAt == null || now.difference(checkedAt) > licenseOfflineGrace) {
+    return LicenseCheck(LicenseVerdict.needsCheck, daysLeft: left);
+  }
+  if (left != null && left < licenseWarnDays) return LicenseCheck(LicenseVerdict.expiringSoon, daysLeft: left);
+  return LicenseCheck(LicenseVerdict.ok, daysLeft: left);
+}
+
+/// Cached license of the signed-in member's shop.
+class LicenseState {
+  const LicenseState({this.info, this.checkedAt, this.checking = false});
+  final LicenseInfo? info;
+
+  /// Last successful server check (or first unverified start).
+  final DateTime? checkedAt;
+  final bool checking;
+
+  LicenseCheck check(DateTime now) => evaluateLicense(info, checkedAt: checkedAt, now: now);
+
+  LicenseState copyWith({LicenseInfo? info, DateTime? checkedAt, bool? checking}) =>
+      LicenseState(info: info ?? this.info, checkedAt: checkedAt ?? this.checkedAt, checking: checking ?? this.checking);
+
+  factory LicenseState.fromJson(Map<String, Object?> j) => LicenseState(
+    info: j['info'] is Map ? LicenseInfo.fromJson((j['info'] as Map).cast()) : null,
+    checkedAt: dtOrNull(j['checked_at']),
+  );
+  Map<String, Object?> toJson() => {'info': info?.toJson(), 'checked_at': checkedAt?.toUtc().toIso8601String()};
+}
+
+/// A shop as the developer sees it.
+class ShopLicense {
+  const ShopLicense({required this.shopId, required this.nameAr, required this.customerNo, required this.license});
+  final String shopId;
+  final String nameAr;
+  final int customerNo;
+  final LicenseInfo license;
+
+  factory ShopLicense.fromJson(Map<String, Object?> j) => ShopLicense(
+    shopId: j['shop_id'] as String,
+    nameAr: (j['name_ar'] as String?) ?? '',
+    customerNo: (j['customer_no'] as num?)?.toInt() ?? 0,
+    license: LicenseInfo.fromJson(j),
+  );
+}
+
+/// A member row for the developer panel (`admin_members`).
+class AdminMember {
+  const AdminMember({
+    required this.member,
+    this.addedByEmail,
+    this.lastLoginAt,
+  });
+  final Member member;
+  final String? addedByEmail;
+  final DateTime? lastLoginAt;
+
+  String get id => member.id;
+  bool get blocked => member.blockedByDeveloper;
+
+  factory AdminMember.fromJson(Map<String, Object?> j) => AdminMember(
+    member: Member.fromRow(j),
+    addedByEmail: j['added_by_email'] as String?,
+    lastLoginAt: dtOrNull(j['last_login_at']),
+  );
+}
+
+enum AuthOutcome {
+  success('success', 'دخول ناجح'),
+  notMember('denied_not_member', 'مرفوض — مو موظف'),
+  blocked('denied_blocked', 'مرفوض — موقوف'),
+  license('denied_license', 'مرفوض — الترخيص');
+
+  const AuthOutcome(this.key, this.labelAr);
+  final String key;
+  final String labelAr;
+  bool get denied => this != success;
+  static AuthOutcome fromKey(String? k) => AuthOutcome.values.firstWhere((o) => o.key == k, orElse: () => AuthOutcome.notMember);
+}
+
+/// One sign-in attempt (table `auth_events`).
+class AuthEvent {
+  const AuthEvent({
+    required this.id,
+    required this.at,
+    required this.email,
+    required this.provider,
+    required this.outcome,
+    this.platform = '',
+    this.device = '',
+    this.appVersion = '',
+    this.developer = false,
+    this.detail = '',
+  });
+  final String id;
+  final DateTime at;
+  final String email;
+
+  /// `google` | `email` | `other`.
+  final String provider;
+  final AuthOutcome outcome;
+  final String platform;
+  final String device;
+  final String appVersion;
+  final bool developer;
+
+  /// e.g. `access_expired`.
+  final String detail;
+
+  String get outcomeAr => detail == 'access_expired' ? 'مرفوض — انتهت الصلاحية' : outcome.labelAr;
+
+  String get providerAr => switch (provider) {
+    'google' => 'Google',
+    'email' => 'إيميل',
+    _ => 'غير ذلك',
+  };
+
+  factory AuthEvent.fromRow(Map<String, Object?> r) => AuthEvent(
+    id: r['id'] as String,
+    at: DateTime.parse(r['at'] as String),
+    email: (r['email'] as String?) ?? '',
+    provider: (r['provider'] as String?) ?? 'other',
+    outcome: AuthOutcome.fromKey(r['outcome'] as String?),
+    platform: (r['platform'] as String?) ?? '',
+    device: (r['device'] as String?) ?? '',
+    appVersion: (r['app_version'] as String?) ?? '',
+    developer: (r['developer'] as bool?) ?? false,
+    detail: (r['detail'] as String?) ?? '',
+  );
+}
+
+/// Filters of the sign-in log.
+class AuthEventFilter {
+  const AuthEventFilter({this.email = '', this.deniedOnly = false, this.successOnly = false, this.sinceDays, this.limit = 200});
+  final String email;
+  final bool deniedOnly;
+  final bool successOnly;
+
+  /// Only the last N days; null = all.
+  final int? sinceDays;
+  final int limit;
+
+  bool matches(AuthEvent e, DateTime now) {
+    if (deniedOnly && !e.outcome.denied) return false;
+    if (successOnly && e.outcome.denied) return false;
+    if (email.trim().isNotEmpty && !e.email.toLowerCase().contains(email.trim().toLowerCase())) return false;
+    if (sinceDays != null && e.at.isBefore(now.subtract(Duration(days: sinceDays!)))) return false;
+    return true;
+  }
+
+  AuthEventFilter copyWith({String? email, bool? deniedOnly, bool? successOnly, int? Function()? sinceDays}) => AuthEventFilter(
+    email: email ?? this.email,
+    deniedOnly: deniedOnly ?? this.deniedOnly,
+    successOnly: successOnly ?? this.successOnly,
+    sinceDays: sinceDays != null ? sinceDays() : this.sinceDays,
+    limit: limit,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is AuthEventFilter && other.email == email && other.deniedOnly == deniedOnly && other.successOnly == successOnly && other.sinceDays == sinceDays && other.limit == limit;
+  @override
+  int get hashCode => Object.hash(email, deniedOnly, successOnly, sinceDays, limit);
+}
+
+/// Roles a shop owner may grant (owner comes from the developer only).
+const ownerGrantableRoles = [Role.manager, Role.sales, Role.viewer];
+
+/// A sign-up whose e-mail is not confirmed yet (`admin_unconfirmed_users`).
+class UnconfirmedUser {
+  const UnconfirmedUser({required this.id, required this.email, required this.createdAt, this.memberShopId});
+  final String id;
+  final String email;
+  final DateTime? createdAt;
+
+  /// Shop where this e-mail is already invited (null = not invited anywhere).
+  final String? memberShopId;
+  bool get invited => memberShopId != null;
+
+  factory UnconfirmedUser.fromJson(Map<String, Object?> j) => UnconfirmedUser(
+    id: j['id'] as String,
+    email: (j['email'] as String?) ?? '',
+    createdAt: dtOrNull(j['created_at']),
+    memberShopId: j['member_shop_id'] as String?,
+  );
+}
+
+/// Result of the `access_status` RPC.
+class AccessStatus {
+  const AccessStatus({this.developer = false, this.member, this.shopId, this.license, this.today});
+  final bool developer;
+  final Member? member;
+  final String? shopId;
+  final LicenseInfo? license;
+
+  /// Server's Damascus date `yyyy-MM-dd`.
+  final String? today;
+
+  bool get blocked => member?.blockedByDeveloper ?? false;
+
+  factory AccessStatus.fromJson(Map<String, Object?> j) {
+    final m = j['member'] is Map ? (j['member'] as Map).cast<String, Object?>() : null;
+    final l = j['license'] is Map ? (j['license'] as Map).cast<String, Object?>() : null;
+    return AccessStatus(
+      developer: (j['developer'] as bool?) ?? false,
+      member: m == null ? null : Member.fromRow(m),
+      shopId: m?['shop_id'] as String?,
+      license: l == null ? null : LicenseInfo.fromJson(l),
+      today: (j['today'] as String?)?.substring(0, 10),
+    );
+  }
+}

@@ -1,0 +1,168 @@
+import '../contracts.dart';
+import '../watch.dart';
+import 'fake_backend.dart';
+
+/// In-memory license with a settable state (tests / demo).
+class FakeLicenseService implements LicenseService {
+  FakeLicenseService(AppClock clock) : _s = LicenseState(info: LicenseInfo.permanent, checkedAt: clock.now());
+  LicenseState _s;
+  final _hub = ChangeHub();
+  int refreshes = 0;
+
+  @override
+  LicenseState get current => _s;
+  @override
+  Stream<LicenseState> watch() => _hub.watch(() => _s);
+
+  void set(LicenseState s) {
+    _s = s;
+    _hub.notify();
+  }
+
+  @override
+  Future<void> refresh() async => refreshes++;
+}
+
+/// Developer control over the in-memory tables (developer sign-in required).
+class FakeAdminRepository implements AdminRepository {
+  FakeAdminRepository(this.b);
+  final FakeBackend b;
+
+  static const shopId = 'shop-demo';
+  LicenseInfo license = LicenseInfo.permanent;
+
+  /// Member id → e-mail of whoever added it / last successful sign-in.
+  final addedBy = <String, String>{};
+
+  void _requireDev() {
+    if (!(b.auth.current.user?.isDeveloper ?? false)) throw DataException.permission;
+  }
+
+  ShopLicense get _shop => ShopLicense(
+    shopId: shopId,
+    nameAr: 'دار دهب',
+    customerNo: 1,
+    license: LicenseInfo(
+      type: license.type,
+      until: license.until,
+      active: license.active,
+      note: license.note,
+      membersUsed: b.membersT.values.where((m) => m.active && !m.blockedByDeveloper).length,
+    ),
+  );
+
+  @override
+  Future<List<ShopLicense>> shops() async {
+    _requireDev();
+    return [_shop];
+  }
+
+  @override
+  Future<ShopLicense> setLicense(String shopId, LicenseInfo l) async {
+    _requireDev();
+    license = (l.type == LicenseType.permanent ? l.copyWith(until: () => null) : l);
+    b.license.set(LicenseState(info: license, checkedAt: b.clock.now()));
+    return _shop;
+  }
+
+  /// Unconfirmed sign-ups (tests add to it).
+  final unconfirmed = <UnconfirmedUser>[];
+
+  @override
+  Future<List<UnconfirmedUser>> unconfirmedUsers() async {
+    _requireDev();
+    return [...unconfirmed];
+  }
+
+  @override
+  Future<void> confirmEmail(String email) async {
+    _requireDev();
+    final e = email.trim().toLowerCase();
+    final u = unconfirmed.where((x) => x.email.toLowerCase() == e).firstOrNull;
+    if (u == null) throw DataException.notFound;
+    unconfirmed.remove(u);
+    for (final m in b.membersT.values.where((m) => m.email.toLowerCase() == e && m.userId == null).toList()) {
+      b.membersT[m.id] = Member(id: m.id, email: m.email, role: m.role, userId: u.id, displayName: m.displayName, active: m.active, createdAt: m.createdAt, addedBy: m.addedBy, accessUntil: m.accessUntil);
+    }
+    b.changed();
+  }
+
+  @override
+  Future<List<AdminMember>> members(String shopId) async {
+    _requireDev();
+    final ms = b.membersT.values.toList()
+      ..sort((x, y) => (x.createdAt ?? DateTime(2000)).compareTo(y.createdAt ?? DateTime(2000)));
+    return [
+      for (final m in ms)
+        AdminMember(
+          member: m,
+          addedByEmail: addedBy[m.id],
+          lastLoginAt: b.authEventsT.where((e) => e.outcome == AuthOutcome.success && e.email.toLowerCase() == m.email.toLowerCase()).map((e) => e.at).firstOrNull,
+        ),
+    ];
+  }
+
+  Member _copy(Member m, {String? email, Role? role, bool? active, bool? blocked, String? reason, DateTime? Function()? at}) => Member(
+    id: m.id,
+    email: email ?? m.email,
+    role: role ?? m.role,
+    userId: m.userId,
+    displayName: m.displayName,
+    active: active ?? m.active,
+    createdAt: m.createdAt,
+    blockedByDeveloper: blocked ?? m.blockedByDeveloper,
+    blockedReason: reason ?? m.blockedReason,
+    blockedAt: at != null ? at() : m.blockedAt,
+    addedBy: m.addedBy,
+    accessUntil: m.accessUntil,
+  );
+
+  @override
+  Future<void> setBlocked(String memberId, {required bool blocked, String reason = ''}) async {
+    _requireDev();
+    final m = b.membersT[memberId];
+    if (m == null) throw DataException.notFound;
+    b.membersT[memberId] = _copy(m, blocked: blocked, reason: blocked ? reason.trim() : '', at: () => blocked ? b.clock.now() : null);
+    b.changed();
+  }
+
+  @override
+  Future<void> saveMember({required String shopId, String? memberId, required String email, required Role role, bool active = true}) async {
+    _requireDev();
+    final e = email.trim().toLowerCase();
+    if (b.developerEmails.contains(e)) throw const DataException('reserved', 'هالإيميل للمطوّر');
+    if (memberId == null) {
+      if (b.membersT.values.any((m) => m.email.toLowerCase() == e)) throw const DataException('conflict', 'هالإيميل مضاف من قبل');
+      final m = Member(id: newId(), email: e, role: role, active: active, createdAt: b.clock.now());
+      b.membersT[m.id] = m;
+      addedBy[m.id] = b.auth.current.user!.email;
+    } else {
+      final m = b.membersT[memberId];
+      if (m == null) throw DataException.notFound;
+      b.membersT[memberId] = _copy(m, email: e, role: role, active: active);
+    }
+    b.changed();
+  }
+
+  @override
+  Future<void> removeMember(String memberId) async {
+    _requireDev();
+    if (b.membersT.remove(memberId) == null) throw DataException.notFound;
+    b.changed();
+  }
+
+  @override
+  Future<List<AuthEvent>> authEvents([AuthEventFilter filter = const AuthEventFilter()]) async {
+    _requireDev();
+    final now = b.clock.now();
+    return b.authEventsT.where((e) => filter.matches(e, now)).take(filter.limit).toList();
+  }
+}
+
+/// Records an attempt the way `log_auth_event` does (newest first).
+void recordFakeAuthEvent(FakeBackend b, String email, String provider, AuthOutcome outcome, {bool developer = false, String detail = ''}) {
+  b.authEventsT.insert(
+    0,
+    AuthEvent(id: newId(), at: b.clock.now(), email: email, provider: provider, outcome: outcome, platform: 'demo', appVersion: '1.1.0', developer: developer, detail: detail),
+  );
+}

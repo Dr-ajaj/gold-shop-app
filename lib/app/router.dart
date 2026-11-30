@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/widgets/gold_logo.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/admin/admin_screen.dart';
 import 'package:gold_shop_app/features/auth/login_screen.dart';
 import 'package:gold_shop_app/features/customers/customers_screen.dart';
 import 'package:gold_shop_app/features/reports/reports_screen.dart';
@@ -35,9 +36,14 @@ String? authRedirect(AuthState s, String location) {
       return atSplash ? null : Routes.splash;
     case AuthStatus.signedOut:
     case AuthStatus.notMember:
+    case AuthStatus.blocked:
+    case AuthStatus.expired:
       return atLogin ? null : Routes.login;
+    case AuthStatus.developer:
+      return location == Routes.admin ? null : Routes.admin;
     case AuthStatus.signedIn:
       if (atLogin || atSplash || location == '/') return Routes.main;
+      if (location == Routes.admin && !s.isDeveloper) return Routes.main;
       final role = s.user!.role;
       if (location.startsWith(Routes.reports) && !role.canSeeReports) return Routes.main;
       return null;
@@ -57,6 +63,7 @@ GoRouter buildRouter({required AuthService auth, String? initialLocation}) {
       GoRoute(path: '/', redirect: (_, _) => Routes.main),
       GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
       GoRoute(path: Routes.login, builder: (_, _) => const LoginScreen()),
+      GoRoute(path: Routes.admin, builder: (_, _) => const AdminScreen()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => AppShell(shell: shell),
         branches: [

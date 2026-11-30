@@ -101,6 +101,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final demo = ref.watch(dataBackendProvider).demo && Env.demo;
     final c = context.shop;
     final notMember = auth?.status == AuthStatus.notMember;
+    final blocked = auth?.status == AuthStatus.blocked;
+    final expired = auth?.status == AuthStatus.expired;
     final h2 = TextStyle(fontFamily: AppFonts.heading, fontSize: 22, fontWeight: FontWeight.w700, color: c.value);
     return Scaffold(
       body: SafeArea(
@@ -117,7 +119,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const SizedBox(height: 4),
                   Text(shop.taglineAr, textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 14)),
                   const SizedBox(height: 28),
-                  if (notMember) ...[
+                  if (blocked || expired) ...[
+                    Text(blocked ? blockedMessageAr : accessExpiredAr, key: ValueKey(blocked ? 'blockedTitle' : 'expiredTitle'), textAlign: TextAlign.center, style: h2),
+                    if ((auth?.reason ?? '').isNotEmpty || auth?.email != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        [if ((auth?.reason ?? '').isNotEmpty) 'السبب: ${auth!.reason}', if (auth?.email != null) '(${auth!.email})'].join('\n'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: c.danger, fontSize: 14, height: 1.6),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    PillButton(
+                      label: 'رجوع',
+                      kind: PillKind.ghost,
+                      expand: true,
+                      onPressed: () => ref.read(authServiceProvider).signOut(),
+                    ),
+                  ] else if (notMember) ...[
                     Text('ما إلك حساب بالمحل', textAlign: TextAlign.center, style: h2),
                     const SizedBox(height: 10),
                     Text(

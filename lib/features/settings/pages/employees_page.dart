@@ -57,6 +57,9 @@ class EmployeesPage extends ConsumerStatefulWidget {
 class _EmployeesPageState extends ConsumerState<EmployeesPage> {
   final _email = TextEditingController();
   Role _role = Role.sales;
+
+  /// Access validity of the new member: null = open.
+  String? _until;
   String? _error;
 
   @override
@@ -72,10 +75,13 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
       return;
     }
     try {
-      await ref.read(membersRepoProvider).invite(email: em, role: _role);
+      await ref.read(membersRepoProvider).invite(email: em, role: _role, accessUntil: _until);
       if (!mounted) return;
       _email.clear();
-      setState(() => _error = null);
+      setState(() {
+        _error = null;
+        _until = null;
+      });
       showToast(context, 'انبعتت الدعوة ✓');
     } on DataException catch (e) {
       if (mounted) setState(() => _error = e.messageAr);
@@ -85,6 +91,18 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
   Future<void> _setRole(Member m, Role r) async {
     try {
       await ref.read(membersRepoProvider).update(m.copyWith(role: r));
+      if (mounted) showToast(context, 'تم ✓');
+    } on DataException catch (e) {
+      if (mounted) showToast(context, e.messageAr);
+    }
+  }
+
+  Future<void> _editAccess(Member u) async {
+    final today = ref.read(todayProvider);
+    final next = await showAccessUntilSheet(context, current: u.accessUntil, today: today, email: u.email);
+    if (next == null) return; // dismissed
+    try {
+      await ref.read(membersRepoProvider).update(u.copyWith(accessUntil: () => next.isEmpty ? null : next));
       if (mounted) showToast(context, 'تم ✓');
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
@@ -121,15 +139,24 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
                   key: ValueKey('member_${u.id}'),
                   leading: IconBox(null, soft: true, round: true, text: u.label.isEmpty ? '؟' : String.fromCharCode(u.label.runes.first).toUpperCase()),
                   title: u.role == Role.owner ? '${u.label} · صاحب المحل' : u.label,
-                  subtitle: u.pending ? '${u.email} · بانتظار أول دخول' : u.email,
+                  subtitle: [
+                    u.pending ? '${u.email} · بانتظار أول دخول' : u.email,
+                    if (u.accessUntil != null) accessUntilLabel(u, ref.watch(todayProvider)),
+                  ].join('\n'),
                   subtitleLtr: true,
                   chevron: false,
-                  trailing: u.role == Role.owner || !manage
-                      ? TagPill(u.role.labelAr)
+                  trailing: u.role == Role.owner || !manage || u.blockedByDeveloper
+                      ? TagPill(u.blockedByDeveloper ? 'موقوف من المطوّر' : u.role.labelAr, kind: u.blockedByDeveloper ? TagKind.debt : TagKind.neutral)
                       : Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            RoleSelect(value: u.role, onChanged: (r) => _setRole(u, r)),
+                            RoleSelect(value: u.role, roles: ownerGrantableRoles, onChanged: (r) => _setRole(u, r)),
+                            IconButton(
+                              key: ValueKey('acc_${u.id}'),
+                              tooltip: 'مدة الصلاحية',
+                              icon: Icon(Icons.event_outlined, color: u.accessUntil != null && u.expiredOn(ref.watch(todayProvider)) ? c.danger : c.label),
+                              onPressed: () => _editAccess(u),
+                            ),
                             IconButton(
                               key: ValueKey('rm_${u.id}'),
                               tooltip: 'إزالة',
@@ -154,9 +181,15 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
                       children: [
                         Text('الصلاحية', style: TextStyle(color: c.label)),
                         const Spacer(),
-                        RoleSelect(key: const ValueKey('emRole'), value: _role, onChanged: (r) => setState(() => _role = r)),
+                        RoleSelect(key: const ValueKey('emRole'), value: _role, roles: ownerGrantableRoles, onChanged: (r) => setState(() => _role = r)),
                       ],
                     ),
+                  ),
+                  AccessUntilPicker(
+                    key: const ValueKey('emUntil'),
+                    value: _until,
+                    today: ref.watch(todayProvider),
+                    onChanged: (v) => setState(() => _until = v),
                   ),
                   ErrorLine(_error),
                   PillButton('إرسال دعوة', block: true, onPressed: _invite),
@@ -240,4 +273,60 @@ Future<void> showInviteQr(BuildContext context, WidgetRef ref) async {
       ],
     );
   });
+}
+
+/// «صلاحية لحد 2026-12-31» / «انتهت صلاحيته (2026-11-28)».
+String accessUntilLabel(Member m, String today) =>
+    m.expiredOn(today) ? 'انتهت صلاحيته (${m.accessUntil})' : 'صلاحية لحد ${m.accessUntil}';
+
+/// «مدة الصلاحية: مفتوحة / لتاريخ معيّن» with a date when limited.
+class AccessUntilPicker extends StatelessWidget {
+  const AccessUntilPicker({super.key, required this.value, required this.today, required this.onChanged});
+
+  /// `yyyy-MM-dd` or null (open).
+  final String? value;
+  final String today;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text('مدة الصلاحية', style: TextStyle(color: c.label)),
+        ),
+        Seg<bool>(
+          key: const ValueKey('accKind'),
+          options: const [(false, 'مفتوحة'), (true, 'لتاريخ معيّن')],
+          value: value != null,
+          onChanged: (limited) => onChanged(limited ? (value ?? today) : null),
+        ),
+        const SizedBox(height: 12),
+        if (value != null) DateField(key: const ValueKey('accDate'), label: 'آخر يوم', value: value!, onChanged: onChanged),
+      ],
+    );
+  }
+}
+
+/// Sheet to set/extend/clear a member's access date. Returns `''` for open,
+/// a `yyyy-MM-dd` date, or null when dismissed.
+Future<String?> showAccessUntilSheet(BuildContext context, {required String? current, required String today, required String email}) {
+  String? v = current;
+  return showShopSheet<String>(context, (ctx) => StatefulBuilder(
+    builder: (ctx, set) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SheetTitle('مدة الصلاحية'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(email, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: TextStyle(color: ctx.shop.label, fontSize: 13)),
+        ),
+        AccessUntilPicker(value: v, today: today, onChanged: (x) => set(() => v = x)),
+        PillButton('حفظ', key: const ValueKey('accSave'), block: true, onPressed: () => Navigator.pop(ctx, v ?? '')),
+      ],
+    ),
+  ));
 }

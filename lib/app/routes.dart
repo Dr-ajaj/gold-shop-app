@@ -6,4 +6,7 @@ abstract final class Routes {
   static const reports = '/reports';
   static const customers = '/customers';
   static const settings = '/settings';
+
+  /// لوحة المطوّر (developer e-mails only).
+  static const admin = '/admin';
 }

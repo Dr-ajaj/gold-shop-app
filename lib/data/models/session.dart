@@ -2,12 +2,15 @@ import 'records.dart';
 
 /// The signed-in person.
 class AppUser {
-  const AppUser({required this.id, required this.email, required this.role, this.name = '', this.memberId});
+  const AppUser({required this.id, required this.email, required this.role, this.name = '', this.memberId, this.isDeveloper = false});
   final String id;
   final String email;
   final Role role;
   final String name;
   final String? memberId;
+
+  /// E-mail is in `public.developers` (لوحة المطوّر).
+  final bool isDeveloper;
 
   String get displayName => name.isNotEmpty ? name : email.split('@').first;
 
@@ -27,20 +30,38 @@ enum AuthStatus {
 
   /// Signed in to Supabase but the e-mail is not a member of this shop.
   notMember,
+
+  /// Member blocked by the developer («حسابك موقوف — تواصل مع المطوّر»).
+  blocked,
+
+  /// The developer (not a shop member): only لوحة المطوّر.
+  developer,
+
+  /// Member whose owner-set access date has passed.
+  expired,
 }
 
 class AuthState {
-  const AuthState(this.status, {this.user, this.email});
+  const AuthState(this.status, {this.user, this.email, this.reason = ''});
   const AuthState.unknown() : this(AuthStatus.unknown);
   const AuthState.signedOut() : this(AuthStatus.signedOut);
 
   final AuthStatus status;
   final AppUser? user;
 
-  /// For [AuthStatus.notMember]: the e-mail that tried.
+  /// For [AuthStatus.notMember] / [AuthStatus.blocked]: the e-mail that tried.
   final String? email;
 
+  /// For [AuthStatus.blocked]: the developer's reason (may be empty).
+  final String reason;
+
   bool get isSignedIn => status == AuthStatus.signedIn && user != null;
+  bool get isDeveloper => user?.isDeveloper ?? false;
+
+  /// Same status and same user/role (used to skip no-op republishing).
+  bool sameAs(AuthState o) =>
+      o.status == status && o.user?.id == user?.id && o.user?.role == user?.role && o.user?.isDeveloper == user?.isDeveloper &&
+      o.email == email && o.reason == reason;
   Role? get role => user?.role;
 }
 
@@ -48,6 +69,12 @@ class AuthState {
 enum AuthErrorKind {
   /// «هالإيميل مو مسجّل بالمحل — اطلب من صاحب المحل يضيفك».
   unknownEmail,
+
+  /// «حسابك موقوف — تواصل مع المطوّر».
+  blocked,
+
+  /// «انتهت صلاحيتك بالمحل — تواصل مع صاحب المحل».
+  expired,
   wrongPassword,
   emailNotConfirmed,
   network,
@@ -56,6 +83,15 @@ enum AuthErrorKind {
   other,
 }
 
+/// Shown to members blocked by the developer.
+const blockedMessageAr = 'حسابك موقوف — تواصل مع المطوّر';
+
+/// Shown to members whose access date (set by the owner) has passed.
+const accessExpiredAr = 'انتهت صلاحيتك بالمحل — تواصل مع صاحب المحل';
+
+/// Full-screen text when the shop license is suspended or expired.
+const licenseStoppedAr = 'الترخيص موقوف — تواصل مع المطوّر';
+
 class AuthException implements Exception {
   const AuthException(this.kind, [this.detail = '']);
   final AuthErrorKind kind;
@@ -63,6 +99,8 @@ class AuthException implements Exception {
 
   String get messageAr => switch (kind) {
     AuthErrorKind.unknownEmail => 'هالإيميل مو مسجّل بالمحل — اطلب من صاحب المحل يضيفك',
+    AuthErrorKind.blocked => blockedMessageAr,
+    AuthErrorKind.expired => accessExpiredAr,
     AuthErrorKind.wrongPassword => 'كلمة السر غلط',
     AuthErrorKind.emailNotConfirmed => 'أكّد إيميلك من الرسالة يلي وصلتك وارجع جرّب',
     AuthErrorKind.network => 'ما في نت — جرّب كمان شوي',

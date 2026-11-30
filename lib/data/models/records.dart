@@ -308,11 +308,30 @@ class Member {
     this.displayName = '',
     this.active = true,
     this.createdAt,
+    this.blockedByDeveloper = false,
+    this.blockedReason = '',
+    this.blockedAt,
+    this.addedBy,
+    this.accessUntil,
   });
 
   final String id;
   final String email;
   final Role role;
+
+  /// Blocked by the developer: cannot sign in, the owner cannot undo it.
+  final bool blockedByDeveloper;
+  final String blockedReason;
+  final DateTime? blockedAt;
+
+  /// User id of whoever added the row.
+  final String? addedBy;
+
+  /// Owner-set last day `yyyy-MM-dd` (inclusive) of access; null = open.
+  final String? accessUntil;
+
+  /// Access ran out before [today] (`yyyy-MM-dd`).
+  bool expiredOn(String today) => accessUntil != null && accessUntil!.compareTo(today) < 0;
 
   /// Null until the invited person signs in for the first time.
   final String? userId;
@@ -325,7 +344,7 @@ class Member {
   /// Name if known, else the part of the e-mail before `@`.
   String get label => displayName.isNotEmpty ? displayName : email.split('@').first;
 
-  Member copyWith({Role? role, bool? active, String? displayName}) => Member(
+  Member copyWith({Role? role, bool? active, String? displayName, String? Function()? accessUntil}) => Member(
     id: id,
     email: email,
     role: role ?? this.role,
@@ -333,6 +352,11 @@ class Member {
     displayName: displayName ?? this.displayName,
     active: active ?? this.active,
     createdAt: createdAt,
+    blockedByDeveloper: blockedByDeveloper,
+    blockedReason: blockedReason,
+    blockedAt: blockedAt,
+    addedBy: addedBy,
+    accessUntil: accessUntil != null ? accessUntil() : this.accessUntil,
   );
 
   factory Member.fromRow(Map<String, Object?> r) => Member(
@@ -343,6 +367,11 @@ class Member {
     displayName: (r['display_name'] as String?) ?? '',
     active: (r['active'] as bool?) ?? true,
     createdAt: dtOrNull(r['created_at']),
+    blockedByDeveloper: (r['blocked_by_developer'] as bool?) ?? false,
+    blockedReason: (r['blocked_reason'] as String?) ?? '',
+    blockedAt: dtOrNull(r['blocked_at']),
+    addedBy: r['added_by'] as String?,
+    accessUntil: (r['access_until'] as String?)?.substring(0, 10),
   );
   Map<String, Object?> toJson() => {
     'id': id,
@@ -352,6 +381,11 @@ class Member {
     'display_name': displayName,
     'active': active,
     'created_at': createdAt?.toUtc().toIso8601String(),
+    'blocked_by_developer': blockedByDeveloper,
+    'blocked_reason': blockedReason,
+    'blocked_at': blockedAt?.toUtc().toIso8601String(),
+    'added_by': addedBy,
+    'access_until': accessUntil,
   };
 }
 
