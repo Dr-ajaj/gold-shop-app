@@ -1,0 +1,389 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:supabase_flutter/supabase_flutter.dart' as sb;
+
+import '../contracts.dart';
+import '../fake/fake_backend.dart';
+import '../prices/live_prices_service.dart';
+import '../providers.dart';
+import '../sync/sync_queue.dart';
+import '../watch.dart';
+import 'free_version.dart';
+
+/// Offline-first Supabase backend.
+///
+/// The in-memory store of [FakeBackend] (same queries, same role rules as
+/// RLS) is the local cache; it is persisted to [store] and every write is
+/// queued in a durable [SyncQueue]. [SyncEngine] pushes the queue in order
+/// when online, then pulls fresh rows. Nothing leaves the queue until the
+/// server accepted it; RLS rejections are parked, not dropped.
+class SupabaseBackend {
+  SupabaseBackend._(this.client, this.store, this.local, this.queue);
+
+  final sb.SupabaseClient client;
+  final KeyValueStore store;
+  final FakeBackend local;
+  final SyncQueue queue;
+  late final SyncEngine engine;
+  late final SupabaseAuthService auth;
+  late final LivePricesService prices;
+  String? shopId;
+
+  static Future<SupabaseBackend> open({required sb.SupabaseClient client, required KeyValueStore store}) async {
+    final local = FakeBackend(clock: const SystemClock(), seed: false);
+    final q = SyncQueue(store);
+    await q.load();
+    final b = SupabaseBackend._(client, store, local, q);
+    await b._loadCache();
+    b.engine = SyncEngine(b);
+    b.auth = SupabaseAuthService(b);
+    b.prices = LivePricesService(settings: local.settings, snapshots: local.priceSnapshots, clock: local.clock);
+    local.writeHook = (t, k, r) => unawaited(b.engine.enqueue(t, k, r));
+    await b.auth.restore();
+    return b;
+  }
+
+  DataBackend get data => DataBackend(
+    clock: local.clock,
+    auth: auth,
+    sales: local.sales,
+    purchases: local.purchases,
+    customers: local.customers,
+    expenses: local.expenses,
+    cashCloses: local.cashCloses,
+    stock: local.stock,
+    members: local.members,
+    activity: _RemoteActivity(this),
+    settings: local.settings,
+    priceSnapshots: local.priceSnapshots,
+    prices: prices,
+    sync: engine,
+    freeVersion: platformFreeVersion(),
+  );
+
+  // ---- local cache persistence ----
+  Timer? _saveT;
+  void scheduleSave() {
+    _saveT?.cancel();
+    _saveT = Timer(const Duration(milliseconds: 400), saveCache);
+  }
+
+  Future<void> saveCache() => store.write(
+    'cache',
+    jsonEncode({
+      'shop_id': shopId,
+      'sales': [for (final s in local.salesT.values) s.toJson()],
+      'purchases': [for (final p in local.purchasesT.values) p.toJson()],
+      'customers': [for (final c in local.customersT.values) c.toJson()],
+      'debt_payments': [for (final d in local.debtPaymentsT.values) d.toJson()],
+      'expenses': [for (final e in local.expensesT.values) e.toJson()],
+      'cash_closes': [for (final c in local.closesT.values) c.toJson()],
+      'stock': {for (final e in local.openingT.entries) '${e.key}': e.value},
+      'members': [for (final m in local.membersT.values) m.toJson()],
+      'snapshots': [for (final s in local.snapshotsT.take(20)) s.toJson()],
+      'settings': local.settingsV.toKv(),
+    }),
+  );
+
+  Future<void> _loadCache() async {
+    final raw = await store.read('cache');
+    if (raw == null) return;
+    final j = (jsonDecode(raw) as Map).cast<String, Object?>();
+    List<Map<String, Object?>> l(String k) => [for (final x in (j[k] as List? ?? const [])) (x as Map).cast()];
+    shopId = j['shop_id'] as String?;
+    for (final r in l('sales')) {
+      final s = Sale.fromJson(r);
+      local.salesT[s.id] = s;
+    }
+    for (final r in l('purchases')) {
+      final p = Purchase.fromJson(r);
+      local.purchasesT[p.id] = p;
+    }
+    for (final r in l('customers')) {
+      final c = Customer.fromJson(r);
+      local.customersT[c.id] = c;
+    }
+    for (final r in l('debt_payments')) {
+      final d = DebtPayment.fromJson(r);
+      local.debtPaymentsT[d.id] = d;
+    }
+    for (final r in l('expenses')) {
+      final e = Expense.fromJson(r);
+      local.expensesT[e.id] = e;
+    }
+    for (final r in l('cash_closes')) {
+      final c = CashClose.fromJson(r);
+      local.closesT[c.id] = c;
+    }
+    for (final e in ((j['stock'] as Map?) ?? const {}).entries) {
+      local.openingT[int.parse('${e.key}')] = numOr0(e.value);
+    }
+    for (final r in l('members')) {
+      final m = Member.fromRow(r);
+      local.membersT[m.id] = m;
+    }
+    local.snapshotsT.addAll(l('snapshots').map(PriceSnapshot.fromJson));
+    if (j['settings'] is Map) local.settingsV = ShopSettings.fromKv((j['settings'] as Map).cast());
+  }
+}
+
+/// Pushes the queue, pulls the tables, reports [SyncState].
+class SyncEngine implements SyncService {
+  SyncEngine(this.b) {
+    _state = SyncState(pending: b.queue.pending);
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) => syncNow());
+  }
+  final SupabaseBackend b;
+  late SyncState _state;
+  final _hub = ChangeHub();
+  late final Timer _timer;
+  Future<void>? _running;
+
+  @override
+  SyncState get current => _state;
+  @override
+  Stream<SyncState> watch() => _hub.watch(() => _state);
+
+  void _set(SyncState s) {
+    _state = s;
+    _hub.notify();
+  }
+
+  Future<void> enqueue(String table, String kind, Map<String, Object?> row) async {
+    await b.queue.enqueue(table, kind, row);
+    b.scheduleSave();
+    _set(_state.copyWith(pending: b.queue.pending));
+    unawaited(syncNow());
+  }
+
+  @override
+  Future<void> syncNow() => _running ??= _sync().whenComplete(() => _running = null);
+
+  Future<void> _sync() async {
+    if (b.shopId == null || b.client.auth.currentSession == null) return;
+    _set(_state.copyWith(syncing: true));
+    try {
+      await b.queue.flush(_send, isRejection: (e) => e is sb.PostgrestException && (e.code == '42501' || e.code == '23514' || e.code == '23505'));
+      await pull();
+      _set(SyncState(pending: b.queue.pending, online: true, lastSyncedAt: DateTime.now(),
+          lastError: b.queue.rejected.isEmpty ? null : '${b.queue.rejected.length} عمليات رفضها السيرفر'));
+    } catch (e) {
+      _set(_state.copyWith(syncing: false, online: false, pending: b.queue.pending, lastError: () => '$e'));
+    }
+  }
+
+  Future<void> _send(SyncOp op) async {
+    final db = b.client;
+    final shop = b.shopId!;
+    final row = {...op.row, 'shop_id': shop};
+    switch (op.kind) {
+      case 'sale':
+        final s = Sale.fromJson(op.row);
+        await db.from('sales').upsert(s.toRow(shop));
+        await db.from('sale_payments').delete().eq('sale_id', s.id).eq('shop_id', shop);
+        if (s.payments.isNotEmpty) await db.from('sale_payments').insert(s.paymentRows(shop));
+      case 'upsert':
+        await db.from(op.table).upsert(row);
+      case 'upsert_pk':
+        await db.from(op.table).upsert(row, onConflict: 'shop_id,karat');
+      case 'delete':
+        await db.from(op.table).delete().eq('id', op.row['id'] as String).eq('shop_id', shop);
+      case 'settings':
+        await db.from('shop_settings').upsert([
+          for (final e in op.row.entries) {'shop_id': shop, 'key': e.key, 'value': e.value},
+        ], onConflict: 'shop_id,key');
+    }
+  }
+
+  /// Replaces the cache with server rows (rows with queued writes are kept local).
+  Future<void> pull() async {
+    final db = b.client, shop = b.shopId!, l = b.local;
+    final dirty = {for (final o in b.queue.ops) '${o.row['id']}'};
+    Future<List<Map<String, Object?>>> q(String t) async =>
+        [for (final r in await db.from(t).select().eq('shop_id', shop)) r.cast<String, Object?>()];
+
+    final pays = <String, List<Map<String, Object?>>>{};
+    for (final p in await q('sale_payments')) {
+      (pays[p['sale_id'] as String] ??= []).add(p);
+    }
+    void replace<T>(Map<String, T> table, List<Map<String, Object?>> rows, T Function(Map<String, Object?>) f, String Function(T) id) {
+      final keep = {for (final e in table.entries) if (dirty.contains(e.key)) e.key: e.value};
+      table
+        ..clear()
+        ..addAll({for (final r in rows) id(f(r)): f(r)})
+        ..addAll(keep);
+    }
+
+    replace(l.salesT, await q('sales'), (r) => Sale.fromRow(r, pays[r['id']] ?? const []), (s) => s.id);
+    if (l.role?.canSeeAllSales ?? false) {
+      replace(l.purchasesT, await q('purchases'), Purchase.fromRow, (p) => p.id);
+      replace(l.expensesT, await q('expenses'), Expense.fromRow, (e) => e.id);
+      replace(l.closesT, await q('cash_closes'), CashClose.fromRow, (c) => c.id);
+      replace(l.debtPaymentsT, await q('debt_payments'), DebtPayment.fromRow, (d) => d.id);
+      for (final r in await q('stock_opening')) {
+        l.openingT[(r['karat'] as num).toInt()] = numOr0(r['grams']);
+      }
+    }
+    replace(l.customersT, await q('customers'), Customer.fromRow, (c) => c.id);
+    replace(l.membersT, await q('members'), Member.fromRow, (m) => m.id);
+    final kv = {for (final r in await q('shop_settings')) r['key'] as String: r['value']};
+    if (kv.isNotEmpty && !b.queue.ops.any((o) => o.table == 'shop_settings')) l.settingsV = ShopSettings.fromKv(kv);
+    final snaps = await db.from('price_snapshots').select().eq('shop_id', shop).order('taken_at', ascending: false).limit(20);
+    l.snapshotsT
+      ..clear()
+      ..addAll([for (final r in snaps) PriceSnapshot.fromRow(r.cast())]);
+    l.changed();
+    b.scheduleSave();
+  }
+
+  void dispose() => _timer.cancel();
+}
+
+/// Supabase auth: e-mail/password and Google OAuth; membership decides access.
+class SupabaseAuthService implements AuthService {
+  SupabaseAuthService(this.b) {
+    _sub = b.client.auth.onAuthStateChange.listen((e) {
+      if (e.event == sb.AuthChangeEvent.signedIn || e.event == sb.AuthChangeEvent.tokenRefreshed) {
+        unawaited(_resolve());
+      } else if (e.event == sb.AuthChangeEvent.signedOut) {
+        b.local.auth.publish(const AuthState.signedOut());
+      }
+    });
+  }
+  final SupabaseBackend b;
+  late final StreamSubscription<sb.AuthState> _sub;
+  Completer<AppUser>? _oauth;
+
+  @override
+  AuthState get current => b.local.auth.current;
+  @override
+  Stream<AuthState> watch() => b.local.auth.watch();
+
+  /// Startup: restore the saved session (persisted by supabase_flutter).
+  Future<void> restore() async {
+    b.local.auth.publish(const AuthState.unknown());
+    if (b.client.auth.currentSession == null) {
+      b.local.auth.publish(const AuthState.signedOut());
+      return;
+    }
+    await _resolve();
+  }
+
+  /// Finds this user's membership; offline → uses the cached member row.
+  Future<AppUser?> _resolve() async {
+    final u = b.client.auth.currentUser;
+    if (u == null) return null;
+    Member? m;
+    try {
+      final rows = await b.client.from('members').select().eq('user_id', u.id).eq('active', true).limit(1);
+      if (rows.isNotEmpty) {
+        m = Member.fromRow(rows.first.cast());
+        b.shopId = rows.first['shop_id'] as String;
+      }
+    } catch (_) {
+      m = b.local.membersT.values.where((x) => x.userId == u.id && x.active).firstOrNull;
+    }
+    if (m == null) {
+      b.local.auth.publish(AuthState(AuthStatus.notMember, email: u.email));
+      _oauth?.completeError(const AuthException(AuthErrorKind.unknownEmail));
+      _oauth = null;
+      return null;
+    }
+    b.local.membersT[m.id] = m;
+    final user = AppUser(id: u.id, email: u.email ?? m.email, role: m.role, name: m.displayName, memberId: m.id);
+    b.local.auth.publish(AuthState(AuthStatus.signedIn, user: user));
+    _oauth?.complete(user);
+    _oauth = null;
+    unawaited(b.engine.syncNow());
+    return user;
+  }
+
+  @override
+  Future<AppUser> signInWithEmail(String email, String password) async {
+    try {
+      await b.client.auth.signInWithPassword(email: email.trim(), password: password);
+    } on sb.AuthException catch (e) {
+      final code = e.code ?? '';
+      if (code == 'email_not_confirmed') throw const AuthException(AuthErrorKind.emailNotConfirmed);
+      if (code == 'invalid_credentials') {
+        throw const AuthException(AuthErrorKind.wrongPassword);
+      }
+      throw AuthException(AuthErrorKind.other, e.message);
+    } catch (e) {
+      throw const AuthException(AuthErrorKind.network);
+    }
+    final u = await _resolve();
+    if (u == null) {
+      await b.client.auth.signOut();
+      throw const AuthException(AuthErrorKind.unknownEmail);
+    }
+    unawaited(_logAuth('login'));
+    return u;
+  }
+
+  /// Redirect URL registered in Supabase → Authentication → URL Configuration.
+  static const oauthRedirect = String.fromEnvironment('OAUTH_REDIRECT', defaultValue: 'app.goldshop://login-callback');
+
+  @override
+  Future<AppUser> signInWithGoogle() async {
+    _oauth = Completer<AppUser>();
+    try {
+      final ok = await b.client.auth.signInWithOAuth(sb.OAuthProvider.google, redirectTo: oauthRedirect);
+      if (!ok) throw const AuthException(AuthErrorKind.cancelled);
+    } on sb.AuthException catch (e) {
+      _oauth = null;
+      throw AuthException(e.message.contains('provider is not enabled') ? AuthErrorKind.notConfigured : AuthErrorKind.other, e.message);
+    }
+    return _oauth!.future.timeout(const Duration(minutes: 5), onTimeout: () => throw const AuthException(AuthErrorKind.cancelled));
+  }
+
+  Future<void> _logAuth(String action) async {
+    try {
+      await b.client.from('activity_log').insert({
+        'shop_id': b.shopId,
+        'user_id': b.client.auth.currentUser?.id,
+        'email': b.client.auth.currentUser?.email,
+        'action': action,
+      });
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> signOut() async {
+    await _logAuth('logout');
+    await b.client.auth.signOut();
+    b.local.auth.publish(const AuthState.signedOut());
+  }
+
+  void dispose() => _sub.cancel();
+}
+
+/// Activity log read from the server (written by DB triggers).
+class _RemoteActivity implements ActivityRepository {
+  _RemoteActivity(this.b);
+  final SupabaseBackend b;
+
+  @override
+  Stream<List<ActivityEntry>> watchActivity({int limit = 200}) async* {
+    yield b.local.activityT.take(limit).toList();
+    try {
+      final rows = await b.client.from('activity_log').select().eq('shop_id', b.shopId ?? '').order('at', ascending: false).limit(limit);
+      final names = {for (final m in b.local.membersT.values) m.email.toLowerCase(): m.label};
+      b.local.activityT
+        ..clear()
+        ..addAll([
+          for (final r in rows)
+            () {
+              final e = ActivityEntry.fromRow(r.cast());
+              return ActivityEntry(id: e.id, at: e.at, action: e.action, userId: e.userId, email: e.email,
+                  who: names[e.email?.toLowerCase()] ?? e.who, entity: e.entity, entityId: e.entityId, details: e.details, summary: e.summary);
+            }(),
+        ]);
+      yield b.local.activityT.take(limit).toList();
+    } catch (_) {}
+  }
+
+  @override
+  Future<void> log(ActivityAction action) async {}
+}

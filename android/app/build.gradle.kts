@@ -2,6 +2,15 @@ import java.io.FileInputStream
 import java.util.Base64
 import java.util.Properties
 
+import groovy.json.JsonSlurper
+
+// Shop identity: shops/<SHOP>/shop.json (SHOP env as in release.yml, default dar_dahab).
+val shopId: String = System.getenv("SHOP") ?: (project.findProperty("shop") as String?) ?: "dar_dahab"
+@Suppress("UNCHECKED_CAST")
+val shopJson = JsonSlurper().parse(file("../../shops/$shopId/shop.json")) as Map<String, Any?>
+val shopAppId = (shopJson["app_id"] as String?) ?: "app.goldshop.$shopId"
+val shopLabel = (shopJson["display_name"] as String?) ?: (shopJson["name_ar"] as String)
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -43,7 +52,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.goldshop.gold_shop_app"
+        applicationId = shopAppId
+        resValue("string", "app_name", shopLabel)
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

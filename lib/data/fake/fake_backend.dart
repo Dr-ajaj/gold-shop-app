@@ -91,6 +91,10 @@ class FakeBackend {
 
   void changed() => hub.notify();
 
+  /// Called after every local write (the Supabase backend queues it for sync).
+  void Function(String table, String kind, Map<String, Object?> row)? writeHook;
+  void wrote(String table, String kind, Map<String, Object?> row) => writeHook?.call(table, kind, row);
+
   void _seed() {
     final t0 = DateTime.utc(2026, 11, 4, 8);
     PaymentLine cash(double v) => PaymentLine(method: PayMethod.cash, currency: Currency.usd, amount: v);
@@ -237,6 +241,7 @@ class _FakeSales implements SalesRepository {
       createdAt: b.clock.now(),
     );
     b.salesT[s.id] = s;
+    b.wrote('sales', 'sale', s.toJson());
     b.log(ActivityAction.add, 'sales', s.id, 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ · ${f2(s.receivedUsd)} \$');
     b.changed();
     return s;
@@ -248,6 +253,7 @@ class _FakeSales implements SalesRepository {
     if (!b.salesT.containsKey(sale.id)) throw DataException.notFound;
     final s = sale.copyWith(updatedAt: b.clock.now());
     b.salesT[s.id] = s;
+    b.wrote('sales', 'sale', s.toJson());
     b.log(ActivityAction.edit, 'sales', s.id, 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ · ${f2(s.receivedUsd)} \$');
     b.changed();
     return s;
@@ -259,6 +265,7 @@ class _FakeSales implements SalesRepository {
     final s = b.salesT[id];
     if (s == null) throw DataException.notFound;
     b.salesT[id] = s.copyWith(deletedAt: () => b.clock.now());
+    b.wrote('sales', 'sale', b.salesT[id]!.toJson());
     b.log(ActivityAction.delete, 'sales', id, 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ');
     b.changed();
   }
@@ -283,6 +290,7 @@ class _FakePurchases implements PurchasesRepository {
     b.require((r) => r.canManagePurchases);
     final x = Purchase(id: p.id, date: p.date, karat: p.karat, price: p.price, weight: p.weight, total: p.total, createdAt: b.clock.now(), createdBy: b.auth.current.user?.id);
     b.purchasesT[x.id] = x;
+    b.wrote('purchases', 'upsert', x.toRow(''));
     b.log(ActivityAction.add, 'purchases', x.id, 'شراء: ${f2(x.weight)} غ عيار ${x.karat} · ${f2(x.price)} \$/غ');
     b.changed();
     return x;
@@ -293,6 +301,7 @@ class _FakePurchases implements PurchasesRepository {
     b.require((r) => r.canManagePurchases);
     if (!b.purchasesT.containsKey(p.id)) throw DataException.notFound;
     b.purchasesT[p.id] = p;
+    b.wrote('purchases', 'upsert', p.toRow(''));
     b.log(ActivityAction.edit, 'purchases', p.id, 'شراء: ${f2(p.weight)} غ عيار ${p.karat} · ${f2(p.price)} \$/غ');
     b.changed();
     return p;
@@ -304,6 +313,7 @@ class _FakePurchases implements PurchasesRepository {
     final p = b.purchasesT[id];
     if (p == null) throw DataException.notFound;
     b.purchasesT[id] = p.copyWith(deletedAt: () => b.clock.now());
+    b.wrote('purchases', 'upsert', b.purchasesT[id]!.toRow(''));
     b.log(ActivityAction.delete, 'purchases', id, 'شراء: ${f2(p.weight)} غ عيار ${p.karat}');
     b.changed();
   }
@@ -362,6 +372,7 @@ class _FakeCustomers implements CustomersRepository {
     b.require((r) => r.canAddCustomers);
     final x = Customer(id: c.id, name: c.name, phone: c.phone, notes: c.notes, createdAt: b.clock.now());
     b.customersT[x.id] = x;
+    b.wrote('customers', 'upsert', x.toRow(''));
     b.log(ActivityAction.add, 'customers', x.id, 'زبون: ${x.name}');
     b.changed();
     return x;
@@ -372,6 +383,7 @@ class _FakeCustomers implements CustomersRepository {
     b.require((r) => r.canEditCustomers);
     if (!b.customersT.containsKey(c.id)) throw DataException.notFound;
     b.customersT[c.id] = c;
+    b.wrote('customers', 'upsert', c.toRow(''));
     b.log(ActivityAction.edit, 'customers', c.id, 'زبون: ${c.name}');
     b.changed();
     return c;
@@ -381,6 +393,7 @@ class _FakeCustomers implements CustomersRepository {
   Future<void> delete(String id) async {
     b.require((r) => r.canEditCustomers);
     final c = b.customersT.remove(id);
+    b.wrote('customers', 'delete', {'id': id});
     if (c == null) throw DataException.notFound;
     b.log(ActivityAction.delete, 'customers', id, 'زبون: ${c.name}');
     b.changed();
@@ -390,6 +403,7 @@ class _FakeCustomers implements CustomersRepository {
   Future<DebtPayment> addDebtPayment(DebtPayment p) async {
     b.require((r) => r.canRecordDebtPayments);
     b.debtPaymentsT[p.id] = p;
+    b.wrote('debt_payments', 'upsert', p.toRow(''));
     b.changed();
     return p;
   }
@@ -398,6 +412,7 @@ class _FakeCustomers implements CustomersRepository {
   Future<void> deleteDebtPayment(String id) async {
     b.require((r) => r.canRecordDebtPayments);
     b.debtPaymentsT.remove(id);
+    b.wrote('debt_payments', 'delete', {'id': id});
     b.changed();
   }
 }
@@ -417,6 +432,7 @@ class _FakeExpenses implements ExpensesRepository {
   Future<Expense> add(Expense e) async {
     b.require((r) => r.canManageExpenses);
     b.expensesT[e.id] = e;
+    b.wrote('expenses', 'upsert', e.toRow(''));
     b.log(ActivityAction.add, 'expenses', e.id, 'مصروف: ${e.category} · ${f2(e.amountUsd)} \$');
     b.changed();
     return e;
@@ -426,6 +442,7 @@ class _FakeExpenses implements ExpensesRepository {
   Future<Expense> update(Expense e) async {
     b.require((r) => r.canManageExpenses);
     b.expensesT[e.id] = e;
+    b.wrote('expenses', 'upsert', e.toRow(''));
     b.log(ActivityAction.edit, 'expenses', e.id, 'مصروف: ${e.category} · ${f2(e.amountUsd)} \$');
     b.changed();
     return e;
@@ -435,6 +452,7 @@ class _FakeExpenses implements ExpensesRepository {
   Future<void> delete(String id) async {
     b.require((r) => r.canManageExpenses);
     final e = b.expensesT.remove(id);
+    b.wrote('expenses', 'delete', {'id': id});
     if (e != null) b.log(ActivityAction.delete, 'expenses', id, 'مصروف: ${e.category} · ${f2(e.amountUsd)} \$');
     b.changed();
   }
@@ -460,6 +478,7 @@ class _FakeCashCloses implements CashClosesRepository {
     b.require((r) => r.canCloseCash);
     final x = CashClose(id: c.id, date: c.date, expected: c.expected, counted: c.counted, note: c.note, closedBy: b.auth.current.user?.id, createdAt: b.clock.now());
     b.closesT[x.id] = x;
+    b.wrote('cash_closes', 'upsert', x.toRow('')..remove('closed_by'));
     b.changed();
     return x;
   }
@@ -476,6 +495,7 @@ class _FakeStock implements StockRepository {
   Future<void> setOpening(int karat, double grams) async {
     b.require((r) => r.canEditStock);
     b.openingT[karat] = grams;
+    b.wrote('stock_opening', 'upsert_pk', {'karat': karat, 'grams': grams});
     b.changed();
   }
 }
@@ -501,6 +521,7 @@ class _FakeMembers implements MembersRepository {
     }
     final m = Member(id: newId(), email: e, role: role, displayName: displayName, createdAt: b.clock.now());
     b.membersT[m.id] = m;
+    b.wrote('members', 'upsert', {'id': m.id, 'email': m.email, 'role': m.role.key});
     b.log(ActivityAction.add, 'members', m.id, 'عضو: ${m.email} (${role.labelAr})');
     b.changed();
     return m;
@@ -521,6 +542,7 @@ class _FakeMembers implements MembersRepository {
     if (old == null) throw DataException.notFound;
     _guardLastOwner(old, next: m);
     b.membersT[m.id] = m;
+    b.wrote('members', 'upsert', {'id': m.id, 'email': m.email, 'role': m.role.key, 'active': m.active});
     b.log(ActivityAction.edit, 'members', m.id, 'عضو: ${m.email} (${m.role.labelAr})');
     b.changed();
     return m;
@@ -533,6 +555,7 @@ class _FakeMembers implements MembersRepository {
     if (old == null) throw DataException.notFound;
     _guardLastOwner(old);
     b.membersT.remove(memberId);
+    b.wrote('members', 'delete', {'id': memberId});
     b.log(ActivityAction.delete, 'members', memberId, 'عضو: ${old.email}');
     b.changed();
   }
@@ -569,6 +592,7 @@ class _FakeSettings implements SettingsRepository {
   Future<void> save(ShopSettings s) async {
     b.require((r) => r.canEditSettings);
     b.settingsV = s;
+    b.wrote('shop_settings', 'settings', s.toKv());
     b.changed();
   }
 }
@@ -590,6 +614,7 @@ class _FakeSnapshots implements PriceSnapshotsRepository {
   @override
   Future<void> add(PriceSnapshot s) async {
     b.snapshotsT.add(s);
+    b.wrote('price_snapshots', 'upsert', s.toRow(''));
     b.changed();
   }
 }
@@ -614,6 +639,9 @@ class FakeAuthService implements AuthService {
     _ctl.add(s);
     b.changed();
   }
+
+  /// Used by the real auth service to publish its state.
+  void publish(AuthState s) => _set(s);
 
   AppUser _userOf(Member m) =>
       AppUser(id: m.userId ?? 'u-${m.id}', email: m.email, role: m.role, name: m.displayName, memberId: m.id);

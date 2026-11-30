@@ -20,5 +20,8 @@
     "danger": "#A23B2A",
     "ok": "#4D6B2A"
   },
-  "supabase_url": "https://llzpjbbgmauobyykajtg.supabase.co"
+  "supabase_url": "https://llzpjbbgmauobyykajtg.supabase.co",
+  "app_id": "app.goldshop.dardahab",
+  "display_name": "دار دهب",
+  "exe_name": "DarDahab"
 }
