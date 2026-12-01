@@ -80,6 +80,10 @@ abstract interface class CustomersRepository {
   Future<Customer> update(Customer c);
   Future<void> delete(String id);
 
+  /// Deletes the customer and every record of theirs for good: debt payments,
+  /// standalone debts, sales (with payment lines) and purchases. Owner/manager.
+  Future<void> deleteWithRecords(String id);
+
   Future<DebtPayment> addDebtPayment(DebtPayment p);
   Future<void> deleteDebtPayment(String id);
 }

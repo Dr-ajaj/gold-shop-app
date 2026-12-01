@@ -456,6 +456,35 @@ class _FakeCustomers implements CustomersRepository {
   }
 
   @override
+  Future<void> deleteWithRecords(String id) async {
+    b.require((r) => r.canEditCustomers);
+    final c = b.customersT[id];
+    if (c == null) throw DataException.notFound;
+    // Children first (foreign keys), in the order the sync queue replays them.
+    final saleIds = {for (final s in b.salesT.values) if (s.customerId == id) s.id};
+    for (final p in b.debtPaymentsT.values.where((p) => p.customerId == id || saleIds.contains(p.saleId)).toList()) {
+      b.debtPaymentsT.remove(p.id);
+      b.wrote('debt_payments', 'delete', {'id': p.id});
+    }
+    for (final d in b.customerDebtsT.values.where((d) => d.customerId == id).toList()) {
+      b.customerDebtsT.remove(d.id);
+      b.wrote('customer_debts', 'delete', {'id': d.id});
+    }
+    for (final sid in saleIds) {
+      b.salesT.remove(sid);
+      b.wrote('sales', 'delete', {'id': sid});
+    }
+    for (final p in b.purchasesT.values.where((p) => p.customerId == id).toList()) {
+      b.purchasesT.remove(p.id);
+      b.wrote('purchases', 'delete', {'id': p.id});
+    }
+    b.customersT.remove(id);
+    b.wrote('customers', 'delete', {'id': id});
+    b.log(ActivityAction.delete, 'customers', id, 'زبون مع كل سجلاته: ${c.name}');
+    b.changed();
+  }
+
+  @override
   Future<DebtPayment> addDebtPayment(DebtPayment p) async {
     b.require((r) => r.canRecordDebtPayments);
     b.debtPaymentsT[p.id] = p;

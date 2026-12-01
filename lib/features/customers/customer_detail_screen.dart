@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../sales/sales_providers.dart' show MainSegment, SaleFormRequest, mainSegmentProvider, saleFormProvider;
 import '../settings/widgets/kit.dart';
 import 'customer_form.dart';
+import 'customer_records.dart';
 import 'debt_forms.dart';
 import 'customers_providers.dart';
 
@@ -36,6 +37,8 @@ class CustomerDetailScreen extends ConsumerWidget {
     final sales = ref.watch(customerSalesProvider(customerId)).value ?? const <Sale>[];
     final debts = ref.watch(customerDebtsProvider(customerId)).value ?? const <Debt>[];
     final role = ref.watch(currentRoleProvider);
+    final canPurch = role?.canManagePurchases ?? false;
+    final purchases = canPurch ? ref.watch(customerPurchasesProvider(customerId)).value ?? const <Purchase>[] : const <Purchase>[];
     if (cust == null) return const SubPage(title: '', backLabel: 'الزبائن', child: SizedBox());
     final owed = debts.fold<double>(0, (a, d) => a + d.remainingUsd);
     final totalRecv = sales.where((s) => s.counts).fold<double>(0, (a, s) => a + s.receivedUsd);
@@ -132,7 +135,43 @@ class CustomerDetailScreen extends ConsumerWidget {
           if (sales.isEmpty)
             Padding(padding: const EdgeInsets.all(16), child: Center(child: Text('ما في عمليات لهالزبون', style: TextStyle(color: c.label))))
           else
-            for (final s in sales) _SaleTile(sale: s, debt: debts.where((d) => d.saleId == s.id).firstOrNull, onInvoice: () => _share(context, () => shareSaleInvoice(ref, s))),
+            for (final s in sales)
+              _SaleTile(
+                sale: s,
+                debt: debts.where((d) => d.saleId == s.id).firstOrNull,
+                onInvoice: () => _share(context, () => shareSaleInvoice(ref, s)),
+                onEdit: (role?.canEditSales ?? false) ? () => showEditSaleRecord(context, s) : null,
+              ),
+          if (purchases.isNotEmpty) ...[
+            Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 8), child: Text('دهب اشتريناه منه', style: TextStyle(fontWeight: FontWeight.w700, color: c.label))),
+            ListCard(
+              children: [
+                for (final p in purchases)
+                  ListRow(
+                    key: ValueKey('cp_${p.id}'),
+                    title: '${fw(p.weight)} غ عيار ${p.karat} · ${f2(p.total)} \$',
+                    subtitle: [p.date, if (p.note.isNotEmpty) p.note].join(' · '),
+                    onTap: () => showEditPurchaseRecord(context, p),
+                  ),
+              ],
+            ),
+          ],
+          if (role?.canEditCustomers ?? false) ...[
+            const SizedBox(height: 8),
+            PillButton(
+              'حذف الزبون نهائياً',
+              key: const ValueKey('cuDelete'),
+              kind: BtnKind.danger,
+              block: true,
+              onPressed: () async {
+                final allPurch = ref.read(customerPurchasesProvider(customerId)).value?.length ?? purchases.length;
+                if (await confirmDeleteCustomer(context, ref, cust, sales: sales.length, purchases: allPurch) && context.mounted) {
+                  showToast(context, 'انحذف الزبون مع كل سجلاته');
+                  Navigator.of(context).maybePop();
+                }
+              },
+            ),
+          ],
         ],
       ),
     );
@@ -140,10 +179,11 @@ class CustomerDetailScreen extends ConsumerWidget {
 }
 
 class _SaleTile extends StatelessWidget {
-  const _SaleTile({required this.sale, required this.debt, required this.onInvoice});
+  const _SaleTile({required this.sale, required this.debt, required this.onInvoice, this.onEdit});
   final Sale sale;
   final Debt? debt;
   final VoidCallback onInvoice;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -156,6 +196,7 @@ class _SaleTile extends StatelessWidget {
           Row(
             children: [
               Expanded(child: Text(sale.note.isEmpty ? 'قطعة' : sale.note, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: c.value))),
+              if (sale.isReturned) ...[const TagPill('مرتجع', kind: TagKind.debt), const SizedBox(width: 6)],
               TagPill('عيار ${sale.karat}'),
             ],
           ),
@@ -173,7 +214,15 @@ class _SaleTile extends StatelessWidget {
           const SizedBox(height: 6),
           HeroValue(label: 'صافي الربح (غرام)', value: '${f4(e.net)} غ', negative: e.net < 0, size: 22),
           const SizedBox(height: 10),
-          Align(alignment: AlignmentDirectional.centerStart, child: PillButton('إرسال الفاتورة', key: ValueKey('inv_${sale.id}'), kind: BtnKind.wa, size: BtnSize.sm, onPressed: onInvoice)),
+          Row(
+            children: [
+              PillButton('إرسال الفاتورة', key: ValueKey('inv_${sale.id}'), kind: BtnKind.wa, size: BtnSize.sm, onPressed: onInvoice),
+              if (onEdit != null) ...[
+                const SizedBox(width: 8),
+                PillButton('تعديل', key: ValueKey('recEdit_${sale.id}'), kind: BtnKind.ghost, size: BtnSize.sm, onPressed: onEdit),
+              ],
+            ],
+          ),
         ],
       ),
     );

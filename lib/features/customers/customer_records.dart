@@ -1,0 +1,119 @@
+/// Editing one sale / purchase of a customer, and deleting the customer with
+/// all their records.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:gold_shop_app/data/data.dart';
+
+import '../settings/widgets/kit.dart';
+
+const _karats = [14, 18, 21, 22, 24];
+
+/// Strong confirm, then deletes the customer and everything of theirs.
+Future<bool> confirmDeleteCustomer(BuildContext context, WidgetRef ref, Customer cust, {required int sales, required int purchases}) async {
+  final ok = await confirmDialog(
+    context,
+    title: 'حذف الزبون نهائياً',
+    message:
+        'رح ينحذف «${cust.name}» مع كل سجلاته: $sales عملية بيع، $purchases عملية شراء، وكل ديونه ودفعاته.\n\nهالعملية ما بتترجع أبداً.',
+    confirmLabel: 'احذف نهائياً',
+    danger: true,
+  );
+  if (!ok || !context.mounted) return false;
+  final again = await confirmDialog(
+    context,
+    title: 'متأكد؟',
+    message: 'آخر تأكيد: حذف ${cust.name} وكل سجلاته بدون رجعة.',
+    confirmLabel: 'نعم، احذف',
+    danger: true,
+  );
+  if (!again || !context.mounted) return false;
+  try {
+    await ref.read(customersRepoProvider).deleteWithRecords(cust.id);
+    return true;
+  } on DataException catch (e) {
+    if (context.mounted) showToast(context, e.messageAr);
+    return false;
+  }
+}
+
+Future<void> showEditSaleRecord(BuildContext context, Sale s) => showShopSheet<void>(context, (_) => _RecordForm(sale: s));
+
+Future<void> showEditPurchaseRecord(BuildContext context, Purchase p) => showShopSheet<void>(context, (_) => _RecordForm(purchase: p));
+
+/// Weight, karat, price ($/g), date and note of one record.
+class _RecordForm extends ConsumerStatefulWidget {
+  const _RecordForm({this.sale, this.purchase});
+  final Sale? sale;
+  final Purchase? purchase;
+  @override
+  ConsumerState<_RecordForm> createState() => _RecordFormState();
+}
+
+class _RecordFormState extends ConsumerState<_RecordForm> {
+  late final _isSale = widget.sale != null;
+  late String _date = widget.sale?.date ?? widget.purchase!.date;
+  late int _karat = widget.sale?.karat ?? widget.purchase!.karat;
+  late final _weight = TextEditingController(text: _n(widget.sale?.weight ?? widget.purchase!.weight));
+  late final _price = TextEditingController(text: _n(widget.sale?.price ?? widget.purchase!.price));
+  late final _note = TextEditingController(text: widget.sale?.note ?? widget.purchase!.note);
+  bool _busy = false;
+  String? _error;
+
+  static String _n(double v) => v == v.truncateToDouble() ? v.toInt().toString() : v.toString();
+
+  @override
+  void dispose() {
+    _weight.dispose();
+    _price.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final w = parseNum(_weight.text), p = parseNum(_price.text);
+    if (!(w > 0)) return setState(() => _error = 'أدخل الوزن');
+    if (!(p > 0)) return setState(() => _error = 'أدخل سعر الغرام');
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      if (_isSale) {
+        await ref.read(salesRepoProvider).update(widget.sale!.copyWith(date: _date, karat: _karat, weight: w, price: p, note: _note.text.trim()));
+      } else {
+        final x = widget.purchase!;
+        await ref.read(purchasesRepoProvider).update(
+          x.copyWith(date: _date, karat: _karat, weight: w, price: p, total: purchaseTotal(p, w), note: _note.text.trim()),
+        );
+      }
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      showToast(context, 'انحفظ التعديل ✓');
+    } on DataException catch (e) {
+      if (mounted) setState(() => _error = e.messageAr);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SheetTitle(_isSale ? 'تعديل عملية بيع' : 'تعديل عملية شراء'),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Seg<int>(key: const ValueKey('recKarat'), options: [for (final k in _karats) (k, '$k')], value: _karat, onChanged: (k) => setState(() => _karat = k)),
+      ),
+      LabeledField(label: 'الوزن (غ)', controller: _weight, numeric: true, fieldKey: const ValueKey('recWeight')),
+      LabeledField(label: _isSale ? 'سعر غرام الدهب \$ (الأساس)' : 'سعر غرام الشراء \$', controller: _price, numeric: true, fieldKey: const ValueKey('recPrice')),
+      DateField(label: 'التاريخ', value: _date, onChanged: (v) => setState(() => _date = v)),
+      LabeledField(label: 'ملاحظة', controller: _note, fieldKey: const ValueKey('recNote')),
+      ErrorLine(_error),
+      PillButton(_busy ? 'عم نحفظ…' : 'حفظ', key: const ValueKey('recSave'), block: true, onPressed: _busy ? null : _save),
+    ],
+  );
+}
