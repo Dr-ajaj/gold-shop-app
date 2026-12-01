@@ -25,7 +25,7 @@ class StartSideSlidePageTransitionsBuilder extends PageTransitionsBuilder {
   ) {
     final rtl = (context == null ? null : Directionality.maybeOf(context)) != TextDirection.ltr;
     // +1 = enters from the right.
-    final from = rtl ? 1.0 : -1.0;
+    final from = rtl ? -1.0 : 1.0;
     final enter = Tween<Offset>(begin: Offset(from, 0), end: Offset.zero).chain(CurveTween(curve: kSlideCurve));
     final under = Tween<Offset>(
       begin: Offset.zero,
