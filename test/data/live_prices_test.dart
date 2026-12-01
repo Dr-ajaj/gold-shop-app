@@ -51,4 +51,23 @@ void main() {
     await p.clearManual();
     expect(p.current.manualFx, isFalse);
   });
+
+  test('FX from the site first; telegram is the fallback with a notice', () async {
+    const usd = '<p>Buy</p><p><span>159.00</span><span>SYP (new)</span></p><p>Sell</p><p><span>159.75</span><span>SYP (new)</span></p>';
+    final b = FakeBackend(signedInAs: Role.owner, seed: false);
+    var siteUp = true;
+    final p = make(b, (u) async {
+      if (u.host == 't.me') return tg;
+      if (u.path.contains('currency')) return siteUp ? usd : throw const SocketException('down');
+      return sp;
+    });
+    await p.refresh();
+    expect(p.current.fx, const FxRate(buy: 159.00, sell: 159.75));
+    expect(p.current.fallbackNotice, isNull);
+    siteUp = false;
+    await p.refresh();
+    expect(p.current.fxStatus, SourceStatus.ok);
+    expect(p.current.fallbackNotice, isNotNull);
+  });
 }
+

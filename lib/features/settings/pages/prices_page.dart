@@ -52,6 +52,29 @@ class _PricesPageState extends ConsumerState<PricesPage> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              ShopCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const CardTitle('مصدر الأسعار'),
+                    Seg<PricesSourcePref>(
+                      key: const ValueKey('prSource'),
+                      options: [for (final p in PricesSourcePref.values) (p, p.labelAr)],
+                      value: prefs.pricesSource,
+                      onChanged: (v) {
+                        if (v == prefs.pricesSource) return;
+                        save(prefs.withPricesSource(v)).then((_) => _refresh());
+                        showToast(context, 'المصدر: ${v.labelAr}');
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'إذا تعذّر المصدر المختار، التطبيق بيجرّب التاني تلقائياً وبيعرض ملاحظة صغيرة.',
+                      style: TextStyle(fontSize: 12, color: c.label, height: 1.6),
+                    ),
+                  ],
+                ),
+              ),
               ListCard(
                 children: [
                   ListRow(
@@ -63,8 +86,8 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                   ),
                   ListRow(
                     leading: const IconBox(Icons.payments_outlined, gold: true),
-                    title: 'الصرف: قناة الليرة الآن',
-                    subtitle: 't.me/sy2naw · ${freshness(ps.fxUpdatedAt, now, manual: ps.manualFx)}',
+                    title: prefs.pricesSource == PricesSourcePref.site ? 'الصرف: الليرة اليوم' : 'الصرف: قناة الليرة الآن',
+                    subtitle: '${prefs.pricesSource == PricesSourcePref.site ? 'sp-today.com' : 't.me/sy2naw'} · ${freshness(ps.fxUpdatedAt, now, manual: ps.manualFx)}',
                     subtitleLtr: true,
                     trailing: PillButton(_refreshing ? '…' : 'تحديث الآن', size: BtnSize.xs, onPressed: _refreshing ? null : _refresh),
                   ),
@@ -82,6 +105,8 @@ class _PricesPageState extends ConsumerState<PricesPage> {
               ),
               if (ps.formatChanged)
                 ShopCard(child: Text(PricesState.formatChangedMessage, key: const ValueKey('formatChanged'), style: TextStyle(color: c.danger, fontSize: 13))),
+              if (ps.fallbackNotice != null)
+                ShopCard(child: Text(ps.fallbackNotice!, key: const ValueKey('fxFallbackPage'), style: TextStyle(color: c.label, fontSize: 13))),
               _HowGroup(open: _howOpen, onToggle: () => setState(() => _howOpen = !_howOpen)),
               ShopCard(
                 child: Column(

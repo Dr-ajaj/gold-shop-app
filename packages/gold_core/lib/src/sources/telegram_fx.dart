@@ -51,10 +51,23 @@ double _toNumLoose(String x) =>
 
 final _usdLine = RegExp(r'الدولار الأمريكي\s*[:：]\s*شراء\s*([\d.,٬]+)\s*\|\s*مبيع\s*([\d.,٬]+)');
 
+/// Posts about gold or fuel prices are never read as an FX post.
+final _offTopic = RegExp(r'ذهب|الذهب|غرام|عيار|محروقات|بنزين|مازوت|غاز|فيول');
+
 /// One post → null (not a currency post) | [FxFormatError] | [FxOk].
+///
+/// A currency post is the bulletin ([fxPostTitle]) or any other post that has
+/// the USD row («الدولار الأمريكي: شراء … | مبيع …») and is not about gold or
+/// fuel. Only the USD row is read.
 FxParse? parseFxPost(String text) {
   final t = normDigits(text);
-  if (!t.contains(fxPostTitle)) return null;
+  if (!t.contains(fxPostTitle)) {
+    if (_offTopic.hasMatch(t)) return null;
+    final m = _usdLine.firstMatch(t);
+    if (m == null) return null;
+    final buy = _toNumLoose(m.group(1)!), sell = _toNumLoose(m.group(2)!);
+    return (buy > 0 && sell > 0) ? FxOk(FxRate(buy: buy, sell: sell)) : null;
+  }
   final m = _usdLine.firstMatch(t);
   if (m == null) return const FxFormatError();
   final buy = _toNumLoose(m.group(1)!), sell = _toNumLoose(m.group(2)!);

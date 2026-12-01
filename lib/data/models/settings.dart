@@ -21,6 +21,17 @@ extension LiraModeX on LiraMode {
   };
 }
 
+/// Where live prices come from first; the other one is the fallback.
+enum PricesSourcePref {
+  site('site', 'الموقع'),
+  telegram('telegram', 'تيليغرام');
+
+  const PricesSourcePref(this.key, this.labelAr);
+  final String key;
+  final String labelAr;
+  static PricesSourcePref fromKey(Object? k) => k == 'telegram' ? PricesSourcePref.telegram : PricesSourcePref.site;
+}
+
 /// Shop-wide settings (table `shop_settings`, one row per key).
 class ShopSettings {
   const ShopSettings({
@@ -58,6 +69,10 @@ class ShopSettings {
 
   /// Any other key (forward compatible).
   final Map<String, Object?> extra;
+
+  /// Prices source (stored as `price_source`; default الموقع).
+  PricesSourcePref get pricesSource => PricesSourcePref.fromKey(extra['price_source']);
+  ShopSettings withPricesSource(PricesSourcePref p) => copyWith(extra: {...extra, 'price_source': p.key});
 
   ShopSettings copyWith({
     LiraMode? liraMode,

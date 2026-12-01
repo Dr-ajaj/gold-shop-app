@@ -83,6 +83,7 @@ class PricesState {
     this.manualGold = false,
     this.manualFx = false,
     this.convSide = Side.sell,
+    this.fallbackNotice,
   });
 
   final Map<int, KaratPrice> gold;
@@ -98,6 +99,10 @@ class PricesState {
 
   /// Which FX side converts USD grams to SYP (setting; default مبيع).
   final Side convSide;
+
+  /// Set when the chosen source failed and the other one answered
+  /// (small notice, e.g. «تعذّر الموقع — الصرف من تيليغرام»).
+  final String? fallbackNotice;
 
   static const formatChangedMessage = 'تغيّر شكل المصدر — حدّث التطبيق';
 
@@ -123,6 +128,7 @@ class PricesState {
     bool? manualGold,
     bool? manualFx,
     Side? convSide,
+    String? Function()? fallbackNotice,
   }) => PricesState(
     gold: gold ?? this.gold,
     fx: fx != null ? fx() : this.fx,
@@ -133,5 +139,6 @@ class PricesState {
     manualGold: manualGold ?? this.manualGold,
     manualFx: manualFx ?? this.manualFx,
     convSide: convSide ?? this.convSide,
+    fallbackNotice: fallbackNotice != null ? fallbackNotice() : this.fallbackNotice,
   );
 }

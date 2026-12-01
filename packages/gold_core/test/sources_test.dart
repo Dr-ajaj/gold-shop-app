@@ -40,4 +40,21 @@ void main() {
         post('$fxPostTitle<br/>الدولار الأمريكي: شراء 154.25 | مبيع 154.75 (ل.س جديدة)');
     expect(pickFx(telegramPreviewPosts(html)), const FxOk(FxRate(buy: 154.25, sell: 154.75)));
   });
+
+  test('sp-today USD page → buy/sell (new SYP)', () {
+    const html = '<div><p class="x">Buy</p><p><span class="a">159.00</span><span>SYP (new)</span></p>'
+        '<p>15,900 old</p></div><div><p>Sell</p><p><span>159.75</span><span>SYP (new)</span></p></div>';
+    expect(const SpTodayFxParser().parse(html), const FxOk(FxRate(buy: 159.00, sell: 159.75)));
+    const faq = 'The current US Dollar (USD) exchange rate in General is 1,590.50 new SYP (159,050 old) for buying and 1,600 new SYP (160,000 old) for selling.';
+    expect(const SpTodayFxParser().parse(faq), const FxOk(FxRate(buy: 1590.50, sell: 1600)));
+    expect(const SpTodayFxParser().parse('<p>redesigned</p>'), const FxFormatError());
+  });
+
+  test('telegram: gold / fuel posts are ignored, USD row is read', () {
+    String post(String t) => '<div class="tgme_widget_message_text js-message_text" dir="auto">$t</div>';
+    final html = post('الدولار الأمريكي: شراء 150 | مبيع 151') +
+        post('سعر غرام الذهب عيار 21<br/>الدولار الأمريكي: شراء 999 | مبيع 999') +
+        post('أسعار المحروقات: بنزين 1.2');
+    expect(pickFx(telegramPreviewPosts(html)), const FxOk(FxRate(buy: 150, sell: 151)));
+  });
 }

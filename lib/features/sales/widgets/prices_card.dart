@@ -60,6 +60,7 @@ class PricesCard extends ConsumerWidget {
             b: _FxValue(k: 'مبيع ($unit)', v: fx?.sell, mode: mode),
           ),
           if (ps != null && !ps.hasPrices) SmallText('ما في أسعار محفوظة بعد', color: c.label),
+          if (ps?.fallbackNotice != null) SmallText(ps!.fallbackNotice!, key: const ValueKey('fxFallback'), color: c.label),
         ],
       ),
     );
@@ -85,7 +86,7 @@ class _SiteWarnBannerState extends ConsumerState<SiteWarnBanner> {
     if (ps == null || !ps.formatChanged || _hidden) return const SizedBox.shrink();
     final fails = [
       if (ps.goldStatus == SourceStatus.formatChanged) 'الذهب (الليرة اليوم)',
-      if (ps.fxStatus == SourceStatus.formatChanged) 'الصرف (قناة الليرة الآن)',
+      if (ps.fxStatus == SourceStatus.formatChanged) 'الصرف',
     ];
     const fg = Color(0xFF6B2E1F);
     return Semantics(

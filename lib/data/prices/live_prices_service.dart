@@ -21,8 +21,8 @@ Future<String> httpFetch(Uri url) async {
   }
 }
 
-/// Real prices: gold from sp-today, USD/SYP from the «الليرة الآن» Telegram
-/// preview. Starts from the last stored snapshots; a failed fetch keeps them
+/// Real prices: gold from sp-today; USD/SYP from sp-today (default) or the
+/// «الليرة الآن» Telegram preview, each the other's fallback. Starts from the last stored snapshots; a failed fetch keeps them
 /// (offline) and a page that can't be parsed raises [SourceStatus.formatChanged].
 /// Every successful fetch is stored in `price_snapshots`.
 class LivePricesService implements PricesService {
@@ -94,22 +94,38 @@ class LivePricesService implements PricesService {
     }
   }
 
+  /// USD/SYP from the chosen source ([ShopSettings.pricesSource]); when it
+  /// fails the other source is tried and [PricesState.fallbackNotice] is set.
   Future<void> _refreshFx() async {
-    String html;
-    try {
-      html = await _fetch(Uri.parse(telegramUrl));
-    } catch (_) {
-      _set(_state.copyWith(fxStatus: SourceStatus.offline));
-      return;
+    final pref = settings.current.pricesSource;
+    final order = pref == PricesSourcePref.telegram
+        ? [PricesSourcePref.telegram, PricesSourcePref.site]
+        : [PricesSourcePref.site, PricesSourcePref.telegram];
+    SourceStatus? firstFail;
+    for (final src in order) {
+      final r = await _fetchFx(src);
+      if (r is FxOk) {
+        final now = clock.now();
+        final notice = src == pref ? null : 'تعذّر ${pref.labelAr} — الصرف من ${src.labelAr}';
+        _set(_state.copyWith(fx: () => r.usd, fxUpdatedAt: () => now, fxStatus: SourceStatus.ok, fallbackNotice: () => notice));
+        final kind = src == PricesSourcePref.site ? PriceSourceKind.spToday : PriceSourceKind.telegram;
+        await _store(PriceSnapshot(id: newId(), takenAt: now, source: kind, fx: r.usd));
+        return;
+      }
+      // Network failure / nothing found keeps the last rate (offline); a page
+      // that can't be read is a format change.
+      firstFail ??= r is FxFormatError ? SourceStatus.formatChanged : SourceStatus.offline;
     }
-    final r = pickFx(telegramPreviewPosts(html));
-    if (r is FxOk) {
-      final now = clock.now();
-      _set(_state.copyWith(fx: () => r.usd, fxUpdatedAt: () => now, fxStatus: SourceStatus.ok));
-      await _store(PriceSnapshot(id: newId(), takenAt: now, source: PriceSourceKind.telegram, fx: r.usd));
-    } else {
-      // No currency post in the visible page keeps the last rate (not a format change).
-      _set(_state.copyWith(fxStatus: r is FxMissing ? SourceStatus.offline : SourceStatus.formatChanged));
+    _set(_state.copyWith(fxStatus: firstFail ?? SourceStatus.offline, fallbackNotice: () => null));
+  }
+
+  /// One FX source; network errors come back as [FxMissing].
+  Future<FxParse> _fetchFx(PricesSourcePref src) async {
+    try {
+      if (src == PricesSourcePref.site) return const SpTodayFxParser().parse(await _fetch(SpTodayFxParser.page));
+      return pickFx(telegramPreviewPosts(await _fetch(Uri.parse(telegramUrl))));
+    } catch (_) {
+      return const FxMissing();
     }
   }
 
