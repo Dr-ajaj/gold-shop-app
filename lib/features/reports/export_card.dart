@@ -75,6 +75,10 @@ class _ExportCardState extends ConsumerState<ExportCard> {
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
+    // New day while open: follow it only if the date was still the old today.
+    ref.listen<String>(todayProvider, (prev, next) {
+      if (prev != null && _to == prev) setState(() => _to = next);
+    });
     Widget field(String label, String v, bool from) => Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

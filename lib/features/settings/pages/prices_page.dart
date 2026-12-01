@@ -41,6 +41,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
     final c = context.shop;
     final ps = ref.watch(pricesStateProvider).value ?? const PricesState();
     final prefs = ref.watch(shopSettingsProvider).value ?? const ShopSettings();
+    ref.watch(todayProvider); // re-evaluate when the day changes
     final now = ref.watch(clockProvider).now();
     Future<void> save(ShopSettings s) => ref.read(settingsRepoProvider).save(s);
     return SubPage(

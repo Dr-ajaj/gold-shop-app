@@ -256,7 +256,7 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
   void initState() {
     super.initState();
     final p = _editing;
-    final today = ref.read(todayProvider);
+    final today = ref.read(clockProvider).today(); // fresh, not a cached day
     final ym = ref.read(buyMonthProvider);
     _date = p?.date ?? (ym == today.substring(0, 7) ? today : '$ym-01');
     _karat = p?.karat ?? ref.read(selKaratProvider);

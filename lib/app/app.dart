@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,8 +21,43 @@ class GoldShopApp extends ConsumerStatefulWidget {
   ConsumerState<GoldShopApp> createState() => _GoldShopAppState();
 }
 
-class _GoldShopAppState extends ConsumerState<GoldShopApp> {
+class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingObserver {
   late final GoRouter _router = widget.router ?? buildRouter(auth: ref.read(authServiceProvider));
+
+  /// Fires just after local midnight to move [todayProvider] to the new day.
+  Timer? _midnight;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _scheduleMidnight();
+  }
+
+  @override
+  void dispose() {
+    _midnight?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshToday();
+  }
+
+  void _refreshToday() {
+    if (!mounted) return;
+    ref.read(todayProvider.notifier).refresh();
+    _scheduleMidnight();
+  }
+
+  void _scheduleMidnight() {
+    _midnight?.cancel();
+    final now = DateTime.now();
+    final next = DateTime(now.year, now.month, now.day + 1);
+    _midnight = Timer(next.difference(now) + const Duration(seconds: 1), _refreshToday);
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -109,4 +109,18 @@ final syncStateProvider = StreamProvider<SyncState>((ref) => ref.watch(syncServi
 final shopSettingsProvider = StreamProvider<ShopSettings>((ref) => ref.watch(settingsRepoProvider).watchSettings());
 
 /// Today's ISO date per [clockProvider] (demo: 2026-11-05).
-final todayProvider = Provider<String>((ref) => ref.watch(clockProvider).today());
+///
+/// Re-read by [TodayNotifier.refresh] when the app resumes and at local
+/// midnight (see `GoldShopApp`), so an app left open overnight moves on.
+class TodayNotifier extends Notifier<String> {
+  @override
+  String build() => ref.watch(clockProvider).today();
+
+  /// Re-reads the clock; updates listeners only when the day changed.
+  void refresh() {
+    final t = ref.read(clockProvider).today();
+    if (t != state) state = t;
+  }
+}
+
+final todayProvider = NotifierProvider<TodayNotifier, String>(TodayNotifier.new);

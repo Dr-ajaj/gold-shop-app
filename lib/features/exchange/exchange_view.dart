@@ -17,7 +17,7 @@ class ExchangeView extends ConsumerStatefulWidget {
 }
 
 class _ExchangeViewState extends ConsumerState<ExchangeView> {
-  late String _date = ref.read(todayProvider);
+  late String _date = ref.read(clockProvider).today();
   late int _oldKarat = ref.read(selKaratProvider);
   late int _newKarat = ref.read(selKaratProvider);
   final _oldW = TextEditingController();
@@ -127,6 +127,10 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
   Widget build(BuildContext context) {
     final c = context.shop;
     ref.watch(pricesStateProvider); // re-value on price refresh
+    // New day while open: follow it only if the date was still the old today.
+    ref.listen<String>(todayProvider, (prev, next) {
+      if (prev != null && _date == prev) setState(() => _date = next);
+    });
     final customers = ref.watch(customersProvider).value ?? const <Customer>[];
     final calc = _calc();
     final buy = _screenBuy;

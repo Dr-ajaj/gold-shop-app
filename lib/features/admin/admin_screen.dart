@@ -236,6 +236,7 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
   Widget build(BuildContext context) {
     final c = context.shop;
     final saved = widget.shop.license;
+    ref.watch(todayProvider); // re-evaluate when the day changes
     final now = ref.watch(clockProvider).now();
     final status = licenseStatusAr(saved, now);
     final bad = !saved.active || saved.paused || evaluateLicense(saved, checkedAt: now, now: now).verdict == LicenseVerdict.expired;

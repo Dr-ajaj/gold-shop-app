@@ -47,7 +47,7 @@ class _DebtForm extends ConsumerStatefulWidget {
 class _DebtFormState extends ConsumerState<_DebtForm> {
   final _amount = TextEditingController();
   final _note = TextEditingController();
-  late String _date = ref.read(todayProvider);
+  late String _date = ref.read(clockProvider).today();
   String _err = '';
   bool _busy = false;
 

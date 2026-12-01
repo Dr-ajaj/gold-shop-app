@@ -11,9 +11,15 @@ import '../sales_providers.dart';
 import 'ui.dart';
 
 class SaleCard extends ConsumerWidget {
-  const SaleCard({super.key, required this.sale, this.onEdit, this.onDelete});
+  const SaleCard({super.key, required this.sale, this.onEdit, this.onDelete, this.expanded = true, this.onTap});
   final Sale sale;
   final VoidCallback? onEdit, onDelete;
+
+  /// Collapsed: header (name, tags, karat), customer + debt badge and net only.
+  final bool expanded;
+
+  /// Tap on the card (not on its buttons) — toggles [expanded] in the list.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -26,7 +32,10 @@ class SaleCard extends ConsumerWidget {
     return Semantics(
       container: true,
       label: 'عملية بيع: $name',
-      child: Container(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
@@ -34,7 +43,11 @@ class SaleCard extends ConsumerWidget {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: c.line, width: .5),
         ),
-        child: Column(
+        child: AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
@@ -53,6 +66,7 @@ class SaleCard extends ConsumerWidget {
               ],
             ),
             if (s.customerId != null) _CustomerLine(sale: s),
+            if (expanded) ...[
             Kv('الوزن', '${fw(s.weight)} غ'),
             SmallText(weightWords(s.weight)),
             Kv('المستلم', '${f2(s.receivedUsd)} \$'),
@@ -63,7 +77,9 @@ class SaleCard extends ConsumerWidget {
               Kv('أجرة الورشة (غ/غ)', jsNum(s.fee)),
               Kv('أجور الورشة الإجمالية (غ)', '- ${f4(e.feeGrams)}'),
             ],
+            ],
             HeroBox(label: 'صافي الربح (غرام)', child: NetText(e.net)),
+            if (expanded) ...[
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: PillButton(
@@ -122,8 +138,11 @@ class SaleCard extends ConsumerWidget {
                   ],
                 ),
               ),
+            ],
           ],
         ),
+        ),
+      ),
       ),
     );
   }

@@ -51,7 +51,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
   void initState() {
     super.initState();
     final s = _editing;
-    final today = ref.read(todayProvider);
+    final today = ref.read(clockProvider).today(); // fresh, not a cached day
     _date = s?.date ?? today;
     _karat = s?.karat ?? ref.read(selKaratProvider);
     _priceAuto = s == null;
@@ -141,7 +141,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     final month = ref.read(monthSalesProvider(_date.substring(0, 7))).value ?? const <Sale>[];
     final withRate = month.where((s) => s.date == _date && (s.rate ?? 0) > 0).toList();
     if (withRate.isNotEmpty) return withRate.first.rate;
-    if (_date == ref.read(todayProvider)) return ref.read(pricesStateProvider).value?.fx?.sell;
+    if (_date == ref.read(clockProvider).today()) return ref.read(pricesStateProvider).value?.fx?.sell;
     return null;
   }
 

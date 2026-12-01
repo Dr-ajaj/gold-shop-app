@@ -59,6 +59,10 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
+    // New day while open: follow it only if the date was still the old today.
+    ref.listen<String>(todayProvider, (prev, next) {
+      if (prev != null && _date == prev) _setDate(next);
+    });
     final day = ref.watch(salesOfDayProvider(_date)).value ?? const <Sale>[];
     final dayDebts = ref.watch(debtPaymentsOfDayProvider(_date)).value ?? const <DebtPayment>[];
     final prev = ref.watch(closeOfDayProvider(_date)).value;

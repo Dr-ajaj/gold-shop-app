@@ -30,7 +30,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
   @override
   void initState() {
     super.initState();
-    final today = ref.read(todayProvider);
+    final today = ref.read(clockProvider).today(); // fresh, not a cached day
     _ym = today.substring(0, 7);
     _date = today;
   }
@@ -85,6 +85,14 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
+    // New day while open: follow it only if the date was still the old today.
+    ref.listen<String>(todayProvider, (prev, next) {
+      if (prev == null) return;
+      setState(() {
+        if (_date == prev) _date = next;
+        if (_ym == prev.substring(0, 7)) _ym = next.substring(0, 7);
+      });
+    });
     final thisMonth = ref.watch(todayProvider).substring(0, 7);
     final cats = ref.watch(shopSettingsProvider).value?.expenseCategories ?? Expense.defaultCategories;
     final cat = cats.contains(_cat) ? _cat! : (cats.isEmpty ? Expense.defaultCategories.first : cats.first);

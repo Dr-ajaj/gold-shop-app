@@ -63,6 +63,7 @@ class _LicenseGateState extends ConsumerState<LicenseGate> with WidgetsBindingOb
     if (auth == null || auth.status != AuthStatus.signedIn || auth.isDeveloper) return widget.child;
     final svc = ref.watch(licenseServiceProvider);
     final lic = ref.watch(licenseStateProvider).value ?? svc.current;
+    ref.watch(todayProvider); // re-check expiry when the day changes
     final chk = lic.check(ref.watch(clockProvider).now());
     if (chk.locked) {
       return LicenseLockedView(

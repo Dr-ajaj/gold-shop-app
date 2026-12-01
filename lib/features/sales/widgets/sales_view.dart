@@ -158,6 +158,7 @@ class _SalesList extends ConsumerWidget {
     final role = ref.watch(currentRoleProvider);
     final canEdit = role?.canEditSales ?? false;
     final canDelete = role?.canDeleteSales ?? false;
+    final openId = ref.watch(openSaleCardProvider);
     if (mode == SaleMode.day) {
       if (list.isEmpty) return const _Empty('لا توجد عمليات في هذا اليوم');
       return Column(
@@ -167,6 +168,8 @@ class _SalesList extends ConsumerWidget {
             SaleCard(
               key: ValueKey(s.id),
               sale: s,
+              expanded: openId == s.id,
+              onTap: () => ref.read(openSaleCardProvider.notifier).toggle(s.id),
               onEdit: canEdit
                   ? () {
                       ref.read(saleFormProvider.notifier).open(SaleFormRequest.edit(s));

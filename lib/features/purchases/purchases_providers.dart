@@ -7,7 +7,13 @@ import 'package:gold_shop_app/data/data.dart';
 /// Selected month `yyyy-mm` (starts at the current month).
 class BuyMonthNotifier extends Notifier<String> {
   @override
-  String build() => ref.watch(todayProvider).substring(0, 7);
+  String build() {
+    // New month: follow it only if the user was still on the old current month.
+    ref.listen<String>(todayProvider, (prev, next) {
+      if (prev != null && state == prev.substring(0, 7)) state = next.substring(0, 7);
+    });
+    return ref.read(todayProvider).substring(0, 7);
+  }
   void set(String ym) => state = ym;
 }
 

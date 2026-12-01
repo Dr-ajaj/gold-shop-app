@@ -30,7 +30,14 @@ final saleModeProvider = NotifierProvider<SaleModeNotifier, SaleMode>(SaleModeNo
 /// Selected day `yyyy-mm-dd` (month mode uses its month).
 class SelDateNotifier extends Notifier<String> {
   @override
-  String build() => ref.watch(todayProvider);
+  String build() {
+    // New day: follow it only if the user was still on the old today.
+    ref.listen<String>(todayProvider, (prev, next) {
+      if (prev != null && state == prev) state = next;
+    });
+    return ref.read(todayProvider);
+  }
+
   void set(String d) => state = d;
 
   /// Prototype `shiftMonth`: current month → today, other months → the 1st.
@@ -44,6 +51,17 @@ class SelDateNotifier extends Notifier<String> {
 }
 
 final selDateProvider = NotifierProvider<SelDateNotifier, String>(SelDateNotifier.new);
+
+/// Id of the one expanded sale card (null = all collapsed); accordion.
+class OpenSaleCardNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  /// Opens [id] (closing any other), or closes it if it is already open.
+  void toggle(String id) => state = state == id ? null : id;
+}
+
+final openSaleCardProvider = NotifierProvider<OpenSaleCardNotifier, String?>(OpenSaleCardNotifier.new);
 
 /// Karat shown in the prices card and pre-selected in new forms
 /// (starts from the shop setting, then follows the picker on this device).

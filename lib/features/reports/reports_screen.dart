@@ -17,7 +17,14 @@ import 'report_stats.dart';
 /// Month shown (`yyyy-mm`); defaults to the current month.
 class ReportMonth extends Notifier<String> {
   @override
-  String build() => ref.read(todayProvider).substring(0, 7);
+  String build() {
+    // New month: follow it only if the user was still on the old current month.
+    ref.listen<String>(todayProvider, (prev, next) {
+      if (prev != null && state == prev.substring(0, 7)) state = next.substring(0, 7);
+    });
+    return ref.read(todayProvider).substring(0, 7);
+  }
+
   void set(String ym) => state = ym;
 }
 
