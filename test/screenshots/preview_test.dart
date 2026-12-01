@@ -125,6 +125,8 @@ void main() {
       await pumpApp(tester, size);
       await save(tester, '${name}_sales');
 
+      await tester.ensureVisible(find.text('+ بيع جديد'));
+      await tester.pump();
       await tester.tap(find.text('+ بيع جديد'));
       await _settle(tester);
       await save(tester, '${name}_sale_form');
