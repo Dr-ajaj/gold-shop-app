@@ -93,7 +93,7 @@ class SaleCard extends ConsumerWidget {
                           kind: BtnKind.ghost,
                           small: true,
                           semanticsLabel: 'مرتجع $name',
-                          onPressed: () => _return(context, ref),
+                          onPressed: () => _returnSale(context, ref, s),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -129,23 +129,21 @@ class SaleCard extends ConsumerWidget {
   }
 }
 
-extension on SaleCard {
-  /// مرتجع: back to stock, kept in history, out of totals.
-  Future<void> _return(BuildContext context, WidgetRef ref) async {
-    final name = sale.note.isEmpty ? 'قطعة' : sale.note;
-    final ok = await askConfirm(
-      context,
-      title: 'مرتجع',
-      message: 'رجّع «$name» (${fw(sale.weight)} غ عيار ${sale.karat}) للمخزون؟\nالعملية بتضل بالسجل معلّمة «مرتجع» وما بتنحسب بالمجاميع والتقارير.',
-      okText: 'تأكيد المرتجع',
-    );
-    if (!ok) return;
-    try {
-      await ref.read(salesRepoProvider).update(sale.copyWith(returnedAt: () => ref.read(clockProvider).now()));
-      if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('رجعت القطعة للمخزون ✓')));
-    } on DataException catch (e) {
-      if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(e.messageAr)));
-    }
+/// مرتجع: back to stock, kept in history, out of totals.
+Future<void> _returnSale(BuildContext context, WidgetRef ref, Sale sale) async {
+  final name = sale.note.isEmpty ? 'قطعة' : sale.note;
+  final ok = await askConfirm(
+    context,
+    title: 'مرتجع',
+    message: 'رجّع «$name» (${fw(sale.weight)} غ عيار ${sale.karat}) للمخزون؟\nالعملية بتضل بالسجل معلّمة «مرتجع» وما بتنحسب بالمجاميع والتقارير.',
+    okText: 'تأكيد المرتجع',
+  );
+  if (!ok) return;
+  try {
+    await ref.read(salesRepoProvider).update(sale.copyWith(returnedAt: () => ref.read(clockProvider).now()));
+    if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('رجعت القطعة للمخزون ✓')));
+  } on DataException catch (e) {
+    if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(e.messageAr)));
   }
 }
 
