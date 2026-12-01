@@ -56,7 +56,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                     Row(
                       children: [
                         if (canPop)
-                          IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: Icon(Icons.chevron_right, color: c.primaryPress)),
+                          IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: Icon(Icons.chevron_left, color: c.primaryPress)),
                         Expanded(child: Text('لوحة المطوّر', style: Theme.of(context).textTheme.headlineLarge)),
                       ],
                     ),

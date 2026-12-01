@@ -387,7 +387,7 @@ class ListRow extends StatelessWidget {
                 ),
               ),
               if (trailing != null) ...[const SizedBox(width: 8), trailing!],
-              if (onTap != null && chevron) Icon(Icons.chevron_left, color: c.line, size: 24),
+              if (onTap != null && chevron) Icon(Icons.chevron_right, color: c.line, size: 24),
             ],
           ),
         ),
@@ -463,7 +463,7 @@ class SubPage extends StatelessWidget {
           alignment: AlignmentDirectional.centerStart,
           child: TextButton.icon(
             onPressed: () => Navigator.of(context).maybePop(),
-            icon: Icon(Icons.chevron_right, color: c.primaryPress),
+            icon: Icon(Icons.chevron_left, color: c.primaryPress),
             label: Text(backLabel, style: TextStyle(color: c.primaryPress, fontWeight: FontWeight.w700)),
           ),
         ),
