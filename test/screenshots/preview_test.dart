@@ -23,6 +23,7 @@ import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/settings/data/app_lock.dart';
 import 'package:gold_shop_app/features/settings/data/lock_store.dart';
+import 'package:gold_shop_app/features/settings/data/update_service.dart';
 import 'package:gold_shop_app/features/settings/settings_providers.dart';
 
 const _desktop = Size(1440, 900);
@@ -91,6 +92,8 @@ void main() {
             lockStoreProvider.overrideWithValue(InMemoryLockStore()),
             biometricProvider.overrideWithValue(_NoBiometric()),
             appVersionProvider.overrideWithValue('1.2.6'),
+            // Offline: the forced-update gate fails open.
+            updateCheckerProvider.overrideWithValue(UpdateChecker(fetch: (_) async => throw const SocketException('offline'))),
             dataBackendProvider.overrideWithValue(DataBackend.fake(fake)),
           ],
           child: MediaQuery(

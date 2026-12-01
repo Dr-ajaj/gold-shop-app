@@ -3,13 +3,12 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:gold_shop_app/app/routes.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/widgets/gold_logo.dart';
 import 'package:gold_shop_app/core/widgets/header_chips.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/settings/pages/free_version_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../sales_providers.dart';
@@ -36,7 +35,7 @@ class HomeHeader extends ConsumerWidget {
             children: [
               const Flexible(child: AccountChip()),
               const Spacer(),
-              FreeBadge(onTap: () => _goSettings(context)),
+              FreeBadge(onTap: () => _openFreeVersion(context)),
             ],
           ),
         ),
@@ -52,7 +51,7 @@ class HomeHeader extends ConsumerWidget {
               children: [
                 const Flexible(child: AccountChip()),
                 const Spacer(),
-                FreeBadge(onTap: () => _goSettings(context)),
+                FreeBadge(onTap: () => _openFreeVersion(context)),
               ],
             ),
           ),
@@ -71,11 +70,9 @@ class HomeHeader extends ConsumerWidget {
   }
 }
 
-void _goSettings(BuildContext context) {
-  try {
-    GoRouter.of(context).go(Routes.settings);
-  } catch (_) {}
-}
+/// The free-version chip opens «النسخة المجانية» directly (not Settings).
+void _openFreeVersion(BuildContext context) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FreeVersionPage()));
 
 /// Sticky «صافي MM/YYYY (غ)» bar with month arrows.
 class MonthNetBar extends ConsumerWidget {

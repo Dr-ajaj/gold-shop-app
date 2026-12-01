@@ -9,6 +9,7 @@ import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/providers.dart';
 import 'package:gold_shop_app/features/admin/license_gate.dart';
+import 'package:gold_shop_app/features/settings/widgets/force_update_gate.dart';
 import 'package:gold_shop_app/features/settings/widgets/lock_gate.dart';
 
 class GoldShopApp extends ConsumerStatefulWidget {
@@ -71,8 +72,9 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
       supportedLocales: const [Locale('ar'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: _router,
-      // Arabic UI is always right-to-left.
-      builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: AppLockGate(child: LicenseGate(child: child!))),
+      // Arabic UI is always right-to-left; a newer published version blocks
+      // the app (ForceUpdateGate) before anything else.
+      builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: ForceUpdateGate(child: AppLockGate(child: LicenseGate(child: child!)))),
     );
   }
 }

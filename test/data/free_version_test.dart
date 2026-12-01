@@ -20,7 +20,23 @@ void main() {
     expect(e!.daysLeft, 4);
     expect(s.supported, isTrue);
     expect(await s.renew(), isTrue);
-    expect(opened.toString(), 'sidestore://');
+    // Runs the one-time SideStore «Refresh All Apps» shortcut, back to the app after.
+    expect(opened!.scheme, 'shortcuts');
+    expect(opened!.host, 'x-callback-url');
+    expect(opened!.path, '/run-shortcut');
+    expect(opened!.queryParameters['name'], kRenewShortcutName);
+    expect(opened!.queryParameters['x-success'], 'app.goldshop://free-renewed');
+    expect(opened!.queryParameters['x-error'], 'sidestore://');
+  });
+
+  test('renew falls back to sidestore:// when Shortcuts cannot open', () async {
+    final tried = <String>[];
+    final s = ProvisionFreeVersionService(isIos: true, open: (u) async {
+      tried.add(u.scheme);
+      return u.scheme == 'sidestore';
+    });
+    expect(await s.renew(), isTrue);
+    expect(tried, ['shortcuts', 'sidestore']);
   });
 
   test('hidden off iOS and on builds without a profile', () async {

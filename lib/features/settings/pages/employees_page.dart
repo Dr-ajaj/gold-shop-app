@@ -249,10 +249,7 @@ Future<void> showInviteQr(BuildContext context, WidgetRef ref) async {
         ),
         const SizedBox(height: 10),
         Text(code, key: const ValueKey('inviteCode'), textAlign: TextAlign.center, textDirection: TextDirection.ltr, style: numberStyle(c, size: 26).copyWith(letterSpacing: 4)),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Text(url, textAlign: TextAlign.center, textDirection: TextDirection.ltr, style: TextStyle(fontSize: 12, color: c.label)),
-        ),
+        const SizedBox(height: 12),
         PillButton('مشاركة الرابط', kind: BtnKind.wa, block: true, onPressed: () => SharePlus.instance.share(ShareParams(text: msg))),
         const SizedBox(height: 10),
         PillButton(

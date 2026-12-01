@@ -199,7 +199,7 @@ class SyncChip extends ConsumerWidget {
 }
 
 /// «مجانية · باقي N يوم» badge for the free iOS build (hidden elsewhere).
-/// Red dot when ≤ 2 days left. Tap → [onTap] (settings → التجديد).
+/// Red dot when ≤ 2 days left. Tap → [onTap] (opens «النسخة المجانية»).
 class FreeBadge extends ConsumerWidget {
   const FreeBadge({super.key, this.onTap});
   final VoidCallback? onTap;

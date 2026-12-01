@@ -20,7 +20,7 @@
       "versions": [
         {
           "version": "1.2.5",
-          "buildVersion": "1.2.5",
+          "buildVersion": "9",
           "date": "2026-12-01T10:32:57Z",
           "downloadURL": "https://github.com/mohammed0509152608-dot/gold-shop-app/releases/download/dar_dahab-v1.2.5/dar_dahab-1.2.5.ipa",
           "size": 11354781,
@@ -29,7 +29,7 @@
         },
         {
           "version": "1.1.0",
-          "buildVersion": "1.1.0",
+          "buildVersion": "3",
           "date": "2026-11-30T04:32:07Z",
           "downloadURL": "https://github.com/mohammed0509152608-dot/gold-shop-app/releases/download/dar_dahab-v1.1.0/dar_dahab-1.1.0.ipa",
           "size": 11075466,
@@ -38,7 +38,7 @@
         },
         {
           "version": "1.0.1",
-          "buildVersion": "1.0.1",
+          "buildVersion": "2",
           "date": "2026-11-30T04:02:21Z",
           "downloadURL": "https://github.com/mohammed0509152608-dot/gold-shop-app/releases/download/dar_dahab-v1.0.1/dar_dahab-1.0.1.ipa",
           "size": 10981245,
@@ -47,7 +47,7 @@
         },
         {
           "version": "1.0.0",
-          "buildVersion": "1.0.0",
+          "buildVersion": "1",
           "date": "2026-11-30T03:16:33Z",
           "downloadURL": "https://github.com/mohammed0509152608-dot/gold-shop-app/releases/download/dar_dahab-v1.0.0/dar_dahab-1.0.0.ipa",
           "size": 10980125,

@@ -8,6 +8,13 @@ import '../../core/theme/app_theme.dart';
 import '../../data/data.dart';
 import 'report_stats.dart';
 
+/// Bar value label: 2 decimals like the rest of the app ("-234.70"), plain
+/// "0" for an empty month.
+String chartValue(double v) {
+  final s = f2(v);
+  return v == 0 ? '0' : (s == '-0.00' ? '0.00' : s);
+}
+
 class MonthChart extends StatelessWidget {
   const MonthChart({super.key, required this.months, required this.selected, required this.onSelect});
   final List<({String ym, double net})> months;
@@ -30,7 +37,7 @@ class MonthChart extends StatelessWidget {
               final i = 5 - (d.localPosition.dx / slot).floor().clamp(0, 5);
               onSelect(months[i].ym);
             },
-            child: CustomPaint(painter: _ChartPainter(months, selected, c)),
+            child: CustomPaint(painter: MonthChartPainter(months, selected, c)),
           ),
         ),
       ),
@@ -38,25 +45,43 @@ class MonthChart extends StatelessWidget {
   }
 }
 
-class _ChartPainter extends CustomPainter {
-  _ChartPainter(this.months, this.selected, this.c);
+class MonthChartPainter extends CustomPainter {
+  MonthChartPainter(this.months, this.selected, this.c);
   final List<({String ym, double net})> months;
   final String selected;
   final ShopColors c;
 
+  /// Layout (in the 340×190 design box): value labels above positive bars
+  /// and below negative ones stay inside [plotTop]..[labelBottom]; the month
+  /// name / year row sits below it and is never overlapped.
+  static const w = 340.0, h = 190.0;
+  static const plotTop = 18.0; // highest bar top (label above it from ~4)
+  static const posBottom = 150.0; // zero line when nothing is negative
+  static const negBottom = 138.0; // lowest bar bottom (its label ends ~153)
+  static const monthRow = 166.0, yearRow = 180.0;
+
+  /// Zero line and pixels per unit for [vals]: positives grow up from the
+  /// zero line, negatives down from it, each side sized to its own maximum.
+  static ({double zero, double scale}) geometry(List<double> vals) {
+    final pos = vals.fold(0.0, (a, v) => v > a ? v : a);
+    final neg = vals.fold(0.0, (a, v) => -v > a ? -v : a);
+    if (neg == 0) return (zero: posBottom, scale: (posBottom - plotTop) / (pos == 0 ? 1 : pos));
+    // 2 px kept on each side for the minimum bar height of tiny values.
+    const minBar = 2.0;
+    final scale = (negBottom - plotTop - 2 * minBar) / (pos + neg);
+    return (zero: plotTop + minBar + pos * scale, scale: scale);
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
-    final k = size.width / 340;
+    final k = size.width / w;
     canvas.scale(k);
-    const w = 340.0, h = 190.0, top = 26.0, bot = 150.0;
     final vals = months.map((m) => m.net).toList();
-    final mx = vals.fold(0.5, (a, v) => v.abs() > a ? v.abs() : a);
-    final hasNeg = vals.any((v) => v < 0);
-    final zero = hasNeg ? (top + bot) / 2 : bot;
-    final scale = (hasNeg ? (bot - top) / 2 : (bot - top)) / mx;
+    final g = geometry(vals);
+    final zero = g.zero, scale = g.scale;
     const bw = 34.0;
     final gap = (w - 12 - bw * 6) / 5;
-    canvas.drawLine(const Offset(4, 0).translate(0, zero), Offset(w - 4, zero), Paint()..color = c.line);
+    canvas.drawLine(Offset(4, zero), Offset(w - 4, zero), Paint()..color = c.line);
     void text(String t, double cx, double y, double size, Color col, FontWeight fw, {bool num = false}) {
       final tp = TextPainter(
         text: TextSpan(
@@ -79,14 +104,16 @@ class _ChartPainter extends CustomPainter {
       final bh = v == 0 ? 0.0 : (v.abs() * scale < 2 ? 2.0 : v.abs() * scale);
       final y = v >= 0 ? zero - bh : zero;
       final col = v < 0 ? const Color(0xFFA32D2D) : sel ? c.primary : const Color(0xFFE2D2A8);
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, y, bw, bh), const Radius.circular(7)), Paint()..color = col);
-      text(v == 0 ? '0' : f4(v), x + bw / 2, v >= 0 ? y - 6 : y + bh + 13, 10, c.value, FontWeight.w600, num: true);
+      if (bh > 0) {
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, y, bw, bh), const Radius.circular(7)), Paint()..color = col);
+      }
+      text(chartValue(v), x + bw / 2, v >= 0 ? y - 6 : y + bh + 13, 10, c.value, FontWeight.w600, num: true);
       final p = m.ym.split('-').map(int.parse).toList();
-      text(shortMonth(p[1]), x + bw / 2, h - 24, 10, sel ? c.text : c.label, sel ? FontWeight.w700 : FontWeight.w400);
-      text('${p[0]}', x + bw / 2, h - 10, 9, c.label, FontWeight.w400, num: true);
+      text(shortMonth(p[1]), x + bw / 2, monthRow, 10, sel ? c.text : c.label, sel ? FontWeight.w700 : FontWeight.w400);
+      text('${p[0]}', x + bw / 2, yearRow, 9, c.label, FontWeight.w400, num: true);
     }
   }
 
   @override
-  bool shouldRepaint(_ChartPainter o) => o.months != months || o.selected != selected;
+  bool shouldRepaint(MonthChartPainter o) => o.months != months || o.selected != selected;
 }

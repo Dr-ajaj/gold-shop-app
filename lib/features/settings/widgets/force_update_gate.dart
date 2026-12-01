@@ -1,0 +1,144 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import 'package:gold_shop_app/core/providers.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart';
+import '../data/update_service.dart';
+import '../settings_providers.dart';
+import 'kit.dart';
+
+/// Forced update: when `latest.json` names a newer version than the running
+/// one, the whole app is covered by «تحديث مطلوب» and cannot be used until
+/// the update is installed.
+///
+/// Checked at start and every time the app returns to the foreground. Fails
+/// open: offline / unreadable `latest.json` never blocks.
+class ForceUpdateGate extends ConsumerStatefulWidget {
+  const ForceUpdateGate({super.key, required this.child});
+  final Widget child;
+
+  @override
+  ConsumerState<ForceUpdateGate> createState() => _ForceUpdateGateState();
+}
+
+class _ForceUpdateGateState extends ConsumerState<ForceUpdateGate> with WidgetsBindingObserver {
+  UpdateInfo? _required;
+  bool _checking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _check();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _check();
+  }
+
+  Future<void> _check() async {
+    if (_checking) return;
+    _checking = true;
+    try {
+      final shop = ref.read(shopConfigProvider);
+      final r = await ref.read(updateCheckerProvider).check(shopId: shop.shopId, currentVersion: ref.read(appVersionProvider));
+      if (!mounted) return;
+      switch (r) {
+        case UpdateAvailable(:final info):
+          setState(() => _required = info);
+        case UpToDate():
+          if (_required != null) setState(() => _required = null);
+        case UpdateUnknown():
+          break; // offline / nothing published: never block on a failed check
+      }
+    } finally {
+      _checking = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final info = _required;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ExcludeSemantics(excluding: info != null, child: IgnorePointer(ignoring: info != null, child: widget.child)),
+        if (info != null) Positioned.fill(child: UpdateRequiredPage(info: info)),
+      ],
+    );
+  }
+}
+
+/// Where the «تحديث» button goes: the download page on iOS (SideStore
+/// source / install steps live there), the direct file elsewhere.
+String updateTarget(UpdateInfo info, String shopId, {required bool ios}) =>
+    ios ? (info.pageUrl ?? downloadPageUrl(shopId)) : (info.downloadUrl ?? info.pageUrl ?? downloadPageUrl(shopId));
+
+/// Full-screen, non-dismissible «تحديث مطلوب» page.
+class UpdateRequiredPage extends ConsumerWidget {
+  const UpdateRequiredPage({super.key, required this.info});
+  final UpdateInfo info;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.shop;
+    final shop = ref.watch(shopConfigProvider);
+    final current = ref.watch(appVersionProvider);
+    final url = updateTarget(info, shop.shopId, ios: defaultTargetPlatform == TargetPlatform.iOS);
+    return PopScope(
+      canPop: false,
+      child: Material(
+        key: const ValueKey('updateRequired'),
+        color: Theme.of(context).scaffoldBackgroundColor,
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(28),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Icon(Icons.system_update_alt_rounded, size: 56, color: c.primaryPress),
+                    const SizedBox(height: 16),
+                    Text(
+                      'تحديث مطلوب',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontFamily: AppFonts.heading, color: c.value, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'في إصدار جديد من التطبيق، ولازم تحدّث لتكمل الشغل.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 14, color: c.label, height: 1.5),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'v$current  ←  v${info.version}',
+                      key: const ValueKey('updateRequiredVersions'),
+                      textAlign: TextAlign.center,
+                      textDirection: TextDirection.rtl,
+                      style: numberStyle(c, size: 15),
+                    ),
+                    const SizedBox(height: 24),
+                    PillButton('تحديث التطبيق', block: true, onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

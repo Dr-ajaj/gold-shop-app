@@ -95,11 +95,31 @@ src = load(sp, {})
 apps = src.get("apps") or [{}]
 app = apps[0]
 bundle = read("ios-bundle-id.txt", app.get("bundleIdentifier") or f"com.golddshop.{a.shop.replace('_', '')}")
+
+def pubspec_build():
+    """`+N` of pubspec's `version:` (the iOS CFBundleVersion), or None."""
+    try:
+        for line in open(os.path.join(root, "pubspec.yaml"), encoding="utf-8"):
+            if line.startswith("version:") and "+" in line:
+                return line.split("+", 1)[1].strip()
+    except OSError:
+        pass
+    return None
+
+
+# SideStore checks `buildVersion` against the IPA's CFBundleVersion (the
+# pubspec `+N` build number), not the marketing version.
+build = read("ios-build.txt", pubspec_build() or a.version)
 versions = [v for v in app.get("versions", []) if v.get("version") != a.version]
+for v in versions:
+    # Older entries wrongly carried the marketing version; buildVersion is
+    # optional, so drop a value that cannot be a CFBundleVersion of ours.
+    if v.get("buildVersion") == v.get("version") and "." in str(v.get("version")):
+        v.pop("buildVersion", None)
 if ipa:
     versions.insert(0, {
         "version": a.version,
-        "buildVersion": a.version,
+        "buildVersion": build,
         "date": now,
         "downloadURL": ipa["url"],
         "size": ipa["size"],

@@ -1,9 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/data/supabase/free_version.dart' show kRenewShortcutName;
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../domain/free_logic.dart';
 import '../settings_providers.dart';
@@ -90,6 +93,11 @@ class _FreeVersionPageState extends ConsumerState<FreeVersionPage> {
                 ),
               ),
               PillButton('تجديد', block: true, onPressed: () => showRenewSheet(context, ref)),
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 4),
+                child: Text('رح ينفتح SideStore ويجدد لحالو، وبعدين ارجع', key: const ValueKey('renewNote'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
+              ),
+              PillButton('تجهيز التجديد التلقائي (مرة وحدة)', kind: BtnKind.ghost, size: BtnSize.sm, block: true, onPressed: () => showRenewSetupSheet(context)),
               const SizedBox(height: 10),
               PillButton('شرح تفعيل النسخة المجانية', kind: BtnKind.ghost, size: BtnSize.sm, block: true, onPressed: () => showFreeExplainer(context)),
               Padding(
@@ -103,6 +111,39 @@ class _FreeVersionPageState extends ConsumerState<FreeVersionPage> {
     );
   }
 }
+
+/// One-time setup of the Shortcut that runs SideStore's «Refresh All Apps»
+/// (SideStore has no refresh URL; see [ProvisionFreeVersionService.renew]).
+Future<void> showRenewSetupSheet(BuildContext context) => showShopSheet<void>(context, (ctx) {
+  final c = ctx.shop;
+  Widget step(String n, String t) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('$n. ', style: TextStyle(fontWeight: FontWeight.w700, color: c.value)),
+        Expanded(child: Text(t, style: TextStyle(fontSize: 13, color: c.value, height: 1.5))),
+      ],
+    ),
+  );
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SheetTitle('تجهيز التجديد التلقائي'),
+      step('1', 'افتح تطبيق «الاختصارات» واعمل اختصار جديد.'),
+      step('2', 'ضيف إجراء SideStore ← «Refresh All Apps».'),
+      step('3', 'سمّي الاختصار بالضبط: «$kRenewShortcutName»'),
+      const SizedBox(height: 6),
+      PillButton('فتح الاختصارات', block: true, onPressed: () => launchUrl(Uri.parse('shortcuts://create-shortcut'), mode: LaunchMode.externalApplication)),
+      const SizedBox(height: 10),
+      PillButton('نسخ الاسم', kind: BtnKind.ghost, block: true, onPressed: () async {
+        await Clipboard.setData(const ClipboardData(text: kRenewShortcutName));
+        if (ctx.mounted) showToast(ctx, 'تم النسخ ✓');
+      }),
+    ],
+  );
+});
 
 /// تجديد: progress sheet while SideStore re-signs the app.
 Future<void> showRenewSheet(BuildContext context, WidgetRef ref) {
@@ -146,7 +187,7 @@ class _RenewSheetState extends State<_RenewSheet> with SingleTickerProviderState
       await Future<void>.delayed(const Duration(milliseconds: 900));
       if (!mounted) return;
       Navigator.pop(context);
-      showToast(context, 'انفتح SideStore · ارجع للتطبيق بعد التجديد ✓');
+      showToast(context, 'بلّش التجديد · ارجع للتطبيق بعد ما يخلص ✓');
     } on Object {
       if (mounted) {
         _bar.stop();

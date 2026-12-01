@@ -215,7 +215,8 @@ abstract interface class FreeVersionService {
   /// Null when unknown / not supported.
   Future<FreeExpiry?> expiry();
 
-  /// Opens SideStore (`sidestore://`) to refresh the app. False if it can't.
+  /// Starts SideStore's refresh (via the one-time Shortcut, else opens
+  /// `sidestore://`). False if neither can be opened.
   Future<bool> renew();
 }
 

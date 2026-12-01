@@ -3,12 +3,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/layout/adaptive.dart';
-import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 
 import 'bottom_nav.dart';
 import 'desktop_panel.dart';
-import 'tab_transitions.dart';
 
 /// One tab of the shell (branch index in the router).
 class AppTab {
@@ -31,10 +29,10 @@ List<AppTab> tabsFor(Role? role) => [
     if (t.branch != 1 || (role?.canSeeReports ?? false)) t,
 ];
 
-/// Width from which the tab bar becomes a side rail (iPad / Windows).
-const railBreakpoint = 700.0;
-
-/// Bottom tabs on phones, NavigationRail on tablets, side panel on desktop.
+/// Bottom tabs below [desktopBreakpoint] (phones, iPad portrait), side panel
+/// from it on (iPad landscape, desktop). Rebuilt on every size change, so
+/// rotating the device switches the layout live. Tabs switch only by tapping
+/// the navigation (no swipe); the slide animation runs on tap.
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.shell});
   final StatefulNavigationShell shell;
@@ -48,20 +46,6 @@ class AppShell extends ConsumerWidget {
       shell.goBranch(b, initialLocation: b == shell.currentIndex);
     }
 
-    // The content follows the finger: swipe right → the tab on the left of
-    // the bar slides in from the left, swipe left → the tab on the right
-    // slides in from the right (see [swipeTarget]).
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    void swipe(bool fingerToRight) {
-      final target = swipeTarget(selected: selected, count: tabs.length, fingerToRight: fingerToRight, rtl: rtl);
-      if (target != null) go(target);
-    }
-
-    // No tab swipe while a sub page or sheet is open on the current tab.
-    bool canSwipe() => !(shell.route.branches[shell.currentIndex].navigatorKey.currentState?.canPop() ?? false);
-    final body = TabSwipe(onSwipe: swipe, enabled: canSwipe, child: shell);
-
-    // Desktop: side panel, no swipe (mouse / keyboard).
     if (isDesktopLayout(context)) {
       return Scaffold(
         body: Row(
@@ -72,44 +56,6 @@ class AppShell extends ConsumerWidget {
         ),
       );
     }
-
-    final wide = MediaQuery.sizeOf(context).width >= railBreakpoint;
-    if (!wide) {
-      return Scaffold(body: body, bottomNavigationBar: BottomNav(tabs: tabs, index: selected, onTap: go));
-    }
-    final c = context.shop;
-    return Scaffold(
-      body: Row(
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: c.card,
-              border: BorderDirectional(end: BorderSide(color: c.line, width: .5)),
-            ),
-            child: NavigationRail(
-              backgroundColor: c.card,
-              selectedIndex: selected,
-              onDestinationSelected: go,
-              labelType: NavigationRailLabelType.all,
-              indicatorColor: c.soft,
-              selectedIconTheme: IconThemeData(color: c.primaryPress, size: 25),
-              unselectedIconTheme: IconThemeData(color: c.label, size: 25),
-              selectedLabelTextStyle: TextStyle(color: c.value, fontWeight: FontWeight.w700, fontSize: 12),
-              unselectedLabelTextStyle: TextStyle(color: c.label, fontSize: 12),
-              destinations: [
-                for (final t in tabs)
-                  NavigationRailDestination(icon: Icon(t.icon), selectedIcon: Icon(t.activeIcon), label: Text(t.label)),
-              ],
-            ),
-          ),
-          Expanded(
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 900), child: body),
-            ),
-          ),
-        ],
-      ),
-    );
+    return Scaffold(body: shell, bottomNavigationBar: BottomNav(tabs: tabs, index: selected, onTap: go));
   }
 }

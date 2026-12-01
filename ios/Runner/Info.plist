@@ -5,6 +5,7 @@
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>sidestore</string>
+		<string>shortcuts</string>
 	</array>
 	<key>CFBundleURLTypes</key>
 	<array>
