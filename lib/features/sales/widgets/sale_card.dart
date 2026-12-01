@@ -98,7 +98,7 @@ class SaleCard extends ConsumerWidget {
                       ),
                       const SizedBox(width: 8),
                     ],
-                    if (onEdit != null && !s.isReturned)
+                    if (onEdit != null && !s.isReturned && s.exchangeId == null)
                       Expanded(
                         child: PillButton(
                           label: 'تعديل',
@@ -108,7 +108,7 @@ class SaleCard extends ConsumerWidget {
                           onPressed: onEdit,
                         ),
                       ),
-                    if (onEdit != null && !s.isReturned && onDelete != null) const SizedBox(width: 8),
+                    if (onEdit != null && !s.isReturned && s.exchangeId == null && onDelete != null) const SizedBox(width: 8),
                     if (onDelete != null)
                       Expanded(
                         child: PillButton(

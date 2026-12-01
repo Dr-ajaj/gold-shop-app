@@ -4,6 +4,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/exchange/exchange_view.dart';
 import 'package:gold_shop_app/features/purchases/purchases_view.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -38,6 +39,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
     final seg = ref.watch(mainSegmentProvider);
     final canBuy = ref.watch(currentRoleProvider.select((r) => r?.canManagePurchases ?? false));
     final showBuy = canBuy && seg == MainSegment.buy;
+    final showEx = canBuy && seg == MainSegment.exchange;
     const h = EdgeInsets.symmetric(horizontal: 16);
     return ColoredBox(
       color: c.bg,
@@ -47,7 +49,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
           controller: _scroll,
           slivers: [
             const SliverPadding(padding: h, sliver: SliverToBoxAdapter(child: HomeHeader())),
-            if (!showBuy) const SliverPersistentHeader(pinned: true, delegate: _BarDelegate()),
+            if (!showBuy && !showEx) const SliverPersistentHeader(pinned: true, delegate: _BarDelegate()),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
               sliver: SliverToBoxAdapter(
@@ -64,12 +66,15 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                           options: [
                             (MainSegment.sale, 'بيع'),
                             if (canBuy) (MainSegment.buy, 'شراء'),
+                            if (canBuy) (MainSegment.exchange, 'تبديل'),
                           ],
-                          selected: showBuy ? MainSegment.buy : MainSegment.sale,
+                          selected: showBuy ? MainSegment.buy : (showEx ? MainSegment.exchange : MainSegment.sale),
                           onChanged: ref.read(mainSegmentProvider.notifier).set,
                         ),
                         if (showBuy)
                           PurchasesView(formKey: _buyFormKey)
+                        else if (showEx)
+                          const ExchangeView()
                         else
                           SalesView(scrollToTop: _toTop, formKey: _saleFormKey),
                       ],

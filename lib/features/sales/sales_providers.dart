@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/data/data.dart';
 
 /// بيع / شراء segment.
-enum MainSegment { sale, buy }
+enum MainSegment { sale, buy, exchange }
 
 class MainSegmentNotifier extends Notifier<MainSegment> {
   @override
