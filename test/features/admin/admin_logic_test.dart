@@ -20,6 +20,8 @@ void main() {
       expect(v(LicenseInfo.permanent), LicenseVerdict.ok);
       expect(v(const LicenseInfo(active: false)), LicenseVerdict.suspended);
       expect(LicenseVerdict.suspended.locked, isTrue);
+      expect(v(const LicenseInfo(paused: true)), LicenseVerdict.paused);
+      expect(LicenseVerdict.paused.locked, isTrue);
     });
 
     test('until: last day inclusive, banner from 6 days left, expired after', () {

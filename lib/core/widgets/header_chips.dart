@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/widgets/pill_button.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/settings/pages/account_sheets.dart';
 
 /// Rounded 30 px chip used in the header row (`.chip` / `.freeb`).
 class _HeaderChip extends StatelessWidget {
@@ -133,7 +134,9 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
               ],
             ),
             if (sync != null) ...[const SizedBox(height: 16), const SyncChip(expand: true)],
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
+            AccountCard(email: u.email),
+            const SizedBox(height: 4),
             PillButton(
               label: 'تسجيل الخروج',
               kind: PillKind.danger,

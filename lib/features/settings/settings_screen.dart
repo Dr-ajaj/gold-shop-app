@@ -10,6 +10,7 @@ import 'domain/dates.dart';
 import 'domain/free_logic.dart';
 import 'domain/stock_logic.dart';
 import 'pages/about_page.dart';
+import 'pages/account_sheets.dart';
 import 'pages/activity_page.dart';
 import 'pages/cash_close_page.dart';
 import 'pages/employees_page.dart';
@@ -166,6 +167,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           open: _open[g.id] ?? false,
                           onToggle: () => setState(() => _open[g.id] = !(_open[g.id] ?? false)),
                         ),
+                    if (user != null) AccountCard(email: user.email),
                     PillButton('تسجيل الخروج', kind: BtnKind.danger, block: true, onPressed: _logout),
                     Padding(
                       padding: const EdgeInsets.only(top: 10),

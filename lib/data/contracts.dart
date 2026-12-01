@@ -172,6 +172,12 @@ abstract interface class AuthService {
 
   /// Sends a password-reset e-mail.
   Future<void> resetPassword(String email);
+
+  /// New password for the signed-in user (current session).
+  Future<void> changePassword(String newPassword);
+
+  /// Starts an e-mail change; Supabase sends a confirmation e-mail first.
+  Future<void> changeEmail(String newEmail);
   Future<void> signOut();
 }
 

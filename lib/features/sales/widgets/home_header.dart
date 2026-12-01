@@ -31,7 +31,7 @@ class HomeHeader extends ConsumerWidget {
             height: 32,
             child: Row(
               children: [
-                Flexible(child: AccountChip(onTap: () => _goSettings(context))),
+                const Flexible(child: AccountChip()),
                 const Spacer(),
                 FreeBadge(onTap: () => _goSettings(context)),
               ],

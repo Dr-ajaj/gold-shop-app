@@ -464,6 +464,22 @@ class SupabaseAuthService implements AuthService {
   }
 
   @override
+  Future<void> changePassword(String newPassword) => _updateUser(sb.UserAttributes(password: newPassword));
+
+  @override
+  Future<void> changeEmail(String newEmail) => _updateUser(sb.UserAttributes(email: newEmail.trim()));
+
+  Future<void> _updateUser(sb.UserAttributes a) async {
+    try {
+      await b.client.auth.updateUser(a);
+    } on sb.AuthException catch (e) {
+      throw AuthException(AuthErrorKind.other, e.message);
+    } catch (_) {
+      throw const AuthException(AuthErrorKind.network);
+    }
+  }
+
+  @override
   Future<void> signOut() async {
     await _logAuth('logout');
     try {

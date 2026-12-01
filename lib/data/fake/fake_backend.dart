@@ -750,6 +750,12 @@ class FakeAuthService implements AuthService {
   Future<void> resetPassword(String email) async {}
 
   @override
+  Future<void> changePassword(String newPassword) async {}
+
+  @override
+  Future<void> changeEmail(String newEmail) async {}
+
+  @override
   Future<void> signOut() async {
     await b.activity.log(ActivityAction.logout);
     _set(const AuthState.signedOut());
