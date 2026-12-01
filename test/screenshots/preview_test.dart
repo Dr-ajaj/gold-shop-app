@@ -1,0 +1,161 @@
+/// Preview screenshots of the main screens (desktop 1440×900 and phone
+/// 390×844) with the bundled fonts, written to `$PREVIEW_DIR` (default
+/// /home/claude/previews). Not part of the normal run (tag `screenshots` is
+/// skipped in dart_test.yaml); generate with:
+///
+///   flutter test --run-skipped --tags screenshots test/screenshots
+@Tags(['screenshots'])
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:gold_shop_app/app/app.dart';
+import 'package:gold_shop_app/app/router.dart';
+import 'package:gold_shop_app/core/config/shop_config.dart';
+import 'package:gold_shop_app/core/providers.dart';
+import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/settings/data/app_lock.dart';
+import 'package:gold_shop_app/features/settings/data/lock_store.dart';
+import 'package:gold_shop_app/features/settings/settings_providers.dart';
+
+const _desktop = Size(1440, 900);
+const _phone = Size(390, 844);
+
+Future<void> _loadFonts() async {
+  Future<ByteData> f(String p) async => ByteData.sublistView(await File(p).readAsBytes());
+  final sdk = File(Platform.resolvedExecutable).parent.parent.parent.parent.parent.parent.path; // …/flutter
+  final icons = '$sdk/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
+  final families = <String, List<String>>{
+    'IBM Plex Sans Arabic': [
+      'assets/fonts/IBMPlexSansArabic-Regular.ttf',
+      'assets/fonts/IBMPlexSansArabic-Medium.ttf',
+      'assets/fonts/IBMPlexSansArabic-Bold.ttf',
+    ],
+    'Noto Naskh Arabic': ['assets/fonts/NotoNaskhArabic-Variable.ttf'],
+    'Montserrat': ['assets/fonts/Montserrat-Variable.ttf'],
+    // Text without a family uses the platform font on devices (Roboto /
+    // system Arabic); the test default (FlutterTest) has no glyphs, so stand
+    // in with the bundled Arabic font.
+    for (final family in ['Roboto', 'FlutterTest'])
+      family: [
+        'assets/fonts/IBMPlexSansArabic-Regular.ttf',
+        'assets/fonts/IBMPlexSansArabic-Medium.ttf',
+        'assets/fonts/IBMPlexSansArabic-Bold.ttf',
+      ],
+    if (File(icons).existsSync()) 'MaterialIcons': [icons],
+  };
+  for (final e in families.entries) {
+    final loader = FontLoader(e.key);
+    for (final p in e.value) {
+      if (File(p).existsSync()) loader.addFont(f(p));
+    }
+    try {
+      await loader.load();
+    } catch (_) {
+      // Still produce images without the font.
+    }
+  }
+}
+
+void main() {
+  final out = Platform.environment['PREVIEW_DIR'] ?? '/home/claude/previews';
+  final shop = ShopConfig.fromJson(
+    'dar_dahab',
+    (jsonDecode(File('shops/dar_dahab/shop.json').readAsStringSync()) as Map).cast<String, Object?>(),
+  );
+  const shot = ValueKey('screenshotRoot');
+
+  setUpAll(() async {
+    Directory(out).createSync(recursive: true);
+    await _loadFonts();
+  });
+
+  Future<void> pumpApp(WidgetTester tester, Size size) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final fake = FakeBackend(signedInAs: Role.owner);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: shot,
+        child: ProviderScope(
+          overrides: [
+            shopConfigProvider.overrideWithValue(shop),
+            lockStoreProvider.overrideWithValue(InMemoryLockStore()),
+            biometricProvider.overrideWithValue(_NoBiometric()),
+            appVersionProvider.overrideWithValue('1.2.6'),
+            dataBackendProvider.overrideWithValue(DataBackend.fake(fake)),
+          ],
+          child: MediaQuery(
+            // No logo shimmer: a still frame.
+            data: MediaQueryData(size: size, disableAnimations: true),
+            child: GoldShopApp(router: buildRouter(auth: fake.auth)),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+  }
+
+  Future<void> save(WidgetTester tester, String name) async {
+    await _settle(tester);
+    final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(shot));
+    await tester.runAsync(() async {
+      final ui.Image image = await boundary.toImage();
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      File('$out/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
+      image.dispose();
+    });
+  }
+
+  Future<void> goTab(WidgetTester tester, String label) async {
+    await tester.tap(find.text(label).last);
+    await _settle(tester);
+  }
+
+  for (final (name, size) in [('desktop', _desktop), ('phone', _phone)]) {
+    testWidgets('$name screens', (tester) async {
+      await pumpApp(tester, size);
+      await save(tester, '${name}_sales');
+
+      await tester.tap(find.text('+ بيع جديد'));
+      await _settle(tester);
+      await save(tester, '${name}_sale_form');
+      final cancel = find.text('إلغاء').last;
+      await tester.ensureVisible(cancel);
+      await tester.pump();
+      await tester.tap(cancel);
+      await _settle(tester);
+
+      await goTab(tester, 'التقارير');
+      await save(tester, '${name}_reports');
+
+      await goTab(tester, 'الإعدادات');
+      await tester.tap(find.byKey(const ValueKey('groupHeader_tools')));
+      await _settle(tester);
+      await save(tester, '${name}_settings');
+    });
+  }
+}
+
+/// Lets images decode (real async) and animations finish.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 3; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+}
+
+class _NoBiometric implements BiometricAuth {
+  @override
+  Future<Set<BiometricKind>> available() async => {};
+  @override
+  Future<bool> authenticate(String reasonAr) async => false;
+}

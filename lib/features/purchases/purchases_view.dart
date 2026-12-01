@@ -3,6 +3,7 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/sales/sales_providers.dart';
@@ -75,7 +76,7 @@ class PurchasesView extends ConsumerWidget {
               },
             ),
           ),
-        if (form != null) PurchaseFormCard(key: formKey, request: form),
+        if (form != null && !isDesktopLayout(context)) PurchaseFormCard(key: formKey, request: form),
         _PurchaseList(list: purch, formKey: formKey),
       ],
     );

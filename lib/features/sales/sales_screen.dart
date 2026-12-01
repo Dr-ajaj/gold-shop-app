@@ -2,15 +2,19 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/layout/adaptive.dart';
+import 'package:gold_shop_app/core/layout/desktop_form_dialog.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/exchange/exchange_view.dart';
+import 'package:gold_shop_app/features/purchases/purchases_providers.dart';
 import 'package:gold_shop_app/features/purchases/purchases_view.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'sales_providers.dart';
 import 'widgets/home_header.dart';
 import 'widgets/prices_card.dart';
+import 'widgets/sale_form.dart';
 import 'widgets/sales_view.dart';
 import 'widgets/ui.dart';
 
@@ -40,6 +44,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
     final canBuy = ref.watch(currentRoleProvider.select((r) => r?.canManagePurchases ?? false));
     final showBuy = canBuy && seg == MainSegment.buy;
     final showEx = canBuy && seg == MainSegment.exchange;
+    if (isDesktopLayout(context)) return _desktop(context, canBuy: canBuy, showBuy: showBuy, showEx: showEx);
     const h = EdgeInsets.symmetric(horizontal: 16);
     return ColoredBox(
       color: c.bg,
@@ -84,6 +89,91 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// Desktop: prices + summary on the reading-start side, the list (or the
+  /// شراء / تبديل view) beside it; each column scrolls on its own. Forms open
+  /// as centred dialogs.
+  Widget _desktop(BuildContext context, {required bool canBuy, required bool showBuy, required bool showEx}) {
+    final c = context.shop;
+    final seg = SegControl<MainSegment>(
+      semanticsLabel: 'القسم',
+      options: [
+        (MainSegment.sale, 'بيع'),
+        if (canBuy) (MainSegment.buy, 'شراء'),
+        if (canBuy) (MainSegment.exchange, 'تبديل'),
+      ],
+      selected: showBuy ? MainSegment.buy : (showEx ? MainSegment.exchange : MainSegment.sale),
+      onChanged: ref.read(mainSegmentProvider.notifier).set,
+    );
+    return ColoredBox(
+      color: c.bg,
+      child: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1240),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Padding(padding: EdgeInsets.symmetric(horizontal: 24), child: HomeHeader(compact: true)),
+                if (!showBuy && !showEx) const MonthNetBar(),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, k) {
+                      final side = (k.maxWidth * .4).clamp(320.0, 440.0);
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width: side,
+                            child: SingleChildScrollView(
+                              key: const ValueKey('desktopSideColumn'),
+                              padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 10, 28),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  const SiteWarnBanner(),
+                                  const PricesCard(),
+                                  seg,
+                                  if (!showBuy && !showEx) const SalesSummaryCard(),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: SingleChildScrollView(
+                              key: const ValueKey('desktopMainColumn'),
+                              controller: _scroll,
+                              padding: const EdgeInsetsDirectional.fromSTEB(10, 16, 24, 28),
+                              child: showBuy
+                                  ? PurchasesView(formKey: _buyFormKey)
+                                  : showEx
+                                  ? const ExchangeView()
+                                  : SalesListPane(scrollToTop: _toTop, formKey: _saleFormKey),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+                DesktopFormDialogHost<SaleFormRequest>(
+                  provider: saleFormProvider,
+                  onDismiss: (ref) => ref.read(saleFormProvider.notifier).close(),
+                  builder: (_, r) => SaleFormCard(request: r),
+                ),
+                DesktopFormDialogHost<PurchaseFormRequest>(
+                  provider: purchaseFormProvider,
+                  onDismiss: (ref) => ref.read(purchaseFormProvider.notifier).close(),
+                  builder: (_, r) => PurchaseFormCard(request: r),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

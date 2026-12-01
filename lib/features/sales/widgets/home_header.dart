@@ -17,12 +17,31 @@ import 'ui.dart';
 
 
 class HomeHeader extends ConsumerWidget {
-  const HomeHeader({super.key});
+  const HomeHeader({super.key, this.compact = false});
+
+  /// Desktop: only the account chip and badge row (the logo sits in the side
+  /// panel).
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.shop;
     final shop = ref.watch(shopConfigProvider);
+    if (compact) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 14, bottom: 12),
+        child: SizedBox(
+          height: 32,
+          child: Row(
+            children: [
+              const Flexible(child: AccountChip()),
+              const Spacer(),
+              FreeBadge(onTap: () => _goSettings(context)),
+            ],
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(top: 12, bottom: 10),
       child: Column(

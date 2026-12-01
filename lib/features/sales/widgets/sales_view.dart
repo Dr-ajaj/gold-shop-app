@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,7 +15,7 @@ import 'ui.dart';
 /// feature; it overrides this provider to plug its button in).
 final homeExportSlotProvider = Provider<WidgetBuilder?>((ref) => null);
 
-class SalesView extends ConsumerWidget {
+class SalesView extends StatelessWidget {
   const SalesView({super.key, required this.scrollToTop, required this.formKey});
 
   /// Called after a day row is tapped (prototype scrolls the page to the top).
@@ -24,24 +25,50 @@ class SalesView extends ConsumerWidget {
   final GlobalKey formKey;
 
   @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SalesSummaryCard(),
+      SalesListPane(scrollToTop: scrollToTop, formKey: formKey),
+    ],
+  );
+}
+
+/// «الملخص» card: يومي / شهري, the day or month picker, the totals.
+class SalesSummaryCard extends ConsumerWidget {
+  const SalesSummaryCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final exportSlot = ref.watch(homeExportSlotProvider);
+    return GCard(
+      semanticsLabel: 'الملخص',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _ModeAndPicker(),
+          const _Summary(),
+          if (exportSlot != null) exportSlot(context),
+        ],
+      ),
+    );
+  }
+}
+
+/// «+ بيع جديد», the inline form (phones; a dialog on desktop) and the list.
+class SalesListPane extends ConsumerWidget {
+  const SalesListPane({super.key, required this.scrollToTop, required this.formKey});
+  final VoidCallback scrollToTop;
+  final GlobalKey formKey;
+
+  @override
   Widget build(BuildContext context, WidgetRef ref) {
     final form = ref.watch(saleFormProvider);
     final canAdd = ref.watch(currentRoleProvider.select((r) => r?.canAddSales ?? false));
-    final exportSlot = ref.watch(homeExportSlotProvider);
+    final inline = !isDesktopLayout(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GCard(
-          semanticsLabel: 'الملخص',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const _ModeAndPicker(),
-              const _Summary(),
-              if (exportSlot != null) exportSlot(context),
-            ],
-          ),
-        ),
         if (form == null && canAdd)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
@@ -53,7 +80,7 @@ class SalesView extends ConsumerWidget {
               },
             ),
           ),
-        if (form != null) SaleFormCard(key: formKey, request: form),
+        if (form != null && inline) SaleFormCard(key: formKey, request: form),
         _SalesList(scrollToTop: scrollToTop, formKey: formKey),
       ],
     );

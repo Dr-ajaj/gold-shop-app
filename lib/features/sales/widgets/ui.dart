@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:gold_core/gold_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/providers.dart' show todayProvider;
 import 'package:gold_shop_app/features/sales/widgets/day_picker_dialog.dart';
@@ -857,9 +858,34 @@ Future<bool> askConfirm(
   return r ?? false;
 }
 
-/// Bottom sheet with grab handle and centred title (`.sheet`).
-Future<T?> showAppSheet<T>(BuildContext context, {required String title, required WidgetBuilder builder}) =>
-    showModalBottomSheet<T>(
+/// Bottom sheet with grab handle and centred title (`.sheet`); a centred
+/// dialog with the same title and content on desktop.
+Future<T?> showAppSheet<T>(BuildContext context, {required String title, required WidgetBuilder builder}) {
+  if (isDesktopLayout(context)) {
+    return showDesktopDialog<T>(
+      context,
+      background: context.shop.card,
+      builder: (ctx) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontFamily: AppFonts.heading, fontSize: 18, color: ctx.shop.value, fontWeight: FontWeight.w700),
+              ),
+            ),
+            builder(ctx),
+          ],
+        ),
+      ),
+    );
+  }
+  return showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -904,6 +930,7 @@ Future<T?> showAppSheet<T>(BuildContext context, {required String title, require
         );
       },
     );
+}
 
 /// Dual SYP number (`liraNum`): "16,248.75 · 1,624,875 قديمة" with the old
 /// part small, or one of them depending on [mode].

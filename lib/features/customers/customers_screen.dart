@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,14 +28,16 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
     final list = filterCustomers(all, _q);
     final owed = totalOwed(all);
     final canAdd = ref.watch(currentRoleProvider)?.canAddCustomers ?? false;
+    final desktop = isDesktopLayout(context);
     return SafeArea(
       bottom: false,
       child: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        padding: desktop ? const EdgeInsets.fromLTRB(24, 22, 24, 24) : const EdgeInsets.fromLTRB(16, 16, 16, 24),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
+            // Desktop: wider readable column.
+            constraints: BoxConstraints(maxWidth: desktop ? desktopPageWidth : 560),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

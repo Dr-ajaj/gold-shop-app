@@ -1,0 +1,5 @@
+# Preview screenshots are generated on demand, not in CI:
+#   flutter test --run-skipped --tags screenshots test/screenshots
+tags:
+  screenshots:
+    skip: "Preview generator; run with --run-skipped --tags screenshots"

@@ -2,10 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 
 import 'bottom_nav.dart';
+import 'desktop_panel.dart';
 import 'tab_transitions.dart';
 
 /// One tab of the shell (branch index in the router).
@@ -32,7 +34,7 @@ List<AppTab> tabsFor(Role? role) => [
 /// Width from which the tab bar becomes a side rail (iPad / Windows).
 const railBreakpoint = 700.0;
 
-/// Bottom tabs on phones, NavigationRail on wide screens.
+/// Bottom tabs on phones, NavigationRail on tablets, side panel on desktop.
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.shell});
   final StatefulNavigationShell shell;
@@ -46,17 +48,30 @@ class AppShell extends ConsumerWidget {
       shell.goBranch(b, initialLocation: b == shell.currentIndex);
     }
 
-    // Swipe right → the tab on the right of the bar, swipe left → the one on
-    // the left (visual positions; the bar runs right-to-left in RTL).
+    // The content follows the finger: swipe right → the tab on the left of
+    // the bar slides in from the left, swipe left → the tab on the right
+    // slides in from the right (see [swipeTarget]).
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    void swipe(bool toRight) {
-      final target = selected + ((toRight == rtl) ? -1 : 1);
-      if (target >= 0 && target < tabs.length && target != selected) go(target);
+    void swipe(bool fingerToRight) {
+      final target = swipeTarget(selected: selected, count: tabs.length, fingerToRight: fingerToRight, rtl: rtl);
+      if (target != null) go(target);
     }
 
     // No tab swipe while a sub page or sheet is open on the current tab.
     bool canSwipe() => !(shell.route.branches[shell.currentIndex].navigatorKey.currentState?.canPop() ?? false);
     final body = TabSwipe(onSwipe: swipe, enabled: canSwipe, child: shell);
+
+    // Desktop: side panel, no swipe (mouse / keyboard).
+    if (isDesktopLayout(context)) {
+      return Scaffold(
+        body: Row(
+          children: [
+            DesktopSidePanel(tabs: tabs, index: selected, onTap: go),
+            Expanded(child: shell),
+          ],
+        ),
+      );
+    }
 
     final wide = MediaQuery.sizeOf(context).width >= railBreakpoint;
     if (!wide) {

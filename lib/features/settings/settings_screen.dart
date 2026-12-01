@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
@@ -118,63 +119,86 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ]),
           ];
 
+          final shopCard = ShopCard(
+            child: Row(
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(color: c.value, borderRadius: BorderRadius.circular(16)),
+                  child: Image.asset(shop.logoAsset, fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox()),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(shop.nameAr, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: c.value)),
+                      Text(user == null ? '—' : '${user.displayName} · ${user.email}', key: const ValueKey('setWho'), textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: TextStyle(fontSize: 13, color: c.label)),
+                      const SizedBox(height: 4),
+                      if (role != null) TagPill(role.labelAr),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+          final groupTiles = <Widget>[
+            if (!canSee)
+              ShopCard(
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Text('الإعدادات متاحة لحساب المدير بس.\nصلاحيتك: ${role?.labelAr ?? '—'}', key: const ValueKey('noSettings'), textAlign: TextAlign.center, style: TextStyle(color: c.label)),
+                ),
+              )
+            else
+              for (final g in groups)
+                _GroupTile(
+                  key: ValueKey('group_${g.id}'),
+                  group: g,
+                  open: _open[g.id] ?? false,
+                  onToggle: () => setState(() => _open[g.id] = !(_open[g.id] ?? false)),
+                ),
+          ];
+          final accountAndOut = <Widget>[
+            if (user != null) AccountCard(email: user.email),
+            PillButton('تسجيل الخروج', kind: BtnKind.danger, block: true, onPressed: _logout),
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text('${shop.nameAr} · v$version', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
+            ),
+          ];
+          final title = Padding(padding: const EdgeInsets.only(bottom: 14), child: Text('الإعدادات', style: Theme.of(context).textTheme.headlineLarge));
+          final desktop = isDesktopLayout(context);
           return SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            padding: desktop ? const EdgeInsets.fromLTRB(24, 22, 24, 24) : const EdgeInsets.fromLTRB(16, 16, 16, 24),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(padding: const EdgeInsets.only(bottom: 14), child: Text('الإعدادات', style: Theme.of(context).textTheme.headlineLarge)),
-                    ShopCard(
-                      child: Row(
+                constraints: BoxConstraints(maxWidth: desktop ? desktopPageWidth : 560),
+                child: desktop
+                    // Desktop: shop / account column beside the settings groups.
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Container(
-                            width: 64,
-                            height: 64,
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(color: c.value, borderRadius: BorderRadius.circular(16)),
-                            child: Image.asset(shop.logoAsset, fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox()),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(shop.nameAr, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: c.value)),
-                                Text(user == null ? '—' : '${user.displayName} · ${user.email}', key: const ValueKey('setWho'), textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: TextStyle(fontSize: 13, color: c.label)),
-                                const SizedBox(height: 4),
-                                if (role != null) TagPill(role.labelAr),
-                              ],
-                            ),
+                          title,
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                width: 340,
+                                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [shopCard, ...accountAndOut]),
+                              ),
+                              const SizedBox(width: 20),
+                              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: groupTiles)),
+                            ],
                           ),
                         ],
-                      ),
-                    ),
-                    if (!canSee)
-                      ShopCard(
-                        child: Padding(
-                          padding: const EdgeInsets.all(10),
-                          child: Text('الإعدادات متاحة لحساب المدير بس.\nصلاحيتك: ${role?.labelAr ?? '—'}', key: const ValueKey('noSettings'), textAlign: TextAlign.center, style: TextStyle(color: c.label)),
-                        ),
                       )
-                    else
-                      for (final g in groups)
-                        _GroupTile(
-                          key: ValueKey('group_${g.id}'),
-                          group: g,
-                          open: _open[g.id] ?? false,
-                          onToggle: () => setState(() => _open[g.id] = !(_open[g.id] ?? false)),
-                        ),
-                    if (user != null) AccountCard(email: user.email),
-                    PillButton('تسجيل الخروج', kind: BtnKind.danger, block: true, onPressed: _logout),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: Text('${shop.nameAr} · v$version', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
-                    ),
-                  ],
-                ),
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [title, shopCard, ...groupTiles, ...accountAndOut],
+                      ),
               ),
             ),
           );

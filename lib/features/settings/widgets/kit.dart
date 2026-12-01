@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 
 /// Wraps latin digits/symbols (LRE ... PDF) so they keep left-to-right order inside RTL text.
@@ -483,9 +484,20 @@ class SubPage extends StatelessWidget {
   }
 }
 
-/// Opens [builder] in a bottom sheet padded for the keyboard.
+/// Opens [builder] in a bottom sheet padded for the keyboard (a centred
+/// dialog on desktop).
 Future<T?> showShopSheet<T>(BuildContext context, WidgetBuilder builder) {
   final c = context.shop;
+  if (isDesktopLayout(context)) {
+    return showDesktopDialog<T>(
+      context,
+      background: c.bg,
+      builder: (ctx) => SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [builder(ctx)]),
+      ),
+    );
+  }
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,

@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,14 +33,16 @@ class SaleCard extends ConsumerWidget {
     return Semantics(
       container: true,
       label: 'عملية بيع: $name',
-      child: GestureDetector(
+      child: HoverBuilder(
+        builder: (context, hover) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: c.card,
+          // Mouse hover only (desktop); touch screens never hover.
+          color: hover ? Color.alphaBlend(c.soft.withValues(alpha: .6), c.card) : c.card,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: c.line, width: .5),
         ),
@@ -142,6 +145,7 @@ class SaleCard extends ConsumerWidget {
           ],
         ),
         ),
+      ),
       ),
       ),
     );

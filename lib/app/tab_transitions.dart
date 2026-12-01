@@ -101,6 +101,19 @@ class _SlidingBranchContainerState extends State<SlidingBranchContainer> with Si
   }
 }
 
+/// Tab a horizontal swipe lands on, or null at the end of the bar.
+///
+/// The tab content follows the finger like a page view: a swipe to the right
+/// pulls in the tab that sits to the LEFT of the current one in the tab bar
+/// (it slides in from the left), a swipe to the left pulls in the tab on the
+/// RIGHT. In RTL the bar runs right-to-left (index 0 on the right), so a swipe
+/// to the right moves to the next index; in LTR to the previous one. This
+/// matches [SlidingBranchContainer], where a tab enters from its bar side.
+int? swipeTarget({required int selected, required int count, required bool fingerToRight, required bool rtl}) {
+  final target = selected + (fingerToRight == rtl ? 1 : -1);
+  return target >= 0 && target < count ? target : null;
+}
+
 /// Horizontal swipe on a tab page. Inner horizontal scrollers, sliders and
 /// text fields win the gesture arena first (they are deeper in the tree), so
 /// this only fires for a clear, mostly horizontal swipe on plain content.
