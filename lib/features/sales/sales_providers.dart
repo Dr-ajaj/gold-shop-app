@@ -78,6 +78,16 @@ final monthSalesProvider = StreamProvider.family<List<Sale>, String>(
   (ref, ym) => ref.watch(salesRepoProvider).watchSales(range: DateRange.month(ym)),
 );
 
+/// Sales per day (`yyyy-mm-dd` → count) of [sales], counted ones only
+/// (rings in the day picker).
+Map<String, int> saleDayCounts(Iterable<Sale> sales) {
+  final m = <String, int>{};
+  for (final s in sales) {
+    if (s.counts) m.update(s.date, (n) => n + 1, ifAbsent: () => 1);
+  }
+  return m;
+}
+
 /// Purchases of a month `yyyy-mm`.
 final monthPurchasesProvider = StreamProvider.family<List<Purchase>, String>(
   (ref, ym) => ref.watch(purchasesRepoProvider).watchPurchases(range: DateRange.month(ym)),

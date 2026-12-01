@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/providers.dart' show todayProvider;
+import 'package:gold_shop_app/features/sales/widgets/day_picker_dialog.dart';
 
 /// `.neg` colour of the owner's page.
 const negColor = Color(0xFFA32D2D);
@@ -1004,7 +1005,16 @@ class SelectBox<T> extends StatelessWidget {
 }
 
 /// Day picker → ISO date, or null when cancelled.
-Future<String?> pickDay(BuildContext context, String initial, {String? last}) async {
+///
+/// [dayCounts] (`yyyy-mm-dd` → sales count) draws a thin ring on days with
+/// sales; [loadMonthCounts] supplies them for other months shown in the dialog.
+Future<String?> pickDay(
+  BuildContext context,
+  String initial, {
+  String? last,
+  Map<String, int>? dayCounts,
+  MonthCountsLoader? loadMonthCounts,
+}) async {
   // Never past today unless the caller says so; keep the initial date inside the range
   // (showDatePicker asserts otherwise).
   final first = DateTime(2020);
@@ -1012,12 +1022,13 @@ Future<String?> pickDay(BuildContext context, String initial, {String? last}) as
   var init = parseIso(initial);
   if (init.isAfter(lastDay)) init = lastDay;
   if (init.isBefore(first)) init = first;
-  final d = await showDatePicker(
+  final d = await showDayPicker(
     context: context,
     initialDate: init,
     firstDate: first,
     lastDate: lastDay,
-    locale: const Locale('ar'),
+    dayCounts: dayCounts,
+    loadMonthCounts: loadMonthCounts,
   );
   return d == null ? null : isoDateOf(d);
 }

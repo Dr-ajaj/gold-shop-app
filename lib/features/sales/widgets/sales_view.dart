@@ -98,7 +98,12 @@ class _ModeAndPicker extends ConsumerWidget {
                   icon: Icons.calendar_today_outlined,
                   semanticsLabel: 'اليوم',
                   onTap: () async {
-                    final x = await pickDay(context, d);
+                    final x = await pickDay(
+                      context,
+                      d,
+                      dayCounts: saleDayCounts(ref.read(monthSalesProvider(d.substring(0, 7))).value ?? const []),
+                      loadMonthCounts: (ym) async => saleDayCounts(await ref.read(monthSalesProvider(ym).future)),
+                    );
                     if (x != null) ref.read(selDateProvider.notifier).set(x);
                   },
                 )
