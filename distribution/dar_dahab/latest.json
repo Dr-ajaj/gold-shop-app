@@ -2,28 +2,28 @@
   "shop": "dar_dahab",
   "name_ar": "دار دهب",
   "name_en": "Dar Dahab",
-  "version": "1.2.5",
-  "date": "2026-12-01T10:32:57Z",
-  "release_page": "https://github.com/mohammed0509152608-dot/gold-shop-app/releases/tag/dar_dahab-v1.2.5",
+  "version": "1.2.7",
+  "date": "2026-12-01T15:18:45Z",
+  "release_page": "https://github.com/mohammed0509152608-dot/gold-shop-app/releases/tag/dar_dahab-v1.2.7",
   "page_url": "https://mohammed0509152608-dot.github.io/gold-shop-app/dar_dahab/",
   "sidestore_source": "https://mohammed0509152608-dot.github.io/gold-shop-app/dar_dahab/sidestore-source.json",
   "platforms": {
     "android": {
-      "version": "1.2.5",
-      "url": "https://github.com/mohammed0509152608-dot/gold-shop-app/releases/download/dar_dahab-v1.2.5/dar_dahab-1.2.5.apk",
-      "size": 71470431
+      "version": "1.2.7",
+      "url": "https://github.com/mohammed0509152608-dot/gold-shop-app/releases/download/dar_dahab-v1.2.7/dar_dahab-1.2.7.apk",
+      "size": 71503295
     },
     "ios": {
-      "version": "1.2.5",
-      "url": "https://github.com/mohammed0509152608-dot/gold-shop-app/releases/download/dar_dahab-v1.2.5/dar_dahab-1.2.5.ipa",
-      "size": 11354781
+      "version": "1.2.7",
+      "url": "https://github.com/mohammed0509152608-dot/gold-shop-app/releases/download/dar_dahab-v1.2.7/dar_dahab-1.2.7.ipa",
+      "size": 11361974
     },
     "windows": {
-      "version": "1.2.5",
-      "url": "https://github.com/mohammed0509152608-dot/gold-shop-app/releases/download/dar_dahab-v1.2.5/dar_dahab-1.2.5-setup.exe",
-      "installer_url": "https://github.com/mohammed0509152608-dot/gold-shop-app/releases/download/dar_dahab-v1.2.5/dar_dahab-1.2.5-setup.exe",
-      "zip_url": "https://github.com/mohammed0509152608-dot/gold-shop-app/releases/download/dar_dahab-v1.2.5/dar_dahab-1.2.5-windows.zip",
-      "size": 15302922
+      "version": "1.2.7",
+      "url": "https://github.com/mohammed0509152608-dot/gold-shop-app/releases/download/dar_dahab-v1.2.7/dar_dahab-1.2.7-setup.exe",
+      "installer_url": "https://github.com/mohammed0509152608-dot/gold-shop-app/releases/download/dar_dahab-v1.2.7/dar_dahab-1.2.7-setup.exe",
+      "zip_url": "https://github.com/mohammed0509152608-dot/gold-shop-app/releases/download/dar_dahab-v1.2.7/dar_dahab-1.2.7-windows.zip",
+      "size": 15314203
     }
   },
   "coming_soon": [
