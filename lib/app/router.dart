@@ -14,6 +14,7 @@ import 'package:gold_shop_app/features/settings/settings_screen.dart';
 
 import 'routes.dart';
 import 'shell.dart';
+import 'tab_transitions.dart';
 
 /// Turns the auth stream into a [Listenable] for go_router.
 class AuthRefresh extends ChangeNotifier {
@@ -64,8 +65,11 @@ GoRouter buildRouter({required AuthService auth, String? initialLocation}) {
       GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
       GoRoute(path: Routes.login, builder: (_, _) => const LoginScreen()),
       GoRoute(path: Routes.admin, builder: (_, _) => const AdminScreen()),
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
         builder: (context, state, shell) => AppShell(shell: shell),
+        // Tabs stay alive like an indexed stack but slide when switching.
+        navigatorContainerBuilder: (context, shell, children) =>
+            SlidingBranchContainer(currentIndex: shell.currentIndex, children: children),
         branches: [
           StatefulShellBranch(routes: [GoRoute(path: Routes.main, builder: (_, _) => const SalesScreen())]),
           StatefulShellBranch(routes: [GoRoute(path: Routes.reports, builder: (_, _) => const ReportsScreen())]),

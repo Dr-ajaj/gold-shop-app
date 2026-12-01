@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/config/shop_config.dart';
 
+import 'slide_transitions.dart';
+
 /// Font families bundled in assets/fonts (see pubspec.yaml).
 abstract final class AppFonts {
   /// Body text (Arabic UI).
@@ -60,6 +62,7 @@ ThemeData buildTheme(ShopColors c) {
     fontFamily: AppFonts.body,
     scaffoldBackgroundColor: c.bg,
     splashFactory: NoSplash.splashFactory,
+    pageTransitionsTheme: slidePageTransitionsTheme,
   );
   final heading = TextStyle(fontFamily: AppFonts.heading, color: c.value, fontWeight: FontWeight.w700);
   return base.copyWith(

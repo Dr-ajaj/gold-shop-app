@@ -6,6 +6,7 @@ import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 
 import 'bottom_nav.dart';
+import 'tab_transitions.dart';
 
 /// One tab of the shell (branch index in the router).
 class AppTab {
@@ -45,9 +46,21 @@ class AppShell extends ConsumerWidget {
       shell.goBranch(b, initialLocation: b == shell.currentIndex);
     }
 
+    // Swipe right → the tab on the right of the bar, swipe left → the one on
+    // the left (visual positions; the bar runs right-to-left in RTL).
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    void swipe(bool toRight) {
+      final target = selected + ((toRight == rtl) ? -1 : 1);
+      if (target >= 0 && target < tabs.length && target != selected) go(target);
+    }
+
+    // No tab swipe while a sub page or sheet is open on the current tab.
+    bool canSwipe() => !(shell.route.branches[shell.currentIndex].navigatorKey.currentState?.canPop() ?? false);
+    final body = TabSwipe(onSwipe: swipe, enabled: canSwipe, child: shell);
+
     final wide = MediaQuery.sizeOf(context).width >= railBreakpoint;
     if (!wide) {
-      return Scaffold(body: shell, bottomNavigationBar: BottomNav(tabs: tabs, index: selected, onTap: go));
+      return Scaffold(body: body, bottomNavigationBar: BottomNav(tabs: tabs, index: selected, onTap: go));
     }
     final c = context.shop;
     return Scaffold(
@@ -77,7 +90,7 @@ class AppShell extends ConsumerWidget {
           Expanded(
             child: Align(
               alignment: Alignment.topCenter,
-              child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 900), child: shell),
+              child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 900), child: body),
             ),
           ),
         ],
