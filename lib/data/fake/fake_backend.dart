@@ -246,6 +246,7 @@ class _FakeSales implements SalesRepository {
       debtUsd: sale.debtUsd,
       payments: sale.payments,
       rate: sale.rate,
+      exchangeId: sale.exchangeId,
       createdBy: u.id,
       createdByEmail: u.email,
       createdAt: b.clock.now(),
@@ -298,7 +299,19 @@ class _FakePurchases implements PurchasesRepository {
   @override
   Future<Purchase> add(Purchase p) async {
     b.require((r) => r.canManagePurchases);
-    final x = Purchase(id: p.id, date: p.date, karat: p.karat, price: p.price, weight: p.weight, total: p.total, createdAt: b.clock.now(), createdBy: b.auth.current.user?.id);
+    final x = Purchase(
+      id: p.id,
+      date: p.date,
+      karat: p.karat,
+      price: p.price,
+      weight: p.weight,
+      total: p.total,
+      note: p.note,
+      customerId: p.customerId,
+      exchangeId: p.exchangeId,
+      createdAt: b.clock.now(),
+      createdBy: b.auth.current.user?.id,
+    );
     b.purchasesT[x.id] = x;
     b.wrote('purchases', 'upsert', x.toRow(''));
     b.log(ActivityAction.add, 'purchases', x.id, 'شراء: ${f2(x.weight)} غ عيار ${x.karat} · ${f2(x.price)} \$/غ');
@@ -334,7 +347,7 @@ class _FakeCustomers implements CustomersRepository {
   final FakeBackend b;
 
   List<Customer> _all() => b.role == null ? const [] : (b.customersT.values.toList()..sort((x, y) => x.name.compareTo(y.name)));
-  Iterable<Sale> _liveSales() => b.salesT.values.where((s) => !s.isDeleted);
+  Iterable<Sale> _liveSales() => b.salesT.values.where((s) => s.counts);
 
   @override
   Stream<List<Customer>> watchCustomers() => b.hub.watch(_all);

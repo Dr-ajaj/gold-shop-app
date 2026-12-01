@@ -46,7 +46,6 @@ class UpToDate extends UpdateResult {
 /// Shown when `latest.json` has no (or an empty) `coming_soon` list.
 const kComingSoonFallback = [
   'تسجيل الدخول بحساب Google',
-  'لوحة تحكم المطوّر والترخيص',
   'الديون المستقلة ودفعاتها بالصندوق',
 ];
 

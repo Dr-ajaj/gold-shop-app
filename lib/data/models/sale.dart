@@ -25,6 +25,8 @@ class Sale {
     this.createdAt,
     this.updatedAt,
     this.deletedAt,
+    this.returnedAt,
+    this.exchangeId,
   });
 
   /// New sale with a fresh client id.
@@ -39,6 +41,7 @@ class Sale {
     String note = '',
     String? customerId,
     double debtUsd = 0,
+    String? exchangeId,
   }) => Sale(
     id: newId(),
     date: date,
@@ -52,6 +55,7 @@ class Sale {
     debtUsd: debtUsd,
     payments: payments,
     rate: rate,
+    exchangeId: exchangeId,
   );
 
   final String id;
@@ -82,7 +86,18 @@ class Sale {
   final DateTime? updatedAt;
   final DateTime? deletedAt;
 
+  /// Set when the piece came back (مرتجع): kept in history, back in stock,
+  /// left out of totals.
+  final DateTime? returnedAt;
+
+  /// Exchange (تبديل) this sale belongs to (its old gold is a [Purchase] with the same id).
+  final String? exchangeId;
+
   bool get isDeleted => deletedAt != null;
+  bool get isReturned => returnedAt != null;
+
+  /// Counts in totals, stock and debts (not deleted, not returned).
+  bool get counts => !isDeleted && !isReturned;
 
   /// Formulas of the owner's page (base, gross, net grams…).
   SaleCalc get calc_ => calc(price, weight, receivedUsd, fee);
@@ -106,6 +121,7 @@ class Sale {
     double? Function()? rate,
     DateTime? updatedAt,
     DateTime? Function()? deletedAt,
+    DateTime? Function()? returnedAt,
   }) => Sale(
     id: id,
     date: date ?? this.date,
@@ -124,6 +140,8 @@ class Sale {
     createdAt: createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt != null ? deletedAt() : this.deletedAt,
+    returnedAt: returnedAt != null ? returnedAt() : this.returnedAt,
+    exchangeId: exchangeId,
   );
 
   /// Row of `sales` (snake_case, without payments).
@@ -140,6 +158,8 @@ class Sale {
     'customer_id': customerId,
     'debt_usd': debtUsd,
     if (deletedAt != null) 'deleted_at': deletedAt!.toUtc().toIso8601String(),
+    'returned_at': returnedAt?.toUtc().toIso8601String(),
+    'exchange_id': exchangeId,
   };
 
   /// Rows of `sale_payments`.
@@ -187,6 +207,8 @@ class Sale {
       createdAt: dtOrNull(r['created_at']),
       updatedAt: dtOrNull(r['updated_at']),
       deletedAt: dtOrNull(r['deleted_at']),
+      returnedAt: dtOrNull(r['returned_at']),
+      exchangeId: r['exchange_id'] as String?,
     );
   }
 
@@ -219,14 +241,35 @@ class Purchase {
     required this.price,
     required this.weight,
     required this.total,
+    this.note = '',
+    this.customerId,
+    this.exchangeId,
     this.createdBy,
     this.createdAt,
     this.updatedAt,
     this.deletedAt,
   });
 
-  factory Purchase.create({required String date, required int karat, required double price, required double weight}) =>
-      Purchase(id: newId(), date: date, karat: karat, price: price, weight: weight, total: purchaseTotal(price, weight));
+  factory Purchase.create({
+    required String date,
+    required int karat,
+    required double price,
+    required double weight,
+    double? total,
+    String note = '',
+    String? customerId,
+    String? exchangeId,
+  }) => Purchase(
+    id: newId(),
+    date: date,
+    karat: karat,
+    price: price,
+    weight: weight,
+    total: total ?? purchaseTotal(price, weight),
+    note: note,
+    customerId: customerId,
+    exchangeId: exchangeId,
+  );
 
   final String id;
   final String date;
@@ -238,6 +281,13 @@ class Purchase {
 
   /// USD paid in total.
   final double total;
+  final String note;
+
+  /// Customer the gold came from (exchanges, customer page).
+  final String? customerId;
+
+  /// Exchange (تبديل) this intake belongs to.
+  final String? exchangeId;
   final String? createdBy;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -245,7 +295,15 @@ class Purchase {
 
   PurchaseInput get input => PurchaseInput(date: date, price: price, weight: weight, total: total);
 
-  Purchase copyWith({String? date, int? karat, double? price, double? weight, double? total, DateTime? Function()? deletedAt}) =>
+  Purchase copyWith({
+    String? date,
+    int? karat,
+    double? price,
+    double? weight,
+    double? total,
+    String? note,
+    DateTime? Function()? deletedAt,
+  }) =>
       Purchase(
         id: id,
         date: date ?? this.date,
@@ -253,6 +311,9 @@ class Purchase {
         price: price ?? this.price,
         weight: weight ?? this.weight,
         total: total ?? this.total,
+        note: note ?? this.note,
+        customerId: customerId,
+        exchangeId: exchangeId,
         createdBy: createdBy,
         createdAt: createdAt,
         updatedAt: updatedAt,
@@ -267,6 +328,9 @@ class Purchase {
     'price': price,
     'weight': weight,
     'total': total,
+    'note': note,
+    'customer_id': customerId,
+    'exchange_id': exchangeId,
     if (deletedAt != null) 'deleted_at': deletedAt!.toUtc().toIso8601String(),
   };
 
@@ -285,6 +349,9 @@ class Purchase {
     price: numOr0(r['price']),
     weight: numOr0(r['weight']),
     total: numOr0(r['total']),
+    note: (r['note'] as String?) ?? '',
+    customerId: r['customer_id'] as String?,
+    exchangeId: r['exchange_id'] as String?,
     createdBy: r['created_by'] as String?,
     createdAt: dtOrNull(r['created_at']),
     updatedAt: dtOrNull(r['updated_at']),

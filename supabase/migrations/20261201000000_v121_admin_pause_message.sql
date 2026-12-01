@@ -71,3 +71,10 @@ language sql security invoker set search_path = '' as $$ select private.admin_se
 
 revoke execute on function public.admin_set_pause(uuid, boolean), public.admin_set_owner_message(uuid, text) from public, anon;
 grant execute on function public.admin_set_pause(uuid, boolean), public.admin_set_owner_message(uuid, text) to authenticated;
+
+-- Non-developers get a generic refusal that does not name the feature.
+create or replace function private.require_developer() returns void
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.is_developer() then raise exception 'not allowed' using errcode = '42501'; end if;
+end $$;
