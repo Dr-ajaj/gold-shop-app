@@ -117,6 +117,17 @@ class SupabaseAdminRepository implements AdminRepository {
   });
 
   @override
+  Future<List<PendingUser>> pendingUsers() =>
+      _call(() async => _list(await db.rpc('admin_pending_users')).map(PendingUser.fromJson).toList());
+
+  @override
+  Future<void> approveUser({required String userId, required String shopId, required Role role}) =>
+      _call(() => db.rpc('admin_approve_user', params: {'p_user': userId, 'p_shop': shopId, 'p_role': role.key}));
+
+  @override
+  Future<void> rejectUser(String userId) => _call(() => db.rpc('admin_reject_user', params: {'p_user': userId}));
+
+  @override
   Future<List<UnconfirmedUser>> unconfirmedUsers() =>
       _call(() async => _list(await db.rpc('admin_unconfirmed_users')).map(UnconfirmedUser.fromJson).toList());
 

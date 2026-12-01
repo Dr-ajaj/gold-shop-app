@@ -19,6 +19,7 @@ class AdminMembersSection extends ConsumerWidget {
   void _refresh(WidgetRef ref) {
     ref.invalidate(adminMembersProvider(shop.shopId));
     ref.invalidate(adminUnconfirmedProvider);
+    ref.invalidate(adminPendingProvider);
     ref.invalidate(adminShopsProvider);
   }
 
@@ -27,9 +28,60 @@ class AdminMembersSection extends ConsumerWidget {
     final c = context.shop;
     final members = ref.watch(adminMembersProvider(shop.shopId));
     final unconfirmed = ref.watch(adminUnconfirmedProvider);
+    final pending = ref.watch(adminPendingProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        ShopCard(
+          key: const ValueKey('pendingCard'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const CardTitle('بانتظار الموافقة'),
+              pending.when(
+                loading: () => const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator())),
+                error: (e, _) => Text(e is DataException ? e.messageAr : 'تعذّر الاتصال بالسيرفر', style: TextStyle(color: c.danger)),
+                data: (list) => list.isEmpty
+                    ? Text('ما في حسابات جديدة ناطرة موافقة', key: const ValueKey('noPending'), textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 13))
+                    : Column(
+                        children: [
+                          for (final u in list)
+                            Padding(
+                              key: ValueKey('pu_${u.id}'),
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(u.email, textDirection: TextDirection.ltr, style: const TextStyle(fontWeight: FontWeight.w500)),
+                                        Text(adminDateTime(u.createdAt), style: TextStyle(fontSize: 12, color: c.label)),
+                                      ],
+                                    ),
+                                  ),
+                                  PillButton('موافقة', key: ValueKey('approve_${u.id}'), size: BtnSize.xs, onPressed: () => _approve(context, ref, u)),
+                                  const SizedBox(width: 6),
+                                  PillButton(
+                                    'رفض',
+                                    key: ValueKey('reject_${u.id}'),
+                                    kind: BtnKind.danger,
+                                    size: BtnSize.xs,
+                                    onPressed: () async {
+                                      final ok = await confirmDialog(context, title: 'رفض الحساب', message: 'رفض ${u.email}؟ ما رح يقدر يدخل على أي محل.', confirmLabel: 'رفض', danger: true);
+                                      if (!ok || !context.mounted) return;
+                                      if (await adminRun(context, () => ref.read(adminRepoProvider).rejectUser(u.id), done: 'انرفض')) _refresh(ref);
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+              ),
+            ],
+          ),
+        ),
         members.when(
           loading: () => const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator())),
           error: (e, _) => ShopCard(child: Text(e is DataException ? e.messageAr : 'تعذّر الاتصال بالسيرفر', textAlign: TextAlign.center, style: TextStyle(color: c.danger))),
@@ -112,11 +164,76 @@ class AdminMembersSection extends ConsumerWidget {
     );
   }
 
+  Future<void> _approve(BuildContext context, WidgetRef ref, PendingUser u) =>
+      showShopSheet<void>(context, (ctx) => _ApproveSheet(user: u, shop: shop, onDone: () => _refresh(ref)));
+
   Future<void> _addMember(BuildContext context, WidgetRef ref) =>
       showShopSheet<void>(context, (ctx) => _AddMemberSheet(shop: shop, onDone: () => _refresh(ref)));
 
   Future<void> _openMember(BuildContext context, WidgetRef ref, AdminMember m) =>
       showShopSheet<void>(context, (ctx) => _MemberSheet(shop: shop, m: m, onDone: () => _refresh(ref)));
+}
+
+/// Approve a sign-up: shop (defaults to the selected one) and role (owner or staff).
+class _ApproveSheet extends ConsumerStatefulWidget {
+  const _ApproveSheet({required this.user, required this.shop, required this.onDone});
+  final PendingUser user;
+  final ShopLicense shop;
+  final VoidCallback onDone;
+  @override
+  ConsumerState<_ApproveSheet> createState() => _ApproveSheetState();
+}
+
+class _ApproveSheetState extends ConsumerState<_ApproveSheet> {
+  late String _shopId = widget.shop.shopId;
+  Role _role = Role.sales;
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final shops = ref.watch(adminShopsProvider).value ?? [widget.shop];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SheetTitle('موافقة على حساب'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(widget.user.email, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w500)),
+        ),
+        if (shops.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Seg<String>(key: const ValueKey('apShop'), options: [for (final s in shops) (s.shopId, s.nameAr)], value: _shopId, onChanged: (v) => setState(() => _shopId = v)),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Seg<bool>(
+            key: const ValueKey('apKind'),
+            options: const [(true, 'مالك'), (false, 'موظف')],
+            value: _role == Role.owner,
+            onChanged: (o) => setState(() => _role = o ? Role.owner : Role.sales),
+          ),
+        ),
+        if (_role != Role.owner)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(children: [const Text('الصلاحية'), const Spacer(), RoleSelect(value: _role, roles: ownerGrantableRoles, onChanged: (r) => setState(() => _role = r))]),
+          ),
+        PillButton(_busy ? 'عم نحفظ…' : 'موافقة', key: const ValueKey('apSave'), block: true, onPressed: _busy
+            ? null
+            : () async {
+                setState(() => _busy = true);
+                final ok = await adminRun(context, () => ref.read(adminRepoProvider).approveUser(userId: widget.user.id, shopId: _shopId, role: _role), done: 'انقبل ✓ — صار فيه يدخل');
+                if (!mounted) return;
+                setState(() => _busy = false);
+                if (ok) {
+                  widget.onDone();
+                  if (context.mounted) Navigator.pop(context);
+                }
+              }),
+      ],
+    );
+  }
 }
 
 class _AddMemberSheet extends ConsumerStatefulWidget {

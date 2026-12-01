@@ -8,6 +8,8 @@ final adminMembersProvider = FutureProvider.autoDispose.family<List<AdminMember>
   (ref, shopId) => ref.watch(adminRepoProvider).members(shopId),
 );
 
+final adminPendingProvider = FutureProvider.autoDispose<List<PendingUser>>((ref) => ref.watch(adminRepoProvider).pendingUsers());
+
 final adminUnconfirmedProvider = FutureProvider.autoDispose<List<UnconfirmedUser>>((ref) => ref.watch(adminRepoProvider).unconfirmedUsers());
 
 final adminAuthEventsProvider = FutureProvider.autoDispose.family<List<AuthEvent>, AuthEventFilter>(

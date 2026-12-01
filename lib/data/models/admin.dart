@@ -305,6 +305,24 @@ class AuthEventFilter {
   int get hashCode => Object.hash(email, deniedOnly, successOnly, sinceDays, limit);
 }
 
+/// A signed-up account with no shop membership yet («بانتظار الموافقة»).
+class PendingUser {
+  const PendingUser({required this.id, required this.email, required this.createdAt, this.confirmed = false});
+  final String id;
+  final String email;
+  final DateTime createdAt;
+
+  /// E-mail confirmed (the server lists confirmed accounts only).
+  final bool confirmed;
+
+  factory PendingUser.fromJson(Map<String, Object?> j) => PendingUser(
+    id: j['id'] as String,
+    email: (j['email'] as String?) ?? '',
+    createdAt: dtOrNull(j['created_at']) ?? DateTime.fromMillisecondsSinceEpoch(0),
+    confirmed: j['confirmed'] == true,
+  );
+}
+
 /// Roles a shop owner may grant (owner comes from the developer only).
 const ownerGrantableRoles = [Role.manager, Role.sales, Role.viewer];
 

@@ -253,6 +253,15 @@ abstract interface class AdminRepository {
   /// Confirms [email] (links a pending member row with it).
   Future<void> confirmEmail(String email);
 
+  /// Confirmed sign-ups with no membership in any shop and not rejected, newest first.
+  Future<List<PendingUser>> pendingUsers();
+
+  /// Gives [userId] (e-mail already confirmed) access to [shopId] with [role] right away.
+  Future<void> approveUser({required String userId, required String shopId, required Role role});
+
+  /// Hides the sign-up from the pending list (no access).
+  Future<void> rejectUser(String userId);
+
   /// Newest first.
   Future<List<AuthEvent>> authEvents([AuthEventFilter filter = const AuthEventFilter()]);
 }

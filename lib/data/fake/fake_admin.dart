@@ -86,6 +86,32 @@ class FakeAdminRepository implements AdminRepository {
   /// Unconfirmed sign-ups (tests add to it).
   final unconfirmed = <UnconfirmedUser>[];
 
+  /// Sign-ups waiting for approval (tests add to it).
+  final pending = <PendingUser>[];
+
+  @override
+  Future<List<PendingUser>> pendingUsers() async {
+    _requireDev();
+    return [...pending];
+  }
+
+  @override
+  Future<void> approveUser({required String userId, required String shopId, required Role role}) async {
+    _requireDev();
+    final u = pending.where((x) => x.id == userId).firstOrNull;
+    if (u == null) throw DataException.notFound;
+    pending.remove(u);
+    final id = newId();
+    b.membersT[id] = Member(id: id, email: u.email.toLowerCase(), role: role, userId: u.id, createdAt: b.clock.now());
+    b.changed();
+  }
+
+  @override
+  Future<void> rejectUser(String userId) async {
+    _requireDev();
+    pending.removeWhere((x) => x.id == userId);
+  }
+
   @override
   Future<List<UnconfirmedUser>> unconfirmedUsers() async {
     _requireDev();
