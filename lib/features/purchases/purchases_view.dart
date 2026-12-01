@@ -23,7 +23,7 @@ class PurchasesView extends ConsumerWidget {
     final cur = ref.watch(todayProvider.select((d) => d.substring(0, 7)));
     final sales = ref.watch(monthSalesProvider(ym)).value ?? const <Sale>[];
     final purch = ref.watch(monthPurchasesProvider(ym)).value ?? const <Purchase>[];
-    final cmp = monthCompare(sales.map((s) => s.monthSale), purch.map((p) => p.input), ym);
+    final cmp = monthCompare(sales.where((s) => s.counts).map((s) => s.monthSale), purch.map((p) => p.input), ym);
     final m = ref.read(buyMonthProvider.notifier);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

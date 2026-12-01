@@ -44,7 +44,7 @@ String bucketKeyOf(PayMethod method, Currency currency) {
 /// currency.
 Map<String, double> expectedByBucket(Iterable<Sale> daySales, [Iterable<DebtPayment> dayDebtPayments = const []]) {
   final exp = {for (final b in cashBuckets) b.key: 0.0};
-  for (final s in daySales.where((s) => !s.isDeleted)) {
+  for (final s in daySales.where((s) => s.counts)) {
     for (final l in s.lines) {
       final key = bucketKeyOf(l.method, l.currency);
       exp[key] = (exp[key] ?? 0) + (l.isChange ? -l.amount : l.amount);

@@ -14,10 +14,10 @@ class StockLine {
   double get current => (_cg(opening) + _cg(purchased) - _cg(sold)) / 100;
 }
 
-/// Per-karat stock: opening + purchases − sales (grams).
+/// Per-karat stock: opening + purchases − sales (grams); returned sales are back in stock.
 StockLine stockLine(int karat, {required double opening, required Iterable<Purchase> purchases, required Iterable<Sale> sales}) {
   final pin = purchases.where((p) => p.karat == karat && p.deletedAt == null).fold<int>(0, (a, p) => a + _cg(p.weight));
-  final out = sales.where((s) => s.karat == karat && !s.isDeleted).fold<int>(0, (a, s) => a + _cg(s.weight));
+  final out = sales.where((s) => s.karat == karat && s.counts).fold<int>(0, (a, s) => a + _cg(s.weight));
   return StockLine(karat: karat, opening: opening, purchased: pin / 100, sold: out / 100);
 }
 

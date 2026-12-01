@@ -30,7 +30,7 @@ final exportDataProvider = StreamProvider<ExportData>((ref) {
   List<Customer>? cu;
   void emit() {
     if (s == null || p == null || e == null || cu == null || c.isClosed) return;
-    c.add(ExportData(sales: s!, purchases: p!, expenses: e!, customerNames: {for (final x in cu!) x.id: x.name}));
+    c.add(ExportData(sales: s!.where((x) => x.counts).toList(), purchases: p!, expenses: e!, customerNames: {for (final x in cu!) x.id: x.name}));
   }
 
   final subs = [

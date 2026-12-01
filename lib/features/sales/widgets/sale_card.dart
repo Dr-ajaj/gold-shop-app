@@ -44,6 +44,11 @@ class SaleCard extends ConsumerWidget {
                   child: Text(name, style: TextStyle(fontWeight: FontWeight.w700, color: c.text)),
                 ),
                 const SizedBox(width: 8),
+                if (s.isReturned) ...[
+                  Badge2('مرتجع', key: const ValueKey('returnedTag'), bg: const Color(0xFFF3E3D6), fg: const Color(0xFF6B2E1F)),
+                  const SizedBox(width: 6),
+                ],
+                if (s.exchangeId != null) ...[const Badge2('تبديل'), const SizedBox(width: 6)],
                 Badge2('عيار ${s.karat}'),
               ],
             ),
@@ -80,7 +85,20 @@ class SaleCard extends ConsumerWidget {
                 padding: const EdgeInsets.only(top: 8),
                 child: Row(
                   children: [
-                    if (onEdit != null)
+                    if (onEdit != null && !s.isReturned) ...[
+                      Expanded(
+                        child: PillButton(
+                          key: ValueKey('return_${s.id}'),
+                          label: 'مرتجع',
+                          kind: BtnKind.ghost,
+                          small: true,
+                          semanticsLabel: 'مرتجع $name',
+                          onPressed: () => _return(context, ref),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    if (onEdit != null && !s.isReturned)
                       Expanded(
                         child: PillButton(
                           label: 'تعديل',
@@ -90,7 +108,7 @@ class SaleCard extends ConsumerWidget {
                           onPressed: onEdit,
                         ),
                       ),
-                    if (onEdit != null && onDelete != null) const SizedBox(width: 8),
+                    if (onEdit != null && !s.isReturned && onDelete != null) const SizedBox(width: 8),
                     if (onDelete != null)
                       Expanded(
                         child: PillButton(
@@ -108,6 +126,26 @@ class SaleCard extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+extension on SaleCard {
+  /// مرتجع: back to stock, kept in history, out of totals.
+  Future<void> _return(BuildContext context, WidgetRef ref) async {
+    final name = sale.note.isEmpty ? 'قطعة' : sale.note;
+    final ok = await askConfirm(
+      context,
+      title: 'مرتجع',
+      message: 'رجّع «$name» (${fw(sale.weight)} غ عيار ${sale.karat}) للمخزون؟\nالعملية بتضل بالسجل معلّمة «مرتجع» وما بتنحسب بالمجاميع والتقارير.',
+      okText: 'تأكيد المرتجع',
+    );
+    if (!ok) return;
+    try {
+      await ref.read(salesRepoProvider).update(sale.copyWith(returnedAt: () => ref.read(clockProvider).now()));
+      if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('رجعت القطعة للمخزون ✓')));
+    } on DataException catch (e) {
+      if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(e.messageAr)));
+    }
   }
 }
 

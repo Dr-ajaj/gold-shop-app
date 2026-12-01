@@ -123,7 +123,7 @@ class _Summary extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = totals(ref.watch(scopeSalesProvider).map((s) => s.input));
+    final t = totals(ref.watch(scopeSalesProvider).where((s) => s.counts).map((s) => s.input));
     return StatGrid(
       key: const ValueKey('salesSummary'),
       tiles: [
@@ -191,7 +191,7 @@ class _SalesList extends ConsumerWidget {
           DayRow(
             key: ValueKey(d),
             date: d,
-            t: totals(by[d]!.map((s) => s.input)),
+            t: totals(by[d]!.where((s) => s.counts).map((s) => s.input)),
             onTap: () {
               ref.read(selDateProvider.notifier).set(d);
               ref.read(saleModeProvider.notifier).set(SaleMode.day);

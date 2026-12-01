@@ -38,7 +38,7 @@ class CustomerDetailScreen extends ConsumerWidget {
     final role = ref.watch(currentRoleProvider);
     if (cust == null) return const SubPage(title: '', backLabel: 'الزبائن', child: SizedBox());
     final owed = debts.fold<double>(0, (a, d) => a + d.remainingUsd);
-    final totalRecv = sales.fold<double>(0, (a, s) => a + s.receivedUsd);
+    final totalRecv = sales.where((s) => s.counts).fold<double>(0, (a, s) => a + s.receivedUsd);
     final sortedDebts = [...debts]..sort((a, b) => (a.isPaid ? 1 : 0) - (b.isPaid ? 1 : 0));
     return SubPage(
       title: cust.name,

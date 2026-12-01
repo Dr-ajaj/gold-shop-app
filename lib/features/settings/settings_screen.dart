@@ -99,7 +99,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _Group('tools', 'أدوات المحل', [
               _Row(Icons.inventory_2_outlined, 'المخزون', stockSub, () => _push(const StockPage())),
               _Row(Icons.receipt_long_outlined, 'المصاريف', () => 'هالشهر: ${f2(monthExpenseTotal(monthExp, today.substring(0, 7)))} \$', () => _push(const ExpensesPage())),
-              _Row(Icons.payments_outlined, 'إغلاق الصندوق اليومي', () => 'مبيعات اليوم: ${f2(sales.where((s) => s.date == today).fold<double>(0, (a, s) => a + s.receivedUsd))} \$', () => _push(const CashClosePage())),
+              _Row(Icons.payments_outlined, 'إغلاق الصندوق اليومي', () => 'مبيعات اليوم: ${f2(sales.where((s) => s.date == today && s.counts).fold<double>(0, (a, s) => a + s.receivedUsd))} \$', () => _push(const CashClosePage())),
             ]),
             _Group('team', 'الأمان والفريق', [
               _Row(Icons.shield_outlined, 'الأمان', lockSub, () => _push(const SecurityPage())),

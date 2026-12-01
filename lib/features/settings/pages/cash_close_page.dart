@@ -70,7 +70,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
         builder: (context) {
           final expected = expectedByBucket(day, dayDebts);
           final shown = visibleBuckets(expected);
-          final total = day.fold<double>(0, (a, s) => a + s.receivedUsd);
+          final total = day.where((s) => s.counts).fold<double>(0, (a, s) => a + s.receivedUsd);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

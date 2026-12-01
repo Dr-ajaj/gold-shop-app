@@ -79,7 +79,7 @@ final customerDebtsProvider = StreamProvider.family<List<Debt>, String>(
 final monthNetProvider = Provider<SaleTotals>((ref) {
   final ym = ref.watch(selDateProvider.select((d) => d.substring(0, 7)));
   final list = ref.watch(monthSalesProvider(ym)).value ?? const <Sale>[];
-  return totals(list.map((s) => s.input));
+  return totals(list.where((s) => s.counts).map((s) => s.input));
 });
 
 /// Sales in the current scope (the day, or the whole month), in createdAt order.
