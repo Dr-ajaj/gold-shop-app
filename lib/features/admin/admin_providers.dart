@@ -30,6 +30,7 @@ String licenseStatusAr(LicenseInfo l, DateTime now) {
   final chk = evaluateLicense(l, checkedAt: now, now: now);
   return switch (chk.verdict) {
     LicenseVerdict.suspended => 'موقوف',
+    LicenseVerdict.paused => 'موقوف مؤقتاً',
     LicenseVerdict.expired => 'منتهي',
     LicenseVerdict.expiringSoon => 'بينتهي بعد ${chk.daysLeft} يوم',
     _ => 'فعّال',

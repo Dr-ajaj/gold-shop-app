@@ -105,6 +105,18 @@ class SupabaseAdminRepository implements AdminRepository {
   });
 
   @override
+  Future<ShopLicense> setPaused(String shopId, {required bool paused}) => _call(() async {
+    final r = await db.rpc('admin_set_pause', params: {'p_shop': shopId, 'p_paused': paused});
+    return ShopLicense.fromJson((r as Map).cast());
+  });
+
+  @override
+  Future<ShopLicense> setOwnerMessage(String shopId, String message) => _call(() async {
+    final r = await db.rpc('admin_set_owner_message', params: {'p_shop': shopId, 'p_message': message.trim()});
+    return ShopLicense.fromJson((r as Map).cast());
+  });
+
+  @override
   Future<List<UnconfirmedUser>> unconfirmedUsers() =>
       _call(() async => _list(await db.rpc('admin_unconfirmed_users')).map(UnconfirmedUser.fromJson).toList());
 

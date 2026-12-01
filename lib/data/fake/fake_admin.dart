@@ -47,9 +47,27 @@ class FakeAdminRepository implements AdminRepository {
       until: license.until,
       active: license.active,
       note: license.note,
+      paused: license.paused,
+      ownerMessage: license.ownerMessage,
       membersUsed: b.membersT.values.where((m) => m.active && !m.blockedByDeveloper).length,
     ),
   );
+
+  @override
+  Future<ShopLicense> setPaused(String shopId, {required bool paused}) async {
+    _requireDev();
+    license = license.copyWith(paused: paused);
+    b.license.set(LicenseState(info: license, checkedAt: b.clock.now()));
+    return _shop;
+  }
+
+  @override
+  Future<ShopLicense> setOwnerMessage(String shopId, String message) async {
+    _requireDev();
+    license = license.copyWith(ownerMessage: message.trim());
+    b.license.set(LicenseState(info: license, checkedAt: b.clock.now()));
+    return _shop;
+  }
 
   @override
   Future<List<ShopLicense>> shops() async {

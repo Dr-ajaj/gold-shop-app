@@ -15,7 +15,15 @@ enum LicenseType {
 
 /// License of one shop (columns `shops.license_*`).
 class LicenseInfo {
-  const LicenseInfo({this.type = LicenseType.permanent, this.until, this.active = true, this.note = '', this.membersUsed});
+  const LicenseInfo({
+    this.type = LicenseType.permanent,
+    this.until,
+    this.active = true,
+    this.note = '',
+    this.membersUsed,
+    this.paused = false,
+    this.ownerMessage = '',
+  });
 
   /// What a shop gets when nothing is known yet.
   static const permanent = LicenseInfo();
@@ -25,17 +33,27 @@ class LicenseInfo {
   /// Last valid day `yyyy-MM-dd` (inclusive) when [type] is [LicenseType.until].
   final String? until;
   final bool active;
+
+  /// Developer's internal note (ملاحظة داخلية); the server sends it to the developer only.
   final String note;
+
+  /// Temporarily paused by the developer (reversible with «استئناف»).
+  final bool paused;
+
+  /// Message from the developer shown to the owner as a dismissible banner.
+  final String ownerMessage;
 
   /// Active (not blocked) members right now (server answer; null when unknown).
   final int? membersUsed;
 
-  LicenseInfo copyWith({LicenseType? type, String? Function()? until, bool? active, String? note}) => LicenseInfo(
+  LicenseInfo copyWith({LicenseType? type, String? Function()? until, bool? active, String? note, bool? paused, String? ownerMessage}) => LicenseInfo(
     type: type ?? this.type,
     until: until != null ? until() : this.until,
     active: active ?? this.active,
     note: note ?? this.note,
     membersUsed: membersUsed,
+    paused: paused ?? this.paused,
+    ownerMessage: ownerMessage ?? this.ownerMessage,
   );
 
   factory LicenseInfo.fromJson(Map<String, Object?> j) => LicenseInfo(
@@ -44,14 +62,30 @@ class LicenseInfo {
     active: (j['active'] as bool?) ?? true,
     note: (j['note'] as String?) ?? '',
     membersUsed: (j['members_used'] as num?)?.toInt(),
+    paused: (j['paused'] as bool?) ?? false,
+    ownerMessage: (j['owner_message'] as String?) ?? '',
   );
-  Map<String, Object?> toJson() => {'type': type.key, 'until': until, 'active': active, 'note': note, 'members_used': membersUsed};
+  Map<String, Object?> toJson() => {
+    'type': type.key,
+    'until': until,
+    'active': active,
+    'note': note,
+    'members_used': membersUsed,
+    'paused': paused,
+    'owner_message': ownerMessage,
+  };
 
   @override
   bool operator ==(Object other) =>
-      other is LicenseInfo && other.type == type && other.until == until && other.active == active && other.note == note;
+      other is LicenseInfo &&
+      other.type == type &&
+      other.until == until &&
+      other.active == active &&
+      other.note == note &&
+      other.paused == paused &&
+      other.ownerMessage == ownerMessage;
   @override
-  int get hashCode => Object.hash(type, until, active, note);
+  int get hashCode => Object.hash(type, until, active, note, paused, ownerMessage);
 }
 
 enum LicenseVerdict {
@@ -63,13 +97,16 @@ enum LicenseVerdict {
   /// `license_active = false`.
   suspended,
 
+  /// `license_paused = true`: polite «موقوف مؤقتاً» screen, reversible.
+  paused,
+
   /// Past `license_until`.
   expired,
 
   /// No successful check for more than [licenseOfflineGrace].
   needsCheck;
 
-  bool get locked => this == suspended || this == expired || this == needsCheck;
+  bool get locked => this == suspended || this == paused || this == expired || this == needsCheck;
 }
 
 /// How long the cached license is trusted without reaching the server.
@@ -95,6 +132,7 @@ class LicenseCheck {
 LicenseCheck evaluateLicense(LicenseInfo? info, {required DateTime? checkedAt, required DateTime now}) {
   final l = info ?? LicenseInfo.permanent;
   if (!l.active) return const LicenseCheck(LicenseVerdict.suspended);
+  if (l.paused) return const LicenseCheck(LicenseVerdict.paused);
   int? left;
   if (l.type == LicenseType.until) {
     final u = l.until;

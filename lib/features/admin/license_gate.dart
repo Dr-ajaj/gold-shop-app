@@ -37,6 +37,9 @@ class LicenseGate extends ConsumerStatefulWidget {
 }
 
 class _LicenseGateState extends ConsumerState<LicenseGate> with WidgetsBindingObserver {
+  /// Developer message the owner closed (shown again only when it changes).
+  String? _dismissedMsg;
+
   @override
   void initState() {
     super.initState();
@@ -70,15 +73,51 @@ class _LicenseGateState extends ConsumerState<LicenseGate> with WidgetsBindingOb
         onSignOut: () => ref.read(authServiceProvider).signOut(),
       );
     }
-    if (chk.verdict == LicenseVerdict.expiringSoon && auth.role == Role.owner) {
+    final info = lic.info ?? LicenseInfo.permanent;
+    final msg = info.ownerMessage.trim();
+    final showMsg = auth.role == Role.owner && msg.isNotEmpty && msg != _dismissedMsg;
+    final showExpiry = chk.verdict == LicenseVerdict.expiringSoon && auth.role == Role.owner;
+    if (showExpiry || showMsg) {
       final c = context.shop;
       return Column(
         children: [
+          if (showMsg)
+            Material(
+              key: const ValueKey('ownerMessageBanner'),
+              color: c.card,
+              child: SafeArea(
+                bottom: false,
+                child: Container(
+                  decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.line, width: .5))),
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 4, 6),
+                  child: Row(
+                    children: [
+                      Icon(Icons.mail_outline_rounded, size: 18, color: c.primaryPress),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(msg, style: TextStyle(color: c.value, fontSize: 13, height: 1.4))),
+                      // No Tooltip/IconButton here: this sits above the Navigator's Overlay.
+                      Semantics(
+                        button: true,
+                        label: 'إغلاق',
+                        excludeSemantics: true,
+                        child: InkResponse(
+                          key: const ValueKey('ownerMessageClose'),
+                          onTap: () => setState(() => _dismissedMsg = msg),
+                          child: Padding(padding: const EdgeInsets.all(10), child: Icon(Icons.close_rounded, size: 18, color: c.label)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          if (showExpiry)
           Material(
             key: const ValueKey('licenseBanner'),
             color: c.value,
             child: SafeArea(
               bottom: false,
+              top: !showMsg,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: Row(
@@ -114,9 +153,11 @@ class LicenseLockedView extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.shop;
     final needsCheck = check.verdict == LicenseVerdict.needsCheck;
-    final title = needsCheck ? 'لازم نتأكد من الترخيص' : licenseStoppedAr;
+    final paused = check.verdict == LicenseVerdict.paused;
+    final title = needsCheck ? 'لازم نتأكد من الترخيص' : (paused ? 'التطبيق متوقف مؤقتاً' : licenseStoppedAr);
     final sub = switch (check.verdict) {
       LicenseVerdict.expired => 'انتهى الترخيص${info.until == null ? '' : ' بتاريخ ${licenseDateAr(info.until!)}'}.',
+      LicenseVerdict.paused => 'نعتذر عن الإزعاج، التطبيق متوقف مؤقتاً من قبل المطوّر وبيرجع قريباً.',
       LicenseVerdict.needsCheck => 'التطبيق ما اتصل بالسيرفر من أكتر من ${licenseOfflineGrace.inDays} أيام. اتصل بالإنترنت وجرّب مرة تانية.',
       _ => 'الترخيص متوقف حالياً.',
     };
@@ -133,7 +174,7 @@ class LicenseLockedView extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(needsCheck ? Icons.wifi_off_rounded : Icons.lock_outline_rounded, size: 52, color: c.primaryPress),
+                  Icon(needsCheck ? Icons.wifi_off_rounded : (paused ? Icons.pause_circle_outline_rounded : Icons.lock_outline_rounded), size: 52, color: c.primaryPress),
                   const SizedBox(height: 16),
                   Text(title, textAlign: TextAlign.center, style: TextStyle(fontFamily: AppFonts.heading, fontSize: 22, fontWeight: FontWeight.w700, color: c.value)),
                   const SizedBox(height: 10),

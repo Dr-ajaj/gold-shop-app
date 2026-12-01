@@ -154,12 +154,14 @@ class LicenseCard extends ConsumerStatefulWidget {
 class _LicenseCardState extends ConsumerState<LicenseCard> {
   late LicenseInfo _l = widget.shop.license;
   late final _note = TextEditingController(text: _l.note);
+  late final _msg = TextEditingController(text: _l.ownerMessage);
   bool _busy = false;
   String? _error;
 
   @override
   void dispose() {
     _note.dispose();
+    _msg.dispose();
     super.dispose();
   }
 
@@ -184,6 +186,38 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
     if (ok) ref.invalidate(adminShopsProvider);
   }
 
+  /// Runs a pause / message RPC and refreshes the list.
+  Future<void> _run(Future<ShopLicense> Function(AdminRepository r) f, String done) async {
+    setState(() => _busy = true);
+    final repo = ref.read(adminRepoProvider);
+    ShopLicense? res;
+    final ok = await adminRun(context, () async => res = await f(repo), done: done);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (ok && res != null) _l = _l.copyWith(paused: res!.license.paused, ownerMessage: res!.license.ownerMessage);
+    });
+    if (ok) ref.invalidate(adminShopsProvider);
+  }
+
+  Future<void> _togglePause() async {
+    final pause = !widget.shop.license.paused;
+    final ok = await confirmDialog(
+      context,
+      title: pause ? 'إيقاف مؤقت' : 'استئناف',
+      message: pause
+          ? 'موظفين ${widget.shop.nameAr} رح يشوفوا شاشة لطيفة «التطبيق متوقف مؤقتاً» لحد ما تضغط استئناف. البيانات ما بتنمسح.'
+          : 'المحل رح يرجع يشتغل طبيعي.',
+      confirmLabel: pause ? 'إيقاف مؤقت' : 'استئناف',
+    );
+    if (ok) await _run((r) => r.setPaused(widget.shop.shopId, paused: pause), pause ? 'توقف مؤقتاً' : 'رجع يشتغل ✓');
+  }
+
+  Future<void> _sendMessage({bool clear = false}) async {
+    if (clear) _msg.clear();
+    await _run((r) => r.setOwnerMessage(widget.shop.shopId, _msg.text), clear ? 'انمسحت الرسالة' : 'انبعتت الرسالة ✓');
+  }
+
   Future<void> _toggleActive() async {
     final suspend = widget.shop.license.active;
     final ok = await confirmDialog(
@@ -204,7 +238,7 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
     final saved = widget.shop.license;
     final now = ref.watch(clockProvider).now();
     final status = licenseStatusAr(saved, now);
-    final bad = !saved.active || evaluateLicense(saved, checkedAt: now, now: now).verdict == LicenseVerdict.expired;
+    final bad = !saved.active || saved.paused || evaluateLicense(saved, checkedAt: now, now: now).verdict == LicenseVerdict.expired;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -230,10 +264,38 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
                   value: _l.until ?? _today,
                   onChanged: (v) => setState(() => _l = _l.copyWith(until: () => v)),
                 ),
-              LabeledField(label: 'ملاحظة', controller: _note, fieldKey: const ValueKey('licNote')),
+              LabeledField(label: 'ملاحظة داخلية', hint: 'للمطوّر فقط — المالك ما بيشوفها', controller: _note, fieldKey: const ValueKey('licNote')),
               ErrorLine(_error),
               PillButton(_busy ? 'عم نحفظ…' : 'حفظ الترخيص', key: const ValueKey('licSave'), block: true, onPressed: _busy ? null : () => _save()),
             ],
+          ),
+        ),
+        ShopCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const CardTitle('رسالة للمالك'),
+              LabeledField(label: 'الرسالة', hint: 'بتظهر للمالك كشريط فوق التطبيق، وفيه يسكّرها', controller: _msg, fieldKey: const ValueKey('licMsg')),
+              Row(
+                children: [
+                  Expanded(child: PillButton('إرسال', key: const ValueKey('licMsgSend'), size: BtnSize.sm, onPressed: _busy ? null : () => _sendMessage())),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: PillButton('مسح', key: const ValueKey('licMsgClear'), kind: BtnKind.ghost, size: BtnSize.sm, onPressed: _busy || saved.ownerMessage.isEmpty ? null : () => _sendMessage(clear: true)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: PillButton(
+            saved.paused ? 'استئناف' : 'إيقاف مؤقت',
+            key: const ValueKey('licPause'),
+            kind: saved.paused ? BtnKind.primary : BtnKind.ghost,
+            block: true,
+            onPressed: _busy ? null : _togglePause,
           ),
         ),
         PillButton(

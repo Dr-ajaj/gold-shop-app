@@ -227,6 +227,12 @@ abstract interface class AdminRepository {
   /// Type, last day, active and note.
   Future<ShopLicense> setLicense(String shopId, LicenseInfo license);
 
+  /// Temporary pause («إيقاف مؤقت») / resume («استئناف»).
+  Future<ShopLicense> setPaused(String shopId, {required bool paused});
+
+  /// Message the owner sees as a dismissible banner ('' clears it).
+  Future<ShopLicense> setOwnerMessage(String shopId, String message);
+
   /// Every member of [shopId] with who added them and the last successful sign-in.
   Future<List<AdminMember>> members(String shopId);
   Future<void> setBlocked(String memberId, {required bool blocked, String reason = ''});
