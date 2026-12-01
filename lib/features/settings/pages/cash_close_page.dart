@@ -27,23 +27,21 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
     super.dispose();
   }
 
-  TextEditingController _ctl(String key, CashClose? prev) => _ctls.putIfAbsent(key, () {
+  // Keyed by day + whether a saved close exists, so switching day (or the saved close
+  // arriving after the stream loads) shows the right counted values instead of stale ones.
+  String _ck(String key, CashClose? prev) => '$_date|${prev == null ? 'new' : 'saved'}|$key';
+
+  TextEditingController _ctl(String key, CashClose? prev) => _ctls.putIfAbsent(_ck(key, prev), () {
     final v = prev?.counted[key];
     return TextEditingController(text: v == null ? '' : (v == v.roundToDouble() ? v.toInt().toString() : v.toString()));
   });
 
-  void _setDate(String d) {
-    for (final c in _ctls.values) {
-      c.dispose();
-    }
-    _ctls.clear();
-    setState(() => _date = d);
-  }
+  void _setDate(String d) => setState(() => _date = d);
 
   Future<void> _save(Map<String, double> expected, CashClose? prev) async {
     final counted = <String, double>{};
     for (final b in visibleBuckets(expected)) {
-      final v = parseNum(_ctls[b.key]?.text ?? '');
+      final v = parseNum(_ctls[_ck(b.key, prev)]?.text ?? '');
       if (v.isFinite) counted[b.key] = v;
     }
     if (counted.isEmpty) {
@@ -78,7 +76,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    DateField(label: 'اليوم', value: _date, onChanged: _setDate, last: DateTime.now().add(const Duration(days: 1))),
+                    DateField(label: 'اليوم', value: _date, onChanged: _setDate, last: DateTime.parse(ref.watch(todayProvider))),
                     Text('${dayNameAr(_date)} · ${day.length} عملية · المجموع ${f2(total)} \$', style: TextStyle(fontSize: 13, color: c.primaryPress, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
                     Text('المفروض لكل طريقة دفع وعملة (من دفعات مبيعات اليوم ودفعات الديون، بعد خصم الباقي للزبون)', style: TextStyle(fontSize: 13, color: c.label)),
@@ -91,7 +89,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
                     for (var i = 0; i < shown.length; i++) ...[
                       if (i > 0) Divider(color: c.line, height: 20),
                       _BucketRow(
-                        key: ValueKey('${_date}_${shown[i].key}'),
+                        key: ValueKey('${_date}_${prev == null ? 'new' : 'saved'}_${shown[i].key}'),
                         bucket: shown[i],
                         expected: expected[shown[i].key] ?? 0,
                         controller: _ctl(shown[i].key, prev),

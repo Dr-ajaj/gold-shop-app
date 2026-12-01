@@ -6,10 +6,12 @@
 library;
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:gold_core/gold_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/data/providers.dart' show todayProvider;
 
 /// `.neg` colour of the owner's page.
 const negColor = Color(0xFFA32D2D);
@@ -1003,12 +1005,18 @@ class SelectBox<T> extends StatelessWidget {
 
 /// Day picker → ISO date, or null when cancelled.
 Future<String?> pickDay(BuildContext context, String initial, {String? last}) async {
-  final init = parseIso(initial);
+  // Never past today unless the caller says so; keep the initial date inside the range
+  // (showDatePicker asserts otherwise).
+  final first = DateTime(2020);
+  final lastDay = parseIso(last ?? ProviderScope.containerOf(context).read(todayProvider));
+  var init = parseIso(initial);
+  if (init.isAfter(lastDay)) init = lastDay;
+  if (init.isBefore(first)) init = first;
   final d = await showDatePicker(
     context: context,
     initialDate: init,
-    firstDate: DateTime(2020),
-    lastDate: last != null ? parseIso(last) : DateTime(2100),
+    firstDate: first,
+    lastDate: lastDay,
     locale: const Locale('ar'),
   );
   return d == null ? null : isoDateOf(d);

@@ -107,7 +107,7 @@ class _ModeAndPicker extends ConsumerWidget {
                   numeric: false,
                   semanticsLabel: 'الشهر',
                   onTap: () async {
-                    final ym = await pickMonth(context, d.substring(0, 7));
+                    final ym = await pickMonth(context, d.substring(0, 7), max: today.substring(0, 7));
                     if (ym != null) ref.read(selDateProvider.notifier).set(ym == today.substring(0, 7) ? today : '$ym-01');
                   },
                 ),

@@ -33,16 +33,29 @@ class _ExportCardState extends ConsumerState<ExportCard> {
   }
 
   Future<void> _pick(bool from) async {
-    final cur = DateTime.tryParse(from ? _from : _to) ?? DateTime.now();
+    final today = DateTime.parse(ref.read(todayProvider));
+    var cur = DateTime.tryParse(from ? _from : _to) ?? today;
+    if (cur.isAfter(today)) cur = today;
+    if (cur.isBefore(DateTime(2020))) cur = DateTime(2020);
     final d = await showDatePicker(
       context: context,
       initialDate: cur,
       firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
+      lastDate: today,
       locale: const Locale('ar'),
     );
     if (d == null) return;
-    setState(() => from ? _from = isoDate(d) : _to = isoDate(d));
+    final iso = isoDate(d);
+    // Keep the range ordered: moving one end past the other drags the other along.
+    setState(() {
+      if (from) {
+        _from = iso;
+        if (_to.compareTo(iso) < 0) _to = iso;
+      } else {
+        _to = iso;
+        if (_from.compareTo(iso) > 0) _from = iso;
+      }
+    });
   }
 
   Future<void> _run(ExportKind k) async {

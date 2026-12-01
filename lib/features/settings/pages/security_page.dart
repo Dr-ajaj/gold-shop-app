@@ -50,21 +50,23 @@ class SecurityPage extends ConsumerWidget {
             children: [
               ListCard(
                 children: [
+                  if (hasFace || cfg.face)
                   ToggleRow(
                     key: const ValueKey('lockFace'),
                     leading: const IconBox(Icons.face_outlined),
                     title: 'Face ID',
-                    subtitle: (hasFace || cfg.face) ? 'فتح التطبيق بالوجه' : 'غير متاح على هالجهاز',
+                    subtitle: 'فتح التطبيق بالوجه',
                     value: cfg.face,
-                    onChanged: (hasFace || cfg.face) ? (v) => toggleBio(BiometricKind.face, v) : null,
+                    onChanged: (v) => toggleBio(BiometricKind.face, v),
                   ),
+                  if (hasFinger || cfg.finger)
                   ToggleRow(
                     key: const ValueKey('lockFinger'),
                     leading: const IconBox(Icons.fingerprint),
                     title: 'بصمة الإصبع',
-                    subtitle: (hasFinger || cfg.finger) ? 'فتح التطبيق بالبصمة' : 'غير متاح على هالجهاز',
+                    subtitle: 'فتح التطبيق بالبصمة',
                     value: cfg.finger,
-                    onChanged: (hasFinger || cfg.finger) ? (v) => toggleBio(BiometricKind.fingerprint, v) : null,
+                    onChanged: (v) => toggleBio(BiometricKind.fingerprint, v),
                   ),
                   ToggleRow(
                     key: const ValueKey('lockPin'),

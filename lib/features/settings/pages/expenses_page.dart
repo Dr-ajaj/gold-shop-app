@@ -103,11 +103,11 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                   children: [
                     Row(
                       children: [
-                        _NavBtn(icon: Icons.chevron_right, label: 'الشهر السابق', onTap: () => setState(() => _ym = ymShift(_ym, -1))),
+                        _NavBtn(icon: Icons.chevron_left, label: 'الشهر السابق', onTap: () => setState(() => _ym = ymShift(_ym, -1))),
                         Expanded(
                           child: Text(monthLabel(_ym), textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, color: c.value)),
                         ),
-                        _NavBtn(icon: Icons.chevron_left, label: 'الشهر التالي', onTap: _ym.compareTo(thisMonth) >= 0 ? null : () => setState(() => _ym = ymShift(_ym, 1))),
+                        _NavBtn(icon: Icons.chevron_right, label: 'الشهر التالي', onTap: _ym.compareTo(thisMonth) >= 0 ? null : () => setState(() => _ym = ymShift(_ym, 1))),
                       ],
                     ),
                     const SizedBox(height: 10),

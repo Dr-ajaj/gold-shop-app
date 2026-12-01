@@ -654,11 +654,17 @@ class DateField extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         onTap: () async {
           final p = value.split('-').map(int.parse).toList();
+          final lo = first ?? DateTime(2020);
+          final hi = last ?? DateTime(2100);
+          var init = DateTime(p[0], p[1], p[2]);
+          if (init.isAfter(hi)) init = hi;
+          if (init.isBefore(lo)) init = lo;
           final picked = await showDatePicker(
             context: context,
-            initialDate: DateTime(p[0], p[1], p[2]),
-            firstDate: first ?? DateTime(2020),
-            lastDate: last ?? DateTime(2100),
+            initialDate: init,
+            firstDate: lo,
+            lastDate: hi,
+            locale: const Locale('ar'),
           );
           if (picked != null) {
             onChanged('${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}');

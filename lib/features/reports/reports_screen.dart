@@ -119,9 +119,9 @@ class _Body extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  nav(Icons.chevron_right, 'الشهر السابق', ymShift(ym, -1), true),
+                  nav(Icons.chevron_left, 'الشهر السابق', ymShift(ym, -1), true),
                   Expanded(child: Center(child: Text(monthLabel(ym), style: TextStyle(fontWeight: FontWeight.w700, color: c.value)))),
-                  nav(Icons.chevron_left, 'الشهر التالي', ymShift(ym, 1), ym.compareTo(cur) < 0),
+                  nav(Icons.chevron_right, 'الشهر التالي', ymShift(ym, 1), ym.compareTo(cur) < 0),
                 ],
               ),
               if (ym != cur) Padding(padding: const EdgeInsets.only(top: 10), child: PillButton(label: 'الشهر الحالي', expand: true, onPressed: () => go(cur))),
