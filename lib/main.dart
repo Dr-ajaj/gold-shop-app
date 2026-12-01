@@ -28,7 +28,12 @@ Future<void> main() async {
     overrides.add(dataBackendProvider.overrideWithValue(DataBackend.fake(FakeBackend())));
   } else if (shop.hasBackend) {
     // Session is persisted by supabase_flutter (stays signed in).
-    await Supabase.initialize(url: shop.supabaseUrl, publishableKey: shop.supabaseAnonKey);
+    await Supabase.initialize(
+      url: shop.supabaseUrl,
+      publishableKey: shop.supabaseAnonKey,
+      // implicit: email links (reset / confirm) open in a browser that has no PKCE verifier
+      authOptions: const FlutterAuthClientOptions(authFlowType: AuthFlowType.implicit),
+    );
     final dir = Directory('${(await getApplicationSupportDirectory()).path}/${shop.shopId}');
     final backend = await SupabaseBackend.open(client: Supabase.instance.client, store: FileStore(dir), appVersion: info.version);
     overrides.add(dataBackendProvider.overrideWithValue(backend.data));
