@@ -175,9 +175,12 @@ class _Body extends ConsumerWidget {
         ],
       ),
     );
+    final hidden = ref.watch(numbersMaskedProvider);
     final karats = _Card(
       title: 'حسب العيار',
-      child: r.karats.isEmpty
+      child: hidden
+          ? const HiddenDataCard(plain: true)
+          : r.karats.isEmpty
           ? Center(child: Text('ما في مبيعات بهالشهر', style: TextStyle(color: c.label)))
           : Column(
               children: [
@@ -188,7 +191,9 @@ class _Body extends ConsumerWidget {
     );
     final items = _Card(
       title: 'أكثر القطع مبيعاً',
-      child: r.items.isEmpty
+      child: hidden
+          ? const HiddenDataCard(plain: true)
+          : r.items.isEmpty
           ? Center(child: Text('ما في مبيعات بهالشهر', style: TextStyle(color: c.label)))
           : Column(
               children: [

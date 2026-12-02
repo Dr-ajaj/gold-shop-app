@@ -547,6 +547,15 @@ void main() {
     await save(tester, 'privacy_masked_home');
   });
 
+  // v1.35: same developer view — the day's sale list is one «البيانات مخفية»
+  // card (no items, no count).
+  testWidgets('privacy lists hidden', (tester) async {
+    final fake = FakeBackend()
+      ..auth.publish(const AuthState(AuthStatus.signedIn, user: AppUser(id: 'u-dev', email: 'dev@dardahab.local', role: Role.owner, isDeveloper: true, memberId: 'm0')));
+    await pumpScreen(tester, fake, const SalesScreen(), size: const Size(390, 1700));
+    await save(tester, 'privacy_lists_hidden');
+  });
+
   for (final (name, size) in [('desktop', _desktop), ('phone', _phone)]) {
     testWidgets('$name screens', (tester) async {
       await pumpApp(tester, size);

@@ -29,6 +29,7 @@ class DataBackend {
     this.writeLock,
     this.seasonalTheme,
     this.supportAccess,
+    this.developerEmails = const {},
     this.demo = false,
   });
 
@@ -54,6 +55,7 @@ class DataBackend {
     writeLock: f.writeLock,
     seasonalTheme: f.seasonalTheme,
     supportAccess: f.support,
+    developerEmails: f.developerEmails,
     demo: true,
   );
 
@@ -85,6 +87,11 @@ class DataBackend {
   /// «الدعم الفني» (owner lets tech support see the numbers); null = hidden.
   final SupportAccessService? supportAccess;
 
+  /// Developer e-mails known locally (lower case): never listed among the
+  /// shop's staff. The live app ships none (the developer's e-mail is not in
+  /// the app); there the server's `members_select` already hides the row.
+  final Set<String> developerEmails;
+
   /// In-memory demo data (login screen lists the demo accounts).
   final bool demo;
 }
@@ -112,6 +119,7 @@ final syncServiceProvider = Provider<SyncService>((ref) => ref.watch(dataBackend
 final licenseServiceProvider = Provider<LicenseService>((ref) => ref.watch(dataBackendProvider).license);
 final adminRepoProvider = Provider<AdminRepository>((ref) => ref.watch(dataBackendProvider).admin);
 final invitesRepoProvider = Provider<InvitesRepository>((ref) => ref.watch(dataBackendProvider).invites);
+final developerEmailsProvider = Provider<Set<String>>((ref) => ref.watch(dataBackendProvider).developerEmails);
 final writeLockProvider = Provider<WriteLock?>((ref) => ref.watch(dataBackendProvider).writeLock);
 final seasonalThemeStoreProvider = Provider<SeasonalThemeStore>((ref) => ref.watch(dataBackendProvider).seasonalTheme ?? SeasonalThemeStore.memory());
 

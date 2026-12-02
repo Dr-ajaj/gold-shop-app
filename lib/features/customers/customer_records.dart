@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
 import '../settings/widgets/kit.dart';
 
@@ -73,6 +74,7 @@ class _RecordFormState extends ConsumerState<_RecordForm> {
   }
 
   Future<void> _save() async {
+    if (refuseHiddenWrite(context)) return;
     final w = parseNum(_weight.text), p = parseNum(_price.text);
     if (!(w > 0)) return setState(() => _error = 'أدخل الوزن');
     if (!(p > 0)) return setState(() => _error = 'أدخل سعر الغرام');

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
 import '../domain/cash_logic.dart';
 import '../settings_providers.dart';
@@ -39,6 +40,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
   void _setDate(String d) => setState(() => _date = d);
 
   Future<void> _save(Map<String, double> expected, CashClose? prev) async {
+    if (refuseHiddenWrite(context)) return;
     final counted = <String, double>{};
     for (final b in visibleBuckets(expected)) {
       final v = parseNum(_ctls[_ck(b.key, prev)]?.text ?? '');
@@ -66,6 +68,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
     final day = ref.watch(salesOfDayProvider(_date)).value ?? const <Sale>[];
     final dayDebts = ref.watch(debtPaymentsOfDayProvider(_date)).value ?? const <DebtPayment>[];
     final prev = ref.watch(closeOfDayProvider(_date)).value;
+    final hidden = ref.watch(numbersMaskedProvider);
     return SubPage(
       title: 'إغلاق الصندوق اليومي',
       child: Builder(
@@ -87,6 +90,9 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
                   ],
                 ),
               ),
+              if (hidden)
+                const HiddenDataCard()
+              else
               ShopCard(
                 child: Column(
                   children: [
@@ -102,8 +108,8 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
                   ],
                 ),
               ),
-              PillButton(prev != null ? 'تحديث الإغلاق' : 'إغلاق الصندوق', block: true, onPressed: () => _save(expected, prev)),
-              if (prev != null)
+              PillButton(prev != null && !hidden ? 'تحديث الإغلاق' : 'إغلاق الصندوق', block: true, onPressed: () => _save(expected, prev)),
+              if (prev != null && !hidden)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
                   child: Text('انسكّر الصندوق ${prev.createdAt == null ? prev.date : '${prev.date} ${prev.createdAt!.hour.toString().padLeft(2, '0')}:${prev.createdAt!.minute.toString().padLeft(2, '0')}'}', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),

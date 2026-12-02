@@ -68,6 +68,10 @@ class FakeBackend {
 
   /// `public.developers` (demo: the developer's e-mail).
   final Set<String> developerEmails = {'dev@dardahab.local'};
+
+  /// The developer's member row is hidden from everyone but himself (server:
+  /// `members_select`, v1.35).
+  bool hiddenMember(Member m) => developerEmails.contains(m.email.trim().toLowerCase()) && m.userId != auth.current.user?.id;
   final List<AuthEvent> authEventsT = [];
 
   // ---- tables ----
@@ -101,7 +105,18 @@ class FakeBackend {
   void require(bool Function(Role r) allowed) {
     final r = role;
     if (r == null || !allowed(r)) throw DataException.permission;
+    ensureNotHidden();
     ensureWritable();
+  }
+
+  /// Refusal for the developer account while the owner keeps the shop's data
+  /// hidden («الدعم الفني» off): it may look at the layout, never write.
+  static const hiddenWrite = DataException('hidden', 'مخفي بطلب صاحب المحل');
+
+  /// Throws [hiddenWrite] for the developer while the numbers are hidden.
+  void ensureNotHidden() {
+    final dev = auth.current.user?.isDeveloper ?? false;
+    if (dev && !supportAccess.visible) throw hiddenWrite;
   }
 
   /// Throws the lock's Arabic refusal while writes are locked (the developer
@@ -623,7 +638,7 @@ class _FakeMembers implements MembersRepository {
   Stream<List<Member>> watchMembers() => b.hub.watch(() {
     final r = b.role;
     if (r == null) return const <Member>[];
-    final all = b.membersT.values.toList()..sort((x, y) => x.role.index.compareTo(y.role.index));
+    final all = b.membersT.values.where((m) => !b.hiddenMember(m)).toList()..sort((x, y) => x.role.index.compareTo(y.role.index));
     return r.isAdmin ? all : all.where((m) => m.userId == b.auth.current.user?.id).toList();
   });
 
@@ -644,6 +659,12 @@ class _FakeMembers implements MembersRepository {
     return m;
   }
 
+  /// `members_guard_developer`: only the developer touches his own row.
+  void _guardDeveloper(Member old) {
+    final dev = b.auth.current.user?.isDeveloper ?? false;
+    if (b.developerEmails.contains(old.email.trim().toLowerCase()) && !dev) throw DataException.permission;
+  }
+
   void _guardLastOwner(Member old, {Member? next}) {
     final stillOwner = next != null && next.role == Role.owner && next.active;
     if (old.role == Role.owner && old.active && !stillOwner &&
@@ -657,6 +678,7 @@ class _FakeMembers implements MembersRepository {
     b.require((r) => r.canManageMembers);
     final old = b.membersT[m.id];
     if (old == null) throw DataException.notFound;
+    _guardDeveloper(old);
     if (m.role == Role.owner && old.role != Role.owner) throw DataException.permission;
     if (m.role == Role.owner && m.accessUntil != null) throw DataException.permission;
     if (old.blockedByDeveloper && m.blockedByDeveloper != old.blockedByDeveloper) throw DataException.permission;
@@ -673,6 +695,7 @@ class _FakeMembers implements MembersRepository {
     b.require((r) => r.canManageMembers);
     final old = b.membersT[memberId];
     if (old == null) throw DataException.notFound;
+    _guardDeveloper(old);
     _guardLastOwner(old);
     b.membersT.remove(memberId);
     b.wrote('members', 'delete', {'id': memberId});

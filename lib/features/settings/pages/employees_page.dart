@@ -123,8 +123,13 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
     final role = ref.watch(currentRoleProvider);
     final manage = role?.canManageMembers ?? false;
     final c = context.shop;
-    final members = [...(ref.watch(membersProvider).value ?? const <Member>[])]
-      ..sort((a, b) => a.role.index.compareTo(b.role.index));
+    // The developer's row never shows here (the server hides it already).
+    final devs = ref.watch(developerEmailsProvider);
+    final me = ref.watch(currentUserProvider)?.id;
+    final members = [
+      for (final m in ref.watch(membersProvider).value ?? const <Member>[])
+        if (!devs.contains(m.email.trim().toLowerCase()) || (me != null && m.userId == me)) m,
+    ]..sort((a, b) => a.role.index.compareTo(b.role.index));
     return SubPage(
       title: 'الموظفون',
       child: Column(

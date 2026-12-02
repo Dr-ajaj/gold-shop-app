@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
 import '../domain/dates.dart';
 import '../settings_providers.dart';
@@ -43,6 +44,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
   }
 
   Future<void> _add() async {
+    if (refuseHiddenWrite(context)) return;
     final a = parseNum(_amount.text);
     if (!(a > 0)) {
       setState(() => _error = 'أدخل المبلغ');
@@ -144,7 +146,9 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                   ],
                 ),
               ),
-              if (list.isEmpty)
+              if (ref.watch(numbersMaskedProvider))
+                const HiddenDataCard()
+              else if (list.isEmpty)
                 Padding(padding: const EdgeInsets.all(20), child: Center(child: Text('ما في مصاريف بهالشهر', style: TextStyle(color: c.label))))
               else
                 for (final x in list) _ExpenseItem(x: x, onDelete: () => _delete(x)),

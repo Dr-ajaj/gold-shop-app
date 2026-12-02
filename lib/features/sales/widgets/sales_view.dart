@@ -6,6 +6,7 @@ import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/theme/seasonal/snow_cap.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
 import '../sales_providers.dart';
 import 'sale_card.dart';
@@ -199,6 +200,7 @@ class _SalesList extends ConsumerWidget {
     final canEdit = role?.canEditSales ?? false;
     final canDelete = role?.canDeleteSales ?? false;
     final openId = ref.watch(openSaleCardProvider);
+    if (ref.watch(numbersMaskedProvider)) return const HiddenDataCard();
     if (mode == SaleMode.day) {
       if (list.isEmpty) return const _Empty('لا توجد عمليات في هذا اليوم');
       return Column(

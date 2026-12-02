@@ -6,6 +6,7 @@ import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/customers/customer_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
 import '../sale_form_logic.dart';
 import '../sales_providers.dart';
@@ -213,6 +214,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
   }
 
   Future<void> _save() async {
+    if (refuseHiddenWrite(context)) return;
     if (_busy) return;
     final ps = ref.read(pricesStateProvider).value ?? const PricesState();
     final r = validateSale(

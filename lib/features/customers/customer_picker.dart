@@ -61,7 +61,8 @@ class CustomerPickerField extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final customers = ref.watch(customersProvider).value ?? const <Customer>[];
+    // Hidden from the developer: no existing customer is ever named.
+    final customers = ref.watch(numbersMaskedProvider) ? const <Customer>[] : ref.watch(customersProvider).value ?? const <Customer>[];
     final name = value == null ? null : customers.where((c) => c.id == value).firstOrNull?.name;
     return PickerBox(
       key: const ValueKey('customerPicker'),
@@ -92,8 +93,10 @@ class _PickerSheetState extends ConsumerState<_PickerSheet> {
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
-    final all = ref.watch(customersProvider).value ?? const <Customer>[];
-    final canAdd = ref.watch(currentRoleProvider.select((r) => r?.canAddCustomers ?? false));
+    // Hidden from the developer: only «— بدون —» (no customers, no add).
+    final hidden = ref.watch(numbersMaskedProvider);
+    final all = hidden ? const <Customer>[] : ref.watch(customersProvider).value ?? const <Customer>[];
+    final canAdd = !hidden && ref.watch(currentRoleProvider.select((r) => r?.canAddCustomers ?? false));
     final q = _q.text.trim();
     final hits = matchCustomers(all, q);
     final typedNew = q.isNotEmpty && hits.isEmpty && normDigits(q).replaceAll(RegExp(r'[\d\s+-]'), '').isNotEmpty;

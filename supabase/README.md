@@ -55,6 +55,11 @@ it — the developer (even with an owner row), managers, staff and callers witho
 `shops_guard_support_access`). `access_status()` returns it; while it is `false` the app shows ★★★ instead of every
 business number (money, weights, prices, profits, debts, totals, counts, charts) to the developer account and turns
 off export / print / share for it. Owners and staff are never affected.
+Since v1.35 the developer also sees no business list at all (sales, purchases, customers, debts, expenses, cash
+close, activity, report rankings → one «البيانات مخفية» card; customer pickers list nobody) and the app refuses his
+writes («مخفي بطلب صاحب المحل»). `20261202900000_v135_hide_developer_member.sql` (already live) hides the developer's
+member row from owners / managers (`members_select`) and lets only the developer change or remove it
+(`members_guard_developer`).
 
 **Limitation:** this hides the numbers in the app only. Whoever owns the Supabase project can still read the raw
 tables (sales, purchases, debts…) from the Supabase dashboard / SQL editor.

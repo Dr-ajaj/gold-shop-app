@@ -183,14 +183,12 @@ void main() {
       }
     });
 
-    testWidgets('sale card expanded: money hidden, invoice sharing off', (t) async {
+    testWidgets('sale list: replaced by the hidden-data card (no item names, no cards)', (t) async {
       await _pumpApp(t, _asDeveloper());
-      final card = find.text('طوق').first;
-      await t.ensureVisible(card);
-      await t.tap(card);
-      await t.pump(const Duration(milliseconds: 400));
+      expect(find.byKey(const ValueKey('hiddenData')), findsOneWidget);
+      expect(find.text('طوق'), findsNothing);
+      expect(find.text('إرسال الفاتورة'), findsNothing);
       expect(_leaks(t), isEmpty);
-      expect(_onPressed(t, _pill('إرسال الفاتورة')), isNull);
     });
 
     testWidgets('new sale form: number fields obscured with ★, readings hidden', (t) async {
@@ -233,18 +231,13 @@ void main() {
       expect(_onPressed(t, _pill('PDF')), isNotNull);
     });
 
-    testWidgets('customers / debts: balances and counts ★★★, names stay, statement off', (t) async {
+    testWidgets('customers / debts: list hidden, count ★★★, no names, no rows', (t) async {
       await _pumpApp(t, _asDeveloper());
       await _tab(t, 'الزبائن');
       expect(_leaks(t), isEmpty);
-      expect(find.textContaining('أبو خالد'), findsWidgets);
-      expect(_texts(t).where((s) => s.contains('باقي') && s.contains(NumMask.text)), isNotEmpty);
-      await t.ensureVisible(find.byKey(const ValueKey('cust_c1')));
-      await t.tap(find.byKey(const ValueKey('cust_c1')));
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 600));
-      expect(_leaks(t), isEmpty);
-      expect(_onPressed(t, find.byKey(const ValueKey('cuState'))), isNull);
+      expect(find.byKey(const ValueKey('hiddenData')), findsOneWidget);
+      expect(find.textContaining('أبو خالد'), findsNothing);
+      expect(find.byKey(const ValueKey('cust_c1')), findsNothing);
     });
 
     testWidgets('sweep: purchases, exchange, month view and every settings page stay masked', (t) async {

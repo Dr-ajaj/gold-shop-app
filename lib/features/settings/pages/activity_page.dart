@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
-import 'package:gold_shop_app/core/widgets/number_mask.dart' show maskDigits;
+import 'package:gold_shop_app/core/widgets/number_mask.dart' show HiddenDataCard, maskDigits;
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -40,7 +40,8 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     final c = context.shop;
     final all = ref.watch(activityLogProvider).value ?? const <ActivityEntry>[];
     final list = filterActivity(all, actions: _actions, who: _who);
-    final people = activityPeople(all);
+    final hidden = ref.watch(numbersMaskedProvider);
+    final people = hidden ? const <String>[] : activityPeople(all);
     Widget chip(String label, bool on, VoidCallback tap, {Key? k}) => Padding(
       padding: const EdgeInsetsDirectional.only(end: 6),
       child: ChoiceChip(
@@ -82,6 +83,9 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
               ),
             ),
           const SizedBox(height: 12),
+          if (hidden)
+            const HiddenDataCard()
+          else
           ShopCard(
             child: list.isEmpty
                 ? Padding(padding: const EdgeInsets.all(10), child: Center(child: Text('ما في نشاط', style: TextStyle(color: c.label))))

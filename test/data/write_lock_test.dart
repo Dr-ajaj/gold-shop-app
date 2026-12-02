@@ -239,6 +239,7 @@ void main() {
       final (b, q, _) = await locked();
       b.auth.publish(const AuthState(AuthStatus.signedIn,
           user: AppUser(id: 'u-dev', email: 'dev@dardahab.local', role: Role.owner, isDeveloper: true)));
+      await b.supportAccess.set(true); // the owner allowed «الدعم الفني» (else hidden: no developer writes)
       await b.expenses.add(Expense.create(date: '2026-11-05', category: 'أخرى', amountUsd: 5));
       await Future<void>.delayed(Duration.zero);
       expect(q.pending, 1);

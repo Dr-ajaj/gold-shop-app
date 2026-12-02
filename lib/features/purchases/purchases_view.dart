@@ -12,6 +12,7 @@ import 'package:gold_shop_app/features/sales/sales_providers.dart';
 import 'package:gold_shop_app/features/sales/widgets/sale_form.dart' show formKarats;
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
 import 'purchases_providers.dart';
 
@@ -145,6 +146,7 @@ class _PurchaseList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.shop;
+    if (ref.watch(numbersMaskedProvider)) return const HiddenDataCard();
     if (list.isEmpty) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 24, horizontal: 8),
@@ -302,6 +304,7 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
   }
 
   Future<void> _save() async {
+    if (refuseHiddenWrite(context)) return;
     final price = parseNum(_price.text), weight = parseNum(_weight.text);
     String? e;
     if (_date.isEmpty) {

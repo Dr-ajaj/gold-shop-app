@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gold_shop_app/app/routes.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
-import 'package:gold_shop_app/core/widgets/number_mask.dart' show maskDigits;
+import 'package:gold_shop_app/core/widgets/number_mask.dart' show HiddenDataCard, maskDigits;
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/export/invoice_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,6 +34,8 @@ class CustomerDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.shop;
+    // Hidden from the developer: no name, no statement, no history.
+    if (ref.watch(numbersMaskedProvider)) return const SubPage(title: 'الزبون', backLabel: 'الزبائن', child: HiddenDataCard());
     final cust = ref.watch(customerProvider(customerId)).value;
     final sales = ref.watch(customerSalesProvider(customerId)).value ?? const <Sale>[];
     final debts = ref.watch(customerDebtsProvider(customerId)).value ?? const <Debt>[];

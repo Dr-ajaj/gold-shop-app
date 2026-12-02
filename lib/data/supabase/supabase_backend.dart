@@ -72,6 +72,7 @@ class SupabaseBackend {
     await b.themes.load();
     b.support = SupportAccessStore(store);
     await b.support.load();
+    local.supportAccess = b.support; // developer writes refused while hidden
     b.engine = SyncEngine(b);
     b.auth = SupabaseAuthService(b);
     b.prices = LivePricesService(settings: local.settings, snapshots: local.priceSnapshots, clock: local.clock);
@@ -102,6 +103,7 @@ class SupabaseBackend {
     writeLock: lock,
     seasonalTheme: themes,
     supportAccess: SupabaseSupportAccess(this),
+    developerEmails: local.developerEmails,
   );
 
   String? _registered;

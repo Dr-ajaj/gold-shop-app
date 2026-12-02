@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
 import '../settings/widgets/kit.dart';
 import 'customers_logic.dart';
@@ -32,6 +33,7 @@ class _CustomerFormState extends State<_CustomerForm> {
   }
 
   Future<void> _save() async {
+    if (refuseHiddenWrite(context)) return;
     final err = validateCustomer(_name.text, _phone.text);
     if (err != null) {
       setState(() => _error = err);

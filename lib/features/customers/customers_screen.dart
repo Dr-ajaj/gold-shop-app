@@ -3,6 +3,7 @@ import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
 import '../settings/widgets/kit.dart';
 import 'customer_detail_screen.dart';
@@ -67,7 +68,9 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                if (list.isEmpty)
+                if (ref.watch(numbersMaskedProvider))
+                  const HiddenDataCard()
+                else if (list.isEmpty)
                   Padding(padding: const EdgeInsets.all(24), child: Center(child: Text('ما في زبائن', style: TextStyle(color: c.label))))
                 else
                   ListCard(

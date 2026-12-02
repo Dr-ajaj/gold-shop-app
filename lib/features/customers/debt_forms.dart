@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
 import '../sales/sale_form_logic.dart';
 import '../sales/widgets/sale_form.dart' show PayLineRow;
@@ -59,6 +60,7 @@ class _DebtFormState extends ConsumerState<_DebtForm> {
   }
 
   Future<void> _save() async {
+    if (refuseHiddenWrite(context)) return;
     final e = validateStandaloneDebt(_amount.text);
     if (e != null) {
       setState(() => _err = e);
@@ -174,6 +176,7 @@ class _DebtPaymentFormState extends ConsumerState<_DebtPaymentForm> {
   }
 
   Future<void> _save() async {
+    if (refuseHiddenWrite(context)) return;
     if (_busy) return;
     final fx = ref.read(pricesStateProvider).value?.fx?.sell ?? 1;
     final r = readDebtPayment(_drafts, _rate.text, fx, _remaining);

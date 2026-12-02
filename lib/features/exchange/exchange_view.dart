@@ -9,6 +9,7 @@ import 'package:gold_shop_app/features/sales/sales_providers.dart';
 import 'package:gold_shop_app/features/sales/widgets/sale_form.dart' show formKarats;
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
 import 'exchange_logic.dart';
 
@@ -70,6 +71,7 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
   }
 
   Future<void> _save() async {
+    if (refuseHiddenWrite(context)) return;
     final calc = _calc();
     String? e;
     if (!_screenBuy.isFinite) {
