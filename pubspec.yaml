@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.2.7+11
+version: 1.0.0+12
 
 environment:
   sdk: ^3.14.0
@@ -99,11 +99,16 @@ flutter:
         - asset: assets/fonts/Montserrat-Variable.ttf
 
 flutter_launcher_icons:
-  image_path: shops/dar_dahab/icon.png
+  # Emblem-only icon (no text) on the shop background; regenerate with
+  # `python3 tool/make_app_icon.py <shop>`.
+  image_path: shops/dar_dahab/app_icon.png
   android: true
+  adaptive_icon_background: "#F7F3ED"
+  adaptive_icon_foreground: shops/dar_dahab/app_icon_foreground.png
+  adaptive_icon_foreground_inset: 0 # the foreground PNG already keeps the safe zone
   ios: true
   remove_alpha_ios: true
   windows:
     generate: true
-    image_path: shops/dar_dahab/icon.png
+    image_path: shops/dar_dahab/app_icon.png
     icon_size: 256

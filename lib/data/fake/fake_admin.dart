@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../contracts.dart';
 import '../watch.dart';
 import 'fake_backend.dart';
@@ -29,6 +31,7 @@ class FakeAdminRepository implements AdminRepository {
   final FakeBackend b;
 
   static const shopId = 'shop-demo';
+  final shopName = 'دار دهب';
   LicenseInfo license = LicenseInfo.permanent;
 
   /// Member id → e-mail of whoever added it / last successful sign-in.
@@ -106,10 +109,14 @@ class FakeAdminRepository implements AdminRepository {
     b.changed();
   }
 
+  /// Sign-ups the developer rejected (user ids).
+  final rejected = <String>{};
+
   @override
   Future<void> rejectUser(String userId) async {
     _requireDev();
     pending.removeWhere((x) => x.id == userId);
+    rejected.add(userId);
   }
 
   @override
@@ -210,3 +217,78 @@ void recordFakeAuthEvent(FakeBackend b, String email, String provider, AuthOutco
     AuthEvent(id: newId(), at: b.clock.now(), email: email, provider: provider, outcome: outcome, platform: 'demo', appVersion: '1.1.0', developer: developer, detail: detail),
   );
 }
+
+/// Owner invite codes and join requests over the in-memory tables.
+class FakeInvitesRepository implements InvitesRepository {
+  FakeInvitesRepository(this.b);
+  final FakeBackend b;
+
+  /// code → expiry; used codes are removed.
+  final codes = <String, DateTime>{};
+  final open = <JoinRequest>[];
+
+  /// User id → shop name of a request the owner rejected.
+  final rejectedBy = <String, String>{};
+  Random rng = Random(7);
+
+  @override
+  Future<String> create() async {
+    b.require((r) => r.canManageMembers);
+    String code;
+    do {
+      code = newInviteCode(rng);
+    } while (codes.containsKey(code));
+    codes[code] = b.clock.now().add(const Duration(days: 7));
+    return code;
+  }
+
+  @override
+  Future<List<JoinRequest>> requests() async {
+    b.require((r) => r.canManageMembers);
+    return [...open]..sort((x, y) => (y.requestedAt ?? DateTime(0)).compareTo(x.requestedAt ?? DateTime(0)));
+  }
+
+  @override
+  Future<void> approve(String userId, Role role, {String? accessUntil}) async {
+    b.require((r) => r.canManageMembers);
+    if (!ownerGrantableRoles.contains(role)) throw DataException.permission;
+    final j = open.where((x) => x.userId == userId).firstOrNull;
+    if (j == null) throw DataException.notFound;
+    open.remove(j);
+    b.admin.pending.removeWhere((p) => p.id == userId);
+    final id = newId();
+    b.membersT[id] = Member(id: id, email: j.email, role: role, userId: userId, createdAt: b.clock.now(), accessUntil: accessUntil);
+    b.wrote('members', 'upsert', {'id': id, 'email': j.email, 'role': role.key, 'access_until': accessUntil});
+    b.changed();
+  }
+
+  @override
+  Future<void> reject(String userId) async {
+    b.require((r) => r.canManageMembers);
+    final j = open.where((x) => x.userId == userId).firstOrNull;
+    if (j == null) throw DataException.notFound;
+    open.remove(j);
+    rejectedBy[userId] = b.admin.shopName;
+  }
+
+  @override
+  Future<String> redeem(String code) async {
+    final st = b.auth.current;
+    final email = st.email;
+    if (st.status != AuthStatus.notMember || email == null) throw DataException.permission;
+    final c = code.trim().toUpperCase();
+    final exp = codes[c];
+    if (exp == null || exp.isBefore(b.clock.now())) throw const DataException('invalid_code', 'رمز الدعوة غلط أو منتهي');
+    codes.remove(c);
+    final uid = fakeUserId(email);
+    open
+      ..removeWhere((x) => x.userId == uid)
+      ..add(JoinRequest(userId: uid, email: email, requestedAt: b.clock.now()));
+    rejectedBy.remove(uid);
+    b.auth.refreshPending();
+    return b.admin.shopName;
+  }
+}
+
+/// User id of a demo account (no real auth in the fake).
+String fakeUserId(String email) => 'u-${email.trim().toLowerCase()}';

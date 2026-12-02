@@ -25,12 +25,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   String? _error;
   final _email = TextEditingController();
   final _pass = TextEditingController();
+  final _code = TextEditingController();
   final _passFocus = FocusNode();
 
   @override
   void dispose() {
     _email.dispose();
     _pass.dispose();
+    _code.dispose();
     _passFocus.dispose();
     super.dispose();
   }
@@ -44,6 +46,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       await f();
     } on AuthException catch (e) {
+      // No shop yet: the «بانتظار الموافقة» screen is the answer, not an error.
+      if (mounted && e.kind != AuthErrorKind.pendingApproval) setState(() => _error = e.messageAr);
+    } on DataException catch (e) {
       if (mounted) setState(() => _error = e.messageAr);
     } catch (e) {
       if (mounted) setState(() => _error = const AuthException(AuthErrorKind.other).messageAr);
@@ -94,6 +99,42 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
   }
 
+  /// «بانتظار الموافقة»: send an owner's invite code.
+  void _redeem() {
+    final code = _code.text.trim().toUpperCase();
+    if (code.length < 6) {
+      setState(() => _error = 'اكتب رمز الدعوة (6 أحرف)');
+      return;
+    }
+    _run(() async {
+      final name = await ref.read(invitesRepoProvider).redeem(code);
+      if (!mounted) return;
+      _code.clear();
+      setState(() => _info = 'انبعت طلبك لصاحب محل $name ✓');
+    });
+  }
+
+  void _leavePending() {
+    setState(() {
+      _error = null;
+      _info = null;
+      _emailMode = false;
+      _signUp = false;
+    });
+    ref.read(authServiceProvider).signOut();
+  }
+
+  /// Title and text of the «بانتظار الموافقة» screen.
+  static (String, String) pendingTexts(AuthState? a) {
+    final shop = a?.joinShop;
+    if (a?.joinRejected ?? false) {
+      return ('ما انقبل طلبك', 'صاحب محل ${shop ?? ''} ما وافق على الطلب. إذا عندك رمز دعوة جديد اكتبه تحت.');
+    }
+    if (shop != null) return (pendingApprovalAr, 'طلبك وصل لصاحب محل $shop — أول ما يوافق بتقدر تدخل.');
+    if (a?.rejected ?? false) return ('ما انقبل طلبك', 'إذا صاحب المحل عطاك رمز دعوة اكتبه تحت.');
+    return (pendingApprovalAr, 'حسابك انعمل ✓ وناطر الموافقة. إذا صاحب المحل عطاك رمز دعوة اكتبه تحت.');
+  }
+
   @override
   Widget build(BuildContext context) {
     final shop = ref.watch(shopConfigProvider);
@@ -137,20 +178,38 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       onPressed: () => ref.read(authServiceProvider).signOut(),
                     ),
                   ] else if (notMember) ...[
-                    Text('ما إلك حساب بالمحل', textAlign: TextAlign.center, style: h2),
+                    Text(pendingTexts(auth).$1, key: const ValueKey('pendingTitle'), textAlign: TextAlign.center, style: h2),
                     const SizedBox(height: 10),
-                    Text(
-                      '${const AuthException(AuthErrorKind.unknownEmail).messageAr}${auth?.email != null ? '\n(${auth!.email})' : ''}',
+                    Text(pendingTexts(auth).$2, key: const ValueKey('pendingText'), textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 14, height: 1.6)),
+                    if (auth?.email != null) ...[
+                      const SizedBox(height: 6),
+                      Text(auth!.email!, textAlign: TextAlign.center, textDirection: TextDirection.ltr, style: TextStyle(color: c.label, fontSize: 13)),
+                    ],
+                    const SizedBox(height: 18),
+                    _field('رمز الدعوة', TextField(
+                      key: const ValueKey('joinCode'),
+                      controller: _code,
+                      textCapitalization: TextCapitalization.characters,
+                      textDirection: TextDirection.ltr,
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: c.danger, fontSize: 14, height: 1.6),
-                    ),
-                    const SizedBox(height: 16),
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _redeem(),
+                      decoration: const InputDecoration(hintText: 'ABC234', hintTextDirection: TextDirection.ltr),
+                    ), c),
+                    if (_error != null) _err(c),
+                    if (_info != null) _infoText(c),
+                    const SizedBox(height: 12),
+                    PillButton(label: 'إرسال الرمز', expand: true, busy: _busy, onPressed: _redeem),
+                    const SizedBox(height: 10),
                     PillButton(
-                      label: 'رجوع',
+                      label: 'تحديث',
                       kind: PillKind.ghost,
                       expand: true,
-                      onPressed: () => ref.read(authServiceProvider).signOut(),
+                      icon: const Icon(Icons.refresh_rounded),
+                      onPressed: _busy ? null : () => _run(() => ref.read(authServiceProvider).recheck()),
                     ),
+                    const SizedBox(height: 10),
+                    PillButton(label: 'تسجيل الخروج', kind: PillKind.ghost, expand: true, onPressed: _busy ? null : _leavePending),
                   ] else if (!_emailMode) ...[
                     Text('تسجيل الدخول', textAlign: TextAlign.center, style: h2),
                     const SizedBox(height: 14),

@@ -34,7 +34,7 @@ void main() {
     expect(shop.colors.primary.toARGB32(), 0xFFC9A44A);
   });
 
-  Future<FakeBackend> pumpApp(WidgetTester tester, {Role? as, Size size = const Size(393, 852), JsonFetcher? latestJson, String version = '1.2.7'}) async {
+  Future<FakeBackend> pumpApp(WidgetTester tester, {Role? as, Size size = const Size(393, 852), JsonFetcher? latestJson, String version = '1.2.7', int build = 0}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -47,6 +47,7 @@ void main() {
           biometricProvider.overrideWithValue(_NoBiometric()),
           dataBackendProvider.overrideWithValue(DataBackend.fake(fake)),
           appVersionProvider.overrideWithValue(version),
+          appBuildProvider.overrideWithValue(build),
           // Offline by default: the forced-update gate fails open.
           updateCheckerProvider.overrideWithValue(
             UpdateChecker(platformKey: 'ios', fetch: latestJson ?? (_) async => throw const SocketException('offline')),
@@ -206,6 +207,31 @@ void main() {
       await tester.pump();
       expect(find.byKey(const ValueKey('updateRequired')), findsNothing);
       expect(find.text('الرئيسية'), findsOneWidget);
+    });
+
+    String latestB(String v, int b, {String legacy = '1.2.8'}) =>
+        '{"version":"$v","build":$b,"page_url":"https://example.test/dar_dahab/","platforms":{"ios":{"version":"$legacy","display_version":"$v","build":$b,"url":"https://example.test/a.ipa"}}}';
+
+    testWidgets('build numbers decide: 1.0.0 (build 12) is newer than 1.2.7 (build 11)', (tester) async {
+      await pumpApp(tester, as: Role.owner, version: '1.2.7', build: 11, latestJson: (_) async => latestB('1.0.0', 12));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('updateRequired')), findsOneWidget);
+      // Shows the real (display) version, not the legacy bridge value.
+      expect(find.text('v1.2.7  ←  v1.0.0'), findsOneWidget);
+    });
+
+    testWidgets('a reset version name never blocks a newer build', (tester) async {
+      // Installed 1.0.0+12, manifest still the old 1.2.7 (build 11).
+      await pumpApp(tester, as: Role.owner, version: '1.0.0', build: 12, latestJson: (_) async => latestB('1.2.7', 11, legacy: '1.2.7'));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('updateRequired')), findsNothing);
+      expect(find.text('الرئيسية'), findsOneWidget);
+    });
+
+    testWidgets('same build: no block', (tester) async {
+      await pumpApp(tester, as: Role.owner, version: '1.0.0', build: 12, latestJson: (_) async => latestB('1.0.0', 12));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('updateRequired')), findsNothing);
     });
 
     testWidgets('offline: fails open', (tester) async {

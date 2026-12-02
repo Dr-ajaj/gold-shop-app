@@ -18,4 +18,15 @@ abstract final class Env {
   /// In-memory FAKE backend + demo accounts. Only for tests / development:
   /// `--dart-define=DEMO=true`. Production builds never set this.
   static const demo = bool.fromEnvironment('DEMO');
+
+  /// Build number (pubspec `+N`) passed by the release workflow; fallback
+  /// when the platform does not report one.
+  static const appBuild = int.fromEnvironment('APP_BUILD');
+}
+
+/// The running build number: the platform's (`PackageInfo.buildNumber`),
+/// else [fallback] (`--dart-define=APP_BUILD`), else 0 (unknown).
+int resolveAppBuild(String platformBuild, {int fallback = Env.appBuild}) {
+  final n = int.tryParse(platformBuild.trim());
+  return n != null && n > 0 ? n : (fallback > 0 ? fallback : 0);
 }

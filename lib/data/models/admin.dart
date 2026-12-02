@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'common.dart';
 import 'records.dart';
 
@@ -347,7 +349,7 @@ class UnconfirmedUser {
 
 /// Result of the `access_status` RPC.
 class AccessStatus {
-  const AccessStatus({this.developer = false, this.member, this.shopId, this.license, this.today});
+  const AccessStatus({this.developer = false, this.member, this.shopId, this.license, this.today, this.joinShop, this.joinRejected = false, this.rejected = false});
   final bool developer;
   final Member? member;
   final String? shopId;
@@ -356,17 +358,52 @@ class AccessStatus {
   /// Server's Damascus date `yyyy-MM-dd`.
   final String? today;
 
+  /// Non-member who used an owner's invite code: name of that shop.
+  final String? joinShop;
+
+  /// That shop's owner rejected the request.
+  final bool joinRejected;
+
+  /// Non-member whose sign-up the developer rejected (no open invite request).
+  final bool rejected;
+
   bool get blocked => member?.blockedByDeveloper ?? false;
 
   factory AccessStatus.fromJson(Map<String, Object?> j) {
     final m = j['member'] is Map ? (j['member'] as Map).cast<String, Object?>() : null;
     final l = j['license'] is Map ? (j['license'] as Map).cast<String, Object?>() : null;
+    final jr = j['join_request'] is Map ? (j['join_request'] as Map).cast<String, Object?>() : null;
     return AccessStatus(
       developer: (j['developer'] as bool?) ?? false,
       member: m == null ? null : Member.fromRow(m),
       shopId: m?['shop_id'] as String?,
       license: l == null ? null : LicenseInfo.fromJson(l),
       today: (j['today'] as String?)?.substring(0, 10),
+      joinShop: jr == null ? null : ((jr['shop_name'] as String?) ?? ''),
+      joinRejected: jr?['rejected'] == true,
+      rejected: j['rejected'] == true,
     );
   }
+}
+
+/// Someone who used the owner's invite code and waits for his approval
+/// (`owner_join_requests`).
+class JoinRequest {
+  const JoinRequest({required this.userId, required this.email, this.requestedAt});
+  final String userId;
+  final String email;
+  final DateTime? requestedAt;
+
+  factory JoinRequest.fromJson(Map<String, Object?> j) => JoinRequest(
+    userId: j['user_id'] as String,
+    email: (j['email'] as String?) ?? '',
+    requestedAt: dtOrNull(j['requested_at']),
+  );
+}
+
+/// New one-time join code for the QR invite (6 unambiguous characters).
+String newInviteCode([Random? rng]) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  final r = rng ?? Random.secure();
+  return String.fromCharCodes([for (var i = 0; i < 6; i++) chars.codeUnitAt(r.nextInt(chars.length))]);
 }

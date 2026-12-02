@@ -30,6 +30,7 @@ jobs:
     outputs:
       shop: ${{ steps.meta.outputs.shop }}
       version: ${{ steps.meta.outputs.version }}
+      build: ${{ steps.meta.outputs.build }}
       tag: ${{ steps.meta.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
@@ -39,9 +40,19 @@ jobs:
           test -f "shops/$SHOP/shop.json" || { echo "shops/$SHOP/shop.json missing"; exit 1; }
           full=$(grep -E '^version:' pubspec.yaml | head -1 | awk '{print $2}' | tr -d '\r')
           version="${full%%+*}"
+          build="${full#*+}"
+          [ "$build" != "$full" ] && [[ "$build" =~ ^[0-9]+$ ]] || { echo "pubspec version needs a numeric +build (e.g. 1.0.0+12)"; exit 1; }
+          # The in-app update gate and SideStore compare BUILD numbers (the
+          # visible version was reset to 1.0.0 at build 12): each release
+          # must use a higher +build than the last published one.
+          prev=$(python3 -c "import json,sys; d=json.load(open('distribution/$SHOP/latest.json')); s=json.load(open('distribution/$SHOP/sidestore-source.json')); b=[int(d.get('build') or 0)]+[int(v['buildVersion']) for a in s.get('apps',[]) for v in a.get('versions',[]) if str(v.get('buildVersion','')).isdigit()]; print(max(b))" 2>/dev/null || echo 0)
+          if [ "$build" -le "$prev" ]; then echo "Build $build is not higher than the published build $prev - bump +N in pubspec.yaml"; exit 1; fi
           echo "shop=$SHOP" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=$SHOP-v$version" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          # Build in the tag: version names can repeat after the 1.0.0 reset
+          # (dar_dahab-v1.0.0 already exists from build 1).
+          echo "tag=$SHOP-v$version-b$build" >> "$GITHUB_OUTPUT"
 
   android:
     needs: prepare
@@ -50,6 +61,7 @@ jobs:
     env:
       SHOP: ${{ needs.prepare.outputs.shop }}
       VERSION: ${{ needs.prepare.outputs.version }}
+      BUILD: ${{ needs.prepare.outputs.build }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -84,7 +96,7 @@ jobs:
       - run: dart run flutter_launcher_icons
       - name: Build APK
         run: |
-          defines=(--dart-define=SHOP="$SHOP")
+          defines=(--dart-define=SHOP="$SHOP" --dart-define=APP_BUILD="$BUILD")
           [ -n "$SUPABASE_URL" ] && defines+=(--dart-define=SUPABASE_URL="$SUPABASE_URL")
           [ -n "$SUPABASE_ANON_KEY" ] && defines+=(--dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY")
           flutter build apk --release "${defines[@]}"
@@ -104,6 +116,7 @@ jobs:
     env:
       SHOP: ${{ needs.prepare.outputs.shop }}
       VERSION: ${{ needs.prepare.outputs.version }}
+      BUILD: ${{ needs.prepare.outputs.build }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
     steps:
@@ -116,7 +129,7 @@ jobs:
       - run: dart run flutter_launcher_icons
       - name: Build iOS (unsigned)
         run: |
-          defines=(--dart-define=SHOP="$SHOP")
+          defines=(--dart-define=SHOP="$SHOP" --dart-define=APP_BUILD="$BUILD")
           [ -n "$SUPABASE_URL" ] && defines+=(--dart-define=SUPABASE_URL="$SUPABASE_URL")
           [ -n "$SUPABASE_ANON_KEY" ] && defines+=(--dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY")
           # Verbose output goes to build-ios.log; on failure the real Xcode
@@ -161,6 +174,7 @@ jobs:
     env:
       SHOP: ${{ needs.prepare.outputs.shop }}
       VERSION: ${{ needs.prepare.outputs.version }}
+      BUILD: ${{ needs.prepare.outputs.build }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
     steps:
@@ -173,7 +187,7 @@ jobs:
       - run: dart run flutter_launcher_icons
       - name: Build Windows
         run: |
-          $defines = @("--dart-define=SHOP=$env:SHOP")
+          $defines = @("--dart-define=SHOP=$env:SHOP", "--dart-define=APP_BUILD=$env:BUILD")
           if ($env:SUPABASE_URL) { $defines += "--dart-define=SUPABASE_URL=$env:SUPABASE_URL" }
           if ($env:SUPABASE_ANON_KEY) { $defines += "--dart-define=SUPABASE_ANON_KEY=$env:SUPABASE_ANON_KEY" }
           flutter build windows --release @defines
@@ -212,6 +226,7 @@ jobs:
     env:
       SHOP: ${{ needs.prepare.outputs.shop }}
       VERSION: ${{ needs.prepare.outputs.version }}
+      BUILD: ${{ needs.prepare.outputs.build }}
       TAG: ${{ needs.prepare.outputs.tag }}
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -227,7 +242,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
-          name: ${{ env.SHOP }} v${{ env.VERSION }}
+          name: ${{ env.SHOP }} v${{ env.VERSION }} (build ${{ env.BUILD }})
           target_commitish: ${{ github.sha }}
           files: |
             dist/*.apk
@@ -238,7 +253,7 @@ jobs:
       - name: Update distribution manifests
         run: |
           python3 distribution/scripts/update_manifests.py \
-            --shop "$SHOP" --version "$VERSION" --tag "$TAG" \
+            --shop "$SHOP" --version "$VERSION" --build "$BUILD" --tag "$TAG" \
             --repo "${{ github.repository }}" --assets dist
       - name: Commit manifests
         run: |

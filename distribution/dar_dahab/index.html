@@ -38,6 +38,13 @@
     <div class="soon" id="soon">الإصدار الأول قيد التجهيز، روابط التحميل ستظهر قريباً.</div>
   </header>
 
+  <section class="card hl" id="c-join" hidden>
+    <h2>دعوة للانضمام</h2>
+    <p>نزّل التطبيق، اعمل حساب بإيميلك، وبعد تأكيد الإيميل اكتب رمز الدعوة بالتطبيق:</p>
+    <span class="url" id="join-code" style="text-align:center;font-size:22px;letter-spacing:4px"></span>
+    <p class="note">الرمز لمرة وحدة. بعد ما تكتبه بيوصل طلبك لصاحب المحل ليوافق عليه.</p>
+  </section>
+
   <section class="card" id="c-android" data-os="android">
     <h2>أندرويد</h2>
     <a class="btn" id="l-android" href="#" aria-disabled="true">تحميل ملف APK</a>
@@ -87,6 +94,12 @@
     var a = document.getElementById(id);
     if (!url) return;
     a.href = url; a.removeAttribute("aria-disabled"); a.hidden = false;
+  }
+
+  var join = (new URLSearchParams(location.search).get("join") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+  if (join.length >= 6) {
+    document.getElementById("join-code").textContent = join;
+    document.getElementById("c-join").hidden = false;
   }
 
   var base = location.href.replace(/[^\/]*$/, "");

@@ -183,6 +183,28 @@ abstract interface class AuthService {
   /// Starts an e-mail change; Supabase sends a confirmation e-mail first.
   Future<void> changeEmail(String newEmail);
   Future<void> signOut();
+
+  /// Asks the server again who this account is (e.g. «بانتظار الموافقة» →
+  /// approved). Never throws.
+  Future<void> recheck();
+}
+
+/// Owner invite codes (QR / link) and the join requests they create.
+/// Online only; failures throw [DataException].
+abstract interface class InvitesRepository {
+  /// Owner: registers a new one-time code for his shop (valid 7 days).
+  Future<String> create();
+
+  /// Owner: accounts that used one of his codes and wait for approval, newest first.
+  Future<List<JoinRequest>> requests();
+
+  /// Owner: gives [userId] access with a staff [role] (never owner).
+  Future<void> approve(String userId, Role role, {String? accessUntil});
+  Future<void> reject(String userId);
+
+  /// Signed-in account without access: asks to join the shop of [code].
+  /// Returns that shop's name.
+  Future<String> redeem(String code);
 }
 
 /// Permission helpers for the current user (false when signed out).

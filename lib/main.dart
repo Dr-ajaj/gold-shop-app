@@ -16,13 +16,14 @@ import 'data/supabase/supabase_backend.dart';
 import 'features/export/home_export_slot.dart';
 import 'features/sales/widgets/sales_view.dart' show homeExportSlotProvider;
 import 'data/sync/sync_queue.dart';
-import 'features/settings/settings_providers.dart' show appVersionProvider;
+import 'features/settings/settings_providers.dart' show appBuildProvider, appVersionProvider;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final shop = await ShopConfig.load();
   final info = await PackageInfo.fromPlatform();
-  final overrides = [appVersionProvider.overrideWithValue(info.version), shopConfigProvider.overrideWithValue(shop), homeExportSlotProvider.overrideWithValue(homeExportSlotBuilder)];
+  final build = resolveAppBuild(info.buildNumber);
+  final overrides = [appVersionProvider.overrideWithValue(info.version), appBuildProvider.overrideWithValue(build), shopConfigProvider.overrideWithValue(shop), homeExportSlotProvider.overrideWithValue(homeExportSlotBuilder)];
   if (Env.demo) {
     // Explicit `--dart-define=DEMO=true` (tests / development only).
     overrides.add(dataBackendProvider.overrideWithValue(DataBackend.fake(FakeBackend())));
@@ -35,7 +36,7 @@ Future<void> main() async {
       authOptions: const FlutterAuthClientOptions(authFlowType: AuthFlowType.implicit),
     );
     final dir = Directory('${(await getApplicationSupportDirectory()).path}/${shop.shopId}');
-    final backend = await SupabaseBackend.open(client: Supabase.instance.client, store: FileStore(dir), appVersion: info.version);
+    final backend = await SupabaseBackend.open(client: Supabase.instance.client, store: FileStore(dir), appVersion: info.version, appBuild: build);
     overrides.add(dataBackendProvider.overrideWithValue(backend.data));
     if (backend.local.settingsV.autoRefresh) backend.prices.refresh();
   } else {

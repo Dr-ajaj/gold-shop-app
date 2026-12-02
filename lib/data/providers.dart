@@ -23,6 +23,7 @@ class DataBackend {
     required this.freeVersion,
     required this.license,
     required this.admin,
+    required this.invites,
     this.demo = false,
   });
 
@@ -44,6 +45,7 @@ class DataBackend {
     freeVersion: f.freeVersion,
     license: f.license,
     admin: f.admin,
+    invites: f.invites,
     demo: true,
   );
 
@@ -64,6 +66,7 @@ class DataBackend {
   final FreeVersionService freeVersion;
   final LicenseService license;
   final AdminRepository admin;
+  final InvitesRepository invites;
 
   /// In-memory demo data (login screen lists the demo accounts).
   final bool demo;
@@ -91,6 +94,7 @@ final pricesServiceProvider = Provider<PricesService>((ref) => ref.watch(dataBac
 final syncServiceProvider = Provider<SyncService>((ref) => ref.watch(dataBackendProvider).sync);
 final licenseServiceProvider = Provider<LicenseService>((ref) => ref.watch(dataBackendProvider).license);
 final adminRepoProvider = Provider<AdminRepository>((ref) => ref.watch(dataBackendProvider).admin);
+final invitesRepoProvider = Provider<InvitesRepository>((ref) => ref.watch(dataBackendProvider).invites);
 final freeVersionServiceProvider = Provider<FreeVersionService>((ref) => ref.watch(dataBackendProvider).freeVersion);
 
 // ---- ready-made streams ----

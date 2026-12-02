@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/providers.dart';
@@ -169,6 +167,7 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
             ],
           ),
           if (manage) ...[
+            const JoinRequestsCard(),
             ShopCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -211,17 +210,19 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
   }
 }
 
-/// New one-time join code for the QR invite (6 unambiguous characters).
-String newInviteCode([Random? rng]) {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  final r = rng ?? Random.secure();
-  return String.fromCharCodes([for (var i = 0; i < 6; i++) chars.codeUnitAt(r.nextInt(chars.length))]);
-}
-
-/// Shows the invite QR for `…/<shop>/?join=<code>` with copy / share buttons.
+/// Registers a new one-time code with the server, then shows the invite QR
+/// for `…/<shop>/?join=<code>` with copy / share buttons. Whoever uses it
+/// lands in this shop's «طلبات الانضمام» for the owner to approve.
 Future<void> showInviteQr(BuildContext context, WidgetRef ref) async {
   final shop = ref.read(shopConfigProvider);
-  final code = newInviteCode();
+  final String code;
+  try {
+    code = await ref.read(invitesRepoProvider).create();
+  } on DataException catch (e) {
+    if (context.mounted) showToast(context, e.messageAr);
+    return;
+  }
+  if (!context.mounted) return;
   final url = inviteUrl(shop.shopId, code);
   final msg = 'انضم لمحل ${shop.nameAr} على التطبيق: $url — رمز الدعوة: $code';
   await showShopSheet<void>(context, (ctx) {
@@ -265,11 +266,116 @@ Future<void> showInviteQr(BuildContext context, WidgetRef ref) async {
         PillButton('إغلاق', kind: BtnKind.ghost, block: true, onPressed: () => Navigator.pop(ctx)),
         Padding(
           padding: const EdgeInsets.only(top: 10),
-          child: Text('الرمز لمرة وحدة. بعد ما يفتح الرابط بينزّل التطبيق وبيدخل بإيميلو.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
+          child: Text('الرمز لمرة وحدة ولمدة 7 أيام. الموظف بينزّل التطبيق، بيعمل حساب، وبيكتب الرمز — وبعدها بتوافق عليه من «طلبات الانضمام».', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
         ),
       ],
     );
   });
+}
+
+/// Accounts that used this shop's invite code (owner only; the server never
+/// returns requests of other shops).
+final joinRequestsProvider = FutureProvider.autoDispose<List<JoinRequest>>((ref) => ref.watch(invitesRepoProvider).requests());
+
+/// «طلبات الانضمام»: approve (role + access date) or reject. Hidden when empty.
+class JoinRequestsCard extends ConsumerWidget {
+  const JoinRequestsCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.shop;
+    final list = ref.watch(joinRequestsProvider).value ?? const <JoinRequest>[];
+    if (list.isEmpty) return const SizedBox.shrink();
+    return ShopCard(
+      key: const ValueKey('joinRequests'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const CardTitle('طلبات الانضمام'),
+          for (final r in list)
+            Padding(
+              key: ValueKey('jr_${r.userId}'),
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  Expanded(child: Text(r.email, textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w500, color: c.value))),
+                  PillButton('موافقة', key: ValueKey('jrOk_${r.userId}'), size: BtnSize.xs, onPressed: () => showShopSheet<void>(context, (_) => _ApproveJoinSheet(request: r))),
+                  const SizedBox(width: 6),
+                  PillButton(
+                    'رفض',
+                    key: ValueKey('jrNo_${r.userId}'),
+                    kind: BtnKind.danger,
+                    size: BtnSize.xs,
+                    onPressed: () async {
+                      final ok = await confirmDialog(context, title: 'رفض الطلب', message: 'رفض ${r.email}؟', confirmLabel: 'رفض', danger: true);
+                      if (!ok) return;
+                      try {
+                        await ref.read(invitesRepoProvider).reject(r.userId);
+                        ref.invalidate(joinRequestsProvider);
+                        if (context.mounted) showToast(context, 'انرفض');
+                      } on DataException catch (e) {
+                        if (context.mounted) showToast(context, e.messageAr);
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ApproveJoinSheet extends ConsumerStatefulWidget {
+  const _ApproveJoinSheet({required this.request});
+  final JoinRequest request;
+  @override
+  ConsumerState<_ApproveJoinSheet> createState() => _ApproveJoinSheetState();
+}
+
+class _ApproveJoinSheetState extends ConsumerState<_ApproveJoinSheet> {
+  Role _role = Role.sales;
+  String? _until;
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _save() async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(invitesRepoProvider).approve(widget.request.userId, _role, accessUntil: _until);
+      ref.invalidate(joinRequestsProvider);
+      if (!mounted) return;
+      showToast(context, 'انقبل ✓ — صار فيه يدخل');
+      Navigator.pop(context);
+    } on DataException catch (e) {
+      if (mounted) setState(() => _error = e.messageAr);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SheetTitle('موافقة على موظف'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(widget.request.email, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w500)),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(children: [Text('الصلاحية', style: TextStyle(color: c.label)), const Spacer(), RoleSelect(key: const ValueKey('jrRole'), value: _role, roles: ownerGrantableRoles, onChanged: (r) => setState(() => _role = r))]),
+        ),
+        AccessUntilPicker(value: _until, today: ref.watch(todayProvider), onChanged: (v) => setState(() => _until = v)),
+        ErrorLine(_error),
+        PillButton(_busy ? 'عم نحفظ…' : 'موافقة', key: const ValueKey('jrSave'), block: true, onPressed: _busy ? null : _save),
+      ],
+    );
+  }
 }
 
 /// «صلاحية لحد 2026-12-31» / «انتهت صلاحيته (2026-11-28)».

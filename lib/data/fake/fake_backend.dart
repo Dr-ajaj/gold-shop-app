@@ -32,6 +32,7 @@ class FakeBackend {
     freeVersion = FakeFreeVersionService(this.clock);
     license = FakeLicenseService(this.clock);
     admin = FakeAdminRepository(this);
+    invites = FakeInvitesRepository(this);
     if (seed) _seed();
     if (signedInAs != null) auth.signInAs(signedInAs);
   }
@@ -55,6 +56,10 @@ class FakeBackend {
   late final FakeFreeVersionService freeVersion;
   late final FakeLicenseService license;
   late final FakeAdminRepository admin;
+  late final FakeInvitesRepository invites;
+
+  /// Demo accounts created with «إنشاء حساب» (no shop yet until approved).
+  final Set<String> accounts = {};
 
   /// `public.developers` (demo: the developer's e-mail).
   final Set<String> developerEmails = {'dev@dardahab.local'};
@@ -768,7 +773,9 @@ class FakeAuthService implements AuthService {
     final m = b.membersT.values.where((m) => m.email.toLowerCase() == e && m.active).firstOrNull;
     if (m == null) {
       recordFakeAuthEvent(b, e, 'email', AuthOutcome.notMember);
-      throw const AuthException(AuthErrorKind.unknownEmail);
+      if (!b.accounts.contains(e)) throw const AuthException(AuthErrorKind.unknownEmail);
+      _set(_pendingState(e));
+      throw const AuthException(AuthErrorKind.pendingApproval);
     }
     if (m.expiredOn(b.clock.today())) {
       recordFakeAuthEvent(b, e, 'email', AuthOutcome.notMember, detail: 'access_expired');
@@ -785,8 +792,47 @@ class FakeAuthService implements AuthService {
   @override
   Future<AppUser> signInWithGoogle() async => signInAs(Role.owner);
 
+  /// «بانتظار الموافقة» state of an account without a shop.
+  AuthState _pendingState(String email) {
+    final uid = fakeUserId(email);
+    final req = b.invites.open.where((x) => x.userId == uid).isNotEmpty;
+    final ownerRejected = b.invites.rejectedBy[uid];
+    return AuthState(
+      AuthStatus.notMember,
+      email: email,
+      joinShop: req ? b.admin.shopName : ownerRejected,
+      joinRejected: !req && ownerRejected != null,
+      rejected: !req && ownerRejected == null && b.admin.rejected.contains(uid),
+    );
+  }
+
+  /// Re-publishes the «بانتظار الموافقة» state (after a code was used).
+  void refreshPending() {
+    if (_state.status == AuthStatus.notMember && _state.email != null) _set(_pendingState(_state.email!));
+  }
+
   @override
-  Future<bool> signUpWithEmail(String email, String password) async => true;
+  Future<void> recheck() async {
+    final e = _state.email;
+    if (_state.status != AuthStatus.notMember || e == null) return;
+    final m = b.membersT.values.where((m) => m.email.toLowerCase() == e && m.active).firstOrNull;
+    if (m == null) {
+      _set(_pendingState(e));
+      return;
+    }
+    _set(AuthState(AuthStatus.signedIn, user: _userOf(m)));
+  }
+
+  /// Demo: the account exists right away (the e-mail counts as confirmed) and
+  /// shows up in the developer's pending list.
+  @override
+  Future<bool> signUpWithEmail(String email, String password) async {
+    final e = email.trim().toLowerCase();
+    if (b.accounts.add(e) && !b.membersT.values.any((m) => m.email.toLowerCase() == e)) {
+      b.admin.pending.add(PendingUser(id: fakeUserId(e), email: e, createdAt: b.clock.now(), confirmed: true));
+    }
+    return true;
+  }
 
   @override
   Future<void> resetPassword(String email) async {}

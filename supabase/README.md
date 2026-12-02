@@ -28,6 +28,26 @@ update public.members set email = 'REAL_EMAIL' where email = 'owner@dardahab.loc
 ```
 (If the person already signed in, the update links them immediately.)
 
+### Invite code (QR) / رمز الدعوة
+Owner: الموظفون → دعوة موظف (QR) registers a one-time code (7 days, `owner_create_invite`). The new person
+signs up, confirms the e-mail, and types the code on «بانتظار الموافقة» (`redeem_invite`) → a join request of
+that shop. The owner approves (staff role + optional access date) or rejects it from الموظفون → طلبات الانضمام
+(`owner_join_requests` / `owner_approve_request` / `owner_reject_request`). Owners only ever see their own shop's
+requests; sign-ups without a code stay in the developer's pending list.
+
+## Minimum app build / أقل إصدار مسموح
+`app_config.min_build` (0 = off). Apps register their build per session (`register_client`); writes to shop data
+from an older or unregistered session fail with SQLSTATE `GS426` (old apps keep those writes queued on the device
+and send them after updating). Reads still work. Developer sets it after a release:
+
+```sql
+select public.admin_set_min_build(12);   -- signed in as the developer; or as postgres:
+update public.app_config set value = '12', updated_at = now() where key = 'min_build';
+```
+
+## Local SQL tests
+`supabase/tests/run.sh` applies all migrations to a throwaway local Postgres and runs the scenario tests.
+
 ## Email auth
 Enabled by default (Dashboard > Authentication > Providers > Email). Keep "Confirm email" ON: linking requires a confirmed e-mail.
 

@@ -28,7 +28,8 @@ enum AuthStatus {
   signedOut,
   signedIn,
 
-  /// Signed in to Supabase but the e-mail is not a member of this shop.
+  /// Signed in to Supabase but the e-mail is not a member of this shop:
+  /// «بانتظار الموافقة» (the session is kept so the account can be approved).
   notMember,
 
   /// Member blocked by the developer («حسابك موقوف — تواصل مع المطوّر»).
@@ -42,7 +43,7 @@ enum AuthStatus {
 }
 
 class AuthState {
-  const AuthState(this.status, {this.user, this.email, this.reason = ''});
+  const AuthState(this.status, {this.user, this.email, this.reason = '', this.joinShop, this.joinRejected = false, this.rejected = false});
   const AuthState.unknown() : this(AuthStatus.unknown);
   const AuthState.signedOut() : this(AuthStatus.signedOut);
 
@@ -55,13 +56,23 @@ class AuthState {
   /// For [AuthStatus.blocked]: the developer's reason (may be empty).
   final String reason;
 
+  /// For [AuthStatus.notMember] («بانتظار الموافقة»): shop whose invite code
+  /// this account used (its owner approves), null = waiting for the developer.
+  final String? joinShop;
+
+  /// For [AuthStatus.notMember]: the shop owner rejected the request.
+  final bool joinRejected;
+
+  /// For [AuthStatus.notMember]: the developer rejected the sign-up.
+  final bool rejected;
+
   bool get isSignedIn => status == AuthStatus.signedIn && user != null;
   bool get isDeveloper => user?.isDeveloper ?? false;
 
   /// Same status and same user/role (used to skip no-op republishing).
   bool sameAs(AuthState o) =>
       o.status == status && o.user?.id == user?.id && o.user?.role == user?.role && o.user?.isDeveloper == user?.isDeveloper &&
-      o.email == email && o.reason == reason;
+      o.email == email && o.reason == reason && o.joinShop == joinShop && o.joinRejected == joinRejected && o.rejected == rejected;
   Role? get role => user?.role;
 }
 
@@ -69,6 +80,9 @@ class AuthState {
 enum AuthErrorKind {
   /// «هالإيميل مو مسجّل بالمحل — اطلب من صاحب المحل يضيفك».
   unknownEmail,
+
+  /// Signed in, no access yet: the «بانتظار الموافقة» screen shows instead.
+  pendingApproval,
 
   /// «حسابك موقوف — تواصل مع المطوّر».
   blocked,
@@ -82,6 +96,9 @@ enum AuthErrorKind {
   notConfigured,
   other,
 }
+
+/// «بانتظار الموافقة» screen title.
+const pendingApprovalAr = 'حسابك بانتظار الموافقة';
 
 /// Shown to members blocked by the developer.
 const blockedMessageAr = 'حسابك موقوف — تواصل مع المطوّر';
@@ -99,6 +116,7 @@ class AuthException implements Exception {
 
   String get messageAr => switch (kind) {
     AuthErrorKind.unknownEmail => 'هالإيميل مو مسجّل بالمحل — اطلب من صاحب المحل يضيفك',
+    AuthErrorKind.pendingApproval => pendingApprovalAr,
     AuthErrorKind.blocked => blockedMessageAr,
     AuthErrorKind.expired => accessExpiredAr,
     AuthErrorKind.wrongPassword => 'كلمة السر غلط',

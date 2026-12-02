@@ -17,8 +17,11 @@ String inviteUrl(String shopId, String code) => '${downloadPageUrl(shopId)}?join
 
 @immutable
 class UpdateInfo {
-  const UpdateInfo({required this.version, this.releasePage, this.pageUrl, this.downloadUrl});
+  const UpdateInfo({required this.version, this.build = 0, this.releasePage, this.pageUrl, this.downloadUrl});
   final String version;
+
+  /// Build number (pubspec `+N`) of the release; 0 when the manifest has none.
+  final int build;
   final String? releasePage;
   final String? pageUrl;
 
@@ -77,6 +80,19 @@ bool isNewerVersion(String a, String b) {
   return false;
 }
 
+/// Whether the published release is newer than the running app.
+///
+/// Build numbers decide (they only ever increase; the visible version was
+/// reset to 1.0.0 at build 12). Only when either build is unknown (0) the
+/// dotted versions are compared.
+bool isNewerRelease({required int remoteBuild, required int currentBuild, required String remoteVersion, required String currentVersion}) {
+  if (remoteBuild > 0 && currentBuild > 0) return remoteBuild > currentBuild;
+  return isNewerVersion(remoteVersion, currentVersion);
+}
+
+/// `12`, `"12"` → 12; anything else → 0.
+int buildOf(Object? v) => v is int ? v : (v is num ? v.toInt() : int.tryParse('${v ?? ''}'.trim()) ?? 0);
+
 typedef JsonFetcher = Future<String> Function(Uri url);
 
 Future<String> _httpGet(Uri url) async {
@@ -109,19 +125,25 @@ class UpdateChecker {
           ? 'windows'
           : 'android');
 
-  Future<UpdateResult> check({required String shopId, required String currentVersion}) async {
+  /// `platforms.<p>.version` is kept for apps up to 1.2.7 (they compare it as
+  /// a dotted version); this build reads `display_version` / `build`.
+  Future<UpdateResult> check({required String shopId, required String currentVersion, int currentBuild = 0}) async {
     try {
       final raw = await _fetch(latestJsonUrl(shopId));
       final j = (jsonDecode(raw) as Map).cast<String, Object?>();
       final platforms = (j['platforms'] as Map?)?.cast<String, Object?>() ?? const {};
       final mine = (platforms[_platform] as Map?)?.cast<String, Object?>() ?? const {};
-      final version = ((mine['version'] as String?) ?? (j['version'] as String?) ?? '0.0.0');
+      final version = ((mine['display_version'] as String?) ?? (j['version'] as String?) ?? (mine['version'] as String?) ?? '0.0.0');
+      final build = buildOf(mine['build'] ?? j['build']);
       final url = (mine['installer_url'] ?? mine['url']) as String?;
       if (version == '0.0.0') return const UpdateUnknown('ما في إصدار منشور بعد');
-      if (!isNewerVersion(version, currentVersion)) return UpToDate(currentVersion, comingSoon: parseComingSoon(j['coming_soon']));
+      if (!isNewerRelease(remoteBuild: build, currentBuild: currentBuild, remoteVersion: version, currentVersion: currentVersion)) {
+        return UpToDate(currentVersion, comingSoon: parseComingSoon(j['coming_soon']));
+      }
       return UpdateAvailable(
         UpdateInfo(
           version: version,
+          build: build,
           releasePage: j['release_page'] as String?,
           pageUrl: j['page_url'] as String?,
           downloadUrl: url,

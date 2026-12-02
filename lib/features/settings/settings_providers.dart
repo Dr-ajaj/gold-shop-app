@@ -26,10 +26,15 @@ final updateCheckerProvider = Provider<UpdateChecker>((ref) => UpdateChecker());
 /// (override in `main()` from the build, defaults to pubspec's 1.0.0).
 final appVersionProvider = Provider<String>((ref) => '1.0.0');
 
+/// Build number (pubspec `+N`) of the running app; what the update check
+/// compares (the visible version was reset to 1.0.0 at build 12, so version
+/// names no longer say which build is newer). 0 = unknown (override in `main()`).
+final appBuildProvider = Provider<int>((ref) => 0);
+
 /// Result of the latest.json check (re-run with `ref.invalidate`).
 final updateStatusProvider = FutureProvider<UpdateResult>((ref) {
   final shop = ref.watch(shopConfigProvider);
-  return ref.watch(updateCheckerProvider).check(shopId: shop.shopId, currentVersion: ref.watch(appVersionProvider));
+  return ref.watch(updateCheckerProvider).check(shopId: shop.shopId, currentVersion: ref.watch(appVersionProvider), currentBuild: ref.watch(appBuildProvider));
 });
 
 // ---- data (streams from the contracts) ----

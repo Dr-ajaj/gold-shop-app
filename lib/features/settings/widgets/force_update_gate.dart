@@ -9,9 +9,10 @@ import '../data/update_service.dart';
 import '../settings_providers.dart';
 import 'kit.dart';
 
-/// Forced update: when `latest.json` names a newer version than the running
-/// one, the whole app is covered by «تحديث مطلوب» and cannot be used until
-/// the update is installed.
+/// Forced update: when `latest.json` names a newer build (pubspec `+N`) than
+/// the running one, the whole app is covered by «تحديث مطلوب» and cannot be
+/// used until the update is installed. The server refuses writes from builds
+/// below `app_config.min_build` as well (see the v1.0.0 migration).
 ///
 /// Checked at start and every time the app returns to the foreground. Fails
 /// open: offline / unreadable `latest.json` never blocks.
@@ -50,7 +51,7 @@ class _ForceUpdateGateState extends ConsumerState<ForceUpdateGate> with WidgetsB
     _checking = true;
     try {
       final shop = ref.read(shopConfigProvider);
-      final r = await ref.read(updateCheckerProvider).check(shopId: shop.shopId, currentVersion: ref.read(appVersionProvider));
+      final r = await ref.read(updateCheckerProvider).check(shopId: shop.shopId, currentVersion: ref.read(appVersionProvider), currentBuild: ref.read(appBuildProvider));
       if (!mounted) return;
       switch (r) {
         case UpdateAvailable(:final info):

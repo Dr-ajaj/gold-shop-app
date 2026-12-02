@@ -24,7 +24,7 @@ const _confirmUrl = 'https://mohammed0509152608-dot.github.io/gold-shop-app/dar_
 const _resetUrl = 'https://mohammed0509152608-dot.github.io/gold-shop-app/dar_dahab/reset.html';
 
 class SupabaseBackend {
-  SupabaseBackend._(this.client, this.store, this.local, this.queue, this.appVersion);
+  SupabaseBackend._(this.client, this.store, this.local, this.queue, this.appVersion, this.appBuild);
 
   final sb.SupabaseClient client;
   final KeyValueStore store;
@@ -37,13 +37,17 @@ class SupabaseBackend {
 
   /// Dotted app version, sent with every sign-in record.
   final String appVersion;
+
+  /// Build number (pubspec `+N`), registered per session for the server's
+  /// minimum-build gate (`register_client`).
+  final int appBuild;
   String? shopId;
 
-  static Future<SupabaseBackend> open({required sb.SupabaseClient client, required KeyValueStore store, String appVersion = ''}) async {
+  static Future<SupabaseBackend> open({required sb.SupabaseClient client, required KeyValueStore store, String appVersion = '', int appBuild = 0}) async {
     final local = FakeBackend(clock: const SystemClock(), seed: false);
     final q = SyncQueue(store);
     await q.load();
-    final b = SupabaseBackend._(client, store, local, q, appVersion);
+    final b = SupabaseBackend._(client, store, local, q, appVersion, appBuild);
     await b._loadCache();
     b.license = SupabaseLicenseService(store: store, clock: local.clock, recheck: () => b.auth.recheck(), onChange: local.license.set);
     await b.license.load();
@@ -73,7 +77,24 @@ class SupabaseBackend {
     freeVersion: platformFreeVersion(),
     license: license,
     admin: SupabaseAdminRepository(client),
+    invites: SupabaseInvitesRepository(this),
   );
+
+  String? _registered;
+
+  /// Tells the server this session's build (once per session). Writes from a
+  /// session below `app_config.min_build` are refused (SQLSTATE GS426, which
+  /// the queue keeps as "not sent yet"). Never throws.
+  Future<void> registerClient() async {
+    final s = client.auth.currentSession;
+    if (s == null) return;
+    final key = sessionIdOf(s.accessToken) ?? s.refreshToken ?? s.accessToken;
+    if (_registered == key) return;
+    try {
+      await client.rpc('register_client', params: {'p_build': appBuild, 'p_platform': Platform.operatingSystem});
+      _registered = key;
+    } catch (_) {}
+  }
 
   // ---- local cache persistence ----
   Timer? _saveT;
@@ -182,6 +203,7 @@ class SyncEngine implements SyncService {
     if (b.shopId == null || b.client.auth.currentSession == null) return;
     _set(_state.copyWith(syncing: true));
     try {
+      await b.registerClient();
       await b.queue.flush(_send, isRejection: (e) => e is sb.PostgrestException && (e.code == '42501' || e.code == '23514' || e.code == '23505'));
       await pull();
       _set(SyncState(pending: b.queue.pending, online: true, lastSyncedAt: DateTime.now(),
@@ -289,7 +311,9 @@ class SupabaseAuthService implements AuthService {
     await _resolve();
   }
 
-  /// Re-checks membership, block and license with the server (app resume).
+  /// Re-checks membership, block and license with the server (app resume,
+  /// «بانتظار الموافقة» → «تحديث»).
+  @override
   Future<void> recheck() async {
     if (b.client.auth.currentSession != null) await _resolve();
   }
@@ -300,6 +324,7 @@ class SupabaseAuthService implements AuthService {
   Future<AppUser?> _resolve() async {
     final u = b.client.auth.currentUser;
     if (u == null) return null;
+    await b.registerClient();
     AccessStatus? acc;
     try {
       final r = await b.client.rpc('access_status');
@@ -342,14 +367,14 @@ class SupabaseAuthService implements AuthService {
       user = AppUser(id: u.id, email: email, role: Role.viewer, isDeveloper: true);
       next = AuthState(AuthStatus.developer, user: user);
     } else {
-      next = AuthState(AuthStatus.notMember, email: u.email);
+      next = AuthState(AuthStatus.notMember, email: u.email, joinShop: acc?.joinShop, joinRejected: acc?.joinRejected ?? false, rejected: acc?.rejected ?? false);
     }
     if (!b.local.auth.current.sameAs(next)) b.local.auth.publish(next);
     if (user == null) {
       _oauth?.completeError(AuthException(switch (next.status) {
         AuthStatus.blocked => AuthErrorKind.blocked,
         AuthStatus.expired => AuthErrorKind.expired,
-        _ => AuthErrorKind.unknownEmail,
+        _ => AuthErrorKind.pendingApproval,
       }));
       _oauth = null;
       return null;
@@ -399,6 +424,9 @@ class SupabaseAuthService implements AuthService {
     }
     final u = await _resolve();
     if (u == null) {
+      // No shop yet: keep the session, the «بانتظار الموافقة» screen shows
+      // (the developer or the owner of an invite code approves it).
+      if (current.status == AuthStatus.notMember) throw const AuthException(AuthErrorKind.pendingApproval);
       final kind = switch (current.status) {
         AuthStatus.blocked => AuthErrorKind.blocked,
         AuthStatus.expired => AuthErrorKind.expired,
@@ -489,6 +517,81 @@ class SupabaseAuthService implements AuthService {
   }
 
   void dispose() => _sub.cancel();
+}
+
+/// `session_id` claim of a Supabase access token (null if unreadable).
+String? sessionIdOf(String jwt) {
+  try {
+    final parts = jwt.split('.');
+    if (parts.length < 2) return null;
+    final m = jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(parts[1])))) as Map;
+    return m['session_id'] as String?;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Owner invite codes / join requests (`owner_*`, `redeem_invite` RPCs).
+class SupabaseInvitesRepository implements InvitesRepository {
+  SupabaseInvitesRepository(this.b);
+  final SupabaseBackend b;
+
+  Future<T> _call<T>(Future<T> Function() f) async {
+    try {
+      return await f();
+    } on sb.PostgrestException catch (e) {
+      throw switch (e.code) {
+        '42501' => DataException.permission,
+        '23505' => const DataException('conflict', 'إنت مضاف بمحل من قبل'),
+        'P0002' => const DataException('invalid_code', 'رمز الدعوة غلط أو منتهي'),
+        'GS426' => const DataException('update', 'لازم تحدّث التطبيق'),
+        _ => DataException('server', e.message),
+      };
+    } on DataException {
+      rethrow;
+    } catch (_) {
+      throw const DataException('network', 'ما في نت — جرّب كمان شوي');
+    }
+  }
+
+  String get _shop => b.shopId ?? (throw DataException.permission);
+
+  @override
+  Future<String> create() async {
+    await b.registerClient();
+    for (var i = 0; ; i++) {
+      final code = newInviteCode();
+      try {
+        await _call(() => b.client.rpc('owner_create_invite', params: {'p_shop': _shop, 'p_code': code}));
+        return code;
+      } on DataException catch (e) {
+        if (e.code != 'conflict' || i >= 4) rethrow; // code taken: try another
+      }
+    }
+  }
+
+  @override
+  Future<List<JoinRequest>> requests() => _call(() async {
+    final r = await b.client.rpc('owner_join_requests', params: {'p_shop': _shop});
+    return [for (final x in (r as List? ?? const [])) JoinRequest.fromJson((x as Map).cast())];
+  });
+
+  @override
+  Future<void> approve(String userId, Role role, {String? accessUntil}) => _call(() async {
+    await b.registerClient();
+    await b.client.rpc('owner_approve_request', params: {'p_shop': _shop, 'p_user': userId, 'p_role': role.key, 'p_access_until': accessUntil});
+    await b.engine.pull();
+  });
+
+  @override
+  Future<void> reject(String userId) => _call(() => b.client.rpc('owner_reject_request', params: {'p_shop': _shop, 'p_user': userId}));
+
+  @override
+  Future<String> redeem(String code) => _call(() async {
+    final r = await b.client.rpc('redeem_invite', params: {'p_code': code.trim().toUpperCase()});
+    await b.auth.recheck();
+    return ((r as Map)['shop_name'] as String?) ?? '';
+  });
 }
 
 /// Activity log read from the server (written by DB triggers).

@@ -5,6 +5,7 @@ import argparse, datetime, json, os, sys
 ap = argparse.ArgumentParser()
 ap.add_argument("--shop", required=True)
 ap.add_argument("--version", required=True)
+ap.add_argument("--build", default=None)  # pubspec +N; read from pubspec.yaml when omitted
 ap.add_argument("--tag", required=True)
 ap.add_argument("--repo", required=True)  # owner/name
 ap.add_argument("--assets", required=True)  # dir with built files
@@ -52,6 +53,32 @@ def read(fn, default):
         return default
 
 
+def pubspec_build():
+    """`+N` of pubspec's `version:` (the iOS CFBundleVersion), or None."""
+    try:
+        for line in open(os.path.join(root, "pubspec.yaml"), encoding="utf-8"):
+            if line.startswith("version:") and "+" in line:
+                return line.split("+", 1)[1].strip()
+    except OSError:
+        pass
+    return None
+
+
+# Visible versions were reset to 1.0.0 at build 12. The in-app update check
+# of builds >= 12 compares `build`; apps up to 1.2.7 compare the dotted
+# `platforms.<p>.version`, so that field gets a value they see as newer
+# (they then install the real release, whose name is `display_version`).
+RESET_BUILD = 12
+LEGACY_LAST = (1, 2, 7)
+
+
+def vtuple(v):
+    return tuple(int(x) if x.isdigit() else 0 for x in (v.split("+")[0].split("-")[0].split(".") + ["0", "0"])[:3])
+
+
+build_no = int(a.build or pubspec_build() or 0)
+legacy_version = a.version if vtuple(a.version) > LEGACY_LAST else "1.2.8"
+
 shop_json = load(os.path.join(root, "shops", a.shop, "shop.json"), {})
 name_ar = shop_json.get("name_ar", a.shop)
 name_en = shop_json.get("name_en", a.shop)
@@ -67,15 +94,18 @@ latest = {
     "name_ar": name_ar,
     "name_en": name_en,
     "version": a.version,
+    "build": build_no,
     "date": now,
     "release_page": f"https://github.com/{a.repo}/releases/tag/{a.tag}",
     "page_url": f"{pages}/",
     "sidestore_source": f"{pages}/sidestore-source.json",
     "platforms": {
-        "android": {"version": a.version, "url": apk and apk["url"], "size": apk and apk["size"]},
-        "ios": {"version": a.version, "url": ipa and ipa["url"], "size": ipa and ipa["size"]},
+        "android": {"version": legacy_version, "display_version": a.version, "build": build_no, "url": apk and apk["url"], "size": apk and apk["size"]},
+        "ios": {"version": legacy_version, "display_version": a.version, "build": build_no, "url": ipa and ipa["url"], "size": ipa and ipa["size"]},
         "windows": {
-            "version": a.version,
+            "version": legacy_version,
+            "display_version": a.version,
+            "build": build_no,
             "url": (exe or zp or {}).get("url"),
             "installer_url": exe and exe["url"],
             "zip_url": zp and zp["url"],
@@ -96,26 +126,15 @@ apps = src.get("apps") or [{}]
 app = apps[0]
 bundle = read("ios-bundle-id.txt", app.get("bundleIdentifier") or f"com.golddshop.{a.shop.replace('_', '')}")
 
-def pubspec_build():
-    """`+N` of pubspec's `version:` (the iOS CFBundleVersion), or None."""
-    try:
-        for line in open(os.path.join(root, "pubspec.yaml"), encoding="utf-8"):
-            if line.startswith("version:") and "+" in line:
-                return line.split("+", 1)[1].strip()
-    except OSError:
-        pass
-    return None
-
-
 # SideStore checks `buildVersion` against the IPA's CFBundleVersion (the
 # pubspec `+N` build number), not the marketing version.
-build = read("ios-build.txt", pubspec_build() or a.version)
-versions = [v for v in app.get("versions", []) if v.get("version") != a.version]
-for v in versions:
-    # Older entries wrongly carried the marketing version; buildVersion is
-    # optional, so drop a value that cannot be a CFBundleVersion of ours.
-    if v.get("buildVersion") == v.get("version") and "." in str(v.get("version")):
-        v.pop("buildVersion", None)
+build = read("ios-build.txt", str(build_no or a.version))
+# Only builds from the 1.0.0 reset on are listed (older entries carry higher
+# version names with lower builds and would confuse SideStore), minus this one.
+versions = [
+    v for v in app.get("versions", [])
+    if str(v.get("buildVersion", "")).isdigit() and int(v["buildVersion"]) >= RESET_BUILD and str(v.get("buildVersion")) != str(build)
+]
 if ipa:
     versions.insert(0, {
         "version": a.version,

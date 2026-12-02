@@ -30,7 +30,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
       _result = null;
     });
     final shop = ref.read(shopConfigProvider);
-    final r = await ref.read(updateCheckerProvider).check(shopId: shop.shopId, currentVersion: ref.read(appVersionProvider));
+    final r = await ref.read(updateCheckerProvider).check(shopId: shop.shopId, currentVersion: ref.read(appVersionProvider), currentBuild: ref.read(appBuildProvider));
     if (!mounted) return;
     setState(() {
       _checking = false;
