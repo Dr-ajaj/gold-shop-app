@@ -69,7 +69,7 @@ class PillButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.shop;
     final (Color bg, Color fg, Color border) = switch (kind) {
-      PillKind.primary => (c.primary, c.text, c.primary),
+      PillKind.primary => (c.primary, c.onPrimary, c.primary),
       PillKind.ghost => (c.card, c.value, c.line),
       PillKind.dark => (c.value, const Color(0xFFF7F3ED), c.value),
       PillKind.danger => (c.card, c.danger, c.line),

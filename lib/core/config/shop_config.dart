@@ -20,9 +20,50 @@ class ShopColors {
     required this.soft,
     required this.danger,
     required this.ok,
-  });
+    Color? onPrimary,
+    // ignore: prefer_initializing_formals
+  }) : _onPrimary = onPrimary;
 
   final Color bg, card, line, text, label, value, primary, primaryPress, soft, danger, ok;
+  final Color? _onPrimary;
+
+  /// Text / icons on [primary] (the shop palette uses [text]; a seasonal
+  /// palette with a dark primary sets white).
+  Color get onPrimary => _onPrimary ?? text;
+
+  ShopColors copyWith({Color? bg, Color? card, Color? line, Color? text, Color? label, Color? value, Color? primary, Color? primaryPress, Color? soft, Color? danger, Color? ok, Color? onPrimary}) => ShopColors(
+    bg: bg ?? this.bg,
+    card: card ?? this.card,
+    line: line ?? this.line,
+    text: text ?? this.text,
+    label: label ?? this.label,
+    value: value ?? this.value,
+    primary: primary ?? this.primary,
+    primaryPress: primaryPress ?? this.primaryPress,
+    soft: soft ?? this.soft,
+    danger: danger ?? this.danger,
+    ok: ok ?? this.ok,
+    onPrimary: onPrimary ?? _onPrimary,
+  );
+
+  /// Colour-by-colour blend (theme switch animation).
+  static ShopColors lerp(ShopColors a, ShopColors b, double t) {
+    Color l(Color x, Color y) => Color.lerp(x, y, t)!;
+    return ShopColors(
+      bg: l(a.bg, b.bg),
+      card: l(a.card, b.card),
+      line: l(a.line, b.line),
+      text: l(a.text, b.text),
+      label: l(a.label, b.label),
+      value: l(a.value, b.value),
+      primary: l(a.primary, b.primary),
+      primaryPress: l(a.primaryPress, b.primaryPress),
+      soft: l(a.soft, b.soft),
+      danger: l(a.danger, b.danger),
+      ok: l(a.ok, b.ok),
+      onPrimary: (a._onPrimary == null && b._onPrimary == null) ? null : l(a.onPrimary, b.onPrimary),
+    );
+  }
 
   static Color _hex(Object? v, String fallback) {
     final s = ((v as String?) ?? fallback).replaceFirst('#', '');

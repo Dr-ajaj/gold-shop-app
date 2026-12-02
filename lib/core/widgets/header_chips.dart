@@ -3,13 +3,14 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/theme/seasonal/seasonal_providers.dart';
 import 'package:gold_shop_app/core/widgets/pill_button.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/settings/pages/account_sheets.dart';
 
 /// Rounded 30 px chip used in the header row (`.chip` / `.freeb`).
 class _HeaderChip extends StatelessWidget {
-  const _HeaderChip({required this.child, required this.onTap, required this.label, this.soft = false});
+  const _HeaderChip({super.key, required this.child, required this.onTap, required this.label, this.soft = false});
   final Widget child;
   final VoidCallback? onTap;
   final String label;
@@ -232,3 +233,48 @@ class FreeBadge extends ConsumerWidget {
 
 /// Days left of the free build (refreshed when the provider is invalidated).
 final freeExpiryProvider = FutureProvider<FreeExpiry?>((ref) => ref.watch(freeVersionServiceProvider).expiry());
+
+/// «❄ ثلج» on/off chip: shows only while the developer has a seasonal theme
+/// switched on for the shop; turns it off / on on this device only. Owners
+/// and staff never get a theme picker.
+class SnowToggle extends ConsumerWidget {
+  const SnowToggle({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = ref.watch(activeSeasonalThemeProvider);
+    if (theme == null) return const SizedBox.shrink();
+    final on = ref.watch(seasonalThemeStateProvider.select((s) => s.value?.enabled ?? true));
+    final c = context.shop;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 8),
+      child: Semantics(
+        toggled: on,
+        child: _HeaderChip(
+          key: const ValueKey('snowToggle'),
+          label: theme.switchLabelAr,
+          onTap: () => ref.read(seasonalThemeStoreProvider).setEnabled(!on),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(width: 5),
+              Icon(Icons.ac_unit_rounded, size: 14, color: c.primary),
+              const SizedBox(width: 4),
+              Text(theme.switchLabelAr, style: const TextStyle(fontFamily: AppFonts.body, fontWeight: FontWeight.w500)),
+              const SizedBox(width: 7),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: 28,
+                height: 16,
+                padding: const EdgeInsets.all(2),
+                alignment: on ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+                decoration: BoxDecoration(color: on ? c.primary : c.line, borderRadius: BorderRadius.circular(999)),
+                child: Container(width: 12, height: 12, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -123,6 +123,12 @@ class SupabaseAdminRepository implements AdminRepository {
   });
 
   @override
+  Future<ShopLicense> setTheme(String shopId, String? themeId) => _call(() async {
+    final r = await db.rpc('admin_set_theme', params: {'p_shop': shopId, 'p_theme': themeId});
+    return ShopLicense.fromJson((r as Map).cast());
+  });
+
+  @override
   Future<List<PendingUser>> pendingUsers() =>
       _call(() async => _list(await db.rpc('admin_pending_users')).map(PendingUser.fromJson).toList());
 

@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/app/router.dart';
 import 'package:gold_shop_app/core/providers.dart';
-import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/theme/seasonal/seasonal_providers.dart';
+import 'package:gold_shop_app/core/theme/seasonal/seasonal_theme.dart';
+import 'package:gold_shop_app/core/theme/seasonal/snow_overlay.dart';
 import 'package:gold_shop_app/data/providers.dart';
 import 'package:gold_shop_app/features/admin/license_gate.dart';
 import 'package:gold_shop_app/features/settings/widgets/force_update_gate.dart';
@@ -29,16 +31,25 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
   /// Fires just after local midnight to move [todayProvider] to the new day.
   Timer? _midnight;
 
+  /// Asks the server again every few minutes while open (license, block and
+  /// the developer's seasonal theme reach the shop without an update; resume
+  /// re-checks through [LicenseGate]).
+  Timer? _recheck;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _scheduleMidnight();
+    _recheck = Timer.periodic(seasonalRefreshEvery, (_) {
+      if (mounted) unawaited(ref.read(licenseServiceProvider).refresh());
+    });
   }
 
   @override
   void dispose() {
     _midnight?.cancel();
+    _recheck?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -64,10 +75,14 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
   @override
   Widget build(BuildContext context) {
     final shop = ref.watch(shopConfigProvider);
+    final seasonal = ref.watch(shownSeasonalThemeProvider);
     return MaterialApp.router(
       title: shop.nameAr,
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(shop.colors),
+      // The developer's seasonal theme (if on and the «ثلج» switch is on)
+      // recolours every screen; without one this is the shop theme as is.
+      theme: buildShopTheme(shop.colors, seasonal: seasonal),
+      themeAnimationDuration: seasonalTransition,
       themeMode: ThemeMode.light,
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar'), Locale('en')],
@@ -76,7 +91,14 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
       // Arabic UI is always right-to-left; a newer published version blocks
       // the app (ForceUpdateGate) before anything else. WriteLockBanner shows
       // while the local write lock refuses data entry (offline / outdated).
-      builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: ForceUpdateGate(child: AppLockGate(child: LicenseGate(child: WriteLockBanner(child: child!))))),
+      // Snow falls over everything while the winter theme shows (no taps).
+      builder: (context, child) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SnowOverlay(
+          enabled: seasonal == SeasonalTheme.winter,
+          child: ForceUpdateGate(child: AppLockGate(child: LicenseGate(child: WriteLockBanner(child: child!)))),
+        ),
+      ),
     );
   }
 }

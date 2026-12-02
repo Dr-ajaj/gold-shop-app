@@ -10,6 +10,7 @@ import '../contracts.dart';
 import '../fake/fake_backend.dart';
 import '../prices/live_prices_service.dart';
 import '../providers.dart';
+import '../sync/seasonal_theme_store.dart';
 import '../sync/sync_queue.dart';
 import '../sync/write_lock.dart';
 import '../watch.dart';
@@ -41,6 +42,9 @@ class SupabaseBackend {
   /// Local write lock (see [WriteLock]); checked by every local write.
   late final WriteLock lock;
 
+  /// Shop's seasonal theme (from `access_status`, kept offline) + the «ثلج» switch.
+  late final SeasonalThemeStore themes;
+
   /// Dotted app version, sent with every sign-in record.
   final String appVersion;
 
@@ -60,6 +64,8 @@ class SupabaseBackend {
     b.lock = WriteLock(store: store, clock: local.clock, currentBuild: appBuild);
     await b.lock.load();
     local.writeLock = b.lock;
+    b.themes = SeasonalThemeStore(store);
+    await b.themes.load();
     b.engine = SyncEngine(b);
     b.auth = SupabaseAuthService(b);
     b.prices = LivePricesService(settings: local.settings, snapshots: local.priceSnapshots, clock: local.clock);
@@ -88,6 +94,7 @@ class SupabaseBackend {
     admin: SupabaseAdminRepository(client),
     invites: SupabaseInvitesRepository(this),
     writeLock: lock,
+    seasonalTheme: themes,
   );
 
   String? _registered;
@@ -356,6 +363,9 @@ class SupabaseAuthService implements AuthService {
         await b.license.remember(acc.license);
         await b.lock.setGrace(acc.lockGraceUntil);
       }
+      // Developer's seasonal theme: the member's shop, or (developer without
+      // a shop) the app's shop; null ends it on this device.
+      await b.themes.setActive(acc.activeTheme);
       await b.lock.markVerified();
       await b.store.write('access', jsonEncode({'user': u.id, 'developer': dev}));
     } else {

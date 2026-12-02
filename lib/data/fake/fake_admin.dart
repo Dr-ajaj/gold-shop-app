@@ -37,6 +37,12 @@ class FakeAdminRepository implements AdminRepository {
   /// Developer «مهلة» of the demo shop (mirrored into [FakeBackend.writeLock]).
   DateTime? lockGraceUntil;
 
+  /// Seasonal theme of the demo shop (mirrored into [FakeBackend.seasonalTheme]).
+  String? activeTheme;
+
+  /// Every `admin_set_theme` call (tests).
+  final themeCalls = <(String, String?)>[];
+
   /// Member id → e-mail of whoever added it / last successful sign-in.
   final addedBy = <String, String>{};
 
@@ -58,6 +64,7 @@ class FakeAdminRepository implements AdminRepository {
       membersUsed: b.membersT.values.where((m) => m.active && !m.blockedByDeveloper).length,
     ),
     lockGraceUntil: lockGraceUntil,
+    activeTheme: activeTheme,
   );
 
   @override
@@ -81,6 +88,15 @@ class FakeAdminRepository implements AdminRepository {
     _requireDev();
     lockGraceUntil = until;
     await b.writeLock?.setGrace(until);
+    return _shop;
+  }
+
+  @override
+  Future<ShopLicense> setTheme(String shopId, String? themeId) async {
+    _requireDev();
+    themeCalls.add((shopId, themeId));
+    activeTheme = themeIdOrNull(themeId);
+    await b.seasonalTheme.setActive(activeTheme);
     return _shop;
   }
 

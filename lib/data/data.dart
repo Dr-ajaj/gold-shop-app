@@ -5,4 +5,5 @@ export 'contracts.dart';
 export 'fake/fake_admin.dart' show FakeAdminRepository, FakeInvitesRepository, FakeLicenseService, fakeUserId;
 export 'fake/fake_backend.dart' show FakeBackend, FakeAuthService, FakePricesService, FakeSyncService;
 export 'providers.dart';
+export 'sync/seasonal_theme_store.dart' show SeasonalThemeState, SeasonalThemeStore;
 export 'sync/write_lock.dart' show WriteLock, WriteLockReason;

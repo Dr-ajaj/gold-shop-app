@@ -271,6 +271,10 @@ abstract interface class AdminRepository {
   /// are relaxed). Null cancels it. Never shown to owners / staff.
   Future<ShopLicense> setLockGrace(String shopId, DateTime? until);
 
+  /// Seasonal theme of the shop ('winter'), null ends it. The shop's apps
+  /// pick it up with `access_status` (within minutes, no update needed).
+  Future<ShopLicense> setTheme(String shopId, String? themeId);
+
   /// Every member of [shopId] with who added them and the last successful sign-in.
   Future<List<AdminMember>> members(String shopId);
   Future<void> setBlocked(String memberId, {required bool blocked, String reason = ''});

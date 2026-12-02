@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
+import 'package:gold_shop_app/core/theme/seasonal/snow_cap.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -41,15 +42,18 @@ class SalesSummaryCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final exportSlot = ref.watch(homeExportSlotProvider);
-    return GCard(
-      semanticsLabel: 'الملخص',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const _ModeAndPicker(),
-          const _Summary(),
-          if (exportSlot != null) exportSlot(context),
-        ],
+    return SnowCap(
+      seed: 'summaryCard',
+      child: GCard(
+        semanticsLabel: 'الملخص',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const _ModeAndPicker(),
+            const _Summary(),
+            if (exportSlot != null) exportSlot(context),
+          ],
+        ),
       ),
     );
   }
@@ -72,12 +76,16 @@ class SalesListPane extends ConsumerWidget {
         if (form == null && canAdd)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
-            child: PillButton(
-              label: '+ بيع جديد',
-              onPressed: () {
-                ref.read(saleFormProvider.notifier).open(const SaleFormRequest.create());
-                _reveal(formKey);
-              },
+            child: SnowCap(
+              seed: 'newSale',
+              radius: 24,
+              child: PillButton(
+                label: '+ بيع جديد',
+                onPressed: () {
+                  ref.read(saleFormProvider.notifier).open(const SaleFormRequest.create());
+                  _reveal(formKey);
+                },
+              ),
             ),
           ),
         if (form != null && inline) SaleFormCard(key: formKey, request: form),

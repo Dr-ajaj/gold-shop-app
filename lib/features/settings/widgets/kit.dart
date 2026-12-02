@@ -94,7 +94,7 @@ class PillButton extends StatelessWidget {
       BtnSize.xs => 13.0,
     };
     final (bg, fg, side) = switch (kind) {
-      BtnKind.primary => (c.primary, c.text, BorderSide.none),
+      BtnKind.primary => (c.primary, c.onPrimary, BorderSide.none),
       BtnKind.wa => (_waGreen, Colors.white, BorderSide.none),
       BtnKind.ghost => (c.card, c.value, BorderSide(color: c.line, width: .5)),
       BtnKind.danger => (c.card, c.danger, BorderSide(color: c.line, width: .5)),
@@ -329,7 +329,7 @@ class IconBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.shop;
     final bg = gold ? c.primary : (soft ? c.soft : c.value);
-    final fg = gold ? c.text : (soft ? c.value : const Color(0xFFF7F3ED));
+    final fg = gold ? c.onPrimary : (soft ? c.value : const Color(0xFFF7F3ED));
     return Container(
       width: 34,
       height: 34,

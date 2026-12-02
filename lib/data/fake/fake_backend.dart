@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../contracts.dart';
+import '../sync/seasonal_theme_store.dart';
 import '../sync/write_lock.dart';
 import '../watch.dart';
 import 'fake_admin.dart';
@@ -84,6 +85,9 @@ class FakeBackend {
 
   /// Local write lock (Supabase backend only; null in the demo / tests).
   WriteLock? writeLock;
+
+  /// Seasonal theme of the demo shop + the «ثلج» switch (in memory).
+  final SeasonalThemeStore seasonalTheme = SeasonalThemeStore.memory();
 
   /// Every local write starts here: role check, then the [writeLock]. Throws
   /// before the cache or the sync queue is touched.

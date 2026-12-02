@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/theme/seasonal/seasonal_theme.dart';
+import 'package:gold_shop_app/core/widgets/header_chips.dart' show SnowToggle;
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/admin/license_gate.dart' show licenseDateAr;
 import 'package:gold_shop_app/features/settings/widgets/kit.dart';
@@ -59,6 +61,8 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                         if (canPop)
                           IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: Icon(Icons.chevron_left, color: c.primaryPress)),
                         Expanded(child: Text('لوحة المطوّر', style: Theme.of(context).textTheme.headlineLarge)),
+                        // Same «ثلج» switch as the owners while a theme is on.
+                        const SnowToggle(),
                       ],
                     ),
                     Padding(
@@ -157,6 +161,7 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
   late final _note = TextEditingController(text: _l.note);
   late final _msg = TextEditingController(text: _l.ownerMessage);
   late DateTime? _grace = widget.shop.lockGraceUntil;
+  late String? _theme = widget.shop.activeTheme;
   bool _busy = false;
   String? _error;
 
@@ -232,6 +237,23 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
     setState(() {
       _busy = false;
       if (ok) _grace = res?.lockGraceUntil;
+    });
+    if (ok) ref.invalidate(adminShopsProvider);
+  }
+
+  /// «الثيمات»: switches [t] on for this shop (or off). The developer's
+  /// own app follows at once; the shop's apps within minutes.
+  Future<void> _setTheme(SeasonalTheme t, bool on) async {
+    setState(() => _busy = true);
+    final repo = ref.read(adminRepoProvider);
+    ShopLicense? res;
+    final ok = await adminRun(context, () async => res = await repo.setTheme(widget.shop.shopId, on ? t.id : null),
+        done: on ? 'اشتغل ${t.nameAr} ✓' : 'انطفى ${t.nameAr}');
+    if (ok) await ref.read(seasonalThemeStoreProvider).setActive(res?.activeTheme);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (ok) _theme = res?.activeTheme;
     });
     if (ok) ref.invalidate(adminShopsProvider);
   }
@@ -342,6 +364,27 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
                 block: true,
                 onPressed: _busy || _grace == null ? null : () => _setGrace(null),
               ),
+            ],
+          ),
+        ),
+        ShopCard(
+          key: const ValueKey('themesCard'),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const CardTitle('الثيمات'),
+              Text(
+                'ثيم موسمي لكل تطبيقات المحل، بيوصل خلال دقايق بلا تحديث. المالك والموظفين بس بيشوفوا زر «ثلج» يطفوه أو يشغّلوه عندهم.',
+                style: TextStyle(fontSize: 12, color: c.label, height: 1.6),
+              ),
+              for (final t in SeasonalTheme.values)
+                ToggleRow(
+                  key: ValueKey('theme_${t.id}'),
+                  title: t.nameAr,
+                  value: _theme == t.id,
+                  onChanged: _busy ? null : (v) => _setTheme(t, v),
+                ),
             ],
           ),
         ),

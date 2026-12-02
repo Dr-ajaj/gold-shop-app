@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'contracts.dart';
 import 'fake/fake_backend.dart';
+import 'sync/seasonal_theme_store.dart';
 import 'sync/write_lock.dart';
 
 /// Every repository/service of one backend (fake or Supabase).
@@ -26,6 +27,7 @@ class DataBackend {
     required this.admin,
     required this.invites,
     this.writeLock,
+    this.seasonalTheme,
     this.demo = false,
   });
 
@@ -49,6 +51,7 @@ class DataBackend {
     admin: f.admin,
     invites: f.invites,
     writeLock: f.writeLock,
+    seasonalTheme: f.seasonalTheme,
     demo: true,
   );
 
@@ -73,6 +76,9 @@ class DataBackend {
 
   /// Local write lock (old / long-offline copies stop saving); null = none.
   final WriteLock? writeLock;
+
+  /// Shop's seasonal theme + the device's «ثلج» switch (null = in-memory).
+  final SeasonalThemeStore? seasonalTheme;
 
   /// In-memory demo data (login screen lists the demo accounts).
   final bool demo;
@@ -102,6 +108,10 @@ final licenseServiceProvider = Provider<LicenseService>((ref) => ref.watch(dataB
 final adminRepoProvider = Provider<AdminRepository>((ref) => ref.watch(dataBackendProvider).admin);
 final invitesRepoProvider = Provider<InvitesRepository>((ref) => ref.watch(dataBackendProvider).invites);
 final writeLockProvider = Provider<WriteLock?>((ref) => ref.watch(dataBackendProvider).writeLock);
+final seasonalThemeStoreProvider = Provider<SeasonalThemeStore>((ref) => ref.watch(dataBackendProvider).seasonalTheme ?? SeasonalThemeStore.memory());
+
+/// Active seasonal theme of the shop and the device's switch.
+final seasonalThemeStateProvider = StreamProvider<SeasonalThemeState>((ref) => ref.watch(seasonalThemeStoreProvider).watch());
 final freeVersionServiceProvider = Provider<FreeVersionService>((ref) => ref.watch(dataBackendProvider).freeVersion);
 
 // ---- ready-made streams ----

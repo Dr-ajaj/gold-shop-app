@@ -5,6 +5,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/theme/seasonal/seasonal_providers.dart';
 import 'package:gold_shop_app/core/widgets/gold_logo.dart';
 import 'package:gold_shop_app/core/widgets/header_chips.dart';
 import 'package:gold_shop_app/data/data.dart';
@@ -26,35 +27,18 @@ class HomeHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.shop;
     final shop = ref.watch(shopConfigProvider);
+    final chips = _chips(context, themed: ref.watch(activeSeasonalThemeProvider) != null);
     if (compact) {
       return Padding(
         padding: const EdgeInsets.only(top: 14, bottom: 12),
-        child: SizedBox(
-          height: 32,
-          child: Row(
-            children: [
-              const Flexible(child: AccountChip()),
-              const Spacer(),
-              FreeBadge(onTap: () => _openFreeVersion(context)),
-            ],
-          ),
-        ),
+        child: SizedBox(height: 32, child: chips),
       );
     }
     return Padding(
       padding: const EdgeInsets.only(top: 12, bottom: 10),
       child: Column(
         children: [
-          SizedBox(
-            height: 32,
-            child: Row(
-              children: [
-                const Flexible(child: AccountChip()),
-                const Spacer(),
-                FreeBadge(onTap: () => _openFreeVersion(context)),
-              ],
-            ),
-          ),
+          SizedBox(height: 32, child: chips),
           const SizedBox(height: 2),
           LayoutBuilder(
             builder: (_, k) => GoldLogo(
@@ -69,6 +53,23 @@ class HomeHeader extends ConsumerWidget {
     );
   }
 }
+
+/// Account chip on the reading-start side, free-version badge at the end.
+/// While a seasonal theme is on, the «ثلج» switch sits before the badge and
+/// the account chip takes the room left (so nothing overflows on phones).
+Widget _chips(BuildContext context, {required bool themed}) => Row(
+  children: themed
+      ? [
+          const Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: AccountChip())),
+          const SnowToggle(),
+          FreeBadge(onTap: () => _openFreeVersion(context)),
+        ]
+      : [
+          const Flexible(child: AccountChip()),
+          const Spacer(),
+          FreeBadge(onTap: () => _openFreeVersion(context)),
+        ],
+);
 
 /// The free-version chip opens «النسخة المجانية» directly (not Settings).
 void _openFreeVersion(BuildContext context) =>

@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/theme/seasonal/snow_cap.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,41 +28,44 @@ class PricesCard extends ConsumerWidget {
     final fx = ps?.fx;
     final conv = fx?.pick(ps!.convSide);
     final unit = mode == LiraMode.oldLira ? 'ل.س قديمة' : 'ل.س جديدة';
-    return GCard(
-      semanticsLabel: 'أسعار اليوم',
-      title: 'أسعار اليوم',
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (canEdit) ...[
-            IconCircleButton(
-              icon: Icons.edit_outlined,
-              label: 'تعديل يدوي',
-              onTap: ps == null ? null : () => openPriceEdit(context, ref, ps),
-            ),
-            const SizedBox(width: 8),
+    return SnowCap(
+      seed: 'pricesCard',
+      child: GCard(
+        semanticsLabel: 'أسعار اليوم',
+        title: 'أسعار اليوم',
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (canEdit) ...[
+              IconCircleButton(
+                icon: Icons.edit_outlined,
+                label: 'تعديل يدوي',
+                onTap: ps == null ? null : () => openPriceEdit(context, ref, ps),
+              ),
+              const SizedBox(width: 8),
+            ],
+            _RefreshButton(loading: ps?.loading ?? false),
           ],
-          _RefreshButton(loading: ps?.loading ?? false),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _PRow(
-            onTap: ps == null ? null : () => openKaratPicker(context, ref),
-            semanticsLabel: 'اختيار العيار',
-            pill: _KPill(label: 'عيار $karat', chevron: true),
-            a: _PriceValue(k: 'شراء / غ', usd: p?.usdBuy, conv: conv, mode: mode),
-            b: _PriceValue(k: 'مبيع / غ', usd: p?.usdSell, conv: conv, mode: mode),
-          ),
-          _PRow(
-            pill: const _KPill(label: 'الدولار', usd: true),
-            a: _FxValue(k: 'شراء ($unit)', v: fx?.buy, mode: mode),
-            b: _FxValue(k: 'مبيع ($unit)', v: fx?.sell, mode: mode),
-          ),
-          if (ps != null && !ps.hasPrices) SmallText('ما في أسعار محفوظة بعد', color: c.label),
-          if (ps?.fallbackNotice != null) SmallText(ps!.fallbackNotice!, key: const ValueKey('fxFallback'), color: c.label),
-        ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _PRow(
+              onTap: ps == null ? null : () => openKaratPicker(context, ref),
+              semanticsLabel: 'اختيار العيار',
+              pill: _KPill(label: 'عيار $karat', chevron: true),
+              a: _PriceValue(k: 'شراء / غ', usd: p?.usdBuy, conv: conv, mode: mode),
+              b: _PriceValue(k: 'مبيع / غ', usd: p?.usdSell, conv: conv, mode: mode),
+            ),
+            _PRow(
+              pill: const _KPill(label: 'الدولار', usd: true),
+              a: _FxValue(k: 'شراء ($unit)', v: fx?.buy, mode: mode),
+              b: _FxValue(k: 'مبيع ($unit)', v: fx?.sell, mode: mode),
+            ),
+            if (ps != null && !ps.hasPrices) SmallText('ما في أسعار محفوظة بعد', color: c.label),
+            if (ps?.fallbackNotice != null) SmallText(ps!.fallbackNotice!, key: const ValueKey('fxFallback'), color: c.label),
+          ],
+        ),
       ),
     );
   }

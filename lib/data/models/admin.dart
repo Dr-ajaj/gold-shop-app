@@ -177,7 +177,7 @@ class LicenseState {
 
 /// A shop as the developer sees it.
 class ShopLicense {
-  const ShopLicense({required this.shopId, required this.nameAr, required this.customerNo, required this.license, this.lockGraceUntil});
+  const ShopLicense({required this.shopId, required this.nameAr, required this.customerNo, required this.license, this.lockGraceUntil, this.activeTheme});
   final String shopId;
   final String nameAr;
   final int customerNo;
@@ -187,12 +187,16 @@ class ShopLicense {
   /// offline longer than 3 days or on an older build (null = none).
   final DateTime? lockGraceUntil;
 
+  /// Developer-only: seasonal theme switched on for the shop ('winter'), null = none.
+  final String? activeTheme;
+
   factory ShopLicense.fromJson(Map<String, Object?> j) => ShopLicense(
     shopId: j['shop_id'] as String,
     nameAr: (j['name_ar'] as String?) ?? '',
     customerNo: (j['customer_no'] as num?)?.toInt() ?? 0,
     license: LicenseInfo.fromJson(j),
     lockGraceUntil: dtOrNull(j['lock_grace_until']),
+    activeTheme: themeIdOrNull(j['active_theme']),
   );
 }
 
@@ -357,7 +361,7 @@ class UnconfirmedUser {
 
 /// Result of the `access_status` RPC.
 class AccessStatus {
-  const AccessStatus({this.developer = false, this.member, this.shopId, this.license, this.today, this.joinShop, this.joinRejected = false, this.rejected = false, this.lockGraceUntil});
+  const AccessStatus({this.developer = false, this.member, this.shopId, this.license, this.today, this.joinShop, this.joinRejected = false, this.rejected = false, this.lockGraceUntil, this.activeTheme});
   final bool developer;
   final Member? member;
   final String? shopId;
@@ -379,6 +383,10 @@ class AccessStatus {
   /// until then (`shops.lock_grace_until`; never shown in the UI).
   final DateTime? lockGraceUntil;
 
+  /// Seasonal theme the developer switched on for the member's shop
+  /// (`shops.active_theme`, e.g. 'winter'); null = none.
+  final String? activeTheme;
+
   bool get blocked => member?.blockedByDeveloper ?? false;
 
   factory AccessStatus.fromJson(Map<String, Object?> j) {
@@ -395,8 +403,15 @@ class AccessStatus {
       joinRejected: jr?['rejected'] == true,
       rejected: j['rejected'] == true,
       lockGraceUntil: dtOrNull(j['lock_grace_until']),
+      activeTheme: themeIdOrNull(j['active_theme']),
     );
   }
+}
+
+/// Theme id from the server: trimmed, empty → null.
+String? themeIdOrNull(Object? v) {
+  final s = v is String ? v.trim() : '';
+  return s.isEmpty ? null : s;
 }
 
 /// Someone who used the owner's invite code and waits for his approval

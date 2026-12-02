@@ -26,7 +26,8 @@ class ShopTokens extends ThemeExtension<ShopTokens> {
   ShopTokens copyWith({ShopColors? c}) => ShopTokens(c ?? this.c);
 
   @override
-  ShopTokens lerp(ShopTokens? other, double t) => t < .5 ? this : (other ?? this);
+  ShopTokens lerp(ShopTokens? other, double t) =>
+      other == null || identical(other.c, c) ? this : ShopTokens(t <= 0 ? c : t >= 1 ? other.c : ShopColors.lerp(c, other.c, t));
 }
 
 extension ShopTokensX on BuildContext {
@@ -46,7 +47,7 @@ ThemeData buildTheme(ShopColors c) {
   final scheme = ColorScheme(
     brightness: Brightness.light,
     primary: c.primary,
-    onPrimary: c.text,
+    onPrimary: c.onPrimary,
     secondary: c.primaryPress,
     onSecondary: c.text,
     error: c.danger,
@@ -96,7 +97,7 @@ ThemeData buildTheme(ShopColors c) {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: c.primary,
-        foregroundColor: c.text,
+        foregroundColor: c.onPrimary,
         minimumSize: const Size(0, 48),
         textStyle: const TextStyle(fontFamily: AppFonts.body, fontWeight: FontWeight.w700, fontSize: 16),
         shape: const StadiumBorder(),

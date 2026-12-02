@@ -5,6 +5,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/theme/seasonal/snow_cap.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/sales/sales_providers.dart';
 import 'package:gold_shop_app/features/sales/widgets/sale_form.dart' show formKarats;
@@ -68,12 +69,16 @@ class PurchasesView extends ConsumerWidget {
         if (form == null)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
-            child: PillButton(
-              label: '+ شراء جديد',
-              onPressed: () {
-                ref.read(purchaseFormProvider.notifier).open(const PurchaseFormRequest());
-                _reveal(formKey);
-              },
+            child: SnowCap(
+              seed: 'newPurchase',
+              radius: 24,
+              child: PillButton(
+                label: '+ شراء جديد',
+                onPressed: () {
+                  ref.read(purchaseFormProvider.notifier).open(const PurchaseFormRequest());
+                  _reveal(formKey);
+                },
+              ),
             ),
           ),
         if (form != null && !isDesktopLayout(context)) PurchaseFormCard(key: formKey, request: form),

@@ -83,11 +83,11 @@ void main() {
     await _loadFonts();
   });
 
-  Future<void> pumpApp(WidgetTester tester, Size size) async {
+  Future<void> pumpApp(WidgetTester tester, Size size, {FakeBackend? backend, bool disableAnimations = true}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final fake = FakeBackend(signedInAs: Role.owner);
+    final fake = backend ?? FakeBackend(signedInAs: Role.owner);
     await tester.pumpWidget(
       RepaintBoundary(
         key: shot,
@@ -103,7 +103,7 @@ void main() {
           ],
           child: MediaQuery(
             // No logo shimmer: a still frame.
-            data: MediaQueryData(size: size, disableAnimations: true),
+            data: MediaQueryData(size: size, disableAnimations: disableAnimations),
             child: GoldShopApp(router: buildRouter(auth: fake.auth)),
           ),
         ),
@@ -183,6 +183,30 @@ void main() {
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -260));
     await _settle(tester);
     await save(tester, 'lock_v129');
+  });
+
+  // Seasonal theme «ثيم الكريسماس ❄» switched on by the developer: home
+  // screen of the owner (phone / desktop) and the developer's «الثيمات» card.
+  // (Phone at 412 wide: chip text without a font family is drawn with the
+  // test engine's square glyphs, far wider than on a device.)
+  for (final (name, size) in [('phone', const Size(412, 892)), ('desktop', _desktop)]) {
+    testWidgets('winter $name', (tester) async {
+      final fake = FakeBackend(signedInAs: Role.owner);
+      await fake.seasonalTheme.setActive('winter');
+      await pumpApp(tester, size, backend: fake, disableAnimations: false);
+      await save(tester, 'winter_$name');
+    });
+  }
+
+  testWidgets('winter developer panel', (tester) async {
+    final fake = FakeBackend()..auth.signInAsDeveloper();
+    await fake.admin.setTheme(FakeAdminRepository.shopId, 'winter');
+    await pumpApp(tester, _phone, backend: fake, disableAnimations: false);
+    final card = find.byKey(const ValueKey('themesCard'));
+    await tester.ensureVisible(card);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -120));
+    await _settle(tester);
+    await save(tester, 'winter_devpanel');
   });
 
   for (final (name, size) in [('desktop', _desktop), ('phone', _phone)]) {
