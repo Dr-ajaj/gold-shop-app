@@ -222,7 +222,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      actions: write
     env:
       SHOP: ${{ needs.prepare.outputs.shop }}
       VERSION: ${{ needs.prepare.outputs.version }}
@@ -238,23 +237,11 @@ jobs:
           path: dist
           merge-multiple: true
       - run: ls -la dist
-      - name: Create or update GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ env.TAG }}
-          name: ${{ env.SHOP }} v${{ env.VERSION }} (build ${{ env.BUILD }})
-          target_commitish: ${{ github.sha }}
-          files: |
-            dist/*.apk
-            dist/*.ipa
-            dist/*.zip
-            dist/*.exe
-          fail_on_unmatched_files: false
       - name: Update distribution manifests
         run: |
           python3 distribution/scripts/update_manifests.py \
             --shop "$SHOP" --version "$VERSION" --build "$BUILD" --tag "$TAG" \
-            --repo "${{ github.repository }}" --assets dist
+            --repo "${{ github.repository }}" --assets dist --site https://dr-ajaj.github.io
       - name: Commit manifests
         run: |
           git config user.name "github-actions[bot]"
@@ -264,5 +251,7 @@ jobs:
           git commit -m "chore(release): $SHOP v$VERSION manifests [skip ci]"
           git pull --rebase origin main
           git push origin HEAD:main
-      - name: Redeploy download pages
-        run: gh workflow run pages.yml --ref main
+      - name: Publish site + binaries (public repo Dr-ajaj/dr-ajaj.github.io)
+        env:
+          SITE_TOKEN: ${{ secrets.SITE_TOKEN }}
+        run: bash distribution/scripts/publish_site.sh "$SHOP" dist

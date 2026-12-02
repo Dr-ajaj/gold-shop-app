@@ -9,6 +9,7 @@ ap.add_argument("--build", default=None)  # pubspec +N; read from pubspec.yaml w
 ap.add_argument("--tag", required=True)
 ap.add_argument("--repo", required=True)  # owner/name
 ap.add_argument("--assets", required=True)  # dir with built files
+ap.add_argument("--site", default=None)  # e.g. https://dr-ajaj.github.io (binaries served from <slug>/dl/)
 a = ap.parse_args()
 
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -16,8 +17,12 @@ ddir = os.path.join(root, "distribution", a.shop)
 owner, name = a.repo.split("/")
 host = f"{owner.lower()}.github.io"
 slug = a.shop.replace("_", "").lower()  # public path (pages.yml publishes distribution/<shop> as <slug>)
-pages = f"https://{host}/{slug}" if name.lower() == host else f"https://{host}/{name}/{slug}"
-rel = f"https://github.com/{a.repo}/releases/download/{a.tag}"
+if a.site:
+    pages = f"{a.site.rstrip('/')}/{slug}"
+    rel = f"{pages}/dl"
+else:
+    pages = f"https://{host}/{slug}" if name.lower() == host else f"https://{host}/{name}/{slug}"
+    rel = f"https://github.com/{a.repo}/releases/download/{a.tag}"
 now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -98,7 +103,7 @@ latest = {
     "version": a.version,
     "build": build_no,
     "date": now,
-    "release_page": f"https://github.com/{a.repo}/releases/tag/{a.tag}",
+    "release_page": f"{pages}/" if a.site else f"https://github.com/{a.repo}/releases/tag/{a.tag}",
     "page_url": f"{pages}/",
     "sidestore_source": f"{pages}/sidestore-source.json",
     "platforms": {

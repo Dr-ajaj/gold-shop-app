@@ -1,5 +1,7 @@
 name: Deploy download pages
 
+# The code repo is private; the site is published to the public repo
+# Dr-ajaj/dr-ajaj.github.io (GitHub Pages from its main branch).
 on:
   push:
     branches: [main]
@@ -8,8 +10,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -18,21 +18,9 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - name: Stage site (without helper scripts)
-        run: |
-          mkdir -p _site
-          cp -R distribution/. _site/
-          rm -rf _site/scripts _site/windows
-          # Public path = shop id without underscores (dar_dahab -> dardahab).
-          for d in _site/*_*/; do [ -d "$d" ] || continue; n=$(basename "$d"); mv "$d" "_site/${n//_/}"; done
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Publish site (keeps published binaries)
+        env:
+          SITE_TOKEN: ${{ secrets.SITE_TOKEN }}
+        run: bash distribution/scripts/publish_site.sh

@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Publish the download site to the public site repo (Dr-ajaj/dr-ajaj.github.io).
+#
+# The code repo is private; GitHub Pages is served from the public site repo,
+# branch main, root. Each publish replaces the site with ONE fresh commit
+# (force push), so old app binaries never pile up in its history.
+#
+#   distribution/<shop_id>/   -> <slug>/        (slug = shop id without "_")
+#   new binaries (optional)   -> <slug>/dl/      (replaces that shop's dl/)
+#   binaries of other shops   -> kept as they are
+#
+# Usage: publish_site.sh [SHOP ASSETS_DIR]
+# Needs: env SITE_TOKEN (fine-grained token: Contents read/write on the site repo only).
+set -euo pipefail
+
+SITE_REPO="${SITE_REPO:-https://github.com/Dr-ajaj/dr-ajaj.github.io.git}"
+SHOP="${1:-}"
+ASSETS="${2:-}"
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+work="$(mktemp -d)"
+
+if [ -z "${SITE_TOKEN:-}" ]; then
+  echo "SITE_TOKEN secret is missing"; exit 1
+fi
+# Token goes in an auth header (never in a URL or the log).
+auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$SITE_TOKEN" | base64 -w0)"
+gitauth() { git -c http.https://github.com/.extraheader="$auth" "$@"; }
+
+# Current site (for the binaries already published).
+gitauth clone --depth 1 -b main "$SITE_REPO" "$work/old" 2>/dev/null || mkdir -p "$work/old"
+
+site="$work/site"
+mkdir -p "$site"
+cp -R "$root/distribution/." "$site/"
+rm -rf "$site/scripts" "$site/windows"
+for d in "$site"/*/; do
+  n="$(basename "$d")"
+  s="${n//_/}"
+  [ "$n" = "$s" ] || mv "$site/$n" "$site/$s"
+  # keep this shop's published binaries unless new ones are given
+  if [ -d "$work/old/$s/dl" ]; then cp -R "$work/old/$s/dl" "$site/$s/dl"; fi
+done
+if [ -n "$SHOP" ] && [ -n "$ASSETS" ]; then
+  s="${SHOP//_/}"
+  rm -rf "$site/$s/dl"
+  mkdir -p "$site/$s/dl"
+  for f in "$ASSETS"/*.apk "$ASSETS"/*.ipa "$ASSETS"/*.exe "$ASSETS"/*.zip; do
+    [ -f "$f" ] && cp "$f" "$site/$s/dl/"
+  done
+fi
+touch "$site/.nojekyll"
+
+cd "$site"
+git init -q -b main
+git config user.name "github-actions[bot]"
+git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+git add -A
+git commit -qm "site $(date -u +%Y-%m-%dT%H:%MZ)"
+gitauth push -f "$SITE_REPO" main
+echo "Published to $SITE_REPO"
