@@ -91,10 +91,13 @@ def vtuple(v):
 build_no = int(a.build or pubspec_build() or 0)
 legacy_version = a.version if vtuple(a.version) > LEGACY_LAST else "1.2.8"
 
-# never move the published manifest backwards (an older run finishing late)
+# never move a platform backwards (an older run finishing late). Compared per
+# platform: Android/Windows and iOS are published by separate workflows.
 _prev0 = load(os.path.join(ddir, "latest.json"), {})
-if build_no and int(_prev0.get("build") or 0) > build_no:
-    print(f"Published build {_prev0.get('build')} is newer than {build_no} - leaving manifests unchanged")
+_plat0 = _prev0.get("platforms") or {}
+_have = [p for p, suf in (("android", ".apk"), ("ios", ".ipa"), ("windows", "-setup.exe"), ("windows", "-windows.zip")) if find(suf)]
+if build_no and _have and all(int((_plat0.get(p) or {}).get("build") or 0) > build_no for p in _have):
+    print(f"Published builds are newer than {build_no} for {sorted(set(_have))} - leaving manifests unchanged")
     sys.exit(0)
 
 required = release_required(a.shop, a.required, root)
@@ -151,6 +154,10 @@ _mins = [v.get("min_build") for v in latest["platforms"].values() if isinstance(
 if _mins:
     # server-side lock (pg_cron reads the top level) must not run ahead of any platform
     latest["min_build"] = min(_mins)
+# the top level always names the newest published build
+if int(_prev0.get("build") or 0) > build_no:
+    latest["version"] = _prev0.get("version", latest["version"])
+    latest["build"] = int(_prev0["build"])
 # keep the hand-edited "coming_soon" list (shown in the app's About page) across releases
 if _prev.get("coming_soon"):
     latest["coming_soon"] = _prev["coming_soon"]
