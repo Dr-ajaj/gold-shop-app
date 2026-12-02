@@ -43,7 +43,14 @@ class _PricesPageState extends ConsumerState<PricesPage> {
     final prefs = ref.watch(shopSettingsProvider).value ?? const ShopSettings();
     ref.watch(todayProvider); // re-evaluate when the day changes
     final now = ref.watch(clockProvider).now();
-    Future<void> save(ShopSettings s) => ref.read(settingsRepoProvider).save(s);
+    Future<void> save(ShopSettings s) async {
+      try {
+        await ref.read(settingsRepoProvider).save(s);
+      } on DataException catch (e) {
+        if (context.mounted) showToast(context, e.messageAr);
+      }
+    }
+
     return SubPage(
       title: 'الأسعار ومصدرها',
       child: Builder(
@@ -170,7 +177,13 @@ class _PricesPageState extends ConsumerState<PricesPage> {
               PillButton('تعديل يدوي', kind: BtnKind.ghost, block: true, onPressed: () => _editManually(context, ref, ps)),
               if (ps.manualGold || ps.manualFx) ...[
                 const SizedBox(height: 10),
-                PillButton('رجوع للأسعار المسحوبة', kind: BtnKind.ghost, block: true, onPressed: () => ref.read(pricesServiceProvider).clearManual()),
+                PillButton('رجوع للأسعار المسحوبة', kind: BtnKind.ghost, block: true, onPressed: () async {
+                  try {
+                    await ref.read(pricesServiceProvider).clearManual();
+                  } on DataException catch (e) {
+                    if (context.mounted) showToast(context, e.messageAr);
+                  }
+                }),
               ],
             ],
           );

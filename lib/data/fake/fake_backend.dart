@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../contracts.dart';
+import '../sync/write_lock.dart';
 import '../watch.dart';
 import 'fake_admin.dart';
 
@@ -81,9 +82,22 @@ class FakeBackend {
 
   Role? get role => auth.current.user?.role;
 
+  /// Local write lock (Supabase backend only; null in the demo / tests).
+  WriteLock? writeLock;
+
+  /// Every local write starts here: role check, then the [writeLock]. Throws
+  /// before the cache or the sync queue is touched.
   void require(bool Function(Role r) allowed) {
     final r = role;
     if (r == null || !allowed(r)) throw DataException.permission;
+    ensureWritable();
+  }
+
+  /// Throws the lock's Arabic refusal while writes are locked (the developer
+  /// is exempt).
+  void ensureWritable() {
+    final e = writeLock?.refusal(exempt: auth.current.user?.isDeveloper ?? false);
+    if (e != null) throw e;
   }
 
   void log(ActivityAction a, String entity, String id, String summary) {
@@ -708,6 +722,7 @@ class _FakeSnapshots implements PriceSnapshotsRepository {
 
   @override
   Future<void> add(PriceSnapshot s) async {
+    b.ensureWritable();
     b.snapshotsT.add(s);
     b.wrote('price_snapshots', 'upsert', s.toRow(''));
     b.changed();

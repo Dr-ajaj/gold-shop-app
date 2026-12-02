@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'contracts.dart';
 import 'fake/fake_backend.dart';
+import 'sync/write_lock.dart';
 
 /// Every repository/service of one backend (fake or Supabase).
 class DataBackend {
@@ -24,6 +25,7 @@ class DataBackend {
     required this.license,
     required this.admin,
     required this.invites,
+    this.writeLock,
     this.demo = false,
   });
 
@@ -46,6 +48,7 @@ class DataBackend {
     license: f.license,
     admin: f.admin,
     invites: f.invites,
+    writeLock: f.writeLock,
     demo: true,
   );
 
@@ -67,6 +70,9 @@ class DataBackend {
   final LicenseService license;
   final AdminRepository admin;
   final InvitesRepository invites;
+
+  /// Local write lock (old / long-offline copies stop saving); null = none.
+  final WriteLock? writeLock;
 
   /// In-memory demo data (login screen lists the demo accounts).
   final bool demo;
@@ -95,6 +101,7 @@ final syncServiceProvider = Provider<SyncService>((ref) => ref.watch(dataBackend
 final licenseServiceProvider = Provider<LicenseService>((ref) => ref.watch(dataBackendProvider).license);
 final adminRepoProvider = Provider<AdminRepository>((ref) => ref.watch(dataBackendProvider).admin);
 final invitesRepoProvider = Provider<InvitesRepository>((ref) => ref.watch(dataBackendProvider).invites);
+final writeLockProvider = Provider<WriteLock?>((ref) => ref.watch(dataBackendProvider).writeLock);
 final freeVersionServiceProvider = Provider<FreeVersionService>((ref) => ref.watch(dataBackendProvider).freeVersion);
 
 // ---- ready-made streams ----
@@ -110,6 +117,14 @@ final currentRoleProvider = Provider<Role?>((ref) => ref.watch(currentUserProvid
 final pricesStateProvider = StreamProvider<PricesState>((ref) => ref.watch(pricesServiceProvider).watch());
 final licenseStateProvider = StreamProvider<LicenseState>((ref) => ref.watch(licenseServiceProvider).watch());
 final syncStateProvider = StreamProvider<SyncState>((ref) => ref.watch(syncServiceProvider).watch());
+
+/// Why writes are refused right now ([WriteLockReason.none] without a lock).
+/// Time-based reasons change without an event: widgets re-read
+/// `WriteLock.reason` on a timer / resume as well.
+final writeLockReasonProvider = StreamProvider<WriteLockReason>((ref) {
+  final l = ref.watch(writeLockProvider);
+  return l == null ? Stream.value(WriteLockReason.none) : l.watch();
+});
 final shopSettingsProvider = StreamProvider<ShopSettings>((ref) => ref.watch(settingsRepoProvider).watchSettings());
 
 /// Today's ISO date per [clockProvider] (demo: 2026-11-05).

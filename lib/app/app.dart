@@ -11,6 +11,7 @@ import 'package:gold_shop_app/data/providers.dart';
 import 'package:gold_shop_app/features/admin/license_gate.dart';
 import 'package:gold_shop_app/features/settings/widgets/force_update_gate.dart';
 import 'package:gold_shop_app/features/settings/widgets/lock_gate.dart';
+import 'package:gold_shop_app/features/settings/widgets/write_lock_banner.dart';
 
 class GoldShopApp extends ConsumerStatefulWidget {
   const GoldShopApp({super.key, this.router});
@@ -73,8 +74,9 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: _router,
       // Arabic UI is always right-to-left; a newer published version blocks
-      // the app (ForceUpdateGate) before anything else.
-      builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: ForceUpdateGate(child: AppLockGate(child: LicenseGate(child: child!)))),
+      // the app (ForceUpdateGate) before anything else. WriteLockBanner shows
+      // while the local write lock refuses data entry (offline / outdated).
+      builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: ForceUpdateGate(child: AppLockGate(child: LicenseGate(child: WriteLockBanner(child: child!))))),
     );
   }
 }

@@ -11,6 +11,7 @@ import '../fake/fake_backend.dart';
 import '../prices/live_prices_service.dart';
 import '../providers.dart';
 import '../sync/sync_queue.dart';
+import '../sync/write_lock.dart';
 import '../watch.dart';
 import 'admin_backend.dart';
 import 'free_version.dart';
@@ -37,6 +38,9 @@ class SupabaseBackend {
   late final LivePricesService prices;
   late final SupabaseLicenseService license;
 
+  /// Local write lock (see [WriteLock]); checked by every local write.
+  late final WriteLock lock;
+
   /// Dotted app version, sent with every sign-in record.
   final String appVersion;
 
@@ -53,6 +57,9 @@ class SupabaseBackend {
     await b._loadCache();
     b.license = SupabaseLicenseService(store: store, clock: local.clock, recheck: () => b.auth.recheck(), onChange: local.license.set);
     await b.license.load();
+    b.lock = WriteLock(store: store, clock: local.clock, currentBuild: appBuild);
+    await b.lock.load();
+    local.writeLock = b.lock;
     b.engine = SyncEngine(b);
     b.auth = SupabaseAuthService(b);
     b.prices = LivePricesService(settings: local.settings, snapshots: local.priceSnapshots, clock: local.clock);
@@ -80,6 +87,7 @@ class SupabaseBackend {
     license: license,
     admin: SupabaseAdminRepository(client),
     invites: SupabaseInvitesRepository(this),
+    writeLock: lock,
   );
 
   String? _registered;
@@ -208,9 +216,13 @@ class SyncEngine implements SyncService {
       await b.registerClient();
       await b.queue.flush(_send, isRejection: (e) => e is sb.PostgrestException && (e.code == '42501' || e.code == '23514' || e.code == '23505'));
       await pull();
+      await b.lock.markVerified();
       _set(SyncState(pending: b.queue.pending, online: true, lastSyncedAt: DateTime.now(),
           lastError: b.queue.rejected.isEmpty ? null : '${b.queue.rejected.length} عمليات رفضها السيرفر'));
     } catch (e) {
+      // GS426: the server wants a newer build — lock writes here too (kept
+      // offline until this build is updated).
+      if (isUpdateRequired(e)) await b.lock.markUpdateRequired();
       _set(_state.copyWith(syncing: false, online: false, pending: b.queue.pending, lastError: () => '$e'));
     }
   }
@@ -342,7 +354,9 @@ class SupabaseAuthService implements AuthService {
       if (m != null) {
         b.shopId = acc.shopId;
         await b.license.remember(acc.license);
+        await b.lock.setGrace(acc.lockGraceUntil);
       }
+      await b.lock.markVerified();
       await b.store.write('access', jsonEncode({'user': u.id, 'developer': dev}));
     } else {
       m = b.local.membersT.values.where((x) => x.userId == u.id && (x.active || x.blockedByDeveloper)).firstOrNull;
@@ -424,6 +438,7 @@ class SupabaseAuthService implements AuthService {
     } catch (e) {
       throw const AuthException(AuthErrorKind.network);
     }
+    await b.lock.markVerified(); // the auth server answered
     final u = await _resolve();
     if (u == null) {
       // No shop yet: keep the session, the «بانتظار الموافقة» screen shows
@@ -521,6 +536,9 @@ class SupabaseAuthService implements AuthService {
   void dispose() => _sub.cancel();
 }
 
+/// The server refused a write from this build (SQLSTATE GS426).
+bool isUpdateRequired(Object e) => e is sb.PostgrestException && e.code == 'GS426';
+
 /// `session_id` claim of a Supabase access token (null if unreadable).
 String? sessionIdOf(String jwt) {
   try {
@@ -542,6 +560,7 @@ class SupabaseInvitesRepository implements InvitesRepository {
     try {
       return await f();
     } on sb.PostgrestException catch (e) {
+      if (isUpdateRequired(e)) await b.lock.markUpdateRequired();
       throw switch (e.code) {
         '42501' => DataException.permission,
         '23505' => const DataException('conflict', 'إنت مضاف بمحل من قبل'),

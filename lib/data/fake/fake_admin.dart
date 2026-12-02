@@ -34,6 +34,9 @@ class FakeAdminRepository implements AdminRepository {
   final shopName = 'دار دهب';
   LicenseInfo license = LicenseInfo.permanent;
 
+  /// Developer «مهلة» of the demo shop (mirrored into [FakeBackend.writeLock]).
+  DateTime? lockGraceUntil;
+
   /// Member id → e-mail of whoever added it / last successful sign-in.
   final addedBy = <String, String>{};
 
@@ -54,6 +57,7 @@ class FakeAdminRepository implements AdminRepository {
       ownerMessage: license.ownerMessage,
       membersUsed: b.membersT.values.where((m) => m.active && !m.blockedByDeveloper).length,
     ),
+    lockGraceUntil: lockGraceUntil,
   );
 
   @override
@@ -69,6 +73,14 @@ class FakeAdminRepository implements AdminRepository {
     _requireDev();
     license = license.copyWith(ownerMessage: message.trim());
     b.license.set(LicenseState(info: license, checkedAt: b.clock.now()));
+    return _shop;
+  }
+
+  @override
+  Future<ShopLicense> setLockGrace(String shopId, DateTime? until) async {
+    _requireDev();
+    lockGraceUntil = until;
+    await b.writeLock?.setGrace(until);
     return _shop;
   }
 

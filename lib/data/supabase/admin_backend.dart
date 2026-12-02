@@ -117,6 +117,12 @@ class SupabaseAdminRepository implements AdminRepository {
   });
 
   @override
+  Future<ShopLicense> setLockGrace(String shopId, DateTime? until) => _call(() async {
+    final r = await db.rpc('admin_set_lock_grace', params: {'p_shop': shopId, 'p_until': until?.toUtc().toIso8601String()});
+    return ShopLicense.fromJson((r as Map).cast());
+  });
+
+  @override
   Future<List<PendingUser>> pendingUsers() =>
       _call(() async => _list(await db.rpc('admin_pending_users')).map(PendingUser.fromJson).toList());
 

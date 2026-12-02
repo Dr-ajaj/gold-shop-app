@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/admin/license_gate.dart' show licenseDateAr;
 import 'package:gold_shop_app/features/settings/widgets/kit.dart';
 
 import 'admin_events.dart';
@@ -155,6 +156,7 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
   late LicenseInfo _l = widget.shop.license;
   late final _note = TextEditingController(text: _l.note);
   late final _msg = TextEditingController(text: _l.ownerMessage);
+  late DateTime? _grace = widget.shop.lockGraceUntil;
   bool _busy = false;
   String? _error;
 
@@ -216,6 +218,22 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
   Future<void> _sendMessage({bool clear = false}) async {
     if (clear) _msg.clear();
     await _run((r) => r.setOwnerMessage(widget.shop.shopId, _msg.text), clear ? 'انمسحت الرسالة' : 'انبعتت الرسالة ✓');
+  }
+
+  /// «مهلة»: [days] from now, or null to cancel.
+  Future<void> _setGrace(int? days) async {
+    final until = days == null ? null : ref.read(clockProvider).now().add(Duration(days: days));
+    setState(() => _busy = true);
+    final repo = ref.read(adminRepoProvider);
+    ShopLicense? res;
+    final ok = await adminRun(context, () async => res = await repo.setLockGrace(widget.shop.shopId, until),
+        done: days == null ? 'انلغت المهلة' : 'انعطت مهلة $days ${days > 10 ? 'يوم' : 'أيام'} ✓');
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (ok) _grace = res?.lockGraceUntil;
+    });
+    if (ok) ref.invalidate(adminShopsProvider);
   }
 
   Future<void> _toggleActive() async {
@@ -285,6 +303,44 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
                     child: PillButton('مسح', key: const ValueKey('licMsgClear'), kind: BtnKind.ghost, size: BtnSize.sm, onPressed: _busy || saved.ownerMessage.isEmpty ? null : () => _sendMessage(clear: true)),
                   ),
                 ],
+              ),
+            ],
+          ),
+        ),
+        ShopCard(
+          key: const ValueKey('graceCard'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              CardTitle(
+                'مهلة',
+                trailing: TagPill(
+                  _grace != null && now.isBefore(_grace!) ? 'لحد ${licenseDateAr(adminDate(_grace))}' : 'ما في',
+                  key: const ValueKey('graceStatus'),
+                  kind: _grace != null && now.isBefore(_grace!) ? TagKind.paid : TagKind.neutral,
+                ),
+              ),
+              Text(
+                'خلال المهلة تطبيقات المحل بتضل تسجّل حتى لو بلا نت أكتر من 3 أيام أو على نسخة قديمة. للمطوّر فقط — المالك والموظفين ما بيشوفوها.',
+                style: TextStyle(fontSize: 12, color: c.label, height: 1.6),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  for (final (i, d) in const [3, 7, 30].indexed) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(child: PillButton('+$d', key: ValueKey('grace$d'), size: BtnSize.sm, onPressed: _busy ? null : () => _setGrace(d))),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 8),
+              PillButton(
+                'إلغاء المهلة',
+                key: const ValueKey('graceCancel'),
+                kind: BtnKind.ghost,
+                size: BtnSize.sm,
+                block: true,
+                onPressed: _busy || _grace == null ? null : () => _setGrace(null),
               ),
             ],
           ),

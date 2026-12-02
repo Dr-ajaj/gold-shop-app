@@ -35,7 +35,13 @@ class StockPage extends ConsumerWidget {
               purchases: purchases,
               sales: sales,
               canEdit: canEdit,
-              onSave: (v) => ref.read(stockRepoProvider).setOpening(k, v),
+              onSave: (v) async {
+                try {
+                  await ref.read(stockRepoProvider).setOpening(k, v);
+                } on DataException catch (e) {
+                  if (context.mounted) showToast(context, e.messageAr);
+                }
+              },
             ),
         ],
       ),

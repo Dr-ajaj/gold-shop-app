@@ -174,17 +174,22 @@ class LicenseState {
 
 /// A shop as the developer sees it.
 class ShopLicense {
-  const ShopLicense({required this.shopId, required this.nameAr, required this.customerNo, required this.license});
+  const ShopLicense({required this.shopId, required this.nameAr, required this.customerNo, required this.license, this.lockGraceUntil});
   final String shopId;
   final String nameAr;
   final int customerNo;
   final LicenseInfo license;
+
+  /// Developer-only «مهلة»: until then the shop's apps may keep writing while
+  /// offline longer than 3 days or on an older build (null = none).
+  final DateTime? lockGraceUntil;
 
   factory ShopLicense.fromJson(Map<String, Object?> j) => ShopLicense(
     shopId: j['shop_id'] as String,
     nameAr: (j['name_ar'] as String?) ?? '',
     customerNo: (j['customer_no'] as num?)?.toInt() ?? 0,
     license: LicenseInfo.fromJson(j),
+    lockGraceUntil: dtOrNull(j['lock_grace_until']),
   );
 }
 
@@ -349,7 +354,7 @@ class UnconfirmedUser {
 
 /// Result of the `access_status` RPC.
 class AccessStatus {
-  const AccessStatus({this.developer = false, this.member, this.shopId, this.license, this.today, this.joinShop, this.joinRejected = false, this.rejected = false});
+  const AccessStatus({this.developer = false, this.member, this.shopId, this.license, this.today, this.joinShop, this.joinRejected = false, this.rejected = false, this.lockGraceUntil});
   final bool developer;
   final Member? member;
   final String? shopId;
@@ -367,6 +372,10 @@ class AccessStatus {
   /// Non-member whose sign-up the developer rejected (no open invite request).
   final bool rejected;
 
+  /// Developer grace of the member's shop: the local write lock is relaxed
+  /// until then (`shops.lock_grace_until`; never shown in the UI).
+  final DateTime? lockGraceUntil;
+
   bool get blocked => member?.blockedByDeveloper ?? false;
 
   factory AccessStatus.fromJson(Map<String, Object?> j) {
@@ -382,6 +391,7 @@ class AccessStatus {
       joinShop: jr == null ? null : ((jr['shop_name'] as String?) ?? ''),
       joinRejected: jr?['rejected'] == true,
       rejected: j['rejected'] == true,
+      lockGraceUntil: dtOrNull(j['lock_grace_until']),
     );
   }
 }

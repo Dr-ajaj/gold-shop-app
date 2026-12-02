@@ -266,6 +266,11 @@ abstract interface class AdminRepository {
   /// Message the owner sees as a dismissible banner ('' clears it).
   Future<ShopLicense> setOwnerMessage(String shopId, String message);
 
+  /// «مهلة»: until [until] the shop's apps keep writing although offline for
+  /// more than 3 days or on an older build (local lock and server GS426 guard
+  /// are relaxed). Null cancels it. Never shown to owners / staff.
+  Future<ShopLicense> setLockGrace(String shopId, DateTime? until);
+
   /// Every member of [shopId] with who added them and the last successful sign-in.
   Future<List<AdminMember>> members(String shopId);
   Future<void> setBlocked(String memberId, {required bool blocked, String reason = ''});

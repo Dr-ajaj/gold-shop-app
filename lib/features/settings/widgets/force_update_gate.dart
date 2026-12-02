@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/data/providers.dart';
 import '../data/update_service.dart';
 import '../settings_providers.dart';
 import 'kit.dart';
@@ -52,6 +53,9 @@ class _ForceUpdateGateState extends ConsumerState<ForceUpdateGate> with WidgetsB
     try {
       final shop = ref.read(shopConfigProvider);
       final r = await ref.read(updateCheckerProvider).check(shopId: shop.shopId, currentVersion: ref.read(appVersionProvider), currentBuild: ref.read(appBuildProvider));
+      // Local write lock: up to date = verified; a newer build locks data
+      // entry, offline too, until this one is updated.
+      await ref.read(writeLockProvider)?.noteUpdateResult(r);
       if (!mounted) return;
       switch (r) {
         case UpdateAvailable(:final info):

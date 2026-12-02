@@ -21,6 +21,11 @@ import 'package:gold_shop_app/app/router.dart';
 import 'package:gold_shop_app/core/config/shop_config.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/data/sync/sync_queue.dart' show MemoryStore;
+import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/features/sales/sales_providers.dart';
+import 'package:gold_shop_app/features/sales/sales_screen.dart';
+import 'package:gold_shop_app/features/settings/widgets/write_lock_banner.dart';
 import 'package:gold_shop_app/features/settings/data/app_lock.dart';
 import 'package:gold_shop_app/features/settings/data/lock_store.dart';
 import 'package:gold_shop_app/features/settings/data/update_service.dart';
@@ -123,6 +128,63 @@ void main() {
     await _settle(tester);
   }
 
+  // v1.2.9 write lock: what the user sees when a sale is refused (4 days
+  // offline). The real banner + sales screen; text without a font family is
+  // drawn with the bundled Arabic font (the test engine cannot stand in for
+  // the phone's system font the way the screens above try to).
+  testWidgets('write lock refusal', (tester) async {
+    tester.view.physicalSize = _phone;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final clock = _ShiftClock(DateTime(2026, 11, 5, 10));
+    final lock = WriteLock(store: MemoryStore(), clock: clock, currentBuild: 13);
+    await tester.runAsync(lock.load);
+    clock.shift = const Duration(days: 4);
+    final fake = FakeBackend(signedInAs: Role.owner)..writeLock = lock;
+    final theme = buildTheme(shop.colors);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: shot,
+        child: ProviderScope(
+          overrides: [
+            shopConfigProvider.overrideWithValue(shop),
+            dataBackendProvider.overrideWithValue(DataBackend.fake(fake)),
+          ],
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: theme.copyWith(textTheme: theme.textTheme.apply(fontFamily: AppFonts.body)),
+            locale: const Locale('ar'),
+            supportedLocales: const [Locale('ar')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            builder: (c, w) => Directionality(textDirection: TextDirection.rtl, child: WriteLockBanner(child: w!)),
+            home: const MediaQuery(
+              data: MediaQueryData(size: _phone, disableAnimations: true),
+              child: Scaffold(body: SalesScreen()),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+    final c = ProviderScope.containerOf(tester.element(find.byType(SalesScreen)));
+    c.read(saleFormProvider.notifier).open(const SaleFormRequest.create());
+    await _settle(tester);
+    final inputs = find.byType(TextField);
+    await tester.enterText(inputs.at(0), '110.5');
+    await tester.enterText(inputs.at(1), '4.31');
+    await tester.enterText(inputs.at(2), '535');
+    await tester.pump();
+    final saveBtn = find.text('حفظ').last;
+    await tester.ensureVisible(saveBtn);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(saveBtn);
+    await _settle(tester);
+    await tester.ensureVisible(saveBtn);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -260));
+    await _settle(tester);
+    await save(tester, 'lock_v129');
+  });
+
   for (final (name, size) in [('desktop', _desktop), ('phone', _phone)]) {
     testWidgets('$name screens', (tester) async {
       await pumpApp(tester, size);
@@ -163,4 +225,12 @@ class _NoBiometric implements BiometricAuth {
   Future<Set<BiometricKind>> available() async => {};
   @override
   Future<bool> authenticate(String reasonAr) async => false;
+}
+
+class _ShiftClock implements AppClock {
+  _ShiftClock(this.base);
+  final DateTime base;
+  Duration shift = Duration.zero;
+  @override
+  DateTime now() => base.add(shift);
 }
