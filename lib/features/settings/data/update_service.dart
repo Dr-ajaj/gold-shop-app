@@ -22,7 +22,7 @@ String inviteUrl(String shopId, String code) => '${downloadPageUrl(shopId)}?join
 
 @immutable
 class UpdateInfo {
-  const UpdateInfo({required this.version, this.build = 0, this.releasePage, this.pageUrl, this.downloadUrl});
+  const UpdateInfo({required this.version, this.build = 0, this.releasePage, this.pageUrl, this.downloadUrl, this.size});
   final String version;
 
   /// Build number (pubspec `+N`) of the release; 0 when the manifest has none.
@@ -32,6 +32,10 @@ class UpdateInfo {
 
   /// Direct link for this platform when the release has one.
   final String? downloadUrl;
+
+  /// Bytes of [downloadUrl] (`platforms.<p>.size`) when the manifest has it;
+  /// the in-app updater checks the finished download against it.
+  final int? size;
 }
 
 sealed class UpdateResult {
@@ -141,6 +145,7 @@ class UpdateChecker {
       final version = ((mine['display_version'] as String?) ?? (j['version'] as String?) ?? (mine['version'] as String?) ?? '0.0.0');
       final build = buildOf(mine['build'] ?? j['build']);
       final url = (mine['installer_url'] ?? mine['url']) as String?;
+      final size = buildOf(mine['size']);
       if (version == '0.0.0') return const UpdateUnknown('ما في إصدار منشور بعد');
       if (!isNewerRelease(remoteBuild: build, currentBuild: currentBuild, remoteVersion: version, currentVersion: currentVersion)) {
         return UpToDate(currentVersion, comingSoon: parseComingSoon(j['coming_soon']));
@@ -152,6 +157,7 @@ class UpdateChecker {
           releasePage: j['release_page'] as String?,
           pageUrl: j['page_url'] as String?,
           downloadUrl: url,
+          size: size > 0 ? size : null,
         ),
       );
     } on Object {

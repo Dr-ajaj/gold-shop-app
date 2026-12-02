@@ -5,15 +5,45 @@ shop background. Writes:
   shops/<shop>/app_icon.png            1024 square, emblem on bg (iOS, Windows, legacy Android)
   shops/<shop>/app_icon_foreground.png 1024 transparent, emblem inside the
                                        adaptive-icon safe zone (Android 8+)
+  windows/runner/resources/app_icon.ico  multi-size Windows icon (16 … 256)
+                                       from app_icon.png
 Usage: python3 tool/make_app_icon.py dar_dahab [--preview out.png]
+       python3 tool/make_app_icon.py dar_dahab --ico-only   (Pillow only; CI
+       runs this after `dart run flutter_launcher_icons`, which writes a
+       single 256 px .ico)
 """
 import json, os, sys
-import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
-shop = sys.argv[1] if len(sys.argv) > 1 else "dar_dahab"
+shop = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else "dar_dahab"
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sdir = os.path.join(root, "shops", shop)
+ICO_SIZES = (16, 24, 32, 48, 64, 128, 256)
+ICO_PATH = os.path.join(root, "windows", "runner", "resources", "app_icon.ico")
+
+
+def write_ico(png_path=os.path.join(sdir, "app_icon.png"), ico_path=ICO_PATH):
+    """Every size drawn from the 1024 source (LANCZOS); the small ones get a
+    light sharpen so the emblem stays crisp in the taskbar / title bar."""
+    src = Image.open(png_path).convert("RGBA")
+    frames = []
+    for s in ICO_SIZES:
+        f = src.resize((s, s), Image.LANCZOS)
+        if s <= 48:
+            f = f.filter(ImageFilter.UnsharpMask(radius=0.6, percent=60, threshold=1))
+        frames.append(f)
+    frames[-1].save(ico_path, format="ICO", sizes=[(s, s) for s in ICO_SIZES], append_images=frames[:-1])
+    with Image.open(ico_path) as chk:
+        got = sorted(chk.info.get("sizes", []))
+    assert got == [(s, s) for s in ICO_SIZES], got
+    print("ico", ico_path, [s for s, _ in got])
+
+
+if "--ico-only" in sys.argv:
+    write_ico()
+    sys.exit(0)
+
+import numpy as np  # noqa: E402  (not needed for --ico-only)
 cfg = json.load(open(os.path.join(sdir, "shop.json"), encoding="utf-8"))
 bg_hex = cfg["colors"]["bg"].lstrip("#")
 BG = np.array([int(bg_hex[i:i + 2], 16) for i in (0, 2, 4)], float)
@@ -61,6 +91,7 @@ full = compose(1024, 700, BG).convert("RGB")
 full.save(os.path.join(sdir, "app_icon.png"), optimize=True)
 fg = compose(1024, 500, None)  # diagonal < 61% of the layer: the 66dp safe circle of 108dp adaptive icons
 fg.save(os.path.join(sdir, "app_icon_foreground.png"), optimize=True)
+write_ico()
 print("ink", ink.round(), "emblem crop", (x1 - x0, y1 - y0))
 
 if "--preview" in sys.argv:

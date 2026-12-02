@@ -7,6 +7,7 @@
 @Tags(['screenshots'])
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -30,6 +31,9 @@ import 'package:gold_shop_app/features/settings/data/app_lock.dart';
 import 'package:gold_shop_app/features/settings/data/lock_store.dart';
 import 'package:gold_shop_app/features/settings/data/update_service.dart';
 import 'package:gold_shop_app/features/settings/settings_providers.dart';
+import 'package:gold_shop_app/features/settings/data/app_updater.dart';
+import 'package:gold_shop_app/features/settings/updater_providers.dart';
+import 'package:gold_shop_app/core/widgets/header_chips.dart' as hdr;
 
 const _desktop = Size(1440, 900);
 const _phone = Size(390, 844);
@@ -209,6 +213,68 @@ void main() {
     await save(tester, 'winter_devpanel');
   });
 
+  // One-tap updater: developer «مهلة» running, so the newer build shows as a
+  // dot on الإعدادات + a header chip instead of the forced gate.
+  Future<void> pumpUpdate(WidgetTester tester, Size size, UpdatePlatform platform, {UpdateDownloader? downloader}) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final fake = FakeBackend(signedInAs: Role.owner);
+    final lock = WriteLock(store: MemoryStore(), clock: fake.clock, currentBuild: 13);
+    await tester.runAsync(() async {
+      await lock.load();
+      await lock.setGrace(fake.clock.now().add(const Duration(days: 3)));
+    });
+    fake.writeLock = lock;
+    const manifest =
+        '{"version":"1.3.0","build":14,"page_url":"https://dr-ajaj.github.io/dardahab/","platforms":{'
+        '"android":{"display_version":"1.3.0","build":14,"url":"https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.0.apk","size":71713099},'
+        '"windows":{"display_version":"1.3.0","build":14,"installer_url":"https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.0-setup.exe","size":15381551}}}';
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: shot,
+        child: ProviderScope(
+          overrides: [
+            shopConfigProvider.overrideWithValue(shop),
+            lockStoreProvider.overrideWithValue(InMemoryLockStore()),
+            biometricProvider.overrideWithValue(_NoBiometric()),
+            appVersionProvider.overrideWithValue('1.2.9'),
+            appBuildProvider.overrideWithValue(13),
+            updateCheckerProvider.overrideWithValue(UpdateChecker(platformKey: platform.name, fetch: (_) async => manifest)),
+            updatePlatformProvider.overrideWithValue(platform),
+            if (downloader != null) updateDownloaderProvider.overrideWithValue(downloader),
+            updatePlatformOpsProvider.overrideWithValue(_ShotOps()),
+            // Android / Windows: no free-build (iOS) badge in the header.
+            hdr.freeExpiryProvider.overrideWith((ref) async => null),
+            dataBackendProvider.overrideWithValue(DataBackend.fake(fake)),
+          ],
+          child: MediaQuery(
+            data: MediaQueryData(size: size, disableAnimations: true),
+            child: GoldShopApp(router: buildRouter(auth: fake.auth)),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+  }
+
+  testWidgets('updater phone', (tester) async {
+    await pumpUpdate(tester, _phone, UpdatePlatform.android);
+    await save(tester, '_updater_home');
+    await tester.tap(find.byKey(const ValueKey('updateChip')));
+    await _settle(tester);
+    await save(tester, '_updater_sheet');
+  });
+
+  testWidgets('updater desktop', (tester) async {
+    await pumpUpdate(tester, _desktop, UpdatePlatform.windows, downloader: _HeldDownloader(.45));
+    await tester.tap(find.byKey(const ValueKey('updateChip')));
+    await _settle(tester);
+    await tester.tap(find.text('حدّث'));
+    await _settle(tester);
+    await save(tester, 'updater_desktop');
+  });
+
   for (final (name, size) in [('desktop', _desktop), ('phone', _phone)]) {
     testWidgets('$name screens', (tester) async {
       await pumpApp(tester, size);
@@ -257,4 +323,33 @@ class _ShiftClock implements AppClock {
   Duration shift = Duration.zero;
   @override
   DateTime now() => base.add(shift);
+}
+
+/// Stops at [fraction] of the manifest size (a download in progress).
+class _HeldDownloader implements UpdateDownloader {
+  _HeldDownloader(this.fraction);
+  final double fraction;
+  @override
+  Future<File> download(Uri url, File dest, {int? expectedSize, DownloadProgress? onProgress}) {
+    onProgress?.call(((expectedSize ?? 0) * fraction).round(), expectedSize);
+    return Completer<File>().future;
+  }
+}
+
+/// No platform side effects in screenshots.
+class _ShotOps implements UpdatePlatformOps {
+  @override
+  Future<Directory> downloadDir() async => Directory.systemTemp;
+  @override
+  Future<void> runWindowsInstaller(File installer) async {}
+  @override
+  Future<void> exitApp() async {}
+  @override
+  Future<bool> canInstallPackages() async => true;
+  @override
+  Future<void> openInstallPermissionSettings() async {}
+  @override
+  Future<bool> openApk(File apk) async => true;
+  @override
+  Future<bool> openUrl(String url) async => true;
 }

@@ -10,6 +10,7 @@ import 'package:gold_shop_app/core/widgets/gold_logo.dart';
 import 'package:gold_shop_app/core/widgets/header_chips.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/settings/pages/free_version_page.dart';
+import 'package:gold_shop_app/features/settings/widgets/update_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../sales_providers.dart';
@@ -54,19 +55,23 @@ class HomeHeader extends ConsumerWidget {
   }
 }
 
-/// Account chip on the reading-start side, free-version badge at the end.
+/// Account chip on the reading-start side, free-version badge at the end
+/// (the «تحديث جديد» chip before it while an update waits).
 /// While a seasonal theme is on, the «ثلج» switch sits before the badge and
 /// the account chip takes the room left (so nothing overflows on phones).
 Widget _chips(BuildContext context, {required bool themed}) => Row(
   children: themed
       ? [
           const Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: AccountChip())),
+          const UpdateChip(),
           const SnowToggle(),
           FreeBadge(onTap: () => _openFreeVersion(context)),
         ]
       : [
-          const Flexible(child: AccountChip()),
-          const Spacer(),
+          // Expanded + Align (not Flexible + Spacer): the chips after it stay
+          // at the end of the row on wide screens too.
+          const Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: AccountChip())),
+          const UpdateChip(),
           FreeBadge(onTap: () => _openFreeVersion(context)),
         ],
 );

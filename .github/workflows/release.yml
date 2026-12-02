@@ -195,6 +195,13 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: dart run flutter_launcher_icons
+      - name: Multi-size Windows icon
+        # flutter_launcher_icons writes a single 256 px .ico; redraw it with
+        # 16-256 px frames so the taskbar / title bar / shortcuts stay sharp.
+        run: |
+          python -m pip install --quiet pillow
+          python tool/make_app_icon.py $env:SHOP --ico-only
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build Windows
         run: |
           $defines = @("--dart-define=SHOP=$env:SHOP", "--dart-define=APP_BUILD=$env:BUILD")

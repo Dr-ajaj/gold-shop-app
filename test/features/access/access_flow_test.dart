@@ -314,9 +314,15 @@ void main() {
       // platforms.<p>.version as a dotted version) → it is told to update.
       final legacy = ((jsonDecode(manifest) as Map)['platforms'] as Map)['android']['version'] as String;
       expect(isNewerVersion(legacy, '1.2.7'), isTrue);
-      // Today's published manifest (1.2.7, build 11) never blocks 1.0.0+12.
+      // The published manifest never blocks the build in pubspec (the one
+      // being released), and does block any build below it.
       final today = File('distribution/dar_dahab/latest.json').readAsStringSync();
-      expect(await UpdateChecker(platformKey: 'android', fetch: (_) async => today).check(shopId: 's', currentVersion: '1.0.0', currentBuild: 12), isA<UpToDate>());
+      final pub = _pubspecVersion();
+      final published = UpdateChecker(platformKey: 'android', fetch: (_) async => today);
+      expect(await published.check(shopId: 's', currentVersion: pub.version, currentBuild: pub.build), isA<UpToDate>());
+      final pubBuild = buildOf((jsonDecode(today) as Map)['build']);
+      expect(pubBuild, greaterThan(11));
+      expect(await published.check(shopId: 's', currentVersion: '1.0.0', currentBuild: pubBuild - 1), isA<UpdateAvailable>());
     });
 
     test('build resolution', () {
@@ -337,16 +343,31 @@ void main() {
   });
 
   // ---------------------------------------------------------------- B. version
-  test('pubspec is 1.2.9 with a build above 12', () {
-    final line = File('pubspec.yaml').readAsLinesSync().firstWhere((l) => l.startsWith('version:'));
-    final m = RegExp(r'^version:\s*(\d+\.\d+\.\d+)\+(\d+)').firstMatch(line)!;
-    expect(m.group(1), '1.2.9');
-    expect(int.parse(m.group(2)!), greaterThan(12));
-    expect(ProviderContainer().read(appVersionProvider), '1.2.9');
+  test('pubspec version is the released one or newer, with a build above 12', () {
+    final pub = _pubspecVersion();
+    expect(pub.build, greaterThan(12)); // builds count on from the 1.0.0 reset (12)
+    // Never behind what is published (latest.json / SideStore source).
+    final latest = (jsonDecode(File('distribution/dar_dahab/latest.json').readAsStringSync()) as Map).cast<String, Object?>();
+    expect(buildOf(latest['build']), lessThanOrEqualTo(pub.build));
+    expect(isNewerVersion(latest['version']! as String, pub.version), isFalse);
+    // The in-code default (main() overrides it from the build) is a real
+    // version that is not ahead of pubspec.
+    final fallback = ProviderContainer().read(appVersionProvider);
+    expect(fallback, matches(RegExp(r'^\d+\.\d+\.\d+$')));
+    expect(isNewerVersion(fallback, pub.version), isFalse);
     final src = (jsonDecode(File('distribution/dar_dahab/sidestore-source.json').readAsStringSync()) as Map).cast<String, Object?>();
     final versions = ((src['apps'] as List).first as Map)['versions'] as List;
+    expect(versions, isNotEmpty);
     for (final v in versions) {
-      expect(int.parse('${(v as Map)['buildVersion']}'), lessThan(int.parse(m.group(2)!)));
+      expect(int.parse('${(v as Map)['buildVersion']}'), lessThanOrEqualTo(pub.build));
     }
   });
+
+}
+
+/// `version: X.Y.Z+N` of pubspec.yaml.
+({String version, int build}) _pubspecVersion() {
+  final line = File('pubspec.yaml').readAsLinesSync().firstWhere((l) => l.startsWith('version:'));
+  final m = RegExp(r'^version:\s*(\d+\.\d+\.\d+)\+(\d+)').firstMatch(line)!;
+  return (version: m.group(1)!, build: int.parse(m.group(2)!));
 }

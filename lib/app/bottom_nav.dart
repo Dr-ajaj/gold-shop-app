@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/features/settings/widgets/update_sheet.dart';
 
 import 'shell.dart';
 
@@ -41,10 +42,13 @@ class BottomNav extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              i == index ? tabs[i].activeIcon : tabs[i].icon,
-                              size: 25,
-                              color: i == index ? c.primaryPress : c.label,
+                            _icon(
+                              tabs[i],
+                              Icon(
+                                i == index ? tabs[i].activeIcon : tabs[i].icon,
+                                size: 25,
+                                color: i == index ? c.primaryPress : c.label,
+                              ),
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -68,3 +72,6 @@ class BottomNav extends StatelessWidget {
     );
   }
 }
+
+/// The settings tab carries the «تحديث جديد» dot.
+Widget _icon(AppTab t, Widget icon) => t.branch == settingsBranch ? UpdateBadgeDot(child: icon) : icon;

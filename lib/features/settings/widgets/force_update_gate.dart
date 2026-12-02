@@ -1,14 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/foundation.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/providers.dart';
 import '../data/update_service.dart';
 import '../settings_providers.dart';
-import 'kit.dart';
+import '../updater_providers.dart';
+import 'update_sheet.dart';
 
 /// Forced update: when `latest.json` names a newer build (pubspec `+N`) than
 /// the running one, the whole app is covered by «تحديث مطلوب» and cannot be
@@ -16,7 +15,9 @@ import 'kit.dart';
 /// below `app_config.min_build` as well (see the v1.0.0 migration).
 ///
 /// Checked at start and every time the app returns to the foreground. Fails
-/// open: offline / unreadable `latest.json` never blocks.
+/// open: offline / unreadable `latest.json` never blocks. The result goes to
+/// [knownUpdateProvider] (shared with the settings check and the update
+/// badge); [forcedUpdateProvider] decides whether it blocks.
 class ForceUpdateGate extends ConsumerStatefulWidget {
   const ForceUpdateGate({super.key, required this.child});
   final Widget child;
@@ -26,7 +27,6 @@ class ForceUpdateGate extends ConsumerStatefulWidget {
 }
 
 class _ForceUpdateGateState extends ConsumerState<ForceUpdateGate> with WidgetsBindingObserver {
-  UpdateInfo? _required;
   bool _checking = false;
 
   @override
@@ -57,14 +57,9 @@ class _ForceUpdateGateState extends ConsumerState<ForceUpdateGate> with WidgetsB
       // entry, offline too, until this one is updated.
       await ref.read(writeLockProvider)?.noteUpdateResult(r);
       if (!mounted) return;
-      switch (r) {
-        case UpdateAvailable(:final info):
-          setState(() => _required = info);
-        case UpToDate():
-          if (_required != null) setState(() => _required = null);
-        case UpdateUnknown():
-          break; // offline / nothing published: never block on a failed check
-      }
+      // Offline / nothing published (UpdateUnknown) changes nothing: never
+      // block on a failed check.
+      ref.read(knownUpdateProvider.notifier).note(r);
     } finally {
       _checking = false;
     }
@@ -72,9 +67,9 @@ class _ForceUpdateGateState extends ConsumerState<ForceUpdateGate> with WidgetsB
 
   @override
   Widget build(BuildContext context) {
-    // Developer «مهلة» running: never block (the shop keeps working on this build).
-    ref.watch(writeLockReasonProvider);
-    final info = (ref.watch(writeLockProvider)?.graceActive ?? false) ? null : _required;
+    // Developer «مهلة» running: never block (the shop keeps working on this
+    // build; the update badge shows instead).
+    final info = ref.watch(forcedUpdateProvider);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -90,7 +85,9 @@ class _ForceUpdateGateState extends ConsumerState<ForceUpdateGate> with WidgetsB
 String updateTarget(UpdateInfo info, String shopId, {required bool ios}) =>
     ios ? (info.pageUrl ?? downloadPageUrl(shopId)) : (info.downloadUrl ?? info.pageUrl ?? downloadPageUrl(shopId));
 
-/// Full-screen, non-dismissible «تحديث مطلوب» page.
+/// Full-screen, non-dismissible «تحديث مطلوب» page. Its button runs the
+/// same one-tap flow as the update sheet (download + install; iOS opens the
+/// SideStore page).
 class UpdateRequiredPage extends ConsumerWidget {
   const UpdateRequiredPage({super.key, required this.info});
   final UpdateInfo info;
@@ -98,9 +95,7 @@ class UpdateRequiredPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.shop;
-    final shop = ref.watch(shopConfigProvider);
     final current = ref.watch(appVersionProvider);
-    final url = updateTarget(info, shop.shopId, ios: defaultTargetPlatform == TargetPlatform.iOS);
     return PopScope(
       canPop: false,
       child: Material(
@@ -138,7 +133,7 @@ class UpdateRequiredPage extends ConsumerWidget {
                       style: numberStyle(c, size: 15),
                     ),
                     const SizedBox(height: 24),
-                    PillButton('تحديث التطبيق', block: true, onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication)),
+                    UpdateFlowPanel(info: info, idleLabel: 'تحديث التطبيق', autoInstall: true),
                   ],
                 ),
               ),

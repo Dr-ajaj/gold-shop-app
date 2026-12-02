@@ -16,6 +16,9 @@ class AppTab {
   final IconData icon, activeIcon;
 }
 
+/// Branch of الإعدادات (carries the update dot).
+const settingsBranch = 3;
+
 const allTabs = [
   AppTab(0, 'الرئيسية', Icons.home_outlined, Icons.home_rounded),
   AppTab(1, 'التقارير', Icons.bar_chart_outlined, Icons.bar_chart_rounded),

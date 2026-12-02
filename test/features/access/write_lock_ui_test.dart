@@ -7,6 +7,7 @@ import 'package:gold_shop_app/app/app.dart';
 import 'package:gold_shop_app/app/router.dart';
 import 'package:gold_shop_app/core/config/shop_config.dart';
 import 'package:gold_shop_app/core/providers.dart';
+import 'package:gold_shop_app/core/widgets/header_chips.dart' as hdr;
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/sync/sync_queue.dart';
@@ -59,6 +60,9 @@ Future<void> _pumpApp(WidgetTester t, FakeBackend f, {UpdateChecker? checker, in
       dataBackendProvider.overrideWithValue(DataBackend.fake(f)),
       appBuildProvider.overrideWithValue(build),
       updateCheckerProvider.overrideWithValue(checker ?? UpdateChecker(platformKey: 'android', fetch: (_) async => throw const SocketException('offline'))),
+      // Android: no free-build (iOS) chip in the header (the test font's wide
+      // glyphs would not leave room for it next to the update chip).
+      hdr.freeExpiryProvider.overrideWith((ref) async => null),
     ],
     child: GoldShopApp(router: buildRouter(auth: f.auth)),
   ));

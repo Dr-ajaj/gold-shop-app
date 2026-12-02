@@ -3,11 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import '../data/update_service.dart';
+import '../widgets/update_sheet.dart';
 import '../settings_providers.dart';
 import '../widgets/kit.dart';
 
@@ -118,7 +118,7 @@ class _CheckResult extends StatelessWidget {
             Text('الإصدار الحالي: v$version', style: TextStyle(fontSize: 13, color: c.label)),
             if (info.downloadUrl != null || info.pageUrl != null) ...[
               const SizedBox(height: 12),
-              PillButton('تنزيل التحديث', block: true, onPressed: () => launchUrl(Uri.parse(info.downloadUrl ?? info.pageUrl!), mode: LaunchMode.externalApplication)),
+              PillButton('تنزيل التحديث', block: true, onPressed: () => showUpdateSheet(context, info)),
             ],
           ],
         ),
@@ -165,7 +165,7 @@ class UpdatePage extends ConsumerWidget {
                     Text('الإصدار الحالي: v$version', style: TextStyle(fontSize: 13, color: c.label)),
                     if (info.downloadUrl != null || info.pageUrl != null) ...[
                       const SizedBox(height: 12),
-                      PillButton('تنزيل التحديث', block: true, onPressed: () => launchUrl(Uri.parse(info.downloadUrl ?? info.pageUrl!), mode: LaunchMode.externalApplication)),
+                      PillButton('تنزيل التحديث', block: true, onPressed: () => showUpdateSheet(context, info)),
                       const SizedBox(height: 10),
                       PillButton('مشاركة رابط التنزيل', kind: BtnKind.wa, block: true, onPressed: () => SharePlus.instance.share(ShareParams(text: info.downloadUrl ?? info.pageUrl!))),
                       const SizedBox(height: 10),

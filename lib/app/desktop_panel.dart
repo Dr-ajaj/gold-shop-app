@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/widgets/gold_logo.dart';
+import 'package:gold_shop_app/features/settings/widgets/update_sheet.dart';
 
 import 'shell.dart';
 
@@ -53,7 +54,11 @@ class DesktopSidePanel extends ConsumerWidget {
         ),
         destinations: [
           for (final t in tabs)
-            NavigationRailDestination(icon: Icon(t.icon), selectedIcon: Icon(t.activeIcon), label: Text(t.label)),
+            NavigationRailDestination(
+              icon: t.branch == settingsBranch ? UpdateBadgeDot(child: Icon(t.icon)) : Icon(t.icon),
+              selectedIcon: t.branch == settingsBranch ? UpdateBadgeDot(child: Icon(t.activeIcon)) : Icon(t.activeIcon),
+              label: Text(t.label),
+            ),
         ],
       ),
     );

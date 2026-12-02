@@ -5,6 +5,7 @@ import 'package:gold_shop_app/data/data.dart';
 import 'data/app_lock.dart';
 import 'data/lock_store.dart';
 import 'data/update_service.dart';
+import 'updater_providers.dart';
 
 // ---- app lock (device-local, not part of the data contracts) ----
 
@@ -36,6 +37,7 @@ final updateStatusProvider = FutureProvider<UpdateResult>((ref) async {
   final shop = ref.watch(shopConfigProvider);
   final r = await ref.watch(updateCheckerProvider).check(shopId: shop.shopId, currentVersion: ref.watch(appVersionProvider), currentBuild: ref.watch(appBuildProvider));
   await ref.read(writeLockProvider)?.noteUpdateResult(r);
+  ref.read(knownUpdateProvider.notifier).note(r);
   return r;
 });
 
