@@ -19,19 +19,19 @@
       "screenshotURLs": [],
       "versions": [
         {
-          "version": "1.2.7",
-          "buildVersion": "11",
-          "date": "2026-12-01T15:18:45Z",
-          "downloadURL": "https://github.com/mohammed0509152608-dot/gold-shop-app/releases/download/dar_dahab-v1.2.7/dar_dahab-1.2.7.ipa",
-          "size": 11361974,
+          "version": "1.2.8",
+          "buildVersion": "12",
+          "date": "2026-12-02T10:29:32Z",
+          "downloadURL": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.2.8.ipa",
+          "size": 11364877,
           "minOSVersion": "15.0",
-          "localizedDescription": "دار دهب 1.2.7"
+          "localizedDescription": "دار دهب 1.2.8"
         }
       ],
-      "version": "1.2.7",
-      "versionDate": "2026-12-01T15:18:45Z",
-      "downloadURL": "https://github.com/mohammed0509152608-dot/gold-shop-app/releases/download/dar_dahab-v1.2.7/dar_dahab-1.2.7.ipa",
-      "size": 11361974
+      "version": "1.2.8",
+      "versionDate": "2026-12-02T10:29:32Z",
+      "downloadURL": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.2.8.ipa",
+      "size": 11364877
     }
   ],
   "news": []
