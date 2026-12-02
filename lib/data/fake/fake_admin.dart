@@ -125,14 +125,14 @@ class FakeAdminRepository implements AdminRepository {
     _requireDev();
     presenceCalls++;
     final now = b.clock.now();
-    PresenceEntry row(String email, Role? role, String? shop) {
+    PresenceEntry row(String email, Role? role, String? shop, String? userId) {
       final s = lastSeen[email.toLowerCase()];
-      return PresenceEntry(email: email, role: role, shopName: shop, lastSeen: s?.at, build: s?.build, platform: s?.platform, online: presenceOnline(s?.at, now));
+      return PresenceEntry(email: email, userId: userId, role: role, shopName: shop, lastSeen: s?.at, build: s?.build, platform: s?.platform, online: presenceOnline(s?.at, now));
     }
 
     final rows = [
-      for (final m in b.membersT.values) row(m.email, m.role, shopName),
-      for (final p in pending) row(p.email, null, null),
+      for (final m in b.membersT.values) row(m.email, m.role, shopName, m.userId),
+      for (final p in pending) row(p.email, null, null, p.id),
     ];
     rows.sort((x, y) {
       if (x.online != y.online) return x.online ? -1 : 1;
@@ -192,6 +192,26 @@ class FakeAdminRepository implements AdminRepository {
       b.membersT[m.id] = Member(id: m.id, email: m.email, role: m.role, userId: u.id, displayName: m.displayName, active: m.active, createdAt: m.createdAt, addedBy: m.addedBy, accessUntil: m.accessUntil);
     }
     b.changed();
+  }
+
+  /// Every `admin_set_password` call (tests). Passwords are kept only here,
+  /// like the server keeps only a hash.
+  final passwordSets = <({String userId, String password, bool confirmEmail})>[];
+
+  @override
+  Future<void> setPassword({required String userId, required String password, bool confirmEmail = false}) async {
+    _requireDev();
+    if (password.length < adminMinPasswordLength) throw weakPasswordError;
+    final known = b.membersT.values.any((m) => m.userId == userId) ||
+        pending.any((u) => u.id == userId) ||
+        unconfirmed.any((u) => u.id == userId) ||
+        b.auth.current.user?.id == userId;
+    if (!known) throw DataException.notFound;
+    passwordSets.add((userId: userId, password: password, confirmEmail: confirmEmail));
+    if (confirmEmail) {
+      final u = unconfirmed.where((x) => x.id == userId).firstOrNull;
+      if (u != null) await this.confirmEmail(u.email);
+    }
   }
 
   @override

@@ -7,6 +7,7 @@ import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/settings/widgets/kit.dart';
 
+import 'admin_password.dart';
 import 'admin_providers.dart';
 
 /// How often the «المتصلين» card asks again while it is on screen.
@@ -177,6 +178,8 @@ class _PresenceRow extends StatelessWidget {
             e.online ? 'متصل هلق' : presenceLastSeenAr(e.lastSeen, now),
             style: TextStyle(fontSize: 12, color: e.online ? c.ok : c.label, fontWeight: e.online ? FontWeight.w600 : FontWeight.w400),
           ),
+          // A pending account here is always confirmed; a member's state is unknown.
+          if (e.userId != null) AdminAccountMenu(userId: e.userId!, email: e.email, confirmed: e.pending ? true : null),
         ],
       ),
     );

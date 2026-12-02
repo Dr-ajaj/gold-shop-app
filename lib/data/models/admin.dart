@@ -463,8 +463,12 @@ class PresenceEntry {
     this.build,
     this.platform,
     this.online = false,
+    this.userId,
   });
   final String email;
+
+  /// Account id (null for an invited e-mail that never signed up).
+  final String? userId;
 
   /// Null for a pending account.
   final Role? role;
@@ -484,6 +488,7 @@ class PresenceEntry {
     final r = j['role'] as String?;
     return PresenceEntry(
       email: (j['email'] as String?) ?? '',
+      userId: j['user_id'] as String?,
       role: r == null || r == 'pending' ? null : Role.fromKey(r),
       shopName: j['shop_name'] as String?,
       lastSeen: dtOrNull(j['last_seen']),

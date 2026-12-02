@@ -257,6 +257,47 @@ void main() {
     await save(tester, 'presence_card');
   });
 
+  // Developer «تغيير كلمة السر» dialog over the الموظفون tab (desktop).
+  testWidgets('developer set password dialog', (tester) async {
+    final fake = FakeBackend()..auth.signInAsDeveloper();
+    fake.admin.unconfirmed.add(UnconfirmedUser(id: 'u9', email: 'new.staff@gmail.com', createdAt: fake.clock.now()));
+    tester.view.physicalSize = _desktop;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final theme = buildTheme(shop.colors);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: shot,
+        child: ProviderScope(
+          overrides: [
+            shopConfigProvider.overrideWithValue(shop),
+            lockStoreProvider.overrideWithValue(InMemoryLockStore()),
+            dataBackendProvider.overrideWithValue(DataBackend.fake(fake)),
+          ],
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: theme.copyWith(textTheme: theme.textTheme.apply(fontFamily: AppFonts.body)),
+            locale: const Locale('ar'),
+            builder: (c, w) => Directionality(textDirection: TextDirection.rtl, child: w!),
+            home: const AdminScreen(),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+    await tester.tap(find.text('الموظفون'));
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('acctMenu_u9')));
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('acctPw_u9')));
+    await _settle(tester);
+    await tester.enterText(find.byKey(const ValueKey('pwNew')), 'Dahab2026');
+    await tester.enterText(find.byKey(const ValueKey('pwRepeat')), 'Dahab2026');
+    await tester.tap(find.byKey(const ValueKey('pwConfirmEmail')));
+    FocusManager.instance.primaryFocus?.unfocus();
+    await save(tester, 'dev_password');
+  });
+
   // One-tap updater: developer «مهلة» running, so the newer build shows as a
   // dot on الإعدادات + a header chip instead of the forced gate.
   Future<void> pumpUpdate(WidgetTester tester, Size size, UpdatePlatform platform, {UpdateDownloader? downloader}) async {

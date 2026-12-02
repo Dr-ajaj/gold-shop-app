@@ -6,6 +6,7 @@ import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/settings/pages/employees_page.dart' show RoleSelect;
 import 'package:gold_shop_app/features/settings/widgets/kit.dart';
 
+import 'admin_password.dart';
 import 'admin_providers.dart';
 import 'admin_screen.dart' show adminRun;
 
@@ -73,6 +74,7 @@ class AdminMembersSection extends ConsumerWidget {
                                       if (await adminRun(context, () => ref.read(adminRepoProvider).rejectUser(u.id), done: 'انرفض')) _refresh(ref);
                                     },
                                   ),
+                                  AdminAccountMenu(userId: u.id, email: u.email, confirmed: true),
                                 ],
                               ),
                             ),
@@ -151,6 +153,7 @@ class AdminMembersSection extends ConsumerWidget {
                                       if (await adminRun(context, () => ref.read(adminRepoProvider).confirmEmail(u.email), done: 'تأكد الحساب ✓')) _refresh(ref);
                                     },
                                   ),
+                                  AdminAccountMenu(userId: u.id, email: u.email, confirmed: false, onChanged: () => _refresh(ref)),
                                 ],
                               ),
                             ),
@@ -339,6 +342,17 @@ class _MemberSheetState extends ConsumerState<_MemberSheet> {
           ],
         ),
         const SizedBox(height: 10),
+        if (mm.userId != null) ...[
+          PillButton(
+            'تغيير كلمة السر',
+            key: const ValueKey('amPassword'),
+            kind: BtnKind.ghost,
+            size: BtnSize.sm,
+            block: true,
+            onPressed: () => showAdminSetPasswordDialog(context, userId: mm.userId!, email: mm.email),
+          ),
+          const SizedBox(height: 10),
+        ],
         Row(
           children: [
             Expanded(

@@ -253,6 +253,12 @@ abstract interface class LicenseService {
   Future<void> refresh();
 }
 
+/// Shortest password `admin_set_password` accepts (same as sign-up).
+const adminMinPasswordLength = 6;
+
+/// `admin_set_password` refused a short password.
+const weakPasswordError = DataException('weak_password', 'كلمة السر لازم تكون 6 أحرف على الأقل');
+
 /// Developer-only control (security-definer RPCs; RLS rejects everyone else).
 /// Online only; failures throw [DataException].
 abstract interface class AdminRepository {
@@ -288,6 +294,13 @@ abstract interface class AdminRepository {
 
   /// Confirms [email] (links a pending member row with it).
   Future<void> confirmEmail(String email);
+
+  /// Sets a new password for the account [userId] (owner, staff or sign-up)
+  /// — old passwords cannot be read, only replaced. At least
+  /// [adminMinPasswordLength] characters (else `weak_password`). With
+  /// [confirmEmail] the e-mail is confirmed too. The account's other
+  /// sessions are signed out. Developer only.
+  Future<void> setPassword({required String userId, required String password, bool confirmEmail = false});
 
   /// Confirmed sign-ups with no membership in any shop and not rejected, newest first.
   Future<List<PendingUser>> pendingUsers();

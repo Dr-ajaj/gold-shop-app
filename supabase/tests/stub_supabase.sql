@@ -6,7 +6,14 @@ do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
 end $$;
 create schema auth;
-create table auth.users (id uuid primary key default gen_random_uuid(), email text, email_confirmed_at timestamptz, created_at timestamptz default now());
+create table auth.users (id uuid primary key default gen_random_uuid(), email text, email_confirmed_at timestamptz, created_at timestamptz default now(),
+  encrypted_password text, updated_at timestamptz default now());
+-- Supabase keeps sessions / refresh tokens here (refresh_tokens.user_id is varchar there too).
+create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid not null);
+create table auth.refresh_tokens (id bigserial primary key, token text, user_id varchar(255), session_id uuid);
+-- Supabase installs pgcrypto in the extensions schema.
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
 create function auth.jwt() returns jsonb language sql stable as $$ select nullif(current_setting('request.jwt.claims', true), '')::jsonb $$;
 create function auth.uid() returns uuid language sql stable as $$ select nullif(auth.jwt() ->> 'sub', '')::uuid $$;
 grant usage on schema auth to anon, authenticated;

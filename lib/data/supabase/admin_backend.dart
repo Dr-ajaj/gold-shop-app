@@ -77,6 +77,7 @@ class SupabaseAdminRepository implements AdminRepository {
       throw switch (e.code) {
         '42501' => e.message.contains('reserved') ? const DataException('reserved', 'هالإيميل للمطوّر') : DataException.permission,
         '23505' => const DataException('conflict', 'هالإيميل مضاف من قبل'),
+        '22023' when e.message.contains('weak_password') => weakPasswordError,
         'P0002' => DataException.notFound,
         _ => DataException('server', e.message),
       };
@@ -145,6 +146,11 @@ class SupabaseAdminRepository implements AdminRepository {
 
   @override
   Future<void> confirmEmail(String email) => _call(() => db.rpc('admin_confirm_email', params: {'p_email': email}));
+
+  @override
+  Future<void> setPassword({required String userId, required String password, bool confirmEmail = false}) => _call(
+    () => db.rpc('admin_set_password', params: {'p_user': userId, 'p_password': password, 'p_confirm': confirmEmail}),
+  );
 
   @override
   Future<List<AdminMember>> members(String shopId) =>
