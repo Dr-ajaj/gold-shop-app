@@ -33,7 +33,10 @@ Owner: الموظفون → دعوة موظف (QR) registers a one-time code (7 
 signs up, confirms the e-mail, and types the code on «بانتظار الموافقة» (`redeem_invite`) → a join request of
 that shop. The owner approves (staff role + optional access date) or rejects it from الموظفون → طلبات الانضمام
 (`owner_join_requests` / `owner_approve_request` / `owner_reject_request`). Owners only ever see their own shop's
-requests; sign-ups without a code stay in the developer's pending list.
+requests. Since `20261202600000_v132_owner_signup_requests.sql` the owner's list also holds every confirmed
+account without a shop (not the developer, not rejected) as `source: 'signup'` (code requests are `'code'`);
+approving / rejecting one creates its join request on the fly. Unconfirmed accounts are never listed. The
+developer's pending list is unchanged.
 
 ## Minimum app build / أقل إصدار مسموح
 `app_config.min_build` (0 = off). Apps register their build per session (`register_client`); writes to shop data

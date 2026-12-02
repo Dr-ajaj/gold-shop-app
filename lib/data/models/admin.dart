@@ -414,20 +414,28 @@ String? themeIdOrNull(Object? v) {
   return s.isEmpty ? null : s;
 }
 
-/// Someone who used the owner's invite code and waits for his approval
-/// (`owner_join_requests`).
+/// Someone waiting for the owner's approval (`owner_join_requests`): used
+/// the owner's invite code ([JoinSource.code]) or just signed up in the app
+/// with a confirmed e-mail and has no shop yet ([JoinSource.signup]).
 class JoinRequest {
-  const JoinRequest({required this.userId, required this.email, this.requestedAt});
+  const JoinRequest({required this.userId, required this.email, this.requestedAt, this.source = JoinSource.code});
   final String userId;
   final String email;
   final DateTime? requestedAt;
+  final JoinSource source;
+
+  bool get isSignup => source == JoinSource.signup;
 
   factory JoinRequest.fromJson(Map<String, Object?> j) => JoinRequest(
     userId: j['user_id'] as String,
     email: (j['email'] as String?) ?? '',
     requestedAt: dtOrNull(j['requested_at']),
+    // Servers before v1.3.2 send no source: those are all code requests.
+    source: j['source'] == 'signup' ? JoinSource.signup : JoinSource.code,
   );
 }
+
+enum JoinSource { code, signup }
 
 /// New one-time join code for the QR invite (6 unambiguous characters).
 String newInviteCode([Random? rng]) {

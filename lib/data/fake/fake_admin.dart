@@ -301,14 +301,20 @@ class FakeInvitesRepository implements InvitesRepository {
   @override
   Future<List<JoinRequest>> requests() async {
     b.require((r) => r.canManageMembers);
-    return [...open]..sort((x, y) => (y.requestedAt ?? DateTime(0)).compareTo(x.requestedAt ?? DateTime(0)));
+    // + confirmed sign-ups without a shop (not rejected by the developer or this owner).
+    final signups = [
+      for (final p in b.admin.pending)
+        if (p.confirmed && !b.admin.rejected.contains(p.id) && !rejectedBy.containsKey(p.id) && !open.any((x) => x.userId == p.id))
+          JoinRequest(userId: p.id, email: p.email.toLowerCase(), requestedAt: p.createdAt, source: JoinSource.signup),
+    ];
+    return [...open, ...signups]..sort((x, y) => (y.requestedAt ?? DateTime(0)).compareTo(x.requestedAt ?? DateTime(0)));
   }
 
   @override
   Future<void> approve(String userId, Role role, {String? accessUntil}) async {
     b.require((r) => r.canManageMembers);
     if (!ownerGrantableRoles.contains(role)) throw DataException.permission;
-    final j = open.where((x) => x.userId == userId).firstOrNull;
+    final j = open.where((x) => x.userId == userId).firstOrNull ?? _signup(userId);
     if (j == null) throw DataException.notFound;
     open.remove(j);
     b.admin.pending.removeWhere((p) => p.id == userId);
@@ -321,10 +327,17 @@ class FakeInvitesRepository implements InvitesRepository {
   @override
   Future<void> reject(String userId) async {
     b.require((r) => r.canManageMembers);
-    final j = open.where((x) => x.userId == userId).firstOrNull;
+    final j = open.where((x) => x.userId == userId).firstOrNull ?? _signup(userId);
     if (j == null) throw DataException.notFound;
     open.remove(j);
     rejectedBy[userId] = b.admin.shopName;
+  }
+
+  /// A sign-up the owner may still take in (see [requests]).
+  JoinRequest? _signup(String userId) {
+    final p = b.admin.pending.where((x) => x.id == userId).firstOrNull;
+    if (p == null || !p.confirmed || b.admin.rejected.contains(userId) || rejectedBy.containsKey(userId)) return null;
+    return JoinRequest(userId: p.id, email: p.email.toLowerCase(), requestedAt: p.createdAt, source: JoinSource.signup);
   }
 
   @override

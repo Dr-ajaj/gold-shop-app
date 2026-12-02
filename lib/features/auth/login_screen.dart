@@ -257,14 +257,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       decoration: const InputDecoration(hintText: 'name@example.com', hintTextDirection: TextDirection.ltr),
                     ), c),
                     const SizedBox(height: 12),
-                    _field('كلمة السر', TextField(
+                    _field('كلمة السر', PasswordField(
                       controller: _pass,
                       focusNode: _passFocus,
-                      obscureText: true,
                       autofillHints: const [AutofillHints.password],
-                      textDirection: TextDirection.ltr,
                       textInputAction: TextInputAction.go,
                       onSubmitted: (_) => _submit(),
+                      toggleKey: const ValueKey('loginPassEye'),
                     ), c),
                     if (_error != null) _err(c),
                     if (_info != null) _infoText(c),

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:gold_shop_app/core/widgets/password_field.dart';
 import 'package:gold_shop_app/data/data.dart';
 
 import '../widgets/kit.dart';
@@ -157,7 +158,7 @@ class _EmailFormState extends ConsumerState<_EmailForm> {
   );
 }
 
-/// Password field (obscured).
+/// Password field (hidden; eye button shows it).
 class _Secret extends StatelessWidget {
   const _Secret({required this.label, required this.controller, this.fieldKey});
   final String label;
@@ -166,11 +167,9 @@ class _Secret extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
-    child: TextField(
-      key: fieldKey,
+    child: PasswordField(
+      fieldKey: fieldKey,
       controller: controller,
-      obscureText: true,
-      textDirection: TextDirection.ltr,
       decoration: InputDecoration(labelText: label, floatingLabelBehavior: FloatingLabelBehavior.always),
     ),
   );

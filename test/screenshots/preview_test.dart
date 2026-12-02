@@ -23,6 +23,7 @@ import 'package:gold_shop_app/core/config/shop_config.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/admin/admin_screen.dart';
+import 'package:gold_shop_app/features/auth/login_screen.dart';
 import 'package:gold_shop_app/data/sync/sync_queue.dart' show MemoryStore;
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/features/sales/sales_providers.dart';
@@ -346,6 +347,49 @@ void main() {
     final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(shot));
     return (await tester.runAsync(() => boundary.toImage()))!;
   }
+
+  // v1.3.2: eye button on the password field (login form, phone): hidden | shown.
+  testWidgets('password eye', (tester) async {
+    // The login screen in a plain MaterialApp whose theme names the body font
+    // explicitly (the test engine draws family-less text as boxes); the
+    // app's own theme is unchanged.
+    tester.view.physicalSize = _phone;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final base = buildTheme(shop.colors);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: shot,
+        child: ProviderScope(
+          overrides: [
+            shopConfigProvider.overrideWithValue(shop),
+            dataBackendProvider.overrideWithValue(DataBackend.fake(FakeBackend())),
+          ],
+          child: MediaQuery(
+            data: const MediaQueryData(size: _phone, disableAnimations: true),
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: base.copyWith(textTheme: base.textTheme.apply(fontFamily: AppFonts.body)),
+              locale: const Locale('ar'),
+              supportedLocales: const [Locale('ar')],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              home: const Directionality(textDirection: TextDirection.rtl, child: LoginScreen()),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+    await tester.tap(find.text('الدخول بالإيميل'));
+    await _settle(tester);
+    await tester.enterText(find.byType(TextField).first, 'owner@dardahab.com');
+    await tester.enterText(find.byType(TextField).last, 'Secret123');
+    FocusManager.instance.primaryFocus?.unfocus();
+    final hidden = await grab(tester);
+    await tester.tap(find.byKey(const ValueKey('loginPassEye')));
+    final shown = await grab(tester);
+    await saveSideBySide(tester, 'password_eye', [hidden, shown]);
+  });
 
   // Inline «+ زبون جديد» from the sale form's customer picker.
   for (final (name, size) in [('desktop', _desktop), ('phone', _phone)]) {

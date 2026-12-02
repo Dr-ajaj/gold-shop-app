@@ -3,7 +3,8 @@
 # scenario test on a fresh database. Never points at the real project.
 #   PGHOST=/tmp/pg PGPORT=5499 PGUSER=postgres supabase/tests/run.sh
 # Migrations that need an extension the local server lacks (pg_cron / http
-# for the min_build sync job) are skipped with a note.
+# for the min_build sync job, or code using extensions.http_*) are skipped
+# with a note.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 P="psql -v ON_ERROR_STOP=1 -q"
@@ -12,7 +13,9 @@ for t in supabase/tests/v*.sql; do
   $P -d gold_shop_test -f supabase/tests/stub_supabase.sql
   for f in supabase/migrations/*.sql; do
     missing=""
-    for ext in $(grep -oE "create extension if not exists [a-z_]+" "$f" | awk '{print $NF}'); do
+    exts="$(grep -oE "create extension if not exists [a-z_]+" "$f" | awk '{print $NF}' | tr '\n' ' ' || true)"
+    case " $exts " in *" http "*) ;; *) grep -qE "extensions\.http" "$f" && exts="$exts http" ;; esac
+    for ext in $exts; do
       [ "$($P -d gold_shop_test -tAc "select count(*) from pg_available_extensions where name = '$ext'")" = 1 ] || missing="$missing $ext"
     done
     if [ -n "$missing" ]; then echo "skip $(basename "$f") (no$missing)"; continue; fi

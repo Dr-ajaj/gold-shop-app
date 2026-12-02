@@ -273,8 +273,9 @@ Future<void> showInviteQr(BuildContext context, WidgetRef ref) async {
   });
 }
 
-/// Accounts that used this shop's invite code (owner only; the server never
-/// returns requests of other shops).
+/// Accounts that used this shop's invite code or signed up in the app and
+/// have no shop yet (owner only; the server never returns another shop's
+/// requests).
 final joinRequestsProvider = FutureProvider.autoDispose<List<JoinRequest>>((ref) => ref.watch(invitesRepoProvider).requests());
 
 /// «طلبات الانضمام»: approve (role + access date) or reject. Hidden when empty.
@@ -298,7 +299,17 @@ class JoinRequestsCard extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(
                 children: [
-                  Expanded(child: Text(r.email, textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w500, color: c.value))),
+                  Expanded(
+                    child: r.isSignup
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(r.email, textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w500, color: c.value)),
+                              Text('سجّل بالبرنامج', key: ValueKey('jrSignup_${r.userId}'), style: TextStyle(fontSize: 11, color: c.label)),
+                            ],
+                          )
+                        : Text(r.email, textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w500, color: c.value)),
+                  ),
                   PillButton('موافقة', key: ValueKey('jrOk_${r.userId}'), size: BtnSize.xs, onPressed: () => showShopSheet<void>(context, (_) => _ApproveJoinSheet(request: r))),
                   const SizedBox(width: 6),
                   PillButton(
