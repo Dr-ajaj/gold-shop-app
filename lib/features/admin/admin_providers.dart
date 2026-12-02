@@ -12,6 +12,9 @@ final adminPendingProvider = FutureProvider.autoDispose<List<PendingUser>>((ref)
 
 final adminUnconfirmedProvider = FutureProvider.autoDispose<List<UnconfirmedUser>>((ref) => ref.watch(adminRepoProvider).unconfirmedUsers());
 
+/// «المتصلين» (developer only).
+final adminPresenceProvider = FutureProvider.autoDispose<List<PresenceEntry>>((ref) => ref.watch(adminRepoProvider).presence());
+
 final adminAuthEventsProvider = FutureProvider.autoDispose.family<List<AuthEvent>, AuthEventFilter>(
   (ref, f) => ref.watch(adminRepoProvider).authEvents(f),
 );

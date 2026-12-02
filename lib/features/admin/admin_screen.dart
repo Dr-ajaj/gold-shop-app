@@ -10,12 +10,13 @@ import 'package:gold_shop_app/features/settings/widgets/kit.dart';
 
 import 'admin_events.dart';
 import 'admin_members.dart';
+import 'admin_presence.dart';
 import 'admin_providers.dart';
 
-enum _Tab { license, members, events }
+enum _Tab { license, members, presence, events }
 
-/// لوحة المطوّر: license, members (block, e-mail confirmation) and the
-/// sign-in log. Reachable only with a developer e-mail (router + RPC checks).
+/// لوحة المطوّر: license, members (block, e-mail confirmation), who is
+/// online («المتصلين») and the sign-in log. Reachable only with a developer e-mail (router + RPC checks).
 class AdminScreen extends ConsumerStatefulWidget {
   const AdminScreen({super.key});
 
@@ -91,7 +92,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                               padding: const EdgeInsets.only(bottom: 14),
                               child: Seg<_Tab>(
                                 key: const ValueKey('adminTabs'),
-                                options: const [(_Tab.license, 'الترخيص'), (_Tab.members, 'الموظفون'), (_Tab.events, 'سجل الدخول')],
+                                options: const [(_Tab.license, 'الترخيص'), (_Tab.members, 'الموظفون'), (_Tab.presence, 'المتصلين'), (_Tab.events, 'سجل الدخول')],
                                 value: _tab,
                                 onChanged: (t) => setState(() => _tab = t),
                               ),
@@ -99,6 +100,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                             switch (_tab) {
                               _Tab.license => LicenseCard(key: ValueKey('lic_${shop.shopId}'), shop: shop),
                               _Tab.members => AdminMembersSection(shop: shop),
+                              _Tab.presence => const PresenceCard(),
                               _Tab.events => const AuthEventsSection(),
                             },
                           ],

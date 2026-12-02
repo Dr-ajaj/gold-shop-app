@@ -22,6 +22,7 @@ import 'package:gold_shop_app/app/router.dart';
 import 'package:gold_shop_app/core/config/shop_config.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/admin/admin_screen.dart';
 import 'package:gold_shop_app/data/sync/sync_queue.dart' show MemoryStore;
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/features/sales/sales_providers.dart';
@@ -211,6 +212,48 @@ void main() {
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -120));
     await _settle(tester);
     await save(tester, 'winter_devpanel');
+  });
+
+  // Developer «المتصلين» card (desktop).
+  testWidgets('presence card desktop', (tester) async {
+    final fake = FakeBackend()..auth.signInAsDeveloper();
+    final t0 = fake.clock.now();
+    fake.admin.lastSeen['samer@dardahab.com'] = (at: t0.subtract(const Duration(minutes: 1)), build: 14, platform: 'windows');
+    fake.admin.pending.add(PendingUser(id: 'p1', email: 'new.staff@gmail.com', createdAt: t0));
+    fake.admin.lastSeen['new.staff@gmail.com'] = (at: t0.subtract(const Duration(hours: 3)), build: 13, platform: 'android');
+    final first = fake.membersT.values.first.email;
+    if (first != 'samer@dardahab.com') {
+      fake.admin.lastSeen[first.toLowerCase()] = (at: t0.subtract(const Duration(days: 2)), build: 14, platform: 'ios');
+    }
+    // Own pump: unstyled Text has no family here (squares in this harness),
+    // so the body font is set on the text theme for a readable preview.
+    tester.view.physicalSize = _desktop;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final theme = buildTheme(shop.colors);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: shot,
+        child: ProviderScope(
+          overrides: [
+            shopConfigProvider.overrideWithValue(shop),
+            lockStoreProvider.overrideWithValue(InMemoryLockStore()),
+            dataBackendProvider.overrideWithValue(DataBackend.fake(fake)),
+          ],
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: theme.copyWith(textTheme: theme.textTheme.apply(fontFamily: AppFonts.body)),
+            locale: const Locale('ar'),
+            builder: (c, w) => Directionality(textDirection: TextDirection.rtl, child: w!),
+            home: const AdminScreen(),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+    await tester.tap(find.text('المتصلين'));
+    await _settle(tester);
+    await save(tester, 'presence_card');
   });
 
   // One-tap updater: developer «مهلة» running, so the newer build shows as a

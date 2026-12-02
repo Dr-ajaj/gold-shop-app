@@ -72,10 +72,10 @@ class PolicyFile(unittest.TestCase):
         self.assertEqual(run("--override", "true"), "true")
         self.assertNotEqual(subprocess.run([sys.executable, "-I", os.path.join(script, "release_policy.py"), "--shop", "s", "--override", "x"], capture_output=True).returncode, 0)
 
-    def test_dar_dahab_coming_release_is_required(self):
+    def test_dar_dahab_coming_release_is_optional(self):
         with open(os.path.join(REPO, "shops", "dar_dahab", "release.json"), encoding="utf-8") as f:
-            self.assertEqual(json.load(f), {"required": True})
-        self.assertTrue(rp.release_required("dar_dahab", "auto", REPO))
+            self.assertEqual(json.load(f), {"required": False})
+        self.assertFalse(rp.release_required("dar_dahab", "auto", REPO))
 
 
 class NextMinBuild(unittest.TestCase):
@@ -112,8 +112,9 @@ class UpdateManifests(unittest.TestCase):
             json.dump({"name_ar": "س", "name_en": "S"}, f)
         self.ddir = os.path.join(self.root, "distribution", "s")
         os.makedirs(self.ddir)
-        # Today's published manifest of dar_dahab (build 13, no min_build).
-        shutil.copy(os.path.join(REPO, "distribution", "dar_dahab", "latest.json"), self.ddir)
+        # dar_dahab's manifest as published for v1.2.9 (build 13, no min_build);
+        # a fixed copy, so later releases don't change these tests.
+        shutil.copy(os.path.join(HERE, "fixtures", "latest_b13.json"), os.path.join(self.ddir, "latest.json"))
         with open(os.path.join(self.root, "pubspec.yaml"), "w") as f:
             f.write("version: 1.3.0+14\n")
         self.assets = os.path.join(self.root, "dist")

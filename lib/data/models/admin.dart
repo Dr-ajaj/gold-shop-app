@@ -435,3 +435,53 @@ String newInviteCode([Random? rng]) {
   final r = rng ?? Random.secure();
   return String.fromCharCodes([for (var i = 0; i < 6; i++) chars.codeUnitAt(r.nextInt(chars.length))]);
 }
+
+/// Seen by `access_status` within this window = «متصل هلق» (the apps call it
+/// every ~5 minutes while open). Same 6 minutes as `admin_presence()`.
+const presenceOnlineWindow = Duration(minutes: 6);
+
+/// True when [lastSeen] is within [presenceOnlineWindow] of [now].
+bool presenceOnline(DateTime? lastSeen, DateTime now) =>
+    lastSeen != null && now.difference(lastSeen) < presenceOnlineWindow;
+
+/// One account in the developer's «المتصلين» card (`admin_presence`):
+/// a shop member, or a sign-up waiting for approval ([pending]).
+class PresenceEntry {
+  const PresenceEntry({
+    required this.email,
+    this.role,
+    this.shopName,
+    this.lastSeen,
+    this.build,
+    this.platform,
+    this.online = false,
+  });
+  final String email;
+
+  /// Null for a pending account.
+  final Role? role;
+  final String? shopName;
+  final DateTime? lastSeen;
+  final int? build;
+
+  /// `windows` / `android` / `ios` (as the app registered it).
+  final String? platform;
+
+  /// Server verdict (seen within [presenceOnlineWindow] by the server clock).
+  final bool online;
+
+  bool get pending => role == null;
+
+  factory PresenceEntry.fromJson(Map<String, Object?> j) {
+    final r = j['role'] as String?;
+    return PresenceEntry(
+      email: (j['email'] as String?) ?? '',
+      role: r == null || r == 'pending' ? null : Role.fromKey(r),
+      shopName: j['shop_name'] as String?,
+      lastSeen: dtOrNull(j['last_seen']),
+      build: (j['build'] as num?)?.toInt(),
+      platform: j['platform'] as String?,
+      online: j['online'] == true,
+    );
+  }
+}

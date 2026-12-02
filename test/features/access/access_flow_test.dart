@@ -365,12 +365,15 @@ void main() {
       expect(isRequiredUpdate(minBuild: 14, build: 16, currentBuild: 14), isFalse);
     });
 
-    test('the published latest.json (build 13, maybe no min_build) keeps forcing older builds', () async {
+    test('the published latest.json keeps forcing builds below each platform\'s min_build', () async {
       final today = File('distribution/dar_dahab/latest.json').readAsStringSync();
       final j = (jsonDecode(today) as Map).cast<String, Object?>();
-      final pubBuild = buildOf(j['build']);
-      final minBuild = j.containsKey('min_build') ? buildOf(j['min_build']) : pubBuild;
+      final platforms = (j['platforms'] as Map).cast<String, Object?>();
       for (final p in ['android', 'ios', 'windows']) {
+        // A platform may lag behind (e.g. iOS still on an older build).
+        final e = (platforms[p] as Map).cast<String, Object?>();
+        final pubBuild = buildOf(e['build'] ?? j['build']);
+        final minBuild = minBuildOf(platformMin: e['min_build'], topMin: j['min_build'], build: pubBuild);
         final c = UpdateChecker(platformKey: p, fetch: (_) async => today);
         final below = (await c.check(shopId: 's', currentVersion: '1.0.0', currentBuild: minBuild - 1) as UpdateAvailable).info;
         expect(below.mandatory, isTrue, reason: p);

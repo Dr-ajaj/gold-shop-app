@@ -114,6 +114,34 @@ class FakeAdminRepository implements AdminRepository {
     return _shop;
   }
 
+  /// Last `access_status` call per e-mail (tests / demo set it).
+  final lastSeen = <String, ({DateTime at, int? build, String? platform})>{};
+
+  /// Every `admin_presence` call (tests).
+  int presenceCalls = 0;
+
+  @override
+  Future<List<PresenceEntry>> presence() async {
+    _requireDev();
+    presenceCalls++;
+    final now = b.clock.now();
+    PresenceEntry row(String email, Role? role, String? shop) {
+      final s = lastSeen[email.toLowerCase()];
+      return PresenceEntry(email: email, role: role, shopName: shop, lastSeen: s?.at, build: s?.build, platform: s?.platform, online: presenceOnline(s?.at, now));
+    }
+
+    final rows = [
+      for (final m in b.membersT.values) row(m.email, m.role, shopName),
+      for (final p in pending) row(p.email, null, null),
+    ];
+    rows.sort((x, y) {
+      if (x.online != y.online) return x.online ? -1 : 1;
+      final c = (y.lastSeen ?? DateTime(2000)).compareTo(x.lastSeen ?? DateTime(2000));
+      return c != 0 ? c : x.email.compareTo(y.email);
+    });
+    return rows;
+  }
+
   /// Unconfirmed sign-ups (tests add to it).
   final unconfirmed = <UnconfirmedUser>[];
 

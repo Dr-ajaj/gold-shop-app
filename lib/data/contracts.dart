@@ -298,6 +298,10 @@ abstract interface class AdminRepository {
   /// Hides the sign-up from the pending list (no access).
   Future<void> rejectUser(String userId);
 
+  /// «المتصلين»: every member of the shop(s) and every pending account with
+  /// when the app last called `access_status` (online = last 6 minutes).
+  Future<List<PresenceEntry>> presence();
+
   /// Newest first.
   Future<List<AuthEvent>> authEvents([AuthEventFilter filter = const AuthEventFilter()]);
 }

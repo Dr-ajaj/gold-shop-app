@@ -22,8 +22,8 @@ void main() {
     expect(y, contains(r'--required "${REQUIRED:-true}"'));
   });
 
-  test('dar_dahab: the coming release is required', () {
-    expect(File('shops/dar_dahab/release.json').readAsStringSync().replaceAll(RegExp(r'\s'), ''), '{"required":true}');
+  test('dar_dahab: the coming release is optional (owners are not forced)', () {
+    expect(File('shops/dar_dahab/release.json').readAsStringSync().replaceAll(RegExp(r'\s'), ''), '{"required":false}');
   });
 
   test('pg_cron sync reads min_build, falling back to build', () {

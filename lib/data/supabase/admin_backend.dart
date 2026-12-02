@@ -162,6 +162,10 @@ class SupabaseAdminRepository implements AdminRepository {
   Future<void> removeMember(String memberId) => _call(() => db.rpc('admin_remove_member', params: {'p_member': memberId}));
 
   @override
+  Future<List<PresenceEntry>> presence() =>
+      _call(() async => _list(await db.rpc('admin_presence')).map(PresenceEntry.fromJson).toList());
+
+  @override
   Future<List<AuthEvent>> authEvents([AuthEventFilter filter = const AuthEventFilter()]) => _call(() async {
     var q = db.from('auth_events').select();
     if (filter.deniedOnly) q = q.neq('outcome', 'success');
