@@ -337,10 +337,10 @@ void main() {
   });
 
   // ---------------------------------------------------------------- B. version
-  test('pubspec is 1.0.0 with a build above 11', () {
+  test('pubspec is 1.2.8 with a build above 11', () {
     final line = File('pubspec.yaml').readAsLinesSync().firstWhere((l) => l.startsWith('version:'));
     final m = RegExp(r'^version:\s*(\d+\.\d+\.\d+)\+(\d+)').firstMatch(line)!;
-    expect(m.group(1), '1.0.0');
+    expect(m.group(1), '1.2.8');
     expect(int.parse(m.group(2)!), greaterThan(11));
     final src = (jsonDecode(File('distribution/dar_dahab/sidestore-source.json').readAsStringSync()) as Map).cast<String, Object?>();
     final versions = ((src['apps'] as List).first as Map)['versions'] as List;
