@@ -6,18 +6,18 @@
   "build": 18,
   "min_build": 14,
   "required": false,
-  "date": "2026-12-02T17:54:22Z",
+  "date": "2026-12-02T18:06:14Z",
   "release_page": "https://dr-ajaj.github.io/dardahab/",
   "page_url": "https://dr-ajaj.github.io/dardahab/",
   "sidestore_source": "https://dr-ajaj.github.io/dardahab/sidestore-source.json",
   "platforms": {
     "android": {
-      "version": "1.3.2",
-      "display_version": "1.3.2",
-      "build": 16,
+      "version": "1.3.4",
+      "display_version": "1.3.4",
+      "build": 18,
       "min_build": 14,
-      "url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.2.apk",
-      "size": 72163987
+      "url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.4.apk",
+      "size": 72311559
     },
     "ios": {
       "version": "1.3.4",
@@ -28,14 +28,14 @@
       "size": 11466019
     },
     "windows": {
-      "version": "1.3.2",
-      "display_version": "1.3.2",
-      "build": 16,
+      "version": "1.3.4",
+      "display_version": "1.3.4",
+      "build": 18,
       "min_build": 14,
-      "url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.2-setup.exe",
-      "installer_url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.2-setup.exe",
-      "zip_url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.2-windows.zip",
-      "size": 15412200
+      "url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.4-setup.exe",
+      "installer_url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.4-setup.exe",
+      "zip_url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.4-windows.zip",
+      "size": 15432845
     }
   },
   "coming_soon": [
