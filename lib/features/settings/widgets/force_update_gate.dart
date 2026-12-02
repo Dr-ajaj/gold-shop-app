@@ -72,7 +72,9 @@ class _ForceUpdateGateState extends ConsumerState<ForceUpdateGate> with WidgetsB
 
   @override
   Widget build(BuildContext context) {
-    final info = _required;
+    // Developer «مهلة» running: never block (the shop keeps working on this build).
+    ref.watch(writeLockReasonProvider);
+    final info = (ref.watch(writeLockProvider)?.graceActive ?? false) ? null : _required;
     return Stack(
       fit: StackFit.expand,
       children: [

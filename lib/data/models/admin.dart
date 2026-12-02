@@ -131,7 +131,9 @@ class LicenseCheck {
 /// [checkedAt] is the last successful server check (or, before the first one,
 /// when this device first started without one). Suspension and expiry win over
 /// the offline grace, so a known-bad license stays locked offline too.
-LicenseCheck evaluateLicense(LicenseInfo? info, {required DateTime? checkedAt, required DateTime now}) {
+///
+/// [graceUntil] (developer «مهلة») extends the offline grace up to that time.
+LicenseCheck evaluateLicense(LicenseInfo? info, {required DateTime? checkedAt, required DateTime now, DateTime? graceUntil}) {
   final l = info ?? LicenseInfo.permanent;
   if (!l.active) return const LicenseCheck(LicenseVerdict.suspended);
   if (l.paused) return const LicenseCheck(LicenseVerdict.paused);
@@ -144,7 +146,8 @@ LicenseCheck evaluateLicense(LicenseInfo? info, {required DateTime? checkedAt, r
     left = DateTime.utc(p[0], p[1], p[2]).difference(today).inDays;
     if (left < 0) return LicenseCheck(LicenseVerdict.expired, daysLeft: left);
   }
-  if (checkedAt == null || now.difference(checkedAt) > licenseOfflineGrace) {
+  final inGrace = graceUntil != null && now.isBefore(graceUntil);
+  if (!inGrace && (checkedAt == null || now.difference(checkedAt) > licenseOfflineGrace)) {
     return LicenseCheck(LicenseVerdict.needsCheck, daysLeft: left);
   }
   if (left != null && left < licenseWarnDays) return LicenseCheck(LicenseVerdict.expiringSoon, daysLeft: left);
@@ -160,7 +163,7 @@ class LicenseState {
   final DateTime? checkedAt;
   final bool checking;
 
-  LicenseCheck check(DateTime now) => evaluateLicense(info, checkedAt: checkedAt, now: now);
+  LicenseCheck check(DateTime now, {DateTime? graceUntil}) => evaluateLicense(info, checkedAt: checkedAt, now: now, graceUntil: graceUntil);
 
   LicenseState copyWith({LicenseInfo? info, DateTime? checkedAt, bool? checking}) =>
       LicenseState(info: info ?? this.info, checkedAt: checkedAt ?? this.checkedAt, checking: checking ?? this.checking);

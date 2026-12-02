@@ -64,7 +64,8 @@ class _LicenseGateState extends ConsumerState<LicenseGate> with WidgetsBindingOb
     final svc = ref.watch(licenseServiceProvider);
     final lic = ref.watch(licenseStateProvider).value ?? svc.current;
     ref.watch(todayProvider); // re-check expiry when the day changes
-    final chk = lic.check(ref.watch(clockProvider).now());
+    ref.watch(writeLockReasonProvider); // re-check when the grace changes
+    final chk = lic.check(ref.watch(clockProvider).now(), graceUntil: ref.watch(writeLockProvider)?.activeGraceUntil);
     if (chk.locked) {
       return LicenseLockedView(
         check: chk,

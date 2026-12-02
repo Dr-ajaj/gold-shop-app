@@ -72,6 +72,7 @@ UpdateChecker _manifest(int build) => UpdateChecker(
 );
 
 void main() {
+  graceTests();
   testWidgets('locked: banner on the main screen, a sale is refused with the message, nothing queued', (t) async {
     final (b, _, q) = await _lockedBackend();
     await _pumpApp(t, b);
@@ -160,5 +161,32 @@ void main() {
     expect(b.admin.lockGraceUntil, isNull);
     expect(l.graceUntil, isNull);
     await t.pump(const Duration(seconds: 5)); // toasts
+  });
+}
+
+void graceTests() {
+  testWidgets('«مهلة»: no «تحديث مطلوب» block while the grace runs', (t) async {
+    final (b, l, _) = await _lockedBackend(offline: Duration.zero);
+    await l.setGrace(DateTime(2026, 11, 5, 10).add(const Duration(days: 7)));
+    await _pumpApp(t, b, checker: _manifest(14));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(l.newerBuildSeen, 14);
+    expect(l.reason, WriteLockReason.none);
+    expect(find.byKey(const ValueKey('updateRequired')), findsNothing);
+    await l.setGrace(null);
+    await t.pump();
+    expect(find.byKey(const ValueKey('updateRequired')), findsOneWidget);
+  });
+
+  testWidgets('«مهلة» extends the license offline lock; rolled-back clock does not', (t) async {
+    final (b, l, _) = await _lockedBackend(offline: const Duration(days: 5));
+    b.license.set(LicenseState(info: LicenseInfo.permanent, checkedAt: DateTime(2026, 11, 5, 10).subtract(const Duration(days: 5))));
+    await _pumpApp(t, b);
+    expect(find.byKey(const ValueKey('licenseLocked')), findsOneWidget);
+    await l.setGrace(DateTime(2026, 11, 5, 10).add(const Duration(days: 10)));
+    await t.pump();
+    await t.pump();
+    expect(find.byKey(const ValueKey('licenseLocked')), findsNothing);
+    expect(find.byKey(const ValueKey('writeLockBanner')), findsNothing);
   });
 }

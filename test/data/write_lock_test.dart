@@ -124,6 +124,26 @@ void main() {
     expect(restarted.graceUntil, isNull);
   });
 
+  test('grace extends the license offline lock, not with a rolled-back clock', () async {
+    final now = _t0.add(const Duration(days: 5));
+    expect(evaluateLicense(LicenseInfo.permanent, checkedAt: _t0, now: now).verdict, LicenseVerdict.needsCheck);
+    expect(evaluateLicense(LicenseInfo.permanent, checkedAt: _t0, now: now, graceUntil: _t0.add(const Duration(days: 7))).verdict, LicenseVerdict.ok);
+    expect(evaluateLicense(LicenseInfo.permanent, checkedAt: _t0, now: _t0.add(const Duration(days: 8)), graceUntil: _t0.add(const Duration(days: 7))).verdict,
+        LicenseVerdict.needsCheck);
+    // Suspension still wins.
+    expect(evaluateLicense(const LicenseInfo(active: false), checkedAt: _t0, now: now, graceUntil: _t0.add(const Duration(days: 7))).verdict,
+        LicenseVerdict.suspended);
+
+    final (l, c, _) = await _lock();
+    await l.setGrace(_t0.add(const Duration(days: 7)));
+    c.advance(const Duration(days: 5));
+    expect(l.graceActive, isTrue);
+    expect(l.activeGraceUntil, _t0.add(const Duration(days: 7)));
+    c.t = _t0.subtract(const Duration(hours: 2)); // clock rolled back
+    expect(l.graceActive, isFalse);
+    expect(l.reason, WriteLockReason.clockRolledBack);
+  });
+
   group('FakeBackend.require is the choke point', () {
     Future<(FakeBackend, SyncQueue, MemoryStore)> locked({Role role = Role.owner}) async {
       final store = MemoryStore();

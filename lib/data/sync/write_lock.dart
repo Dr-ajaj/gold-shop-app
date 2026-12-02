@@ -97,11 +97,11 @@ class WriteLock {
     }),
   );
 
-  Future<void> _change(void Function() f) async {
+  Future<void> _change(void Function() f, {bool always = false}) async {
     final before = reason;
     f();
     await _save();
-    if (reason != before) _hub.notify();
+    if (always || reason != before) _hub.notify();
   }
 
   /// Emits the current reason now and whenever a mark changes it.
@@ -120,6 +120,18 @@ class WriteLock {
   }
 
   bool get locked => reason.locked;
+
+  /// Developer grace running now (and the clock not rolled back before the
+  /// last check): the license offline lock and the «تحديث مطلوب» gate step
+  /// aside too.
+  bool get graceActive {
+    final now = clock.now(), g = _graceUntil, v = _verifiedAt;
+    if (g == null || !now.isBefore(g)) return false;
+    return v == null || !now.isBefore(v.subtract(clockSkew));
+  }
+
+  /// [graceUntil] when [graceActive], else null.
+  DateTime? get activeGraceUntil => graceActive ? _graceUntil : null;
 
   /// The exception a refused write throws (null = allowed).
   DataException? refusal({bool exempt = false}) {
@@ -141,7 +153,7 @@ class WriteLock {
   /// Developer grace of the member's shop (null = none).
   Future<void> setGrace(DateTime? until) async {
     if (until == _graceUntil) return;
-    await _change(() => _graceUntil = until);
+    await _change(() => _graceUntil = until, always: true); // gates re-read graceActive
   }
 
   /// Applies an update check: up to date (latest.json read, nothing newer)
