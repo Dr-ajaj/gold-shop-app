@@ -11,6 +11,14 @@ on:
         description: 'Build Android APK only, do not publish'
         type: boolean
         default: false
+      required:
+        # REQUIRED (إجباري): older builds are blocked («تحديث مطلوب» + write
+        # lock) and the server min_build is raised. OPTIONAL (عادي): older
+        # builds only see the update dot and keep working.
+        description: 'Required update? auto = shops/<shop>/release.json (default true)'
+        type: choice
+        options: ['auto', 'true', 'false']
+        default: 'auto'
   push:
     tags: ['v*']
     # A pushed version bump (higher +build in pubspec.yaml) releases by itself.
@@ -36,6 +44,7 @@ jobs:
       build: ${{ steps.meta.outputs.build }}
       tag: ${{ steps.meta.outputs.tag }}
       go: ${{ steps.meta.outputs.go }}
+      required: ${{ steps.meta.outputs.required }}
     steps:
       - uses: actions/checkout@v4
       - id: meta
@@ -62,6 +71,11 @@ jobs:
           # Build in the tag: version names can repeat after the 1.0.0 reset
           # (dar_dahab-v1.0.0 already exists from build 1).
           echo "tag=$SHOP-v$version-b$build" >> "$GITHUB_OUTPUT"
+          # Required (إجباري) or optional (عادي): the manual input wins, else
+          # shops/<shop>/release.json (missing = required).
+          required=$(python3 distribution/scripts/release_policy.py --shop "$SHOP" --override "${{ github.event.inputs.required || 'auto' }}") || exit 1
+          echo "required=$required" >> "$GITHUB_OUTPUT"
+          if [ "$required" = "true" ]; then echo "::notice::Build $build is a REQUIRED update (min_build -> $build)"; else echo "::notice::Build $build is an OPTIONAL update (min_build unchanged)"; fi
 
   android:
     if: ${{ needs.prepare.outputs.go == 'true' }}
@@ -244,6 +258,7 @@ jobs:
       VERSION: ${{ needs.prepare.outputs.version }}
       BUILD: ${{ needs.prepare.outputs.build }}
       TAG: ${{ needs.prepare.outputs.tag }}
+      REQUIRED: ${{ needs.prepare.outputs.required }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -257,7 +272,7 @@ jobs:
       - name: Update distribution manifests
         run: |
           python3 distribution/scripts/update_manifests.py \
-            --shop "$SHOP" --version "$VERSION" --build "$BUILD" --tag "$TAG" \
+            --shop "$SHOP" --version "$VERSION" --build "$BUILD" --tag "$TAG" --required "${REQUIRED:-true}" \
             --repo "${{ github.repository }}" --assets dist --site https://dr-ajaj.github.io
       - name: Publish site + binaries (public repo Dr-ajaj/dr-ajaj.github.io)
         env:

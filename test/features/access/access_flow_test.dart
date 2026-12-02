@@ -15,6 +15,7 @@ import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/supabase/supabase_backend.dart' show sessionIdOf;
 import 'package:gold_shop_app/features/settings/data/app_lock.dart';
 import 'package:gold_shop_app/features/settings/data/lock_store.dart';
+import 'package:gold_shop_app/features/settings/data/app_updater.dart';
 import 'package:gold_shop_app/features/settings/data/update_service.dart';
 import 'package:gold_shop_app/features/settings/pages/employees_page.dart';
 import 'package:gold_shop_app/features/settings/settings_providers.dart';
@@ -323,6 +324,59 @@ void main() {
       final pubBuild = buildOf((jsonDecode(today) as Map)['build']);
       expect(pubBuild, greaterThan(11));
       expect(await published.check(shopId: 's', currentVersion: '1.0.0', currentBuild: pubBuild - 1), isA<UpdateAvailable>());
+    });
+
+    test('min_build: required vs optional, old manifests fall back to build', () async {
+      String manifest({Object? top, Object? android}) => jsonEncode({
+        'version': '1.3.1',
+        'build': 16,
+        'min_build': ?top,
+        'platforms': {
+          'android': {'display_version': '1.3.1', 'build': 16, 'min_build': ?android, 'url': 'https://x/a.apk'},
+          'ios': {'display_version': '1.3.1', 'build': 16, 'url': 'https://x/a.ipa'},
+        },
+      });
+      Future<UpdateResult> check(String m, int build, {String platform = 'android'}) =>
+          UpdateChecker(platformKey: platform, fetch: (_) async => m).check(shopId: 's', currentVersion: '1.0.0', currentBuild: build);
+
+      // Optional 16 on top of required 14.
+      final opt = manifest(top: 14, android: 14);
+      final r14 = (await check(opt, 14) as UpdateAvailable).info;
+      expect((r14.build, r14.minBuild, r14.mandatory), (16, 14, false));
+      final r13 = (await check(opt, 13) as UpdateAvailable).info;
+      expect((r13.build, r13.requiredBuild, r13.mandatory), (16, 14, true));
+      expect(await check(opt, 16), isA<UpToDate>());
+      // Platform value first, then the top-level one.
+      expect((await check(manifest(top: 14, android: 12), 13) as UpdateAvailable).info.mandatory, isFalse);
+      expect((await check(manifest(top: 14, android: 12), 13, platform: 'ios') as UpdateAvailable).info.mandatory, isTrue);
+      // Required release: min_build = build.
+      expect((await check(manifest(top: 16, android: 16), 15) as UpdateAvailable).info.mandatory, isTrue);
+      // Old manifest without min_build: as before, any newer build is required.
+      final old = (await check(manifest(), 15) as UpdateAvailable).info;
+      expect((old.minBuild, old.requiredBuild, old.mandatory), (16, 16, true));
+      // Junk / above build: safe values.
+      expect(minBuildOf(platformMin: 'x', topMin: null, build: 16), 16);
+      expect(minBuildOf(platformMin: null, topMin: 99, build: 16), 16);
+      expect(minBuildOf(platformMin: '14', topMin: 15, build: 16), 14);
+      // Unknown running build: only a release that is itself required forces.
+      expect(isRequiredUpdate(minBuild: 16, build: 16, currentBuild: 0), isTrue);
+      expect(isRequiredUpdate(minBuild: 14, build: 16, currentBuild: 0), isFalse);
+      expect(isRequiredUpdate(minBuild: 14, build: 16, currentBuild: 13), isTrue);
+      expect(isRequiredUpdate(minBuild: 14, build: 16, currentBuild: 14), isFalse);
+    });
+
+    test('the published latest.json (build 13, maybe no min_build) keeps forcing older builds', () async {
+      final today = File('distribution/dar_dahab/latest.json').readAsStringSync();
+      final j = (jsonDecode(today) as Map).cast<String, Object?>();
+      final pubBuild = buildOf(j['build']);
+      final minBuild = j.containsKey('min_build') ? buildOf(j['min_build']) : pubBuild;
+      for (final p in ['android', 'ios', 'windows']) {
+        final c = UpdateChecker(platformKey: p, fetch: (_) async => today);
+        final below = (await c.check(shopId: 's', currentVersion: '1.0.0', currentBuild: minBuild - 1) as UpdateAvailable).info;
+        expect(below.mandatory, isTrue, reason: p);
+        expect(forcedUpdateBlocks(below, graceActive: false), isTrue);
+        expect(await c.check(shopId: 's', currentVersion: '1.0.0', currentBuild: pubBuild), isA<UpToDate>());
+      }
     });
 
     test('build resolution', () {

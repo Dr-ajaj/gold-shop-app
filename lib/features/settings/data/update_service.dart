@@ -22,11 +22,34 @@ String inviteUrl(String shopId, String code) => '${downloadPageUrl(shopId)}?join
 
 @immutable
 class UpdateInfo {
-  const UpdateInfo({required this.version, this.build = 0, this.releasePage, this.pageUrl, this.downloadUrl, this.size});
+  const UpdateInfo({
+    required this.version,
+    this.build = 0,
+    this.minBuild,
+    this.mandatory = true,
+    this.releasePage,
+    this.pageUrl,
+    this.downloadUrl,
+    this.size,
+  });
   final String version;
 
-  /// Build number (pubspec `+N`) of the release; 0 when the manifest has none.
+  /// Build number (pubspec `+N`) of the newest release; 0 when the manifest
+  /// has none. A running build below it sees the soft «تحديث جديد» dot.
   final int build;
+
+  /// Oldest build still allowed to work (`min_build` of latest.json); null =
+  /// the manifest has none (older manifests), which means [build].
+  final int? minBuild;
+
+  /// The running build is below [minBuild] (a REQUIRED «إجباري» release is
+  /// missing): the «تحديث مطلوب» gate covers the app and data entry locks.
+  /// False for an OPTIONAL «عادي» release: dot + sheet only, the app keeps
+  /// working.
+  final bool mandatory;
+
+  /// [minBuild], or [build] when the manifest has none.
+  int get requiredBuild => minBuild ?? build;
   final String? releasePage;
   final String? pageUrl;
 
@@ -99,6 +122,23 @@ bool isNewerRelease({required int remoteBuild, required int currentBuild, requir
   return isNewerVersion(remoteVersion, currentVersion);
 }
 
+/// `min_build` of a manifest entry: the platform's, else the top-level one,
+/// else (manifests from before optional releases) the newest [build]. Never
+/// above [build] (a release cannot require a build that is not published).
+int minBuildOf({required Object? platformMin, required Object? topMin, required int build}) {
+  final raw = platformMin ?? topMin;
+  if (raw == null) return build;
+  final v = buildOf(raw);
+  if (v <= 0) return build; // unreadable → as before (the newest build)
+  return build > 0 && v > build ? build : v;
+}
+
+/// Whether the running build must update (gate + write lock): it is below
+/// [minBuild]. With an unknown running build (0) only a release that is
+/// itself required ([minBuild] reaches [build]) forces.
+bool isRequiredUpdate({required int minBuild, required int build, required int currentBuild}) =>
+    currentBuild > 0 ? minBuild > currentBuild : minBuild >= build;
+
 /// `12`, `"12"` → 12; anything else → 0.
 int buildOf(Object? v) => v is int ? v : (v is num ? v.toInt() : int.tryParse('${v ?? ''}'.trim()) ?? 0);
 
@@ -116,7 +156,8 @@ Future<String> _httpGet(Uri url) async {
   }
 }
 
-/// Reads `latest.json` and says whether a newer build exists.
+/// Reads `latest.json` and says whether a newer build exists, and whether it
+/// is required for this build (`min_build`) or optional.
 class UpdateChecker {
   UpdateChecker({JsonFetcher? fetch, this.platformKey}) : _fetch = fetch ?? _httpGet;
   final JsonFetcher _fetch;
@@ -144,6 +185,7 @@ class UpdateChecker {
       final mine = (platforms[_platform] as Map?)?.cast<String, Object?>() ?? const {};
       final version = ((mine['display_version'] as String?) ?? (j['version'] as String?) ?? (mine['version'] as String?) ?? '0.0.0');
       final build = buildOf(mine['build'] ?? j['build']);
+      final minBuild = minBuildOf(platformMin: mine['min_build'], topMin: j['min_build'], build: build);
       final url = (mine['installer_url'] ?? mine['url']) as String?;
       final size = buildOf(mine['size']);
       if (version == '0.0.0') return const UpdateUnknown('ما في إصدار منشور بعد');
@@ -154,6 +196,8 @@ class UpdateChecker {
         UpdateInfo(
           version: version,
           build: build,
+          minBuild: minBuild,
+          mandatory: isRequiredUpdate(minBuild: minBuild, build: build, currentBuild: currentBuild),
           releasePage: j['release_page'] as String?,
           pageUrl: j['page_url'] as String?,
           downloadUrl: url,

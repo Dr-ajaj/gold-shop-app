@@ -17,6 +17,7 @@ import 'package:gold_shop_app/features/settings/data/app_lock.dart';
 import 'package:gold_shop_app/features/settings/data/lock_store.dart';
 import 'package:gold_shop_app/features/settings/data/update_service.dart';
 import 'package:gold_shop_app/features/settings/settings_providers.dart';
+import 'package:gold_shop_app/features/settings/updater_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 final _shop = ShopConfig.fromJson('dar_dahab', (jsonDecode(File('shops/dar_dahab/shop.json').readAsStringSync()) as Map).cast<String, Object?>());
@@ -70,9 +71,11 @@ Future<void> _pumpApp(WidgetTester t, FakeBackend f, {UpdateChecker? checker, in
   await t.pump(const Duration(milliseconds: 100));
 }
 
-UpdateChecker _manifest(int build) => UpdateChecker(
+UpdateChecker _manifest(int build, {int? minBuild}) => UpdateChecker(
   platformKey: 'android',
-  fetch: (_) async => '{"version":"1.2.9","build":$build,"platforms":{"android":{"display_version":"1.2.9","build":$build,"url":"https://x/a.apk"}}}',
+  fetch: (_) async => minBuild == null
+      ? '{"version":"1.2.9","build":$build,"platforms":{"android":{"display_version":"1.2.9","build":$build,"url":"https://x/a.apk"}}}'
+      : '{"version":"1.3.0","build":$build,"min_build":$minBuild,"platforms":{"android":{"display_version":"1.3.0","build":$build,"min_build":$minBuild,"url":"https://x/a.apk"}}}',
 );
 
 void main() {
@@ -120,9 +123,32 @@ void main() {
     final (b, l, _) = await _lockedBackend(offline: Duration.zero);
     await _pumpApp(t, b, checker: _manifest(14));
     await t.pump(const Duration(milliseconds: 100));
-    expect(l.newerBuildSeen, 14);
+    expect(l.requiredBuildSeen, 14);
     expect(l.reason, WriteLockReason.outdated);
     expect(find.byKey(const ValueKey('updateRequired')), findsOneWidget); // existing gate while online
+  });
+
+  testWidgets('update check: an OPTIONAL newer build only shows the dot (no gate, no lock)', (t) async {
+    final (b, l, _) = await _lockedBackend();
+    expect(l.reason, WriteLockReason.offline);
+    await _pumpApp(t, b, checker: _manifest(14, minBuild: 13));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(l.requiredBuildSeen, 0);
+    expect(l.reason, WriteLockReason.none); // the read counts as verified
+    expect(find.byKey(const ValueKey('updateRequired')), findsNothing);
+    expect(find.byKey(const ValueKey('writeLockBanner')), findsNothing);
+    final c = ProviderScope.containerOf(t.element(find.byType(GoldShopApp)));
+    expect(c.read(updateBadgeProvider), isTrue);
+    expect(c.read(knownUpdateProvider)?.build, 14);
+  });
+
+  testWidgets('update check: a REQUIRED min_build gates and locks', (t) async {
+    final (b, l, _) = await _lockedBackend(offline: Duration.zero);
+    await _pumpApp(t, b, checker: _manifest(15, minBuild: 14));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(l.requiredBuildSeen, 14);
+    expect(l.reason, WriteLockReason.outdated);
+    expect(find.byKey(const ValueKey('updateRequired')), findsOneWidget);
   });
 
   testWidgets('update check: up to date verifies and unlocks', (t) async {
@@ -174,7 +200,7 @@ void graceTests() {
     await l.setGrace(DateTime(2026, 11, 5, 10).add(const Duration(days: 7)));
     await _pumpApp(t, b, checker: _manifest(14));
     await t.pump(const Duration(milliseconds: 100));
-    expect(l.newerBuildSeen, 14);
+    expect(l.requiredBuildSeen, 14);
     expect(l.reason, WriteLockReason.none);
     expect(find.byKey(const ValueKey('updateRequired')), findsNothing);
     await l.setGrace(null);

@@ -112,6 +112,21 @@ void main() {
       expect(forcedUpdateBlocks(_apk, graceActive: false), isTrue);
       expect(forcedUpdateBlocks(_apk, graceActive: true), isFalse);
       expect(forcedUpdateBlocks(null, graceActive: false), isFalse);
+      // OPTIONAL release (this build ≥ min_build): never blocks, the dot shows.
+      const optional = UpdateInfo(version: '1.3.1', build: 15, minBuild: 14, mandatory: false);
+      expect(forcedUpdateBlocks(optional, graceActive: false), isFalse);
+      expect(updateBadgeVisible(optional, forcedBlocking: false), isTrue);
+    });
+
+    test('providers: optional → badge only; required → gate', () {
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      c.read(knownUpdateProvider.notifier).note(const UpdateAvailable(UpdateInfo(version: '1.3.1', build: 15, minBuild: 14, mandatory: false)));
+      expect(c.read(forcedUpdateProvider), isNull);
+      expect(c.read(updateBadgeProvider), isTrue);
+      c.read(knownUpdateProvider.notifier).note(const UpdateAvailable(UpdateInfo(version: '1.3.1', build: 15, minBuild: 15)));
+      expect(c.read(forcedUpdateProvider)?.build, 15);
+      expect(c.read(updateBadgeProvider), isFalse);
     });
 
     test('platform selection', () {

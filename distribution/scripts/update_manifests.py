@@ -2,6 +2,9 @@
 """Update distribution/<shop>/{sidestore-source,latest}.json after a release."""
 import argparse, datetime, json, os, sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from release_policy import next_min_build, release_required  # noqa: E402
+
 ap = argparse.ArgumentParser()
 ap.add_argument("--shop", required=True)
 ap.add_argument("--version", required=True)
@@ -10,6 +13,8 @@ ap.add_argument("--tag", required=True)
 ap.add_argument("--repo", required=True)  # owner/name
 ap.add_argument("--assets", required=True)  # dir with built files
 ap.add_argument("--site", default=None)  # e.g. https://dr-ajaj.github.io (binaries served from <slug>/dl/)
+# REQUIRED (إجباري) / OPTIONAL (عادي) release: true|false, or auto = shops/<shop>/release.json (default required)
+ap.add_argument("--required", default="auto")
 a = ap.parse_args()
 
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -86,6 +91,10 @@ def vtuple(v):
 build_no = int(a.build or pubspec_build() or 0)
 legacy_version = a.version if vtuple(a.version) > LEGACY_LAST else "1.2.8"
 
+required = release_required(a.shop, a.required, root)
+# previous latest.json: optional releases keep its min_build
+_prev = load(os.path.join(ddir, "latest.json"), {})
+
 shop_json = load(os.path.join(root, "shops", a.shop, "shop.json"), {})
 name_ar = shop_json.get("name_ar", a.shop)
 name_en = shop_json.get("name_en", a.shop)
@@ -95,24 +104,30 @@ ipa = entry(find(".ipa"))
 exe = entry(find("-setup.exe"))
 zp = entry(find("-windows.zip"))
 
-# latest.json (consumed by the in-app update check and the download page)
+# latest.json (consumed by the in-app update check and the download page).
+# `build` = newest build (soft update dot for anything older); `min_build` =
+# oldest build still allowed (forced «تحديث مطلوب» gate + write lock below it,
+# and pg_cron copies it to the server's app_config.min_build).
 latest = {
     "shop": a.shop,
     "name_ar": name_ar,
     "name_en": name_en,
     "version": a.version,
     "build": build_no,
+    "min_build": next_min_build(_prev, build_no, required),
+    "required": required,
     "date": now,
     "release_page": f"{pages}/" if a.site else f"https://github.com/{a.repo}/releases/tag/{a.tag}",
     "page_url": f"{pages}/",
     "sidestore_source": f"{pages}/sidestore-source.json",
     "platforms": {
-        "android": {"version": legacy_version, "display_version": a.version, "build": build_no, "url": apk and apk["url"], "size": apk and apk["size"]},
-        "ios": {"version": legacy_version, "display_version": a.version, "build": build_no, "url": ipa and ipa["url"], "size": ipa and ipa["size"]},
+        "android": {"version": legacy_version, "display_version": a.version, "build": build_no, "min_build": next_min_build(_prev, build_no, required, "android"), "url": apk and apk["url"], "size": apk and apk["size"]},
+        "ios": {"version": legacy_version, "display_version": a.version, "build": build_no, "min_build": next_min_build(_prev, build_no, required, "ios"), "url": ipa and ipa["url"], "size": ipa and ipa["size"]},
         "windows": {
             "version": legacy_version,
             "display_version": a.version,
             "build": build_no,
+            "min_build": next_min_build(_prev, build_no, required, "windows"),
             "url": (exe or zp or {}).get("url"),
             "installer_url": exe and exe["url"],
             "zip_url": zp and zp["url"],
@@ -121,7 +136,6 @@ latest = {
     },
 }
 # keep the hand-edited "coming_soon" list (shown in the app's About page) across releases
-_prev = load(os.path.join(ddir, "latest.json"), {})
 if _prev.get("coming_soon"):
     latest["coming_soon"] = _prev["coming_soon"]
 save(os.path.join(ddir, "latest.json"), latest)
@@ -183,4 +197,4 @@ src.update({
     "news": src.get("news", []),
 })
 save(sp, src)
-print("Updated manifests for", a.shop, a.version)
+print("Updated manifests for", a.shop, a.version, f"build {build_no}", "REQUIRED" if required else "OPTIONAL", f"min_build {latest['min_build']}")

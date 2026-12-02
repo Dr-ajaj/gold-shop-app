@@ -64,7 +64,7 @@ void main() {
     // Restart offline (the check fails): still locked, and the lock wins over freshness.
     final (again, _, _) = await _lock(store: s, clock: c);
     await again.noteUpdateResult(const UpdateUnknown('offline'));
-    expect(again.newerBuildSeen, 14);
+    expect(again.requiredBuildSeen, 14);
     expect(again.reason, WriteLockReason.outdated);
 
     // Updated app (build 14) on the same data: unlocked.
@@ -72,10 +72,42 @@ void main() {
     expect(updated.reason, WriteLockReason.none);
   });
 
+  test('only a REQUIRED build (min_build) locks; an optional newer build verifies', () async {
+    final (l, c, s) = await _lock();
+    c.advance(const Duration(days: 4));
+    expect(l.reason, WriteLockReason.offline);
+    // Optional release 14 (min_build 13 = this build): no lock, counts as verified.
+    await l.noteUpdateResult(const UpdateAvailable(UpdateInfo(version: '1.3.0', build: 14, minBuild: 13, mandatory: false)));
+    expect(l.requiredBuildSeen, 0);
+    expect(l.reason, WriteLockReason.none);
+    expect(l.lastVerifiedAt, c.t);
+    // Required: locks until min_build (15), not the newest build (16).
+    await l.noteUpdateResult(const UpdateAvailable(UpdateInfo(version: '1.4.0', build: 16, minBuild: 15)));
+    expect(l.requiredBuildSeen, 15);
+    expect(l.reason, WriteLockReason.outdated);
+    expect(s.data['write_lock'], contains('"required_build":15'));
+    final (b15, _, _) = await _lock(build: 15, store: s, clock: c);
+    expect(b15.reason, WriteLockReason.none, reason: 'build 15 meets min_build although 16 exists');
+    // Old manifest (no min_build → its build is required) still locks as before.
+    final (old, _, _) = await _lock();
+    await old.noteUpdateResult(const UpdateAvailable(UpdateInfo(version: '1.3.0', build: 14)));
+    expect(old.requiredBuildSeen, 14);
+  });
+
+  test('a lock saved by an older app (newer_build) is read as the required build', () async {
+    final s = MemoryStore();
+    await s.write('write_lock', '{"verified_at":"${_t0.toIso8601String()}","newer_build":14,"grace_until":null}');
+    final (l, c, _) = await _lock(store: s);
+    expect(l.requiredBuildSeen, 14);
+    expect(l.reason, WriteLockReason.outdated);
+    final (updated, _, _) = await _lock(build: 14, store: s, clock: c);
+    expect(updated.reason, WriteLockReason.none);
+  });
+
   test('server GS426 locks like a newer build and persists', () async {
     final (l, c, s) = await _lock();
     await l.markUpdateRequired();
-    expect(l.newerBuildSeen, 14);
+    expect(l.requiredBuildSeen, 14);
     expect(l.reason, WriteLockReason.outdated);
     await l.markVerified(); // a later sync round-trip does not lift it
     expect(l.reason, WriteLockReason.outdated);

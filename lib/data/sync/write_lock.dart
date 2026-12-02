@@ -15,7 +15,8 @@ enum WriteLockReason {
   /// Device clock is more than [WriteLock.clockSkew] before the last check.
   clockRolledBack,
 
-  /// A newer build was published (latest.json) or the server answered GS426.
+  /// A REQUIRED build was published (latest.json `min_build` above this
+  /// build) or the server answered GS426. An optional newer build never locks.
   outdated;
 
   bool get locked => this != none;
@@ -37,9 +38,11 @@ enum WriteLockReason {
 ///
 /// Persisted in the [KeyValueStore] (`write_lock`):
 /// * `verified_at` — last real confirmation with the server (sync round-trip,
-///   `access_status`, sign-in, or latest.json read with no newer build);
-/// * `newer_build` — newest build seen in latest.json, or this build + 1 after
-///   a GS426 answer; stays until the installed build reaches it;
+///   `access_status`, sign-in, or latest.json read with no required build);
+/// * `required_build` — highest REQUIRED build seen (latest.json `min_build`,
+///   or this build + 1 after a GS426 answer); stays until the installed build
+///   reaches it. Optional releases (newer `build`, same `min_build`) never set
+///   it. Read from the older `newer_build` key when that is all there is;
 /// * `grace_until` — developer grace («مهلة») of the member's shop.
 ///
 /// [FakeBackend.require] asks [refusal] before every local write, so a locked
@@ -61,12 +64,13 @@ class WriteLock {
   static const _key = 'write_lock';
 
   DateTime? _verifiedAt;
-  int _newerBuild = 0;
+  int _requiredBuild = 0;
   DateTime? _graceUntil;
   final _hub = ChangeHub();
 
   DateTime? get lastVerifiedAt => _verifiedAt;
-  int get newerBuildSeen => _newerBuild;
+  /// Highest required build (`min_build`) seen; 0 = none.
+  int get requiredBuildSeen => _requiredBuild;
   DateTime? get graceUntil => _graceUntil;
 
   /// Loads the saved state. The very first start (e.g. right after updating
@@ -78,7 +82,8 @@ class WriteLock {
       try {
         final j = (jsonDecode(raw) as Map).cast<String, Object?>();
         _verifiedAt = dtOrNull(j['verified_at']);
-        _newerBuild = (j['newer_build'] as num?)?.toInt() ?? 0;
+        // `newer_build` (≤ v1.2.9 installs) was always a required build.
+        _requiredBuild = ((j['required_build'] ?? j['newer_build']) as num?)?.toInt() ?? 0;
         _graceUntil = dtOrNull(j['grace_until']);
       } catch (_) {}
     }
@@ -92,7 +97,7 @@ class WriteLock {
     _key,
     jsonEncode({
       'verified_at': _verifiedAt?.toUtc().toIso8601String(),
-      'newer_build': _newerBuild,
+      'required_build': _requiredBuild,
       'grace_until': _graceUntil?.toUtc().toIso8601String(),
     }),
   );
@@ -111,7 +116,7 @@ class WriteLock {
 
   WriteLockReason reasonAt(DateTime now) {
     final grace = _graceUntil != null && now.isBefore(_graceUntil!);
-    if (!grace && _newerBuild > currentBuild) return WriteLockReason.outdated;
+    if (!grace && _requiredBuild > currentBuild) return WriteLockReason.outdated;
     final v = _verifiedAt;
     if (v == null) return WriteLockReason.none;
     if (now.isBefore(v.subtract(clockSkew))) return WriteLockReason.clockRolledBack;
@@ -143,12 +148,12 @@ class WriteLock {
   /// A real server round-trip just succeeded.
   Future<void> markVerified() => _change(() => _verifiedAt = clock.now());
 
-  /// latest.json names [build] (newer than this one).
-  Future<void> markNewerBuild(int build) =>
-      _change(() => _newerBuild = build > _newerBuild ? build : _newerBuild);
+  /// latest.json requires [build] (its `min_build`, above this one).
+  Future<void> markRequiredBuild(int build) =>
+      _change(() => _requiredBuild = build > _requiredBuild ? build : _requiredBuild);
 
   /// The server refused a write with GS426 (this build is below min_build).
-  Future<void> markUpdateRequired() => markNewerBuild(currentBuild + 1);
+  Future<void> markUpdateRequired() => markRequiredBuild(currentBuild + 1);
 
   /// Developer grace of the member's shop (null = none).
   Future<void> setGrace(DateTime? until) async {
@@ -156,19 +161,21 @@ class WriteLock {
     await _change(() => _graceUntil = until, always: true); // gates re-read graceActive
   }
 
-  /// Applies an update check: up to date (latest.json read, nothing newer)
-  /// counts as verified and clears a stale «newer build» (e.g. a withdrawn
-  /// release); a newer build locks writes until it is installed. A failed
-  /// check changes nothing.
+  /// Applies an update check: up to date, or only an OPTIONAL newer build
+  /// (latest.json read, this build ≥ its `min_build`), counts as verified and
+  /// clears a stale required build (e.g. a withdrawn release); a REQUIRED
+  /// build (`min_build` above this one) locks writes until it is installed.
+  /// A failed check changes nothing.
   Future<void> noteUpdateResult(UpdateResult r) async {
     switch (r) {
-      case UpToDate():
+      case UpdateAvailable(:final info) when info.mandatory:
+        final need = info.requiredBuild;
+        await markRequiredBuild(need > currentBuild ? need : currentBuild + 1);
+      case UpToDate() || UpdateAvailable():
         await _change(() {
           _verifiedAt = clock.now();
-          _newerBuild = 0;
+          _requiredBuild = 0;
         });
-      case UpdateAvailable(:final info):
-        await markNewerBuild(info.build > currentBuild ? info.build : currentBuild + 1);
       case UpdateUnknown():
         break;
     }

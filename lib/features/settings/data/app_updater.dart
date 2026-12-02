@@ -64,14 +64,15 @@ String updateFileName(UpdateInfo info) {
 /// installer's [Run] entry start the app again once the files are in place.
 const windowsInstallerArgs = ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CLOSEAPPLICATIONS', '/RELAUNCH=1'];
 
-/// The red/gold dot (settings tab, header): a newer build is known and the
-/// forced «تحديث مطلوب» gate is not covering the app (today: developer
-/// «مهلة» running). Never blocks anything.
+/// The red/gold dot (settings tab, header): a newer build is known
+/// (`build`) and the forced «تحديث مطلوب» gate is not covering the app (an
+/// OPTIONAL release, or developer «مهلة» running). Never blocks anything.
 bool updateBadgeVisible(UpdateInfo? available, {required bool forcedBlocking}) => available != null && !forcedBlocking;
 
-/// The forced gate covers the app whenever a newer build is known, unless the
-/// developer «مهلة» is running (unchanged lock rules).
-bool forcedUpdateBlocks(UpdateInfo? available, {required bool graceActive}) => available != null && !graceActive;
+/// The forced gate covers the app only when this build is below the
+/// manifest's `min_build` ([UpdateInfo.mandatory], a REQUIRED release),
+/// unless the developer «مهلة» is running (unchanged grace rules).
+bool forcedUpdateBlocks(UpdateInfo? available, {required bool graceActive}) => available != null && available.mandatory && !graceActive;
 
 // ---------------------------------------------------------------------------
 // Flow states

@@ -9,10 +9,13 @@ import '../settings_providers.dart';
 import '../updater_providers.dart';
 import 'update_sheet.dart';
 
-/// Forced update: when `latest.json` names a newer build (pubspec `+N`) than
-/// the running one, the whole app is covered by «تحديث مطلوب» and cannot be
+/// Forced update: when `latest.json`'s `min_build` (a REQUIRED «إجباري»
+/// release; manifests without it use `build`) is above the running build
+/// (pubspec `+N`), the whole app is covered by «تحديث مطلوب» and cannot be
 /// used until the update is installed. The server refuses writes from builds
-/// below `app_config.min_build` as well (see the v1.0.0 migration).
+/// below `app_config.min_build` as well (see the v1.0.0 migration; pg_cron
+/// copies `min_build` from latest.json). A newer but OPTIONAL «عادي» build
+/// only shows the update dot / «تحديث جديد» sheet.
 ///
 /// Checked at start and every time the app returns to the foreground. Fails
 /// open: offline / unreadable `latest.json` never blocks. The result goes to
@@ -53,8 +56,9 @@ class _ForceUpdateGateState extends ConsumerState<ForceUpdateGate> with WidgetsB
     try {
       final shop = ref.read(shopConfigProvider);
       final r = await ref.read(updateCheckerProvider).check(shopId: shop.shopId, currentVersion: ref.read(appVersionProvider), currentBuild: ref.read(appBuildProvider));
-      // Local write lock: up to date = verified; a newer build locks data
-      // entry, offline too, until this one is updated.
+      // Local write lock: up to date / optional update = verified; a
+      // required build locks data entry, offline too, until this one is
+      // updated.
       await ref.read(writeLockProvider)?.noteUpdateResult(r);
       if (!mounted) return;
       // Offline / nothing published (UpdateUnknown) changes nothing: never
