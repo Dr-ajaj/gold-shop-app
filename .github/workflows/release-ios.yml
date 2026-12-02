@@ -1,0 +1,174 @@
+name: Release iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      shop:
+        description: 'Shop id (folder under shops/)'
+        required: true
+        default: dar_dahab
+      android_preview:
+        description: 'Build Android APK only, do not publish'
+        type: boolean
+        default: false
+      required:
+        # REQUIRED (إجباري): older builds are blocked («تحديث مطلوب» + write
+        # lock) and the server min_build is raised. OPTIONAL (عادي): older
+        # builds only see the update dot and keep working.
+        description: 'Required update? auto = shops/<shop>/release.json (default true)'
+        type: choice
+        options: ['auto', 'true', 'false']
+        default: 'auto'
+  push:
+    tags: ['v*']
+    # A pushed version bump (higher +build in pubspec.yaml) releases by itself.
+    branches: [main]
+    paths: ['pubspec.yaml']
+
+concurrency:
+  group: release-ios-${{ github.event.inputs.shop || 'dar_dahab' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  SHOP: ${{ github.event.inputs.shop || 'dar_dahab' }}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      shop: ${{ steps.meta.outputs.shop }}
+      version: ${{ steps.meta.outputs.version }}
+      build: ${{ steps.meta.outputs.build }}
+      tag: ${{ steps.meta.outputs.tag }}
+      go: ${{ steps.meta.outputs.go }}
+      required: ${{ steps.meta.outputs.required }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        run: |
+          test -f pubspec.yaml || { echo "pubspec.yaml missing"; exit 1; }
+          test -f "shops/$SHOP/shop.json" || { echo "shops/$SHOP/shop.json missing"; exit 1; }
+          full=$(grep -E '^version:' pubspec.yaml | head -1 | awk '{print $2}' | tr -d '\r')
+          version="${full%%+*}"
+          build="${full#*+}"
+          [ "$build" != "$full" ] && [[ "$build" =~ ^[0-9]+$ ]] || { echo "pubspec version needs a numeric +build (e.g. 1.0.0+12)"; exit 1; }
+          # The in-app update gate and SideStore compare BUILD numbers (the
+          # visible version was reset to 1.0.0 at build 12): each release
+          # must use a higher +build than the last published one.
+          prev=$(python3 -c "import json,sys; d=json.load(open('distribution/$SHOP/latest.json')); s=json.load(open('distribution/$SHOP/sidestore-source.json')); b=[int((d.get('platforms',{}).get('ios') or {}).get('build') or 0)]+[int(v['buildVersion']) for a in s.get('apps',[]) for v in a.get('versions',[]) if str(v.get('buildVersion','')).isdigit()]; print(max(b))" 2>/dev/null || echo 0)
+          if [ "$build" -le "$prev" ]; then
+            # pubspec pushed without a version bump: nothing to release
+            if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref_type }}" = "branch" ]; then echo "go=false" >> "$GITHUB_OUTPUT"; echo "No version bump - skipping."; exit 0; fi
+            echo "Build $build is not higher than the published build $prev - bump +N in pubspec.yaml"; exit 1
+          fi
+          echo "go=true" >> "$GITHUB_OUTPUT"
+          echo "shop=$SHOP" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          # Build in the tag: version names can repeat after the 1.0.0 reset
+          # (dar_dahab-v1.0.0 already exists from build 1).
+          echo "tag=$SHOP-v$version-b$build" >> "$GITHUB_OUTPUT"
+          # Required (إجباري) or optional (عادي): the manual input wins, else
+          # shops/<shop>/release.json (missing = required).
+          required=$(python3 distribution/scripts/release_policy.py --shop "$SHOP" --override "${{ github.event.inputs.required || 'auto' }}") || exit 1
+          echo "required=$required" >> "$GITHUB_OUTPUT"
+          if [ "$required" = "true" ]; then echo "::notice::Build $build is a REQUIRED update (min_build -> $build)"; else echo "::notice::Build $build is an OPTIONAL update (min_build unchanged)"; fi
+
+  ios:
+    if: ${{ needs.prepare.outputs.go == 'true' && github.event.inputs.android_preview != 'true' }}
+    needs: prepare
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      SHOP: ${{ needs.prepare.outputs.shop }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      BUILD: ${{ needs.prepare.outputs.build }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - name: Build iOS (unsigned)
+        run: |
+          defines=(--dart-define=SHOP="$SHOP" --dart-define=APP_BUILD="$BUILD")
+          [ -n "$SUPABASE_URL" ] && defines+=(--dart-define=SUPABASE_URL="$SUPABASE_URL")
+          [ -n "$SUPABASE_ANON_KEY" ] && defines+=(--dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY")
+          # Verbose output goes to build-ios.log; on failure the real Xcode
+          # errors are printed (flutter itself only shows a generic hint) and
+          # the build is retried once (runner hiccups have failed it before).
+          build() { flutter build ios --release --no-codesign "${defines[@]}" --verbose > build-ios.log 2>&1; }
+          errors() { grep -nE "error:|❌|Error \(Xcode\)|\*\* BUILD FAILED|Command .* failed" build-ios.log | head -80 || true; tail -60 build-ios.log; }
+          if ! build; then
+            errors
+            echo "::warning::iOS build failed, retrying once"
+            build || { errors; exit 1; }
+          fi
+          tail -5 build-ios.log
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ios-build-log
+          path: build-ios.log
+      - name: Package unsigned IPA (for SideStore)
+        run: |
+          mkdir -p out Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
+          zip -qry "out/$SHOP-$VERSION.ipa" Payload
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" Payload/Runner.app/Info.plist > out/ios-bundle-id.txt
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" Payload/Runner.app/Info.plist > out/ios-build.txt
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" Payload/Runner.app/Info.plist > out/ios-min-os.txt || echo "13.0" > out/ios-min-os.txt
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: out/*
+          if-no-files-found: error
+
+  publish_ios:
+    if: ${{ always() && needs.prepare.outputs.go == 'true' && github.event.inputs.android_preview != 'true' && needs.ios.result == 'success' }}
+    needs: [prepare, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      SHOP: ${{ needs.prepare.outputs.shop }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      BUILD: ${{ needs.prepare.outputs.build }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      REQUIRED: ${{ needs.prepare.outputs.required }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios
+          path: dist
+      - run: ls -la dist
+      - name: Add iOS to the manifests (Android/Windows entries kept)
+        run: |
+          python3 distribution/scripts/update_manifests.py \
+            --shop "$SHOP" --version "$VERSION" --build "$BUILD" --tag "$TAG" --required "${REQUIRED:-true}" \
+            --repo "${{ github.repository }}" --assets dist --site https://dr-ajaj.github.io
+      - name: Publish site + IPA
+        env:
+          SITE_TOKEN: ${{ secrets.SITE_TOKEN }}
+        run: bash distribution/scripts/publish_site.sh "$SHOP" dist
+      - name: Commit manifests
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add distribution
+          if git diff --cached --quiet; then echo "No manifest changes."; exit 0; fi
+          git commit -m "chore(release): $SHOP v$VERSION iOS manifests [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main
+

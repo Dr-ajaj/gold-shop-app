@@ -26,7 +26,7 @@ on:
     paths: ['pubspec.yaml']
 
 concurrency:
-  group: release2-${{ github.event.inputs.shop || 'dar_dahab' }}
+  group: release3-${{ github.event.inputs.shop || 'dar_dahab' }}
   cancel-in-progress: false
 
 permissions:
@@ -132,61 +132,6 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-  ios:
-    if: ${{ needs.prepare.outputs.go == 'true' && github.event.inputs.android_preview != 'true' }}
-    needs: prepare
-    runs-on: macos-latest
-    timeout-minutes: 60
-    env:
-      SHOP: ${{ needs.prepare.outputs.shop }}
-      VERSION: ${{ needs.prepare.outputs.version }}
-      BUILD: ${{ needs.prepare.outputs.build }}
-      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      - run: flutter pub get
-      - run: dart run flutter_launcher_icons
-      - name: Build iOS (unsigned)
-        run: |
-          defines=(--dart-define=SHOP="$SHOP" --dart-define=APP_BUILD="$BUILD")
-          [ -n "$SUPABASE_URL" ] && defines+=(--dart-define=SUPABASE_URL="$SUPABASE_URL")
-          [ -n "$SUPABASE_ANON_KEY" ] && defines+=(--dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY")
-          # Verbose output goes to build-ios.log; on failure the real Xcode
-          # errors are printed (flutter itself only shows a generic hint) and
-          # the build is retried once (runner hiccups have failed it before).
-          build() { flutter build ios --release --no-codesign "${defines[@]}" --verbose > build-ios.log 2>&1; }
-          errors() { grep -nE "error:|❌|Error \(Xcode\)|\*\* BUILD FAILED|Command .* failed" build-ios.log | head -80 || true; tail -60 build-ios.log; }
-          if ! build; then
-            errors
-            echo "::warning::iOS build failed, retrying once"
-            build || { errors; exit 1; }
-          fi
-          tail -5 build-ios.log
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: ios-build-log
-          path: build-ios.log
-      - name: Package unsigned IPA (for SideStore)
-        run: |
-          mkdir -p out Payload
-          cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
-          zip -qry "out/$SHOP-$VERSION.ipa" Payload
-          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" Payload/Runner.app/Info.plist > out/ios-bundle-id.txt
-          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" Payload/Runner.app/Info.plist > out/ios-build.txt
-          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" Payload/Runner.app/Info.plist > out/ios-min-os.txt || echo "13.0" > out/ios-min-os.txt
-          ls -la out
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ios
-          path: out/*
-          if-no-files-found: error
-
   windows:
     if: ${{ needs.prepare.outputs.go == 'true' && github.event.inputs.android_preview != 'true' }}
     needs: prepare
@@ -249,8 +194,8 @@ jobs:
 
   publish:
     if: ${{ needs.prepare.outputs.go == 'true' && github.event.inputs.android_preview != 'true' }}
-    # iOS (macOS runners can queue for a long time) is published separately
-    # by publish_ios, so Android + Windows go out without waiting for it.
+    # iOS is built and published by its own workflow (release-ios.yml): a
+    # macOS runner that is never acquired used to fail/cancel this whole run.
     needs: [prepare, android, windows]
     runs-on: ubuntu-latest
     permissions:
@@ -287,45 +232,5 @@ jobs:
           git add distribution
           if git diff --cached --quiet; then echo "No manifest changes."; exit 0; fi
           git commit -m "chore(release): $SHOP v$VERSION manifests [skip ci]"
-          git pull --rebase origin main
-          git push origin HEAD:main
-
-  publish_ios:
-    if: ${{ always() && needs.prepare.outputs.go == 'true' && github.event.inputs.android_preview != 'true' && needs.ios.result == 'success' && needs.publish.result == 'success' }}
-    needs: [prepare, ios, publish]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    env:
-      SHOP: ${{ needs.prepare.outputs.shop }}
-      VERSION: ${{ needs.prepare.outputs.version }}
-      BUILD: ${{ needs.prepare.outputs.build }}
-      TAG: ${{ needs.prepare.outputs.tag }}
-      REQUIRED: ${{ needs.prepare.outputs.required }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-      - uses: actions/download-artifact@v4
-        with:
-          name: ios
-          path: dist
-      - run: ls -la dist
-      - name: Add iOS to the manifests (Android/Windows entries kept)
-        run: |
-          python3 distribution/scripts/update_manifests.py \
-            --shop "$SHOP" --version "$VERSION" --build "$BUILD" --tag "$TAG" --required "${REQUIRED:-true}" \
-            --repo "${{ github.repository }}" --assets dist --site https://dr-ajaj.github.io
-      - name: Publish site + IPA
-        env:
-          SITE_TOKEN: ${{ secrets.SITE_TOKEN }}
-        run: bash distribution/scripts/publish_site.sh "$SHOP" dist
-      - name: Commit manifests
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add distribution
-          if git diff --cached --quiet; then echo "No manifest changes."; exit 0; fi
-          git commit -m "chore(release): $SHOP v$VERSION iOS manifests [skip ci]"
           git pull --rebase origin main
           git push origin HEAD:main

@@ -91,6 +91,12 @@ def vtuple(v):
 build_no = int(a.build or pubspec_build() or 0)
 legacy_version = a.version if vtuple(a.version) > LEGACY_LAST else "1.2.8"
 
+# never move the published manifest backwards (an older run finishing late)
+_prev0 = load(os.path.join(ddir, "latest.json"), {})
+if build_no and int(_prev0.get("build") or 0) > build_no:
+    print(f"Published build {_prev0.get('build')} is newer than {build_no} - leaving manifests unchanged")
+    sys.exit(0)
+
 required = release_required(a.shop, a.required, root)
 # previous latest.json: optional releases keep its min_build
 _prev = load(os.path.join(ddir, "latest.json"), {})

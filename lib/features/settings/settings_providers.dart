@@ -25,7 +25,7 @@ final updateCheckerProvider = Provider<UpdateChecker>((ref) => UpdateChecker());
 
 /// Dotted app version shown in حول التطبيق and compared with latest.json
 /// (override in `main()` from the build, defaults to pubspec's 1.2.9).
-final appVersionProvider = Provider<String>((ref) => '1.3.1');
+final appVersionProvider = Provider<String>((ref) => '1.3.2');
 
 /// Build number (pubspec `+N`) of the running app; what the update check
 /// compares (the visible version was reset to 1.0.0 at build 12, so version
