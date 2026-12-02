@@ -14,6 +14,12 @@ abstract final class AppFonts {
 
   /// Numbers (`--fn`): Montserrat with Arabic fallback.
   static const numbers = 'Montserrat';
+
+  /// Last fallback of the number font for symbols the bundled fonts lack
+  /// (the ★ of «وضع الخصوصية»). Not bundled: phones / Windows draw ★ with
+  /// their system symbol font anyway; the preview screenshots register
+  /// DejaVu Sans under this name.
+  static const symbols = 'DejaVu Sans';
 }
 
 /// Shop colours available anywhere via `Theme.of(context).extension<ShopTokens>()!`.
@@ -37,7 +43,7 @@ extension ShopTokensX on BuildContext {
 /// Number style: Montserrat, LTR digits.
 TextStyle numberStyle(ShopColors c, {double size = 18, FontWeight weight = FontWeight.w700}) => TextStyle(
   fontFamily: AppFonts.numbers,
-  fontFamilyFallback: const [AppFonts.body],
+  fontFamilyFallback: const [AppFonts.body, AppFonts.symbols],
   fontSize: size,
   fontWeight: weight,
   color: c.value,

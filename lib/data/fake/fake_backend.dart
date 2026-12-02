@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../contracts.dart';
 import '../sync/seasonal_theme_store.dart';
+import '../sync/support_access_store.dart';
 import '../sync/write_lock.dart';
 import '../watch.dart';
 import 'fake_admin.dart';
@@ -35,6 +36,7 @@ class FakeBackend {
     license = FakeLicenseService(this.clock);
     admin = FakeAdminRepository(this);
     invites = FakeInvitesRepository(this);
+    support = FakeSupportAccess(this);
     if (seed) _seed();
     if (signedInAs != null) auth.signInAs(signedInAs);
   }
@@ -59,6 +61,7 @@ class FakeBackend {
   late final FakeLicenseService license;
   late final FakeAdminRepository admin;
   late final FakeInvitesRepository invites;
+  late final FakeSupportAccess support;
 
   /// Demo accounts created with «إنشاء حساب» (no shop yet until approved).
   final Set<String> accounts = {};
@@ -88,6 +91,10 @@ class FakeBackend {
 
   /// Seasonal theme of the demo shop + the «ثلج» switch (in memory).
   final SeasonalThemeStore seasonalTheme = SeasonalThemeStore.memory();
+
+  /// «الدعم الفني» of the demo shop (`shops.support_numbers_visible`, in
+  /// memory; default false = numbers hidden from the developer).
+  SupportAccessStore supportAccess = SupportAccessStore.memory();
 
   /// Every local write starts here: role check, then the [writeLock]. Throws
   /// before the cache or the sync queue is touched.
@@ -276,7 +283,7 @@ class _FakeSales implements SalesRepository {
     );
     b.salesT[s.id] = s;
     b.wrote('sales', 'sale', s.toJson());
-    b.log(ActivityAction.add, 'sales', s.id, 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ · ${f2(s.receivedUsd)} \$');
+    b.log(ActivityAction.add, 'sales', s.id, NumMask.raw(() => 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ · ${f2(s.receivedUsd)} \$'));
     b.changed();
     return s;
   }
@@ -288,7 +295,7 @@ class _FakeSales implements SalesRepository {
     final s = sale.copyWith(updatedAt: b.clock.now());
     b.salesT[s.id] = s;
     b.wrote('sales', 'sale', s.toJson());
-    b.log(ActivityAction.edit, 'sales', s.id, 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ · ${f2(s.receivedUsd)} \$');
+    b.log(ActivityAction.edit, 'sales', s.id, NumMask.raw(() => 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ · ${f2(s.receivedUsd)} \$'));
     b.changed();
     return s;
   }
@@ -300,7 +307,7 @@ class _FakeSales implements SalesRepository {
     if (s == null) throw DataException.notFound;
     b.salesT[id] = s.copyWith(deletedAt: () => b.clock.now());
     b.wrote('sales', 'sale', b.salesT[id]!.toJson());
-    b.log(ActivityAction.delete, 'sales', id, 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ');
+    b.log(ActivityAction.delete, 'sales', id, NumMask.raw(() => 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ'));
     b.changed();
   }
 }
@@ -337,7 +344,7 @@ class _FakePurchases implements PurchasesRepository {
     );
     b.purchasesT[x.id] = x;
     b.wrote('purchases', 'upsert', x.toRow(''));
-    b.log(ActivityAction.add, 'purchases', x.id, 'شراء: ${f2(x.weight)} غ عيار ${x.karat} · ${f2(x.price)} \$/غ');
+    b.log(ActivityAction.add, 'purchases', x.id, NumMask.raw(() => 'شراء: ${f2(x.weight)} غ عيار ${x.karat} · ${f2(x.price)} \$/غ'));
     b.changed();
     return x;
   }
@@ -348,7 +355,7 @@ class _FakePurchases implements PurchasesRepository {
     if (!b.purchasesT.containsKey(p.id)) throw DataException.notFound;
     b.purchasesT[p.id] = p;
     b.wrote('purchases', 'upsert', p.toRow(''));
-    b.log(ActivityAction.edit, 'purchases', p.id, 'شراء: ${f2(p.weight)} غ عيار ${p.karat} · ${f2(p.price)} \$/غ');
+    b.log(ActivityAction.edit, 'purchases', p.id, NumMask.raw(() => 'شراء: ${f2(p.weight)} غ عيار ${p.karat} · ${f2(p.price)} \$/غ'));
     b.changed();
     return p;
   }
@@ -360,7 +367,7 @@ class _FakePurchases implements PurchasesRepository {
     if (p == null) throw DataException.notFound;
     b.purchasesT[id] = p.copyWith(deletedAt: () => b.clock.now());
     b.wrote('purchases', 'upsert', b.purchasesT[id]!.toRow(''));
-    b.log(ActivityAction.delete, 'purchases', id, 'شراء: ${f2(p.weight)} غ عيار ${p.karat}');
+    b.log(ActivityAction.delete, 'purchases', id, NumMask.raw(() => 'شراء: ${f2(p.weight)} غ عيار ${p.karat}'));
     b.changed();
   }
 }
@@ -541,7 +548,7 @@ class _FakeExpenses implements ExpensesRepository {
     b.require((r) => r.canManageExpenses);
     b.expensesT[e.id] = e;
     b.wrote('expenses', 'upsert', e.toRow(''));
-    b.log(ActivityAction.add, 'expenses', e.id, 'مصروف: ${e.category} · ${f2(e.amountUsd)} \$');
+    b.log(ActivityAction.add, 'expenses', e.id, NumMask.raw(() => 'مصروف: ${e.category} · ${f2(e.amountUsd)} \$'));
     b.changed();
     return e;
   }
@@ -551,7 +558,7 @@ class _FakeExpenses implements ExpensesRepository {
     b.require((r) => r.canManageExpenses);
     b.expensesT[e.id] = e;
     b.wrote('expenses', 'upsert', e.toRow(''));
-    b.log(ActivityAction.edit, 'expenses', e.id, 'مصروف: ${e.category} · ${f2(e.amountUsd)} \$');
+    b.log(ActivityAction.edit, 'expenses', e.id, NumMask.raw(() => 'مصروف: ${e.category} · ${f2(e.amountUsd)} \$'));
     b.changed();
     return e;
   }
@@ -561,7 +568,7 @@ class _FakeExpenses implements ExpensesRepository {
     b.require((r) => r.canManageExpenses);
     final e = b.expensesT.remove(id);
     b.wrote('expenses', 'delete', {'id': id});
-    if (e != null) b.log(ActivityAction.delete, 'expenses', id, 'مصروف: ${e.category} · ${f2(e.amountUsd)} \$');
+    if (e != null) b.log(ActivityAction.delete, 'expenses', id, NumMask.raw(() => 'مصروف: ${e.category} · ${f2(e.amountUsd)} \$'));
     b.changed();
   }
 }

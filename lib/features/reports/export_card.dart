@@ -130,12 +130,17 @@ class _ExportCardState extends ConsumerState<ExportCard> {
               padding: const EdgeInsets.only(top: 10),
               child: Text(_out!.message, style: TextStyle(fontSize: 13, color: _out!.ok ? c.ok : c.danger), semanticsLabel: _out!.message),
             ),
+          if (NumMask.on)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(maskedExportNote, key: const ValueKey('exportMasked'), style: TextStyle(fontSize: 13, color: c.label)),
+            ),
           const SizedBox(height: 14),
           Row(
             children: [
-              Expanded(child: PillButton(label: 'PDF', expand: true, busy: _busy == ExportKind.pdf, onPressed: _busy == null ? () => _run(ExportKind.pdf) : null)),
+              Expanded(child: PillButton(label: 'PDF', expand: true, busy: _busy == ExportKind.pdf, onPressed: _busy == null && !NumMask.on ? () => _run(ExportKind.pdf) : null)),
               const SizedBox(width: 12),
-              Expanded(child: PillButton(label: 'Excel', expand: true, busy: _busy == ExportKind.xlsx, onPressed: _busy == null ? () => _run(ExportKind.xlsx) : null)),
+              Expanded(child: PillButton(label: 'Excel', expand: true, busy: _busy == ExportKind.xlsx, onPressed: _busy == null && !NumMask.on ? () => _run(ExportKind.xlsx) : null)),
             ],
           ),
           if (widget.onClose != null) ...[

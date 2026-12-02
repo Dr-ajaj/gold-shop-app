@@ -37,7 +37,7 @@ class MonthChart extends StatelessWidget {
               final i = 5 - (d.localPosition.dx / slot).floor().clamp(0, 5);
               onSelect(months[i].ym);
             },
-            child: CustomPaint(painter: MonthChartPainter(months, selected, c)),
+            child: CustomPaint(painter: MonthChartPainter(months, selected, c, masked: NumMask.on)),
           ),
         ),
       ),
@@ -46,10 +46,14 @@ class MonthChart extends StatelessWidget {
 }
 
 class MonthChartPainter extends CustomPainter {
-  MonthChartPainter(this.months, this.selected, this.c);
+  MonthChartPainter(this.months, this.selected, this.c, {this.masked = false});
   final List<({String ym, double net})> months;
   final String selected;
   final ShopColors c;
+
+  /// «وضع الخصوصية»: no bars and no values, only the zero line and the
+  /// month names (dates are not business numbers).
+  final bool masked;
 
   /// Layout (in the 340×190 design box): value labels above positive bars
   /// and below negative ones stay inside [plotTop]..[labelBottom]; the month
@@ -76,7 +80,7 @@ class MonthChartPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final k = size.width / w;
     canvas.scale(k);
-    final vals = months.map((m) => m.net).toList();
+    final vals = masked ? List.filled(months.length, 0.0) : months.map((m) => m.net).toList();
     final g = geometry(vals);
     final zero = g.zero, scale = g.scale;
     const bw = 34.0;
@@ -88,6 +92,7 @@ class MonthChartPainter extends CustomPainter {
           text: t,
           style: TextStyle(
             fontFamily: num ? AppFonts.numbers : AppFonts.body,
+            fontFamilyFallback: const [AppFonts.symbols],
             fontSize: size,
             color: col,
             fontWeight: fw,
@@ -99,7 +104,7 @@ class MonthChartPainter extends CustomPainter {
     }
 
     for (var i = 0; i < months.length; i++) {
-      final m = months[i], v = m.net, sel = m.ym == selected;
+      final m = months[i], v = masked ? 0.0 : m.net, sel = m.ym == selected;
       final x = w - 6 - bw - i * (bw + gap);
       final bh = v == 0 ? 0.0 : (v.abs() * scale < 2 ? 2.0 : v.abs() * scale);
       final y = v >= 0 ? zero - bh : zero;
@@ -107,13 +112,14 @@ class MonthChartPainter extends CustomPainter {
       if (bh > 0) {
         canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, y, bw, bh), const Radius.circular(7)), Paint()..color = col);
       }
-      text(chartValue(v), x + bw / 2, v >= 0 ? y - 6 : y + bh + 13, 10, c.value, FontWeight.w600, num: true);
+      if (!masked) text(chartValue(v), x + bw / 2, v >= 0 ? y - 6 : y + bh + 13, 10, c.value, FontWeight.w600, num: true);
       final p = m.ym.split('-').map(int.parse).toList();
       text(shortMonth(p[1]), x + bw / 2, monthRow, 10, sel ? c.text : c.label, sel ? FontWeight.w700 : FontWeight.w400);
       text('${p[0]}', x + bw / 2, yearRow, 9, c.label, FontWeight.w400, num: true);
     }
+    if (masked) text(NumMask.text, w / 2, (plotTop + posBottom) / 2, 16, c.label, FontWeight.w600);
   }
 
   @override
-  bool shouldRepaint(MonthChartPainter o) => o.months != months || o.selected != selected;
+  bool shouldRepaint(MonthChartPainter o) => o.months != months || o.selected != selected || o.masked != masked;
 }

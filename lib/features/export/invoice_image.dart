@@ -212,6 +212,7 @@ ExportOptions exportOptionsOf(WidgetRef ref) {
 ///
 /// Looks up the customer's name and the part of the price still owed itself.
 Future<DeliveryResult> shareSaleInvoice(WidgetRef ref, Sale sale, {Rect? sharePositionOrigin}) async {
+  if (NumMask.on) throw DataException.permission; // «وضع الخصوصية»
   String? name, phone;
   var remaining = 0.0;
   final cid = sale.customerId;
@@ -238,6 +239,7 @@ Future<DeliveryResult> shareSaleInvoice(WidgetRef ref, Sale sale, {Rect? sharePo
 
 /// One-liner for the customer page: share the account statement image.
 Future<DeliveryResult> shareCustomerStatement(WidgetRef ref, Customer customer, {Rect? sharePositionOrigin}) async {
+  if (NumMask.on) throw DataException.permission; // «وضع الخصوصية»
   final sales = await ref.read(salesRepoProvider).watchSales(customerId: customer.id).first;
   final debts = await ref.read(customersRepoProvider).watchDebts(customer.id).first;
   return shareStatementImage(

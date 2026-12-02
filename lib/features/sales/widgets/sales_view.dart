@@ -173,7 +173,7 @@ class _Summary extends ConsumerWidget {
           label: 'صافي الربح (غرام)',
           child: NetText(t.net, key: const ValueKey('summaryNet')),
         ),
-        StatTile(label: 'عدد العمليات', value: '${t.count}'),
+        StatTile(label: 'عدد العمليات', value: fCount(t.count)),
         StatTile(label: 'الوزن الكلي (غ)', value: fw(t.weight)),
         StatTile(wide: true, child: SmallText(weightWords(t.weight), color: Theme.of(context).colorScheme.onSurface)),
         StatTile(label: 'المستلم \$', value: f2(t.received)),

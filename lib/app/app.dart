@@ -9,6 +9,7 @@ import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/seasonal/seasonal_providers.dart';
 import 'package:gold_shop_app/core/theme/seasonal/seasonal_theme.dart';
 import 'package:gold_shop_app/core/theme/seasonal/snow_overlay.dart';
+import 'package:gold_shop_app/core/widgets/number_mask.dart';
 import 'package:gold_shop_app/data/providers.dart';
 import 'package:gold_shop_app/features/admin/license_gate.dart';
 import 'package:gold_shop_app/features/settings/widgets/force_update_gate.dart';
@@ -96,7 +97,11 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
         textDirection: TextDirection.rtl,
         child: SnowOverlay(
           enabled: seasonal == SeasonalTheme.winter,
-          child: ForceUpdateGate(child: AppLockGate(child: LicenseGate(child: WriteLockBanner(child: child!)))),
+          // «وضع الخصوصية»: ★★★ instead of business numbers for the
+          // developer account until the owner allows tech support.
+          child: NumberMaskScope(
+            child: ForceUpdateGate(child: AppLockGate(child: LicenseGate(child: WriteLockBanner(child: child!)))),
+          ),
         ),
       ),
     );

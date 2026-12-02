@@ -1,3 +1,4 @@
+import 'package:gold_core/gold_core.dart' show NumMask;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/layout/adaptive.dart';
@@ -250,7 +251,7 @@ class HeroValue extends StatelessWidget {
         children: [
           Text(label, style: TextStyle(fontSize: 13, color: c.label)),
           const SizedBox(height: 2),
-          Text(value, textDirection: TextDirection.ltr, style: numberStyle(c, size: size).copyWith(color: negative ? c.danger : c.value)),
+          Text(value, textDirection: TextDirection.ltr, style: numberStyle(c, size: size).copyWith(color: negative && !NumMask.on ? c.danger : c.value)),
           if (caption != null) Text(caption!, style: TextStyle(fontSize: 12, color: c.label)),
         ],
       ),
@@ -276,7 +277,7 @@ class StatTile extends StatelessWidget {
         children: [
           Text(label, style: TextStyle(fontSize: 12, color: c.label)),
           const SizedBox(height: 2),
-          Text(value, style: numberStyle(c, size: 15).copyWith(color: negative ? c.danger : c.value)),
+          Text(value, style: numberStyle(c, size: 15).copyWith(color: negative && !NumMask.on ? c.danger : c.value)),
         ],
       ),
     );
@@ -599,6 +600,10 @@ class LabeledField extends StatelessWidget {
         readOnly: readOnly,
         autofocus: autofocus,
         textInputAction: textInputAction,
+        // «وضع الخصوصية»: amounts / weights show ★ for the developer account
+        // (e-mail and phone fields pass their own keyboard and stay visible).
+        obscureText: numeric && keyboardType == null && NumMask.on,
+        obscuringCharacter: '★',
         textDirection: numeric ? TextDirection.ltr : null,
         textAlign: numeric ? TextAlign.right : TextAlign.start,
         style: numeric ? numberStyle(c, size: 16, weight: FontWeight.w500) : null,

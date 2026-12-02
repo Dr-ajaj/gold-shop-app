@@ -100,7 +100,8 @@ ExchangeCalc exchangeCalc({
     price: oldWeight > 0 ? calc.oldValue / oldWeight : 0,
     weight: oldWeight,
     total: calc.oldValue,
-    note: '$label · دهب قديم مقابل ${fw(newWeight)} غ عيار $newKarat',
+    // Stored text: real digits even while the screen hides numbers.
+    note: NumMask.raw(() => '$label · دهب قديم مقابل ${fw(newWeight)} غ عيار $newKarat'),
     customerId: customerId,
     exchangeId: id,
   );

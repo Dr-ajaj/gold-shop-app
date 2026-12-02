@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gold_shop_app/app/routes.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/widgets/number_mask.dart' show maskDigits;
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/export/invoice_image.dart';
 import 'package:material_ui/material_ui.dart';
@@ -69,7 +70,7 @@ class CustomerDetailScreen extends ConsumerWidget {
           ),
           Row(
             children: [
-              Expanded(child: StatTile(label: 'المشتريات', value: '${sales.length} · ${f2(totalRecv)} \$')),
+              Expanded(child: StatTile(label: 'المشتريات', value: '${fCount(sales.length)} · ${f2(totalRecv)} \$')),
               const SizedBox(width: 10),
               Expanded(child: StatTile(label: r'الباقي عليه $', value: f2(owed), negative: owed > 0.005)),
             ],
@@ -77,7 +78,7 @@ class CustomerDetailScreen extends ConsumerWidget {
           const SizedBox(height: 16),
           Row(
             children: [
-              Expanded(child: PillButton('كشف حساب', key: const ValueKey('cuState'), kind: BtnKind.wa, onPressed: () => _share(context, () => shareCustomerStatement(ref, cust)))),
+              Expanded(child: PillButton('كشف حساب', key: const ValueKey('cuState'), kind: BtnKind.wa, onPressed: NumMask.on ? null : () => _share(context, () => shareCustomerStatement(ref, cust)))),
               const SizedBox(width: 10),
               if (role?.canAddSales ?? false)
                 Expanded(child: PillButton('+ بيع لهالزبون', key: const ValueKey('cuSale'), onPressed: () {
@@ -150,7 +151,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                   ListRow(
                     key: ValueKey('cp_${p.id}'),
                     title: '${fw(p.weight)} غ عيار ${p.karat} · ${f2(p.total)} \$',
-                    subtitle: [p.date, if (p.note.isNotEmpty) p.note].join(' · '),
+                    subtitle: [p.date, if (p.note.isNotEmpty) maskDigits(p.note)].join(' · '),
                     onTap: () => showEditPurchaseRecord(context, p),
                   ),
               ],
@@ -216,7 +217,7 @@ class _SaleTile extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              PillButton('إرسال الفاتورة', key: ValueKey('inv_${sale.id}'), kind: BtnKind.wa, size: BtnSize.sm, onPressed: onInvoice),
+              PillButton('إرسال الفاتورة', key: ValueKey('inv_${sale.id}'), kind: BtnKind.wa, size: BtnSize.sm, onPressed: NumMask.on ? null : onInvoice),
               if (onEdit != null) ...[
                 const SizedBox(width: 8),
                 PillButton('تعديل', key: ValueKey('recEdit_${sale.id}'), kind: BtnKind.ghost, size: BtnSize.sm, onPressed: onEdit),

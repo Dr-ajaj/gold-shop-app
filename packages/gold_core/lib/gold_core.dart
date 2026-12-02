@@ -13,6 +13,7 @@ export 'src/words.dart';
 export 'src/calc.dart';
 export 'src/purchases.dart';
 export 'src/format.dart';
+export 'src/num_mask.dart';
 export 'src/payments.dart';
 export 'src/prices.dart';
 export 'src/sources/telegram_fx.dart';

@@ -130,7 +130,7 @@ class _CompareSummary extends StatelessWidget {
         StatTile(
           wide: true,
           label: 'عدد العمليات',
-          child: SmallText('${c.salesCount} بيع · ${c.purchCount} شراء', size: 12),
+          child: SmallText('${fCount(c.salesCount)} بيع · ${fCount(c.purchCount)} شراء', size: 12),
         ),
       ],
     );
@@ -167,7 +167,7 @@ class _PurchaseList extends ConsumerWidget {
               final w = g.fold(0.0, (a, x) => a + x.weight);
               return Padding(
                 padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
-                child: SmallText('${dayNameAr(d)} \u2066$d\u2069 · ${g.length} شراء · \u2066${f4(w)}\u2069 غ', size: 12, bold: true),
+                child: SmallText('${dayNameAr(d)} \u2066$d\u2069 · ${fCount(g.length)} شراء · \u2066${f4(w)}\u2069 غ', size: 12, bold: true),
               );
             },
           ),

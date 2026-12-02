@@ -28,6 +28,7 @@ class DataBackend {
     required this.invites,
     this.writeLock,
     this.seasonalTheme,
+    this.supportAccess,
     this.demo = false,
   });
 
@@ -52,6 +53,7 @@ class DataBackend {
     invites: f.invites,
     writeLock: f.writeLock,
     seasonalTheme: f.seasonalTheme,
+    supportAccess: f.support,
     demo: true,
   );
 
@@ -79,6 +81,9 @@ class DataBackend {
 
   /// Shop's seasonal theme + the device's «ثلج» switch (null = in-memory).
   final SeasonalThemeStore? seasonalTheme;
+
+  /// «الدعم الفني» (owner lets tech support see the numbers); null = hidden.
+  final SupportAccessService? supportAccess;
 
   /// In-memory demo data (login screen lists the demo accounts).
   final bool demo;
@@ -112,6 +117,22 @@ final seasonalThemeStoreProvider = Provider<SeasonalThemeStore>((ref) => ref.wat
 
 /// Active seasonal theme of the shop and the device's switch.
 final seasonalThemeStateProvider = StreamProvider<SeasonalThemeState>((ref) => ref.watch(seasonalThemeStoreProvider).watch());
+final supportAccessServiceProvider = Provider<SupportAccessService?>((ref) => ref.watch(dataBackendProvider).supportAccess);
+
+/// The owner allows tech support to see the shop's numbers (default false).
+final supportNumbersVisibleProvider = StreamProvider<bool>((ref) {
+  final s = ref.watch(supportAccessServiceProvider);
+  return s == null ? Stream.value(false) : s.watch();
+});
+
+/// «وضع الخصوصية»: the developer account sees ★★★ instead of every business
+/// number until the shop owner allows tech support (`support_numbers_visible`).
+/// Owners and staff are never masked. Unknown yet (loading) → masked.
+final numbersMaskedProvider = Provider<bool>((ref) {
+  final dev = ref.watch(currentUserProvider)?.isDeveloper ?? false;
+  if (!dev) return false;
+  return !(ref.watch(supportNumbersVisibleProvider).value ?? false);
+});
 final freeVersionServiceProvider = Provider<FreeVersionService>((ref) => ref.watch(dataBackendProvider).freeVersion);
 
 // ---- ready-made streams ----

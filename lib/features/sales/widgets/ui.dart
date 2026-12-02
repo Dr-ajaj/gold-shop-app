@@ -61,7 +61,7 @@ class NetText extends StatelessWidget {
           c,
           size: size,
           weight: FontWeight.w500,
-        ).copyWith(color: value < 0 ? negColor : c.value, height: 1.25),
+        ).copyWith(color: value < 0 && !NumMask.on ? negColor : c.value, height: 1.25), // no sign hint while hidden
       ),
     );
   }
@@ -559,6 +559,10 @@ class AppInput extends StatelessWidget {
         textAlign: numeric ? TextAlign.right : TextAlign.start,
         keyboardType: numeric ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
         inputFormatters: numeric ? numInputFormatters : null,
+        // «وضع الخصوصية»: a number field shows ★ for the developer account
+        // (the value itself is kept, so saving still works).
+        obscureText: numeric && NumMask.on,
+        obscuringCharacter: '★',
         autocorrect: false,
         enableSuggestions: !numeric,
         style: numeric
@@ -1054,8 +1058,9 @@ Future<String?> pickDay(
     initialDate: init,
     firstDate: first,
     lastDate: lastDay,
-    dayCounts: dayCounts,
-    loadMonthCounts: loadMonthCounts,
+    // «وضع الخصوصية»: no sales rings while the numbers are hidden.
+    dayCounts: NumMask.on ? null : dayCounts,
+    loadMonthCounts: NumMask.on ? null : loadMonthCounts,
   );
   return d == null ? null : isoDateOf(d);
 }

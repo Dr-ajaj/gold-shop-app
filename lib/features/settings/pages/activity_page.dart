@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/widgets/number_mask.dart' show maskDigits;
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -143,7 +144,7 @@ class _LogLine extends StatelessWidget {
                   TextSpan(
                     children: [
                       TextSpan(text: entry.who, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      TextSpan(text: ' $verb${entry.summary.isEmpty ? '' : ' · ${entry.summary}'}'),
+                      TextSpan(text: ' $verb${entry.summary.isEmpty ? '' : ' · ${maskDigits(entry.summary)}'}'),
                     ],
                   ),
                   style: const TextStyle(fontSize: 14),

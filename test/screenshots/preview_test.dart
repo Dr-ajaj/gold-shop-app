@@ -33,9 +33,11 @@ import 'package:gold_shop_app/features/settings/data/app_lock.dart';
 import 'package:gold_shop_app/features/settings/data/lock_store.dart';
 import 'package:gold_shop_app/features/settings/data/update_service.dart';
 import 'package:gold_shop_app/features/settings/settings_providers.dart';
+import 'package:gold_shop_app/features/settings/settings_screen.dart';
 import 'package:gold_shop_app/features/settings/data/app_updater.dart';
 import 'package:gold_shop_app/features/settings/updater_providers.dart';
 import 'package:gold_shop_app/core/widgets/header_chips.dart' as hdr;
+import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
 const _desktop = Size(1440, 900);
 const _phone = Size(390, 844);
@@ -52,6 +54,9 @@ Future<void> _loadFonts() async {
     ],
     'Noto Naskh Arabic': ['assets/fonts/NotoNaskhArabic-Variable.ttf'],
     'Montserrat': ['assets/fonts/Montserrat-Variable.ttf'],
+    // The ★ of «وضع الخصوصية» (AppFonts.symbols; phones use their system
+    // symbol font).
+    AppFonts.symbols: ['/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'],
     // Text without a family uses the platform font on devices (Roboto /
     // system Arabic); the test default (FlutterTest) has no glyphs, so stand
     // in with the bundled Arabic font.
@@ -482,6 +487,65 @@ void main() {
       await saveSideBySide(tester, 'add_customer_inline_$name', [a, b]);
     });
   }
+
+  // v1.3.4 «وضع الخصوصية». A screen in a plain MaterialApp whose theme names
+  // the body font explicitly (the test engine draws family-less text as
+  // boxes), with the app's NumberMaskScope above it; the app's own theme is
+  // unchanged.
+  Future<void> pumpScreen(WidgetTester tester, FakeBackend fake, Widget screen, {Size size = _phone}) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final base = buildTheme(shop.colors);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: shot,
+        child: ProviderScope(
+          overrides: [
+            shopConfigProvider.overrideWithValue(shop),
+            lockStoreProvider.overrideWithValue(InMemoryLockStore()),
+            appVersionProvider.overrideWithValue('1.3.4'),
+            updateCheckerProvider.overrideWithValue(UpdateChecker(fetch: (_) async => throw const SocketException('offline'))),
+            dataBackendProvider.overrideWithValue(DataBackend.fake(fake)),
+          ],
+          child: MediaQuery(
+            data: MediaQueryData(size: size, disableAnimations: true),
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: base.copyWith(textTheme: base.textTheme.apply(fontFamily: AppFonts.body, fontFamilyFallback: const [AppFonts.symbols])),
+              locale: const Locale('ar'),
+              supportedLocales: const [Locale('ar')],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: NumberMaskScope(child: child!)),
+              home: Scaffold(body: screen),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+  }
+
+  // The owner's «الدعم الفني» row: off (default) | on.
+  testWidgets('privacy owner toggle', (tester) async {
+    await pumpScreen(tester, FakeBackend(signedInAs: Role.owner), const SettingsScreen());
+    await tester.tap(find.byKey(const ValueKey('groupHeader_team')));
+    await _settle(tester);
+    final off = await grab(tester);
+    await tester.tap(find.byKey(const ValueKey('row_الدعم الفني')));
+    final on = await grab(tester);
+    await saveSideBySide(tester, 'privacy_owner_toggle', [off, on]);
+  });
+
+  // The developer account (holding an owner row) on the home / sales tab
+  // while the owner keeps the numbers hidden.
+  testWidgets('privacy masked home', (tester) async {
+    final fake = FakeBackend()
+      ..auth.publish(const AuthState(AuthStatus.signedIn, user: AppUser(id: 'u-dev', email: 'dev@dardahab.local', role: Role.owner, isDeveloper: true, memberId: 'm0')));
+    // Tall phone: prices, summary and the day's sale cards in one image.
+    await pumpScreen(tester, fake, const SalesScreen(), size: const Size(390, 2000));
+    await save(tester, 'privacy_masked_home');
+  });
 
   for (final (name, size) in [('desktop', _desktop), ('phone', _phone)]) {
     testWidgets('$name screens', (tester) async {

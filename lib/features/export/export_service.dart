@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers.dart';
 import '../../data/data.dart';
+import '../../core/widgets/number_mask.dart' show maskedExportNote;
 import 'export_assets.dart';
 import 'export_models.dart';
 import 'file_delivery.dart';
@@ -58,6 +59,8 @@ class ExportOutcome {
 
 /// Validates the range, builds the file and delivers it. Never throws.
 Future<ExportOutcome> runExport(WidgetRef ref, ExportKind kind, String? from, String? to) async {
+  // «وضع الخصوصية»: nothing leaves the app while the numbers are hidden.
+  if (NumMask.on) return const ExportOutcome(maskedExportNote);
   if (from == null || to == null || from.isEmpty || to.isEmpty) {
     return const ExportOutcome('اختر تاريخ البداية والنهاية');
   }

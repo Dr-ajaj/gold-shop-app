@@ -381,3 +381,23 @@ class FakeInvitesRepository implements InvitesRepository {
 
 /// User id of a demo account (no real auth in the fake).
 String fakeUserId(String email) => 'u-${email.trim().toLowerCase()}';
+
+/// «الدعم الفني» in the demo: only the shop owner (never the developer, even
+/// one holding an owner row) may change it — like `owner_set_support_access`.
+class FakeSupportAccess implements SupportAccessService {
+  FakeSupportAccess(this.b);
+  final FakeBackend b;
+
+  @override
+  Stream<bool> watch() => b.supportAccess.watch();
+
+  @override
+  bool get visible => b.supportAccess.visible;
+
+  @override
+  Future<void> setVisible(bool visible) async {
+    final u = b.auth.current.user;
+    if (u == null || u.isDeveloper || u.role != Role.owner) throw DataException.permission;
+    await b.supportAccess.set(visible);
+  }
+}

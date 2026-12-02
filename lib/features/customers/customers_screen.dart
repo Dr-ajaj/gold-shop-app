@@ -61,7 +61,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Expanded(child: StatTile(label: 'عدد الزبائن', value: '${all.length}')),
+                    Expanded(child: StatTile(label: 'عدد الزبائن', value: fCount(all.length))),
                     const SizedBox(width: 10),
                     Expanded(child: StatTile(label: r'ديون غير مدفوعة $', value: f2(owed), negative: owed > 0)),
                   ],
@@ -79,7 +79,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                           title: b.customer.name,
                           subtitle: b.customer.phone.isEmpty ? null : b.customer.phone,
                           subtitleLtr: true,
-                          trailing: b.balanceUsd > 0.005 ? TagPill('باقي ${ltr(f2(b.balanceUsd))} \$', kind: TagKind.debt) : Text('${b.salesCount} عملية', style: TextStyle(fontSize: 12, color: c.label)),
+                          trailing: b.balanceUsd > 0.005 ? TagPill('باقي ${ltr(f2(b.balanceUsd))} \$', kind: TagKind.debt) : Text('${fCount(b.salesCount)} عملية', style: TextStyle(fontSize: 12, color: c.label)),
                           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CustomerDetailScreen(customerId: b.customer.id))),
                         ),
                     ],

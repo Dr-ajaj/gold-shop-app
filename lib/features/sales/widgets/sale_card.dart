@@ -77,7 +77,7 @@ class SaleCard extends ConsumerWidget {
             Kv('الربح الإجمالي \$', f2(e.grossUSD)),
             Kv('الربح الإجمالي (غ)', f4(e.grossGrams)),
             if (s.fee > 0) ...[
-              Kv('أجرة الورشة (غ/غ)', jsNum(s.fee)),
+              Kv('أجرة الورشة (غ/غ)', NumMask.or(() => jsNum(s.fee))),
               Kv('أجور الورشة الإجمالية (غ)', '- ${f4(e.feeGrams)}'),
             ],
             ],
@@ -90,7 +90,7 @@ class SaleCard extends ConsumerWidget {
                 kind: BtnKind.wa,
                 small: true,
                 semanticsLabel: 'إرسال فاتورة $name',
-                onPressed: () async {
+                onPressed: NumMask.on ? null : () async {
                   try {
                     await shareSaleInvoice(ref, s);
                   } on Object {
@@ -228,7 +228,7 @@ class DayRow extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: Semantics(
           button: true,
-          label: '${dayNameAr(date)} $date · ${t.count} عملية · الصافي ${f4(t.net)} غ',
+          label: '${dayNameAr(date)} $date · ${fCount(t.count)} عملية · الصافي ${f4(t.net)} غ',
           excludeSemantics: true,
           child: InkWell(
             onTap: onTap,
@@ -243,7 +243,7 @@ class DayRow extends StatelessWidget {
                       Text('${dayNameAr(date)} ', style: TextStyle(fontWeight: FontWeight.w700, color: c.text)),
                       Text(date, textDirection: TextDirection.ltr, style: TextStyle(fontWeight: FontWeight.w700, color: c.text)),
                       const Spacer(),
-                      Text('${t.count} عملية', style: TextStyle(fontWeight: FontWeight.w700, color: c.text)),
+                      Text('${fCount(t.count)} عملية', style: TextStyle(fontWeight: FontWeight.w700, color: c.text)),
                     ],
                   ),
                   Text.rich(

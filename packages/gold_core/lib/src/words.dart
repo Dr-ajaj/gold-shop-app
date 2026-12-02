@@ -2,6 +2,7 @@
 library;
 
 import 'js_num.dart';
+import 'num_mask.dart';
 
 const daysAr = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const monthsAr = [
@@ -59,6 +60,7 @@ String _below1000(int n) {
 
 /// Arabic reading of the integer part of [n] (valid below one million).
 String numWords(num n) {
+  if (NumMask.on) return NumMask.text;
   final i = n.floor();
   if (i == 0) return 'صفر';
   final th = i ~/ 1000, rest = i % 1000;
@@ -83,6 +85,7 @@ String numWords(num n) {
 /// «أربعة غرامات وواحد وثلاثون سانتي». Rounds to centi-grams like the JS
 /// original (`Math.round(g*100)`).
 String weightWords(num? g) {
+  if (NumMask.on) return NumMask.text;
   final v = (g == null || g.isNaN) ? 0.0 : g.toDouble();
   final c = jsRound(v * 100).toInt();
   final gi = c ~/ 100, ce = c % 100;

@@ -48,6 +48,17 @@ select public.admin_set_min_build(12);   -- signed in as the developer; or as po
 update public.app_config set value = '12', updated_at = now() where key = 'min_build';
 ```
 
+## Privacy mode / وضع الخصوصية
+`shops.support_numbers_visible` (default `false`, `20261202800000_v134_privacy_mode.sql`). The owner switches it
+in الإعدادات → الأمان والفريق → «الدعم الفني» (`owner_set_support_access`). Only an owner of that shop can change
+it — the developer (even with an owner row), managers, staff and callers without a JWT are refused (42501, trigger
+`shops_guard_support_access`). `access_status()` returns it; while it is `false` the app shows ★★★ instead of every
+business number (money, weights, prices, profits, debts, totals, counts, charts) to the developer account and turns
+off export / print / share for it. Owners and staff are never affected.
+
+**Limitation:** this hides the numbers in the app only. Whoever owns the Supabase project can still read the raw
+tables (sales, purchases, debts…) from the Supabase dashboard / SQL editor.
+
 ## Local SQL tests
 `supabase/tests/run.sh` applies all migrations to a throwaway local Postgres and runs the scenario tests.
 

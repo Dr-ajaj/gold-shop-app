@@ -207,6 +207,18 @@ abstract interface class InvitesRepository {
   Future<String> redeem(String code);
 }
 
+/// «الدعم الفني» (وضع الخصوصية): whether the shop owner lets tech support
+/// (the developer account) see the shop's numbers. Default false = hidden.
+abstract interface class SupportAccessService {
+  /// Current value, then every change (server answers via `access_status`).
+  Stream<bool> watch();
+  bool get visible;
+
+  /// The shop OWNER only (`owner_set_support_access`). Anyone else — managers,
+  /// staff and the developer included — gets [DataException.permission].
+  Future<void> setVisible(bool visible);
+}
+
 /// Permission helpers for the current user (false when signed out).
 extension AuthPermissions on AuthService {
   AppUser? get user => current.user;

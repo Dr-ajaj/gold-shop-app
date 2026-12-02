@@ -2,21 +2,25 @@
 library;
 
 import 'js_num.dart';
+import 'num_mask.dart';
+
+// Every display formatter answers [NumMask.text] while [NumMask.on].
 
 /// `n.toFixed(2)` with the page's non-finite guard (→ 0).
-String f2(num? n) => _fin(n).toStringAsFixed(2);
+String f2(num? n) => NumMask.on ? NumMask.text : _fin(n).toStringAsFixed(2);
 
 /// `n.toFixed(4)` with the page's non-finite guard (→ 0).
-String f4(num? n) => _fin(n).toStringAsFixed(4);
+String f4(num? n) => NumMask.on ? NumMask.text : _fin(n).toStringAsFixed(4);
 
 /// Weight display (2 dp).
 String fw(num? g) => f2(g);
 
 /// Rounded integer with `,` thousands separators (JS `fInt`).
-String fInt(num n) => _group(jsRound(n.toDouble()).toInt().toString());
+String fInt(num n) => NumMask.on ? NumMask.text : _group(jsRound(n.toDouble()).toInt().toString());
 
 /// Signed 4-dp grams (JS `sg`): "+0.1234", "-0.1234", "0.0000".
 String sg(num? n) {
+  if (NumMask.on) return NumMask.text;
   final v = (n == null || n.isNaN) ? 0.0 : n.toDouble();
   final t = v.toStringAsFixed(4);
   if (double.parse(t) == 0) return '0.0000';
@@ -99,15 +103,19 @@ String _groupDecimal(String s) {
 /// New Syrian lira amount: thousands separators, at most 2 decimals
 /// (JS `fmtL`).
 String fmtL(num? n) {
+  if (NumMask.on) return NumMask.text;
   final v = (n == null || n.isNaN) ? 0.0 : n.toDouble();
   return _groupDecimal(_roundShortest(v, 2));
 }
+
+/// A business count (operations, invoices, customers…) for display.
+String fCount(num n) => NumMask.on ? NumMask.text : '$n';
 
 /// Old-lira integer for a new-lira amount (old = new × 100, JS Math.round).
 int oldLiraOf(num newLira) => jsRound(newLira.toDouble() * 100).toInt();
 
 /// Old-lira integer formatted with separators.
-String fmtOldL(num newLira) => _group(oldLiraOf(newLira).toString());
+String fmtOldL(num newLira) => NumMask.on ? NumMask.text : _group(oldLiraOf(newLira).toString());
 
 /// How SYP amounts are shown (setting).
 enum LiraMode { newLira, oldLira, both }

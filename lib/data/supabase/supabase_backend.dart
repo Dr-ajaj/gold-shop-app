@@ -11,6 +11,7 @@ import '../fake/fake_backend.dart';
 import '../prices/live_prices_service.dart';
 import '../providers.dart';
 import '../sync/seasonal_theme_store.dart';
+import '../sync/support_access_store.dart';
 import '../sync/sync_queue.dart';
 import '../sync/write_lock.dart';
 import '../watch.dart';
@@ -45,6 +46,9 @@ class SupabaseBackend {
   /// Shop's seasonal theme (from `access_status`, kept offline) + the «ثلج» switch.
   late final SeasonalThemeStore themes;
 
+  /// «الدعم الفني» of the shop (from `access_status`, kept offline).
+  late final SupportAccessStore support;
+
   /// Dotted app version, sent with every sign-in record.
   final String appVersion;
 
@@ -66,6 +70,8 @@ class SupabaseBackend {
     local.writeLock = b.lock;
     b.themes = SeasonalThemeStore(store);
     await b.themes.load();
+    b.support = SupportAccessStore(store);
+    await b.support.load();
     b.engine = SyncEngine(b);
     b.auth = SupabaseAuthService(b);
     b.prices = LivePricesService(settings: local.settings, snapshots: local.priceSnapshots, clock: local.clock);
@@ -95,6 +101,7 @@ class SupabaseBackend {
     invites: SupabaseInvitesRepository(this),
     writeLock: lock,
     seasonalTheme: themes,
+    supportAccess: SupabaseSupportAccess(this),
   );
 
   String? _registered;
@@ -366,6 +373,9 @@ class SupabaseAuthService implements AuthService {
       // Developer's seasonal theme: the member's shop, or (developer without
       // a shop) the app's shop; null ends it on this device.
       await b.themes.setActive(acc.activeTheme);
+      // «الدعم الفني»: same shop rule as the theme; false hides the numbers
+      // from the developer account.
+      await b.support.set(acc.supportNumbersVisible);
       await b.lock.markVerified();
       await b.store.write('access', jsonEncode({'user': u.id, 'developer': dev}));
     } else {
@@ -623,6 +633,34 @@ class SupabaseInvitesRepository implements InvitesRepository {
     await b.auth.recheck();
     return ((r as Map)['shop_name'] as String?) ?? '';
   });
+}
+
+/// «الدعم الفني» (`owner_set_support_access`): owner only, online only.
+class SupabaseSupportAccess implements SupportAccessService {
+  SupabaseSupportAccess(this.b);
+  final SupabaseBackend b;
+
+  @override
+  Stream<bool> watch() => b.support.watch();
+
+  @override
+  bool get visible => b.support.visible;
+
+  @override
+  Future<void> setVisible(bool visible) async {
+    final u = b.local.auth.current.user;
+    final shop = b.shopId;
+    if (u == null || u.isDeveloper || u.role != Role.owner || shop == null) throw DataException.permission;
+    try {
+      final r = await b.client.rpc('owner_set_support_access', params: {'p_shop': shop, 'p_visible': visible});
+      await b.support.set(r is bool ? r : visible);
+    } on sb.PostgrestException catch (e) {
+      throw e.code == '42501' ? DataException.permission : DataException('server', e.message);
+    } catch (e) {
+      if (e is DataException) rethrow;
+      throw const DataException('network', 'ما في نت — جرّب كمان شوي');
+    }
+  }
 }
 
 /// Activity log read from the server (written by DB triggers).

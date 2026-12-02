@@ -36,6 +36,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   void _push(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
+  /// «الدعم الفني» (owner only): allow / stop tech support seeing the numbers.
+  Future<void> _toggleSupport(bool visible) async {
+    final svc = ref.read(supportAccessServiceProvider);
+    if (svc == null) return;
+    try {
+      await svc.setVisible(!visible);
+    } on DataException catch (e) {
+      if (mounted) showToast(context, e.messageAr);
+    }
+  }
+
   Future<void> _logout() async {
     final name = ref.read(currentUserProvider)?.displayName ?? '';
     final ok = await confirmDialog(context, title: 'تسجيل الخروج', message: 'بدك تطلع من حساب $name؟', confirmLabel: 'خروج', danger: true);
@@ -64,6 +75,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final free = canSee ? ref.watch(freeVersionServiceProvider) : null;
     final exp = canSee && (free?.supported ?? false) ? ref.watch(freeExpiryProvider).value : null;
     final update = canSee ? ref.watch(updateStatusProvider) : null;
+    // «الدعم الفني»: the shop owner only (never managers / staff, and never
+    // the developer account itself).
+    final isOwner = role == Role.owner && !(user?.isDeveloper ?? false);
+    final supportVisible = isOwner && (ref.watch(supportNumbersVisibleProvider).value ?? false);
 
     return SafeArea(
       bottom: false,
@@ -104,9 +119,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ]),
             _Group('team', 'الأمان والفريق', [
               _Row(Icons.shield_outlined, 'الأمان', lockSub, () => _push(const SecurityPage())),
-              _Row(Icons.group_outlined, 'الموظفون', () => '${members.length} موظفين', () => _push(const EmployeesPage())),
+              _Row(Icons.group_outlined, 'الموظفون', () => '${fCount(members.length)} موظفين', () => _push(const EmployeesPage())),
               if (role?.canSeeActivity ?? false)
                 _Row(Icons.format_list_bulleted, 'سجل النشاط', () => lastLog == null ? '—' : 'آخر نشاط: ${hmOf(lastLog.at)} · ${lastLog.who}', () => _push(const ActivityPage())),
+              if (isOwner)
+                _Row(
+                  Icons.support_agent_outlined,
+                  'الدعم الفني',
+                  () => 'السماح للدعم الفني بالاطلاع على الأرقام',
+                  () => _toggleSupport(supportVisible),
+                  trailing: _EyeToggle(on: supportVisible),
+                  chevron: false,
+                ),
             ]),
             _Group('app', 'التطبيق', [
               _Row(Icons.sell_outlined, 'الأسعار ومصدرها', () => 'الذهب: الليرة اليوم · الصرف: الليرة الآن', () => _push(const PricesPage())),
@@ -209,12 +233,41 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 }
 
 class _Row {
-  const _Row(this.icon, this.title, this.sub, this.onTap, {this.badge});
+  const _Row(this.icon, this.title, this.sub, this.onTap, {this.badge, this.trailing, this.chevron = true});
   final IconData icon;
   final String title;
   final String Function() sub;
   final VoidCallback onTap;
   final String? badge;
+  final Widget? trailing;
+  final bool chevron;
+}
+
+/// Eye switch of «الدعم الفني»: open eye = tech support may see the numbers.
+class _EyeToggle extends StatelessWidget {
+  const _EyeToggle({required this.on});
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    return Semantics(
+      toggled: on,
+      label: on ? 'الأرقام ظاهرة للدعم الفني' : 'الأرقام مخفية عن الدعم الفني',
+      child: AnimatedContainer(
+        key: const ValueKey('supportEye'),
+        duration: const Duration(milliseconds: 200),
+        width: 52,
+        height: 32,
+        decoration: BoxDecoration(
+          color: on ? c.primary : c.soft,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: on ? c.primary : c.line, width: .5),
+        ),
+        child: Icon(on ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 18, color: on ? c.onPrimary : c.label),
+      ),
+    );
+  }
 }
 
 class _Group {
@@ -278,7 +331,8 @@ class _GroupTile extends StatelessWidget {
                           leading: IconBox(r.icon),
                           title: r.title,
                           subtitle: r.sub(),
-                          trailing: r.badge == null ? null : TagPill(r.badge!, kind: TagKind.paid),
+                          trailing: r.trailing ?? (r.badge == null ? null : TagPill(r.badge!, kind: TagKind.paid)),
+                          chevron: r.chevron,
                           onTap: r.onTap,
                         ),
                     ],

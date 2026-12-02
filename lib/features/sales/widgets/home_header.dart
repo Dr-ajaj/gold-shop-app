@@ -110,7 +110,7 @@ class MonthNetBar extends ConsumerWidget {
             const SizedBox(width: 4),
             Expanded(
               child: Tooltip(
-                message: '${ym == cur ? 'التراكمي حتى اليوم · ' : 'الشهر كامل · '}${t.count} عملية · الصافي بالغرام',
+                message: '${ym == cur ? 'التراكمي حتى اليوم · ' : 'الشهر كامل · '}${fCount(t.count)} عملية · الصافي بالغرام',
                 child: Text(
                   'صافي ${p[1]}/${p[0]} (غ)',
                   maxLines: 1,

@@ -114,7 +114,7 @@ class _Body extends ConsumerWidget {
             flex: 1,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(999),
-              child: LinearProgressIndicator(value: frac.clamp(0, 1).toDouble(), minHeight: 8, color: c.primary, backgroundColor: c.soft),
+              child: LinearProgressIndicator(value: NumMask.on ? 0 : frac.clamp(0, 1).toDouble(), minHeight: 8, color: c.primary, backgroundColor: c.soft),
             ),
           ),
           const SizedBox(width: 10),
@@ -145,7 +145,7 @@ class _Body extends ConsumerWidget {
                 value: f4(t.net),
                 unit: 'غ',
                 valueColor: neg(t.net),
-                reading: '${t.count} عملية بيع · الوزن ${fw(t.weight)} غ',
+                reading: '${fCount(t.count)} عملية بيع · الوزن ${fw(t.weight)} غ',
               ),
               StatCard(label: 'الربح الإجمالي \$', value: f2(t.profit), valueColor: neg(t.profit)),
               StatCard(label: 'المصاريف \$', value: '- ${f2(r.expenses)}', valueColor: c.danger),
@@ -182,7 +182,7 @@ class _Body extends ConsumerWidget {
           : Column(
               children: [
                 for (final k in r.karats)
-                  rank('عيار ${k.karat}', '${k.totals.count} عملية · صافي ${f4(k.totals.net)} غ', k.totals.weight / mw, '${fw(k.totals.weight)} غ'),
+                  rank('عيار ${k.karat}', '${fCount(k.totals.count)} عملية · صافي ${f4(k.totals.net)} غ', k.totals.weight / mw, '${fw(k.totals.weight)} غ'),
               ],
             ),
     );
@@ -192,7 +192,7 @@ class _Body extends ConsumerWidget {
           ? Center(child: Text('ما في مبيعات بهالشهر', style: TextStyle(color: c.label)))
           : Column(
               children: [
-                for (final i in r.items) rank(i.name, '${i.totals.count} ×', i.totals.net.abs() / mi, '${f4(i.totals.net)} غ'),
+                for (final i in r.items) rank(i.name, '${fCount(i.totals.count)} ×', i.totals.net.abs() / mi, '${f4(i.totals.net)} غ'),
               ],
             ),
     );

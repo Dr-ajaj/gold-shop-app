@@ -157,7 +157,7 @@ class StatCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(label, style: TextStyle(fontSize: 12, color: c.label)),
-          child ?? NumText(value, size: 18, unit: unit, color: valueColor),
+          child ?? NumText(value, size: 18, unit: unit, color: NumMask.on ? null : valueColor),
           if (reading != null && reading!.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 2),

@@ -361,7 +361,7 @@ class UnconfirmedUser {
 
 /// Result of the `access_status` RPC.
 class AccessStatus {
-  const AccessStatus({this.developer = false, this.member, this.shopId, this.license, this.today, this.joinShop, this.joinRejected = false, this.rejected = false, this.lockGraceUntil, this.activeTheme});
+  const AccessStatus({this.developer = false, this.member, this.shopId, this.license, this.today, this.joinShop, this.joinRejected = false, this.rejected = false, this.lockGraceUntil, this.activeTheme, this.supportNumbersVisible = false});
   final bool developer;
   final Member? member;
   final String? shopId;
@@ -387,6 +387,10 @@ class AccessStatus {
   /// (`shops.active_theme`, e.g. 'winter'); null = none.
   final String? activeTheme;
 
+  /// «الدعم الفني»: the shop owner lets tech support (the developer account)
+  /// see the numbers (`shops.support_numbers_visible`); false = hidden.
+  final bool supportNumbersVisible;
+
   bool get blocked => member?.blockedByDeveloper ?? false;
 
   factory AccessStatus.fromJson(Map<String, Object?> j) {
@@ -404,6 +408,7 @@ class AccessStatus {
       rejected: j['rejected'] == true,
       lockGraceUntil: dtOrNull(j['lock_grace_until']),
       activeTheme: themeIdOrNull(j['active_theme']),
+      supportNumbersVisible: j['support_numbers_visible'] == true,
     );
   }
 }
