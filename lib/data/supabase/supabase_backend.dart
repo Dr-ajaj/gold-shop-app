@@ -4,6 +4,8 @@ import 'dart:io' show Platform;
 
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
+import '../../core/config/env.dart';
+import '../../features/settings/data/update_service.dart';
 import '../contracts.dart';
 import '../fake/fake_backend.dart';
 import '../prices/live_prices_service.dart';
@@ -20,8 +22,8 @@ import 'free_version.dart';
 /// queued in a durable [SyncQueue]. [SyncEngine] pushes the queue in order
 /// when online, then pulls fresh rows. Nothing leaves the queue until the
 /// server accepted it; RLS rejections are parked, not dropped.
-const _confirmUrl = 'https://mohammed0509152608-dot.github.io/gold-shop-app/dar_dahab/confirmed.html';
-const _resetUrl = 'https://mohammed0509152608-dot.github.io/gold-shop-app/dar_dahab/reset.html';
+final _confirmUrl = '${downloadPageUrl(Env.shop)}confirmed.html';
+final _resetUrl = '${downloadPageUrl(Env.shop)}reset.html';
 
 class SupabaseBackend {
   SupabaseBackend._(this.client, this.store, this.local, this.queue, this.appVersion, this.appBuild);

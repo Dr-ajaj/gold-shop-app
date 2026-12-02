@@ -245,7 +245,7 @@ void main() {
       const info = UpdateInfo(version: '1.2.7', pageUrl: 'https://p/', downloadUrl: 'https://f.apk');
       expect(updateTarget(info, 'dar_dahab', ios: true), 'https://p/');
       expect(updateTarget(info, 'dar_dahab', ios: false), 'https://f.apk');
-      expect(updateTarget(const UpdateInfo(version: '1'), 'dar_dahab', ios: true), 'https://mohammed0509152608-dot.github.io/gold-shop-app/dar_dahab/');
+      expect(updateTarget(const UpdateInfo(version: '1'), 'dar_dahab', ios: true), 'https://dr-ajaj.github.io/dardahab/');
     });
   });
 

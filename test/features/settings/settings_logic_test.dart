@@ -72,7 +72,7 @@ void main() {
   test('versions and urls', () {
     expect(isNewerVersion('1.2.0', '1.1.9'), isTrue);
     expect(isNewerVersion('1.0.0', '1.0.0+3'), isFalse);
-    expect(inviteUrl('dar_dahab', 'ABC234'), 'https://mohammed0509152608-dot.github.io/gold-shop-app/dar_dahab/?join=ABC234');
+    expect(inviteUrl('dar_dahab', 'ABC234'), 'https://dr-ajaj.github.io/dardahab/?join=ABC234');
   });
 
   test('update checker', () async {

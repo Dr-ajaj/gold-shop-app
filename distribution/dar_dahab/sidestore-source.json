@@ -3,10 +3,10 @@
   "identifier": "app.goldshop.dardahab.source",
   "subtitle": "Dar Dahab",
   "description": "دار دهب",
-  "iconURL": "https://mohammed0509152608-dot.github.io/gold-shop-app/dar_dahab/icon.png",
+  "iconURL": "https://dr-ajaj.github.io/dardahab/icon.png",
   "tintColor": "B8892B",
-  "website": "https://mohammed0509152608-dot.github.io/gold-shop-app/dar_dahab/",
-  "sourceURL": "https://mohammed0509152608-dot.github.io/gold-shop-app/dar_dahab/sidestore-source.json",
+  "website": "https://dr-ajaj.github.io/dardahab/",
+  "sourceURL": "https://dr-ajaj.github.io/dardahab/sidestore-source.json",
   "apps": [
     {
       "name": "دار دهب",
@@ -14,7 +14,7 @@
       "developerName": "دار دهب",
       "subtitle": "Dar Dahab",
       "localizedDescription": "دار دهب - Dar Dahab",
-      "iconURL": "https://mohammed0509152608-dot.github.io/gold-shop-app/dar_dahab/icon.png",
+      "iconURL": "https://dr-ajaj.github.io/dardahab/icon.png",
       "tintColor": "B8892B",
       "screenshotURLs": [],
       "versions": [

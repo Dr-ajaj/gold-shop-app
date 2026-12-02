@@ -3,14 +3,19 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-/// GitHub Pages root of the distribution site (`distribution/` is published as its root).
-const kPagesBase = 'https://mohammed0509152608-dot.github.io/gold-shop-app';
+/// GitHub Pages root of the distribution site (`distribution/` is published
+/// as the root of the organisation site).
+const kPagesBase = 'https://dr-ajaj.github.io';
 
-/// `https://…/gold-shop-app/<shop>/latest.json` (source: `distribution/<shop>/latest.json`).
-Uri latestJsonUrl(String shopId) => Uri.parse('$kPagesBase/$shopId/latest.json');
+/// Public path of a shop on the site: the shop id without underscores
+/// (`dar_dahab` → `dardahab`); pages.yml publishes `distribution/<id>` there.
+String pagesSlug(String shopId) => shopId.replaceAll('_', '').toLowerCase();
+
+/// `https://…/<slug>/latest.json` (source: `distribution/<shop>/latest.json`).
+Uri latestJsonUrl(String shopId) => Uri.parse('$kPagesBase/${pagesSlug(shopId)}/latest.json');
 
 /// Download page of a shop (also the QR in حول التطبيق).
-String downloadPageUrl(String shopId) => '$kPagesBase/$shopId/';
+String downloadPageUrl(String shopId) => '$kPagesBase/${pagesSlug(shopId)}/';
 
 /// Staff invite link: `…/<shop>/?join=<code>`.
 String inviteUrl(String shopId, String code) => '${downloadPageUrl(shopId)}?join=$code';

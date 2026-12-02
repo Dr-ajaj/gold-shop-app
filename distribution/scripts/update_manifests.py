@@ -14,7 +14,9 @@ a = ap.parse_args()
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ddir = os.path.join(root, "distribution", a.shop)
 owner, name = a.repo.split("/")
-pages = f"https://{owner}.github.io/{name}/{a.shop}"
+host = f"{owner.lower()}.github.io"
+slug = a.shop.replace("_", "").lower()  # public path (pages.yml publishes distribution/<shop> as <slug>)
+pages = f"https://{host}/{slug}" if name.lower() == host else f"https://{host}/{name}/{slug}"
 rel = f"https://github.com/{a.repo}/releases/download/{a.tag}"
 now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
