@@ -13,6 +13,9 @@ on:
         default: false
   push:
     tags: ['v*']
+    # A pushed version bump (higher +build in pubspec.yaml) releases by itself.
+    branches: [main]
+    paths: ['pubspec.yaml']
 
 concurrency:
   group: release-${{ github.event.inputs.shop || 'dar_dahab' }}
@@ -32,6 +35,7 @@ jobs:
       version: ${{ steps.meta.outputs.version }}
       build: ${{ steps.meta.outputs.build }}
       tag: ${{ steps.meta.outputs.tag }}
+      go: ${{ steps.meta.outputs.go }}
     steps:
       - uses: actions/checkout@v4
       - id: meta
@@ -46,7 +50,12 @@ jobs:
           # visible version was reset to 1.0.0 at build 12): each release
           # must use a higher +build than the last published one.
           prev=$(python3 -c "import json,sys; d=json.load(open('distribution/$SHOP/latest.json')); s=json.load(open('distribution/$SHOP/sidestore-source.json')); b=[int(d.get('build') or 0)]+[int(v['buildVersion']) for a in s.get('apps',[]) for v in a.get('versions',[]) if str(v.get('buildVersion','')).isdigit()]; print(max(b))" 2>/dev/null || echo 0)
-          if [ "$build" -le "$prev" ]; then echo "Build $build is not higher than the published build $prev - bump +N in pubspec.yaml"; exit 1; fi
+          if [ "$build" -le "$prev" ]; then
+            # pubspec pushed without a version bump: nothing to release
+            if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref_type }}" = "branch" ]; then echo "go=false" >> "$GITHUB_OUTPUT"; echo "No version bump - skipping."; exit 0; fi
+            echo "Build $build is not higher than the published build $prev - bump +N in pubspec.yaml"; exit 1
+          fi
+          echo "go=true" >> "$GITHUB_OUTPUT"
           echo "shop=$SHOP" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "build=$build" >> "$GITHUB_OUTPUT"
@@ -55,6 +64,7 @@ jobs:
           echo "tag=$SHOP-v$version-b$build" >> "$GITHUB_OUTPUT"
 
   android:
+    if: ${{ needs.prepare.outputs.go == 'true' }}
     needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -109,7 +119,7 @@ jobs:
           if-no-files-found: error
 
   ios:
-    if: ${{ github.event.inputs.android_preview != 'true' }}
+    if: ${{ needs.prepare.outputs.go == 'true' && github.event.inputs.android_preview != 'true' }}
     needs: prepare
     runs-on: macos-latest
     timeout-minutes: 60
@@ -164,7 +174,7 @@ jobs:
           if-no-files-found: error
 
   windows:
-    if: ${{ github.event.inputs.android_preview != 'true' }}
+    if: ${{ needs.prepare.outputs.go == 'true' && github.event.inputs.android_preview != 'true' }}
     needs: prepare
     runs-on: windows-latest
     timeout-minutes: 45
@@ -217,7 +227,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: ${{ github.event.inputs.android_preview != 'true' }}
+    if: ${{ needs.prepare.outputs.go == 'true' && github.event.inputs.android_preview != 'true' }}
     needs: [prepare, android, ios, windows]
     runs-on: ubuntu-latest
     permissions:
