@@ -19,6 +19,15 @@
       "screenshotURLs": [],
       "versions": [
         {
+          "version": "1.2.9",
+          "buildVersion": "13",
+          "date": "2026-12-02T13:19:44Z",
+          "downloadURL": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.2.9.ipa",
+          "size": 11371903,
+          "minOSVersion": "15.0",
+          "localizedDescription": "دار دهب 1.2.9"
+        },
+        {
           "version": "1.2.8",
           "buildVersion": "12",
           "date": "2026-12-02T10:29:32Z",
@@ -28,10 +37,10 @@
           "localizedDescription": "دار دهب 1.2.8"
         }
       ],
-      "version": "1.2.8",
-      "versionDate": "2026-12-02T10:29:32Z",
-      "downloadURL": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.2.8.ipa",
-      "size": 11364877
+      "version": "1.2.9",
+      "versionDate": "2026-12-02T13:19:44Z",
+      "downloadURL": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.2.9.ipa",
+      "size": 11371903
     }
   ],
   "news": []
