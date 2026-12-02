@@ -42,11 +42,28 @@ for d in "$site"/*/; do
 done
 if [ -n "$SHOP" ] && [ -n "$ASSETS" ]; then
   s="${SHOP//_/}"
-  rm -rf "$site/$s/dl"
   mkdir -p "$site/$s/dl"
   for f in "$ASSETS"/*.apk "$ASSETS"/*.ipa "$ASSETS"/*.exe "$ASSETS"/*.zip; do
     [ -f "$f" ] && cp "$f" "$site/$s/dl/"
   done
+  # keep only binaries still referenced by latest.json / sidestore-source.json
+  python3 - "$site/$s" <<'PY'
+import json, os, sys
+d = sys.argv[1]
+refs = set()
+for fn in ("latest.json", "sidestore-source.json"):
+    try:
+        txt = open(os.path.join(d, fn), encoding="utf-8").read()
+    except OSError:
+        continue
+    for part in txt.split('"'):
+        if "/dl/" in part:
+            refs.add(part.rsplit("/", 1)[-1])
+dl = os.path.join(d, "dl")
+for f in os.listdir(dl):
+    if f not in refs:
+        os.remove(os.path.join(dl, f))
+PY
 fi
 touch "$site/.nojekyll"
 

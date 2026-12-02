@@ -26,7 +26,7 @@ on:
     paths: ['pubspec.yaml']
 
 concurrency:
-  group: release-${{ github.event.inputs.shop || 'dar_dahab' }}
+  group: release2-${{ github.event.inputs.shop || 'dar_dahab' }}
   cancel-in-progress: false
 
 permissions:
@@ -249,7 +249,9 @@ jobs:
 
   publish:
     if: ${{ needs.prepare.outputs.go == 'true' && github.event.inputs.android_preview != 'true' }}
-    needs: [prepare, android, ios, windows]
+    # iOS (macOS runners can queue for a long time) is published separately
+    # by publish_ios, so Android + Windows go out without waiting for it.
+    needs: [prepare, android, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -285,5 +287,45 @@ jobs:
           git add distribution
           if git diff --cached --quiet; then echo "No manifest changes."; exit 0; fi
           git commit -m "chore(release): $SHOP v$VERSION manifests [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main
+
+  publish_ios:
+    if: ${{ always() && needs.prepare.outputs.go == 'true' && github.event.inputs.android_preview != 'true' && needs.ios.result == 'success' && needs.publish.result == 'success' }}
+    needs: [prepare, ios, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      SHOP: ${{ needs.prepare.outputs.shop }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      BUILD: ${{ needs.prepare.outputs.build }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      REQUIRED: ${{ needs.prepare.outputs.required }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios
+          path: dist
+      - run: ls -la dist
+      - name: Add iOS to the manifests (Android/Windows entries kept)
+        run: |
+          python3 distribution/scripts/update_manifests.py \
+            --shop "$SHOP" --version "$VERSION" --build "$BUILD" --tag "$TAG" --required "${REQUIRED:-true}" \
+            --repo "${{ github.repository }}" --assets dist --site https://dr-ajaj.github.io
+      - name: Publish site + IPA
+        env:
+          SITE_TOKEN: ${{ secrets.SITE_TOKEN }}
+        run: bash distribution/scripts/publish_site.sh "$SHOP" dist
+      - name: Commit manifests
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add distribution
+          if git diff --cached --quiet; then echo "No manifest changes."; exit 0; fi
+          git commit -m "chore(release): $SHOP v$VERSION iOS manifests [skip ci]"
           git pull --rebase origin main
           git push origin HEAD:main

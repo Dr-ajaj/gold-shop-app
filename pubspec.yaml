@@ -5,7 +5,7 @@ description: "White-label gold-shop accounts app (Arabic RTL). Shop selected wit
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 
 # The following defines the version and build number for your application.
-# Pushing a higher +build to main releases automatically (release.yml).
+# Pushing a higher +build to main releases automatically (release.yml; iOS publishes separately).
 # A version number is three numbers separated by dots, like 1.2.43
 # followed by an optional build number separated by a +.
 # Both the version and the builder number may be overridden in flutter

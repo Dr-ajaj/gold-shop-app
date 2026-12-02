@@ -135,6 +135,16 @@ latest = {
         },
     },
 }
+# A platform without a new binary in this run (e.g. iOS still queued, published
+# later by the publish_ios job) keeps its previous entry untouched.
+_prev_pl = _prev.get("platforms") or {}
+for _p, _has in (("android", apk), ("ios", ipa), ("windows", exe or zp)):
+    if not _has and _prev_pl.get(_p):
+        latest["platforms"][_p] = _prev_pl[_p]
+_mins = [v.get("min_build") for v in latest["platforms"].values() if isinstance(v.get("min_build"), int)]
+if _mins:
+    # server-side lock (pg_cron reads the top level) must not run ahead of any platform
+    latest["min_build"] = min(_mins)
 # keep the hand-edited "coming_soon" list (shown in the app's About page) across releases
 if _prev.get("coming_soon"):
     latest["coming_soon"] = _prev["coming_soon"]
