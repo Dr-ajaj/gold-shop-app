@@ -89,6 +89,7 @@ jobs:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEY_SEED: ${{ secrets.ANDROID_KEY_SEED }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -113,8 +114,13 @@ jobs:
           keyPassword=$ANDROID_KEY_PASSWORD
           PROPS
             echo "Using release keystore."
+          elif [ -n "$ANDROID_KEY_SEED" ]; then
+            # Same certificate on every run, derived from one secret, so
+            # Android installs updates over the existing app.
+            python3 -m pip install --quiet --break-system-packages cryptography >/dev/null 2>&1 || python3 -m pip install --quiet cryptography
+            python3 tool/derive_android_key.py "$RUNNER_TEMP"
           else
-            echo "No keystore secret - the build falls back to debug signing."
+            echo "::warning::No signing secret - debug signing (Android updates over older APKs will fail)."
           fi
       - run: flutter pub get
       - run: dart run flutter_launcher_icons
