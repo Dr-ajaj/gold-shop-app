@@ -6,19 +6,21 @@ import '../settings/widgets/kit.dart';
 import 'customers_logic.dart';
 
 /// Add (`customer == null`) or edit a customer: name + phone.
-Future<void> showCustomerForm(BuildContext context, WidgetRef ref, {Customer? customer}) =>
-    showShopSheet<void>(context, (ctx) => _CustomerForm(customer: customer, ref: ref));
+/// Resolves to the saved customer, or `null` when cancelled.
+Future<Customer?> showCustomerForm(BuildContext context, WidgetRef ref, {Customer? customer, String initialName = ''}) =>
+    showShopSheet<Customer>(context, (ctx) => _CustomerForm(customer: customer, ref: ref, initialName: initialName));
 
 class _CustomerForm extends StatefulWidget {
-  const _CustomerForm({required this.customer, required this.ref});
+  const _CustomerForm({required this.customer, required this.ref, this.initialName = ''});
   final Customer? customer;
+  final String initialName;
   final WidgetRef ref;
   @override
   State<_CustomerForm> createState() => _CustomerFormState();
 }
 
 class _CustomerFormState extends State<_CustomerForm> {
-  late final _name = TextEditingController(text: widget.customer?.name ?? '');
+  late final _name = TextEditingController(text: widget.customer?.name ?? widget.initialName);
   late final _phone = TextEditingController(text: widget.customer?.phone ?? '');
   String? _error;
 
@@ -38,13 +40,15 @@ class _CustomerFormState extends State<_CustomerForm> {
     final repo = widget.ref.read(customersRepoProvider);
     try {
       final c = widget.customer;
+      final Customer saved;
       if (c == null) {
-        await repo.add(Customer.create(name: _name.text.trim(), phone: _phone.text.trim()));
+        saved = await repo.add(Customer.create(name: _name.text.trim(), phone: _phone.text.trim()));
       } else {
-        await repo.update(c.copyWith(name: _name.text.trim(), phone: _phone.text.trim()));
+        saved = c.copyWith(name: _name.text.trim(), phone: _phone.text.trim());
+        await repo.update(saved);
       }
       if (!mounted) return;
-      Navigator.pop(context);
+      Navigator.pop(context, saved);
       showToast(context, 'تم الحفظ ✓');
     } on DataException catch (e) {
       if (mounted) setState(() => _error = e.messageAr);

@@ -4,6 +4,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/customers/customer_picker.dart';
 import 'package:gold_shop_app/features/sales/sales_providers.dart';
 import 'package:gold_shop_app/features/sales/widgets/sale_form.dart' show formKarats;
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
@@ -132,7 +133,6 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
     ref.listen<String>(todayProvider, (prev, next) {
       if (prev != null && _date == prev) setState(() => _date = next);
     });
-    final customers = ref.watch(customersProvider).value ?? const <Customer>[];
     final calc = _calc();
     final buy = _screenBuy;
     final excess = calc?.hasExcess ?? (parseNum(_oldW.text) > parseNum(_newW.text) && parseNum(_newW.text) > 0);
@@ -159,12 +159,7 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
           ),
           Field(
             label: 'الزبون (اختياري)',
-            child: SelectBox<String>(
-              value: _customerId ?? '',
-              semanticsLabel: 'الزبون',
-              items: [('', '— بدون —'), for (final cu in customers) (cu.id, cu.name)],
-              onChanged: (v) => setState(() => _customerId = v.isEmpty ? null : v),
-            ),
+            child: CustomerPickerField(value: _customerId, onChanged: (v) => setState(() => _customerId = v)),
           ),
           const CardTitle('الدهب القديم (من الزبون)'),
           TwoCols(

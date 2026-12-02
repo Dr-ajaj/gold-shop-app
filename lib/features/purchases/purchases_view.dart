@@ -7,6 +7,7 @@ import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/theme/seasonal/snow_cap.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/customers/customer_picker.dart';
 import 'package:gold_shop_app/features/sales/sales_providers.dart';
 import 'package:gold_shop_app/features/sales/widgets/sale_form.dart' show formKarats;
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
@@ -254,6 +255,7 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
   late int _karat;
   final _price = TextEditingController();
   final _weight = TextEditingController();
+  String? _customerId;
   bool _auto = true;
   String _err = '';
   final _tick = ValueNotifier(0);
@@ -267,6 +269,7 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
     _date = p?.date ?? (ym == today.substring(0, 7) ? today : '$ym-01');
     _karat = p?.karat ?? ref.read(selKaratProvider);
     _auto = p == null;
+    _customerId = p?.customerId;
     if (p != null) {
       _price.text = jsNum(p.price);
       _weight.text = jsNum(p.weight);
@@ -316,10 +319,17 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
     try {
       final old = _editing;
       if (old == null) {
-        await repo.add(Purchase.create(date: _date, karat: _karat, price: price, weight: weight));
+        await repo.add(Purchase.create(date: _date, karat: _karat, price: price, weight: weight, customerId: _customerId));
       } else {
         await repo.update(
-          old.copyWith(date: _date, karat: _karat, price: price, weight: weight, total: purchaseTotal(price, weight)),
+          old.copyWith(
+            date: _date,
+            karat: _karat,
+            price: price,
+            weight: weight,
+            total: purchaseTotal(price, weight),
+            customerId: () => _customerId,
+          ),
         );
       }
     } on DataException catch (x) {
@@ -388,6 +398,10 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
         Field(
           label: 'الوزن المشترى (غ)',
           child: AppInput(controller: _weight, numeric: true, semanticsLabel: 'الوزن المشترى بالغرام'),
+        ),
+        Field(
+          label: 'الزبون (اختياري)',
+          child: CustomerPickerField(value: _customerId, onChanged: (v) => setState(() => _customerId = v)),
         ),
         ValueListenableBuilder(
           valueListenable: _tick,

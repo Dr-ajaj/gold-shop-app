@@ -4,6 +4,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/customers/customer_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../sale_form_logic.dart';
@@ -211,11 +212,6 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     _bump();
   }
 
-  Future<void> _addCustomer() async {
-    final created = await showAppSheet<Customer>(context, title: 'زبون جديد', builder: (_) => const _NewCustomerForm());
-    if (created != null && mounted) setState(() => _customerId = created.id);
-  }
-
   Future<void> _save() async {
     if (_busy) return;
     final ps = ref.read(pricesStateProvider).value ?? const PricesState();
@@ -326,8 +322,6 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     ref.listen(pricesStateProvider.select((s) => s.value?.gold), (_, _) {
       if (_editing == null && _priceAuto) setState(_autoPrice);
     });
-    final customers = ref.watch(customersProvider).value ?? const <Customer>[];
-    final canAddCustomer = ref.watch(currentRoleProvider.select((r) => r?.canAddCustomers ?? false));
     return GCard(
       semanticsLabel: 'نموذج البيع',
       title: _editing == null ? 'بيع جديد' : 'تعديل عملية',
@@ -446,22 +440,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
           TwoCols(
             Field(
               label: 'الزبون (اختياري)',
-              child: SelectBox<String>(
-                value: _customerId ?? '',
-                items: [
-                  ('', '— بدون —'),
-                  for (final cu in customers) (cu.id, cu.name),
-                  if (canAddCustomer) ('__new', '+ زبون جديد…'),
-                ],
-                onChanged: (v) {
-                  if (v == '__new') {
-                    _addCustomer();
-                  } else {
-                    setState(() => _customerId = v.isEmpty ? null : v);
-                  }
-                },
-                semanticsLabel: 'الزبون',
-              ),
+              child: CustomerPickerField(value: _customerId, onChanged: (v) => setState(() => _customerId = v)),
             ),
             Visibility(
               visible: _customerId != null,
@@ -633,52 +612,4 @@ class PayLineRow extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Minimal «زبون جديد» sheet used from the sale form's customer select.
-class _NewCustomerForm extends ConsumerStatefulWidget {
-  const _NewCustomerForm();
-  @override
-  ConsumerState<_NewCustomerForm> createState() => _NewCustomerFormState();
-}
-
-class _NewCustomerFormState extends ConsumerState<_NewCustomerForm> {
-  final _name = TextEditingController();
-  final _phone = TextEditingController();
-  String _err = '';
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _phone.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    final n = _name.text.trim();
-    if (n.isEmpty) {
-      setState(() => _err = 'أدخل اسم الزبون');
-      return;
-    }
-    try {
-      final cu = await ref.read(customersRepoProvider).add(Customer.create(name: n, phone: _phone.text.trim()));
-      if (mounted) Navigator.of(context).pop(cu);
-    } on DataException catch (e) {
-      setState(() => _err = e.messageAr);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Field(label: 'الاسم', child: AppInput(controller: _name, semanticsLabel: 'اسم الزبون')),
-      Field(label: 'رقم الموبايل (اختياري)', child: AppInput(controller: _phone, numeric: true, semanticsLabel: 'رقم الموبايل')),
-      ErrText(_err),
-      TwoCols(
-        PillButton(label: 'حفظ', onPressed: _save),
-        PillButton(label: 'إلغاء', kind: BtnKind.ghost, onPressed: () => Navigator.of(context).pop()),
-      ),
-    ],
-  );
 }

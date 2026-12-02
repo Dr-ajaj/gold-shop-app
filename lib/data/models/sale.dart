@@ -302,6 +302,7 @@ class Purchase {
     double? weight,
     double? total,
     String? note,
+    String? Function()? customerId,
     DateTime? Function()? deletedAt,
   }) =>
       Purchase(
@@ -312,7 +313,7 @@ class Purchase {
         weight: weight ?? this.weight,
         total: total ?? this.total,
         note: note ?? this.note,
-        customerId: customerId,
+        customerId: customerId != null ? customerId() : this.customerId,
         exchangeId: exchangeId,
         createdBy: createdBy,
         createdAt: createdAt,

@@ -318,6 +318,86 @@ void main() {
     await save(tester, 'updater_desktop');
   });
 
+  /// Two frames side by side in one PNG (with a thin gap).
+  Future<void> saveSideBySide(WidgetTester tester, String name, List<ui.Image> frames) async {
+    await tester.runAsync(() async {
+      const gap = 24.0;
+      final w = frames.fold<double>(0, (a, f) => a + f.width) + gap * (frames.length - 1);
+      final h = frames.map((f) => f.height).reduce((a, b) => a > b ? a : b).toDouble();
+      final rec = ui.PictureRecorder();
+      final canvas = Canvas(rec)..drawRect(Rect.fromLTWH(0, 0, w, h), Paint()..color = const Color(0xFF111111));
+      var x = 0.0;
+      for (final f in frames) {
+        canvas.drawImage(f, Offset(x, 0), Paint());
+        x += f.width + gap;
+      }
+      final img = await rec.endRecording().toImage(w.round(), h.round());
+      final png = await img.toByteData(format: ui.ImageByteFormat.png);
+      File('$out/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
+      img.dispose();
+      for (final f in frames) {
+        f.dispose();
+      }
+    });
+  }
+
+  Future<ui.Image> grab(WidgetTester tester) async {
+    await _settle(tester);
+    final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(shot));
+    return (await tester.runAsync(() => boundary.toImage()))!;
+  }
+
+  // Inline «+ زبون جديد» from the sale form's customer picker.
+  for (final (name, size) in [('desktop', _desktop), ('phone', _phone)]) {
+    testWidgets('add customer inline $name', (tester) async {
+      // The sales screen in a plain MaterialApp whose theme names the body
+      // font explicitly (the test engine draws family-less text as boxes);
+      // the app's own theme is unchanged.
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final base = buildTheme(shop.colors);
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: shot,
+          child: ProviderScope(
+            overrides: [
+              shopConfigProvider.overrideWithValue(shop),
+              dataBackendProvider.overrideWithValue(DataBackend.fake(FakeBackend(signedInAs: Role.owner))),
+            ],
+            child: MediaQuery(
+              data: MediaQueryData(size: size, disableAnimations: true),
+              child: MaterialApp(
+                debugShowCheckedModeBanner: false,
+                theme: base.copyWith(textTheme: base.textTheme.apply(fontFamily: AppFonts.body)),
+                locale: const Locale('ar'),
+                supportedLocales: const [Locale('ar')],
+                localizationsDelegates: GlobalMaterialLocalizations.delegates,
+                home: const Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: SalesScreen())),
+              ),
+            ),
+          ),
+        ),
+      );
+      await _settle(tester);
+      await tester.ensureVisible(find.text('+ بيع جديد'));
+      await tester.pump();
+      await tester.tap(find.text('+ بيع جديد'));
+      await _settle(tester);
+      final picker = find.byKey(const ValueKey('customerPicker'));
+      await tester.ensureVisible(picker);
+      await tester.pump();
+      await tester.tap(picker);
+      final a = await grab(tester);
+      await tester.tap(find.byKey(const ValueKey('customerAddNew')));
+      await _settle(tester);
+      await tester.enterText(find.byKey(const ValueKey('cuName')), 'أبو سامي');
+      await tester.enterText(find.byKey(const ValueKey('cuPhone')), '0933 456 789');
+      final b = await grab(tester);
+      await saveSideBySide(tester, 'add_customer_inline_$name', [a, b]);
+    });
+  }
+
   for (final (name, size) in [('desktop', _desktop), ('phone', _phone)]) {
     testWidgets('$name screens', (tester) async {
       await pumpApp(tester, size);
