@@ -92,7 +92,10 @@ class SaleCard extends ConsumerWidget {
                 semanticsLabel: 'إرسال فاتورة $name',
                 onPressed: NumMask.on ? null : () async {
                   try {
-                    await shareSaleInvoice(ref, s);
+                    final r = await shareSaleInvoice(ref, s);
+                    if (context.mounted && r.path != null && !r.cancelled && r.message.startsWith('تم الحفظ')) {
+                      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(r.message)));
+                    }
                   } on Object {
                     if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('تعذّر التصدير')));
                   }

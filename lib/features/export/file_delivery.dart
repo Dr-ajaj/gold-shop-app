@@ -53,6 +53,31 @@ class PlatformFileDelivery implements FileDelivery {
     String? text,
     Rect? sharePositionOrigin,
   }) async {
+    // Windows: try the native Windows share sheet first (WhatsApp Desktop
+    // shows up there); if it is unavailable or fails, fall back to Downloads.
+    if (Platform.isWindows) {
+      try {
+        final tmp = await getTemporaryDirectory();
+        final f = File(p.join(tmp.path, filename));
+        await f.writeAsBytes(bytes, flush: true);
+        final r = await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(f.path, mimeType: mime, name: filename)],
+            subject: filename,
+            text: text,
+            sharePositionOrigin: sharePositionOrigin ?? const Rect.fromLTWH(0, 0, 1, 1),
+          ),
+        );
+        if (r.status == ShareResultStatus.dismissed) {
+          return DeliveryResult(message: 'تم الإلغاء', path: f.path, cancelled: true);
+        }
+        if (r.status != ShareResultStatus.unavailable) {
+          return DeliveryResult(message: 'الملف جاهز ✓', path: f.path);
+        }
+      } on Object {
+        // fall through to saving in Downloads
+      }
+    }
     if (_isDesktop) {
       final dir = await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
       final file = _unique(dir.path, filename);
