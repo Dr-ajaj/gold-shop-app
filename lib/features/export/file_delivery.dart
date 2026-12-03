@@ -115,3 +115,52 @@ class PlatformFileDelivery implements FileDelivery {
 
 /// Tests override this with a recording fake.
 final fileDeliveryProvider = Provider<FileDelivery>((ref) => const PlatformFileDelivery());
+
+/// Windows only: when the customer has a phone number, put the image on the
+/// clipboard and open WhatsApp straight on that number's chat (no need to
+/// save the contact) — the user presses Ctrl+V then Send. Anything else
+/// (no number, not Windows, or a step fails) goes to [base] unchanged.
+class WhatsAppDirectDelivery implements FileDelivery {
+  const WhatsAppDirectDelivery({required this.base, required this.phoneDigits});
+
+  final FileDelivery base;
+
+  /// International digits for wa.me (e.g. 9639xxxxxxxx); empty = no number.
+  final String phoneDigits;
+
+  @override
+  Future<DeliveryResult> deliver({
+    required Uint8List bytes,
+    required String filename,
+    required String mime,
+    String? text,
+    Rect? sharePositionOrigin,
+  }) async {
+    if (Platform.isWindows && phoneDigits.length >= 9 && mime.startsWith('image/')) {
+      try {
+        final tmp = await getTemporaryDirectory();
+        final f = File(p.join(tmp.path, filename));
+        await f.writeAsBytes(bytes, flush: true);
+        final path = f.path.replaceAll("'", "''");
+        final clip = await Process.run('powershell', [
+          '-NoProfile',
+          '-STA',
+          '-Command',
+          "Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing; "
+              "\$img = [System.Drawing.Image]::FromFile('$path'); "
+              "[System.Windows.Forms.Clipboard]::SetImage(\$img); \$img.Dispose()",
+        ]);
+        if (clip.exitCode == 0) {
+          final open = await Process.run('cmd', ['/c', 'start', '', 'whatsapp://send?phone=$phoneDigits']);
+          if (open.exitCode != 0) {
+            await Process.run('cmd', ['/c', 'start', '', 'https://wa.me/$phoneDigits']);
+          }
+          return DeliveryResult(message: 'انفتح واتساب على الزبون — اضغط Ctrl+V ثم إرسال', path: f.path);
+        }
+      } on Object {
+        // fall back below
+      }
+    }
+    return base.deliver(bytes: bytes, filename: filename, mime: mime, text: text, sharePositionOrigin: sharePositionOrigin);
+  }
+}

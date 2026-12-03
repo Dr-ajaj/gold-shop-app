@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/shop_config.dart';
 import '../../core/providers.dart';
 import '../../data/data.dart';
+import '../customers/customers_logic.dart';
 import 'doc_image.dart';
 import 'export_models.dart';
 import 'file_delivery.dart';
@@ -232,7 +233,7 @@ Future<DeliveryResult> shareSaleInvoice(WidgetRef ref, Sale sale, {Rect? sharePo
     customerPhone: phone,
     remainingUsd: remaining,
     options: exportOptionsOf(ref),
-    delivery: ref.read(fileDeliveryProvider),
+    delivery: WhatsAppDirectDelivery(base: ref.read(fileDeliveryProvider), phoneDigits: phone == null ? '' : waPhone(phone)),
     sharePositionOrigin: sharePositionOrigin,
   );
 }
@@ -248,7 +249,7 @@ Future<DeliveryResult> shareCustomerStatement(WidgetRef ref, Customer customer, 
     today: ref.read(todayProvider),
     sales: sales,
     openDebts: [for (final d in debts) if (!d.isPaid) d],
-    delivery: ref.read(fileDeliveryProvider),
+    delivery: WhatsAppDirectDelivery(base: ref.read(fileDeliveryProvider), phoneDigits: waPhone(customer.phone)),
     sharePositionOrigin: sharePositionOrigin,
   );
 }

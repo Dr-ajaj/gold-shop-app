@@ -93,7 +93,7 @@ class SaleCard extends ConsumerWidget {
                 onPressed: NumMask.on ? null : () async {
                   try {
                     final r = await shareSaleInvoice(ref, s);
-                    if (context.mounted && r.path != null && !r.cancelled && r.message.startsWith('تم الحفظ')) {
+                    if (context.mounted && r.path != null && !r.cancelled && (r.message.startsWith('تم الحفظ') || r.message.contains('Ctrl+V'))) {
                       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(r.message)));
                     }
                   } on Object {
