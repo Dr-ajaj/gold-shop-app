@@ -122,7 +122,7 @@ Future<Uint8List> renderDocPng(
   for (final s in secs) {
     needed += 60 + s.$2.fold(0.0, (a, p) => a + p.height) + 20;
   }
-  needed += 130 + 110 + 40;
+  needed += 130 + 110 + 40 + (spec.footer.split('\n').length - 1) * 42;
   final h = needed < spec.minHeight ? spec.minHeight : needed;
 
   final rec = ui.PictureRecorder();
@@ -213,7 +213,10 @@ Future<Uint8List> renderDocPng(
   txt(spec.totalLabel, _w - _p - 30, y + 68, 32, FontWeight.w700, _C.dark);
   txt(spec.totalValue, _p + 30, y + 72, 46, FontWeight.w700, _C.val, align: 'left');
   y += 130;
-  txt(spec.footer, _w / 2, y + 50, 30, FontWeight.w500, _C.gold, align: 'center');
+  final footLines = spec.footer.split('\n');
+  for (var i = 0; i < footLines.length; i++) {
+    txt(footLines[i], _w / 2, y + 50 + i * 42, i == 0 ? 30 : 26, FontWeight.w500, _C.gold, align: 'center');
+  }
   c.drawLine(
     Offset(_p, h - 40),
     Offset(_w - _p, h - 40),

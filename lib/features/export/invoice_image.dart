@@ -65,7 +65,7 @@ DocImageSpec buildInvoiceSpec({
     ],
     totalLabel: 'المجموع',
     totalValue: '${f2(sale.receivedUsd)} \$',
-    footer: 'شكراً لزيارتكم ✦ أهلا وسهلا فيكم دايماً',
+    footer: 'شكراً لثقتكم بـ ${shop.nameAr}\nThanks For Your Trust In ${shop.nameEn}',
   );
 }
 
