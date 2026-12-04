@@ -123,16 +123,18 @@ SaleFormPreview previewSale({
   required String rateText,
   required double defaultRate,
   double? dayRate,
+  bool feeUsd = false,
 }) {
   final w = parseNum(weightText);
   final p = parseNum(priceText);
   final pay = readPayments(payLines, rateText, defaultRate);
   final r = pay.sum;
-  final fv = parseNum(feeText);
-  final fee = (fv.isFinite && fv > 0) ? fv : 0.0;
   final wOk = w.isFinite && w > 0;
   final pOk = p.isFinite && p > 0;
-  final feeNote = (fee > 0 && wOk) ? '= ${f4(fee * w)} غ على القطعة${pOk ? ' (≈ ${f2(fee * w * p)} \$)' : ''}' : '';
+  final fv = feeToGrams(parseNum(feeText), p, feeUsd);
+  final fee = (fv.isFinite && fv > 0) ? fv : 0.0;
+  final perGram = feeUsd && fee > 0 ? '= ${f4(fee)} غ/غ · ' : '= ';
+  final feeNote = (fee > 0 && wOk) ? '$perGram${f4(fee * w)} غ على القطعة${pOk ? ' (≈ ${f2(fee * w * p)} \$)' : ''}' : '';
   final ready = pOk && wOk && r.isFinite;
   return SaleFormPreview(
     weightReading: wOk ? weightWords(w) : '',
@@ -186,13 +188,14 @@ class SaleFormValues {
   required String note,
   required String? customerId,
   required String owedText,
+  bool feeUsd = false,
 }) {
   final price = parseNum(priceText);
   final weight = parseNum(weightText);
   final pay = readPayments(payLines, rateText, defaultRate);
   final received = pay.sum;
   final feeRaw = feeText.trim();
-  final fee = feeRaw.isEmpty ? 0.0 : parseNum(feeRaw);
+  final fee = feeRaw.isEmpty ? 0.0 : feeToGrams(parseNum(feeRaw), price, feeUsd);
   String? e;
   if (date.isEmpty) {
     e = 'اختر التاريخ';
@@ -226,4 +229,12 @@ class SaleFormValues {
       rate: pay.rate,
     ),
   );
+}
+
+/// Workshop fee typed in \$ per gram → grams of gold per gram
+/// (fee\$ ÷ today's gram price). Grams stay as typed.
+double feeToGrams(double v, double price, bool usd) {
+  if (!usd) return v;
+  if (!(price.isFinite && price > 0)) return double.nan;
+  return v / price;
 }

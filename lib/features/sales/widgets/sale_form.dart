@@ -32,6 +32,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
   final _weight = TextEditingController();
   final _rate = TextEditingController();
   final _fee = TextEditingController();
+  bool _feeUsd = false; // أجرة الورشة: غ (افتراضي) أو دولار
   final _note = TextEditingController();
   final _owed = TextEditingController();
   String? _customerId;
@@ -147,6 +148,20 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     return null;
   }
 
+  /// Switch the fee unit, keeping the typed amount's meaning
+  /// (غ → \$: × gram price; \$ → غ: ÷ gram price).
+  void _setFeeUsd(bool usd) {
+    if (usd == _feeUsd) return;
+    final v = parseNum(_fee.text);
+    final p = parseNum(_price.text);
+    if (_fee.text.trim().isNotEmpty && v.isFinite && p.isFinite && p > 0) {
+      final n = usd ? v * p : v / p;
+      _fee.text = usd ? jsNum((n * 100).round() / 100) : jsNum((n * 10000).round() / 10000);
+    }
+    setState(() => _feeUsd = usd);
+    _tick.value++;
+  }
+
   String _lastFee() {
     final all = ref.read(allSalesProvider).value ?? const <Sale>[];
     if (all.isEmpty) return '';
@@ -229,6 +244,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
       note: _note.text,
       customerId: _customerId,
       owedText: _owed.text,
+      feeUsd: _feeUsd,
     );
     if (r.error != null) {
       setState(() => _err = r.error!);
@@ -428,12 +444,34 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
             ),
           ),
           Field(
-            label: 'أجرة الورشة لكل غرام (غ دهب) — اختياري',
+            label: _feeUsd ? 'أجرة الورشة لكل غرام (\$) — اختياري' : 'أجرة الورشة لكل غرام (غ دهب) — اختياري',
             below: ValueListenableBuilder(
               valueListenable: _tick,
               builder: (_, _, _) => LiveText(_preview().feeNote),
             ),
-            child: AppInput(controller: _fee, numeric: true, hint: '0.085', semanticsLabel: 'أجرة الورشة لكل غرام'),
+            child: Row(
+              children: [
+                Expanded(
+                  child: AppInput(
+                    controller: _fee,
+                    numeric: true,
+                    hint: _feeUsd ? '5' : '0.085',
+                    semanticsLabel: 'أجرة الورشة لكل غرام',
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: 112,
+                  child: SegControl<bool>(
+                    options: const [(false, 'غ'), (true, '\$')],
+                    selected: _feeUsd,
+                    onChanged: _setFeeUsd,
+                    margin: EdgeInsets.zero,
+                    semanticsLabel: 'وحدة أجرة الورشة',
+                  ),
+                ),
+              ],
+            ),
           ),
           Field(
             label: 'اسم / وصف القطعة (اختياري)',
@@ -480,6 +518,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
       rateText: _rate.text,
       defaultRate: _defRate(_date) ?? ps.fx?.sell ?? 1,
       dayRate: _dayRate(),
+      feeUsd: _feeUsd,
     );
   }
 }

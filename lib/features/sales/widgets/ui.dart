@@ -367,11 +367,13 @@ class SegControl<T> extends StatelessWidget {
     required this.onChanged,
     this.small = false,
     this.semanticsLabel,
+    this.margin,
   });
   final List<(T, String)> options;
   final T selected;
   final ValueChanged<T> onChanged;
   final bool small;
+  final EdgeInsets? margin;
   final String? semanticsLabel;
 
   @override
@@ -381,7 +383,7 @@ class SegControl<T> extends StatelessWidget {
       label: semanticsLabel,
       container: true,
       child: Container(
-        margin: EdgeInsets.only(bottom: small ? 12 : 16),
+        margin: margin ?? EdgeInsets.only(bottom: small ? 12 : 16),
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(999)),
         child: Row(
