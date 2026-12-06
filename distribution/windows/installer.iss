@@ -47,9 +47,16 @@ Filename: "{sys}\ie4uinit.exe"; Parameters: "-show"; Flags: runhidden skipifdoes
 Filename: "{app}\{#AppExe}"; Description: "Launch {#AppName}"; Flags: nowait postinstall skipifsilent
 ; In-app update: the app runs this installer with /VERYSILENT ... /RELAUNCH=1
 ; and exits; start it again once the new files are in place.
-Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: RelaunchAfterUpdate
+; Wait first: relaunching the instant the files land can hit a sharing
+; violation (0xc0000043) while antivirus still scans the new files.
+Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: RelaunchAfterUpdate; BeforeInstall: WaitBeforeRelaunch
 
 [Code]
+procedure WaitBeforeRelaunch;
+begin
+  Sleep(3000);
+end;
+
 function RelaunchAfterUpdate: Boolean;
 begin
   Result := WizardSilent and (ExpandConstant('{param:RELAUNCH|0}') = '1');
