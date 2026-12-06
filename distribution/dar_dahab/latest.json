@@ -6,7 +6,7 @@
   "build": 24,
   "min_build": 14,
   "required": false,
-  "date": "2026-12-06T21:12:22Z",
+  "date": "2026-12-06T21:21:19Z",
   "release_page": "https://dr-ajaj.github.io/dardahab/",
   "page_url": "https://dr-ajaj.github.io/dardahab/",
   "sidestore_source": "https://dr-ajaj.github.io/dardahab/sidestore-source.json",
@@ -35,7 +35,7 @@
       "url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.10-setup.exe",
       "installer_url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.10-setup.exe",
       "zip_url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.10-windows.zip",
-      "size": 15483575
+      "size": 15480193
     }
   },
   "coming_soon": [
