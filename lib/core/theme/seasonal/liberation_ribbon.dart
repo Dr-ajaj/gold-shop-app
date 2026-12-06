@@ -12,7 +12,7 @@ class LiberationRibbon extends StatelessWidget {
   final Widget child;
 
   /// Days the ribbon shows (device date).
-  static bool showsOn(DateTime d) => d.month == 12 && d.day >= 6 && d.day <= 15;
+  static bool showsOn(DateTime d) => d.month == 12 && d.day >= 6 && d.day <= 9;
 
   @override
   Widget build(BuildContext context) {
