@@ -75,7 +75,7 @@ class SupabaseBackend {
     local.supportAccess = b.support; // developer writes refused while hidden
     b.engine = SyncEngine(b);
     b.auth = SupabaseAuthService(b);
-    b.prices = LivePricesService(settings: local.settings, snapshots: local.priceSnapshots, clock: local.clock);
+    b.prices = LivePricesService(settings: local.settings, snapshots: local.priceSnapshots, clock: local.clock, server: b.serverPrices);
     local.writeHook = (t, k, r) => unawaited(b.engine.enqueue(t, k, r));
     await b.auth.restore();
     return b;
@@ -105,6 +105,23 @@ class SupabaseBackend {
     supportAccess: SupabaseSupportAccess(this),
     developerEmails: local.developerEmails,
   );
+
+  /// Asks this shop's `fetch-prices` Edge Function to fetch now, then pulls the
+  /// stored snapshots. Null when the server can't be used (signed out, offline,
+  /// function not deployed yet…) — the app then fetches on the device as before.
+  Future<ServerPricesResult?> serverPrices() async {
+    final shop = shopId;
+    if (shop == null || client.auth.currentSession == null) return null;
+    try {
+      final res = await client.functions.invoke('fetch-prices').timeout(const Duration(seconds: 30));
+      final r = ServerPricesResult.fromResponse(res.data, shop);
+      if (r == null) return null;
+      await engine.pullPrices();
+      return r;
+    } catch (_) {
+      return null;
+    }
+  }
 
   String? _registered;
 
@@ -300,12 +317,22 @@ class SyncEngine implements SyncService {
     replace(l.membersT, await q('members'), Member.fromRow, (m) => m.id);
     final kv = {for (final r in await q('shop_settings')) r['key'] as String: r['value']};
     if (kv.isNotEmpty && !b.queue.ops.any((o) => o.table == 'shop_settings')) l.settingsV = ShopSettings.fromKv(kv);
-    final snaps = await db.from('price_snapshots').select().eq('shop_id', shop).order('taken_at', ascending: false).limit(20);
+    await pullPrices(notify: false);
+    l.changed();
+    b.scheduleSave();
+  }
+
+  /// Latest price snapshots only (after a server-side fetch, see [SupabaseBackend.serverPrices]).
+  Future<void> pullPrices({bool notify = true}) async {
+    final l = b.local;
+    final snaps = await b.client.from('price_snapshots').select().eq('shop_id', b.shopId!).order('taken_at', ascending: false).limit(20);
     l.snapshotsT
       ..clear()
       ..addAll([for (final r in snaps) PriceSnapshot.fromRow(r.cast())]);
-    l.changed();
-    b.scheduleSave();
+    if (notify) {
+      l.changed();
+      b.scheduleSave();
+    }
   }
 
   void dispose() => _timer.cancel();
