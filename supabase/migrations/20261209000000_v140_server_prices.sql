@@ -5,8 +5,7 @@
 -- 1. price_fetch_log: one row per server fetch (status + the values seen).
 -- 2. admin_price_health(): for the developer panel — last good fetch per shop and
 --    an alert flag when prices haven't been fetched for over an hour.
--- 3. pg_cron: fetch every 15 minutes; daily cleanup (snapshots > 90 days, log > 30 days,
---    always keeping each shop's latest gold row and latest USD row).
+-- 3. pg_cron: fetch every 15 minutes.
 
 create table public.price_fetch_log (
   id bigint generated always as identity primary key,
@@ -54,18 +53,8 @@ language sql security invoker set search_path = '' as $$ select private.admin_pr
 revoke execute on function private.admin_price_health(), public.admin_price_health() from public, anon;
 grant execute on function private.admin_price_health(), public.admin_price_health() to authenticated;
 
--- ---------- cleanup ----------
-create or replace function private.prune_prices()
-returns void language sql security definer set search_path = '' as $$
-  delete from public.price_snapshots p
-  where p.taken_at < now() - interval '90 days'
-    and p.id <> all (array(
-      (select distinct on (shop_id) id from public.price_snapshots where gold <> '{}'::jsonb order by shop_id, taken_at desc)
-      union all
-      (select distinct on (shop_id) id from public.price_snapshots where usd_sell is not null order by shop_id, taken_at desc)));
-  delete from public.price_fetch_log where at < now() - interval '30 days';
-$$;
-revoke execute on function private.prune_prices() from public, anon, authenticated;
+-- Cleanup of old prices: postponed (2026-12-09). ~15-20 MB a year per shop at
+-- 15-minute fetches (estimate), far under the free 500 MB; revisit when needed.
 
 -- ---------- schedules (pg_cron + pg_net) ----------
 -- The cron secret is generated here and stays in Vault; the Edge Function reads it
@@ -80,4 +69,3 @@ select cron.schedule('fetch-prices-15m', '*/15 * * * *', $$
       'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'prices_cron_secret')),
     body := '{}'::jsonb, timeout_milliseconds := 60000);
 $$);
-select cron.schedule('prune-prices-daily', '0 0 * * *', $$ select private.prune_prices(); $$);  -- 03:00 Damascus
