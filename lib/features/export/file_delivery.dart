@@ -10,6 +10,8 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show Rect;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -53,6 +55,21 @@ class PlatformFileDelivery implements FileDelivery {
     String? text,
     Rect? sharePositionOrigin,
   }) async {
+    // Web (PWA): no file system; the browser shares the bytes (Safari share
+    // sheet) or, where sharing files is not supported, downloads them.
+    if (kIsWeb) {
+      final r = await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile.fromData(bytes, mimeType: mime, name: filename)],
+          fileNameOverrides: [filename],
+          subject: filename,
+          text: text,
+          sharePositionOrigin: sharePositionOrigin ?? const Rect.fromLTWH(0, 0, 1, 1),
+        ),
+      );
+      if (r.status == ShareResultStatus.dismissed) return const DeliveryResult(message: 'تم الإلغاء', cancelled: true);
+      return const DeliveryResult(message: 'الملف جاهز ✓');
+    }
     // Windows: try the native Windows share sheet first (WhatsApp Desktop
     // shows up there); if it is unavailable or fails, fall back to Downloads.
     if (Platform.isWindows) {

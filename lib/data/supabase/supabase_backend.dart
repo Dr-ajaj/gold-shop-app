@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 import '../../core/config/env.dart';
@@ -117,7 +118,7 @@ class SupabaseBackend {
     final key = sessionIdOf(s.accessToken) ?? s.refreshToken ?? s.accessToken;
     if (_registered == key) return;
     try {
-      await client.rpc('register_client', params: {'p_build': appBuild, 'p_platform': Platform.operatingSystem});
+      await client.rpc('register_client', params: {'p_build': appBuild, 'p_platform': kIsWeb ? 'web' : Platform.operatingSystem});
       _registered = key;
     } catch (_) {}
   }
@@ -436,8 +437,8 @@ class SupabaseAuthService implements AuthService {
       final provider = '${u.appMetadata['provider'] ?? 'email'}';
       await b.client.rpc('log_auth_event', params: {
         'p_provider': provider == 'google' || provider == 'email' ? provider : 'other',
-        'p_platform': Platform.operatingSystem,
-        'p_device': Platform.operatingSystemVersion,
+        'p_platform': kIsWeb ? 'web' : Platform.operatingSystem,
+        'p_device': kIsWeb ? 'web' : Platform.operatingSystemVersion,
         'p_app_version': b.appVersion,
       });
       await b.store.write('auth_logged', key);

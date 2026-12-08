@@ -23,7 +23,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'update_service.dart';
 
 /// Where the app runs, as far as updating goes.
-enum UpdatePlatform { android, windows, ios, other }
+enum UpdatePlatform { android, windows, ios, web, other }
 
 UpdatePlatform updatePlatformOf(TargetPlatform p) => switch (p) {
   TargetPlatform.android => UpdatePlatform.android,

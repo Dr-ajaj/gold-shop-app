@@ -167,7 +167,9 @@ class UpdateChecker {
 
   String get _platform =>
       platformKey ??
-      (Platform.isAndroid
+      (kIsWeb
+          ? 'web'
+          : Platform.isAndroid
           ? 'android'
           : Platform.isIOS
           ? 'ios'
