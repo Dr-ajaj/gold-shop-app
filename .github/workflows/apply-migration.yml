@@ -1,0 +1,52 @@
+name: Apply migration (temporary)
+
+# One-off (2026-12-09, approved by the developer): applies
+# supabase/migrations/20261210000000_v141_storage.sql to each shop's own
+# database through a temporary Edge Function (same per-shop token as
+# deploy-functions.yml), prints the result, then DELETES the function.
+
+on:
+  push:
+    branches: [claude/project-thread-djn1ft]
+    paths: ['.github/workflows/apply-migration.yml', 'tools/apply-migration/**']
+
+permissions:
+  contents: read
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ALL_SECRETS: ${{ toJSON(secrets) }}
+      MIGRATION: supabase/migrations/20261210000000_v141_storage.sql
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Apply to every shop
+        run: |
+          fail=0
+          for shop in $(ls shops); do
+            f="shops/$shop/shop.json"; [ -f "$f" ] || continue
+            ref=$(python3 -c "import json,sys,re; u=json.load(open(sys.argv[1])).get('supabase_url',''); m=re.match(r'https://([a-z0-9]+)\.supabase\.co', u); print(m.group(1) if m else '')" "$f")
+            [ -n "$ref" ] || continue
+            name="SUPABASE_TOKEN_$(echo "$shop" | tr '[:lower:]' '[:upper:]')"
+            token=$(python3 -c "import json,os,sys; d=json.loads(os.environ['ALL_SECRETS']); n=sys.argv[1]; print(d.get(n) or d.get('SUPABASE_TOKEN_'+n[15:].replace('_','')) or '')" "$name")
+            [ -n "$token" ] || { echo "::warning::$shop skipped: no token"; continue; }
+            echo "::add-mask::$token"
+            key=$(openssl rand -hex 32); echo "::add-mask::$key"
+            hash=$(printf '%s' "$key" | sha256sum | cut -d' ' -f1)
+            work=$(mktemp -d); d="$work/supabase/functions/apply-migration"; mkdir -p "$d"
+            sed "s/__KEY_HASH__/$hash/" tools/apply-migration/index.ts > "$d/index.ts"
+            cp "$MIGRATION" "$d/migration.sql"
+            echo "== $shop → $ref"
+            ( cd "$work" && SUPABASE_ACCESS_TOKEN="$token" supabase functions deploy apply-migration --project-ref "$ref" --no-verify-jwt --use-api --yes ) || { fail=1; continue; }
+            sleep 12
+            code=$(curl -s -m 90 -o out.json -w '%{http_code}' -X POST "https://$ref.supabase.co/functions/v1/apply-migration" -H "x-key: $key")
+            echo "HTTP $code"; python3 -m json.tool out.json || cat out.json
+            [ "$code" = "200" ] || fail=1
+            ( cd "$work" && SUPABASE_ACCESS_TOKEN="$token" supabase functions delete apply-migration --project-ref "$ref" --yes ) && echo "function deleted" || { echo "::warning::function NOT deleted on $shop"; fail=1; }
+          done
+          exit $fail
