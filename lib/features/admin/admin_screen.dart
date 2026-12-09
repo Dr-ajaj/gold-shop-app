@@ -7,6 +7,8 @@ import 'package:gold_shop_app/core/widgets/header_chips.dart' show SnowToggle;
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/admin/license_gate.dart' show licenseDateAr;
 import 'package:gold_shop_app/features/settings/widgets/kit.dart';
+import 'package:gold_shop_app/features/storage/storage_page.dart';
+import 'package:gold_shop_app/features/storage/storage_providers.dart';
 
 import 'admin_events.dart';
 import 'admin_members.dart';
@@ -108,6 +110,20 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                       },
                     ),
                     const SizedBox(height: 8),
+                    // REFERENCE §21: the shop's server space (same page as Settings).
+                    if (ref.watch(canManageStorageProvider)) ...[
+                      PillButton(
+                        switch (ref.watch(storageStatusProvider).value) {
+                          final s? => 'مساحة السيرفر · \u2066${s.pct.toStringAsFixed(1)}%\u2069',
+                          null => 'مساحة السيرفر',
+                        },
+                        key: const ValueKey('adminStorage'),
+                        kind: BtnKind.ghost,
+                        block: true,
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StoragePage())),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                     PillButton('تسجيل الخروج', kind: BtnKind.danger, block: true, onPressed: _logout),
                   ],
                 ),

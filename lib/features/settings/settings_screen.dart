@@ -144,7 +144,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _Row(
                   Icons.storage_rounded,
                   'مساحة السيرفر',
-                  () => storage == null ? 'نسخة احتياطية وتنظيف' : '${storage.pct.toStringAsFixed(1)}% مستعملة',
+                  () => storage == null ? 'نسخة احتياطية وتنظيف' : '\u2066${storage.pct.toStringAsFixed(1)}%\u2069 مستعملة',
                   () => _push(const StoragePage()),
                   badge: storage == null || storage.level == StorageLevel.ok ? null : 'قربت تمتلي',
                 ),
