@@ -8,6 +8,7 @@
 #   distribution/<shop_id>/   -> <slug>/        (slug = shop id without "_")
 #   new binaries (optional)   -> <slug>/dl/      (replaces that shop's dl/)
 #   binaries of other shops   -> kept as they are
+#   <slug>/app/ (PWA)         -> kept as it is
 #
 # Usage: publish_site.sh [SHOP ASSETS_DIR]
 # Needs: env SITE_TOKEN (fine-grained token: Contents read/write on the site repo only).
@@ -39,6 +40,8 @@ for d in "$site"/*/; do
   [ "$n" = "$s" ] || mv "$site/$n" "$site/$s"
   # keep this shop's published binaries unless new ones are given
   if [ -d "$work/old/$s/dl" ]; then cp -R "$work/old/$s/dl" "$site/$s/dl"; fi
+  # keep this shop's PWA (web build, published from the `pwa` branch)
+  if [ -d "$work/old/$s/app" ]; then cp -R "$work/old/$s/app" "$site/$s/app"; fi
 done
 if [ -n "$SHOP" ] && [ -n "$ASSETS" ]; then
   s="${SHOP//_/}"

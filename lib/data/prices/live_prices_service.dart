@@ -21,6 +21,31 @@ Future<String> httpFetch(Uri url) async {
   }
 }
 
+/// Outcome of the shop server's `fetch-prices` for this shop.
+class ServerPricesResult {
+  const ServerPricesResult({required this.goldStatus, required this.fxStatus, this.fxSource});
+
+  /// ok | cached | offline | format_changed | suspicious | error
+  final String goldStatus, fxStatus;
+
+  /// sp_today | telegram (where the stored USD/SYP came from).
+  final String? fxSource;
+
+  bool get goldOk => goldStatus == 'ok' || goldStatus == 'cached';
+  bool get fxOk => fxStatus == 'ok' || fxStatus == 'cached';
+
+  /// `{"mode":…, "results": {"<shop id>": {"goldStatus":…, "fxStatus":…, "fxSource":…}}}`
+  static ServerPricesResult? fromResponse(Object? data, String shopId) {
+    if (data is! Map) return null;
+    final r = (data['results'] as Map?)?[shopId];
+    if (r is! Map || r['goldStatus'] is! String || r['fxStatus'] is! String) return null;
+    return ServerPricesResult(goldStatus: r['goldStatus'] as String, fxStatus: r['fxStatus'] as String, fxSource: r['fxSource'] as String?);
+  }
+}
+
+/// Server-side refresh (see [ServerPricesResult]); null = server not usable.
+typedef ServerRefresh = Future<ServerPricesResult?> Function();
+
 /// Real prices: gold from sp-today; USD/SYP from sp-today (default) or the
 /// «الليرة الآن» Telegram preview, each the other's fallback. Starts from the last stored snapshots; a failed fetch keeps them
 /// (offline) and a page that can't be parsed raises [SourceStatus.formatChanged].
@@ -31,24 +56,34 @@ class LivePricesService implements PricesService {
     required this.snapshots,
     required this.clock,
     Fetch? fetch,
+    this.server,
     this.telegramUrl = 'https://t.me/s/sy2naw',
   }) : _fetch = fetch ?? httpFetch {
+    // The newest stored snapshot wins: the last one on start, then any newer
+    // one that arrives with sync (the shop server's 15-minute fetch, or
+    // another device's).
     _snapSub = snapshots.watchLatest().listen((l) {
-      if (_state.gold.isEmpty && l.gold != null) {
-        _state = _state.copyWith(gold: l.gold!.gold, goldUpdatedAt: () => l.gold!.takenAt);
+      final g = l.gold, f = l.fx;
+      if (g != null && (_state.gold.isEmpty || _newer(g.takenAt, _state.goldUpdatedAt))) {
+        _state = _state.copyWith(gold: g.gold, goldUpdatedAt: () => g.takenAt);
       }
-      if (_state.fx == null && l.fx != null) {
-        _state = _state.copyWith(fx: () => l.fx!.fx, fxUpdatedAt: () => l.fx!.takenAt);
+      if (f != null && (_state.fx == null || _newer(f.takenAt, _state.fxUpdatedAt))) {
+        _state = _state.copyWith(fx: () => f.fx, fxUpdatedAt: () => f.takenAt);
       }
       _hub.notify();
     });
   }
+
+  static bool _newer(DateTime a, DateTime? b) => b == null || a.isAfter(b);
 
   final SettingsRepository settings;
   final PriceSnapshotsRepository snapshots;
   final AppClock clock;
   final String telegramUrl;
   final Fetch _fetch;
+
+  /// The shop server's fetch; tried first by [refresh]. Null = device only.
+  final ServerRefresh? server;
   final _hub = ChangeHub();
   PricesState _state = const PricesState();
   late final StreamSubscription<Object?> _snapSub;
@@ -73,7 +108,29 @@ class LivePricesService implements PricesService {
   @override
   Future<void> refresh() async {
     _set(_state.copyWith(goldStatus: SourceStatus.loading, fxStatus: SourceStatus.loading));
-    await Future.wait([_refreshGold(), _refreshFx()]);
+    ServerPricesResult? r;
+    if (server != null) {
+      try {
+        r = await server!();
+      } catch (_) {
+        r = null;
+      }
+    }
+    if (r != null) {
+      // Snapshots were pulled by [server]; the listener already shows them.
+      if (r.goldOk) _set(_state.copyWith(goldStatus: SourceStatus.ok));
+      if (r.fxOk) {
+        final pref = settings.current.pricesSource;
+        final want = pref == PricesSourcePref.telegram ? 'telegram' : 'sp_today';
+        final notice = (r.fxSource == null || r.fxSource == want) ? null : 'تعذّر ${pref.labelAr} — الصرف من ${pref == PricesSourcePref.telegram ? PricesSourcePref.site.labelAr : PricesSourcePref.telegram.labelAr}';
+        _set(_state.copyWith(fxStatus: SourceStatus.ok, fallbackNotice: () => notice));
+      }
+    }
+    // Whatever the server couldn't do, the device does, as before.
+    await Future.wait([
+      if (r == null || !r.goldOk) _refreshGold(),
+      if (r == null || !r.fxOk) _refreshFx(),
+    ]);
   }
 
   Future<void> _refreshGold() async {

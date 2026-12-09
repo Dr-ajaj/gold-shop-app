@@ -2,40 +2,40 @@
   "shop": "dar_dahab",
   "name_ar": "دار دهب",
   "name_en": "Dar Dahab",
-  "version": "1.3.10",
-  "build": 24,
+  "version": "1.3.11",
+  "build": 25,
   "min_build": 14,
   "required": false,
-  "date": "2026-12-06T21:21:19Z",
+  "date": "2026-12-09T10:45:44Z",
   "release_page": "https://dr-ajaj.github.io/dardahab/",
   "page_url": "https://dr-ajaj.github.io/dardahab/",
   "sidestore_source": "https://dr-ajaj.github.io/dardahab/sidestore-source.json",
   "platforms": {
     "android": {
-      "version": "1.3.10",
-      "display_version": "1.3.10",
-      "build": 24,
+      "version": "1.3.11",
+      "display_version": "1.3.11",
+      "build": 25,
       "min_build": 14,
-      "url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.10.apk",
-      "size": 72409999
+      "url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.11.apk",
+      "size": 72426383
     },
     "ios": {
-      "version": "1.3.10",
-      "display_version": "1.3.10",
-      "build": 24,
+      "version": "1.3.11",
+      "display_version": "1.3.11",
+      "build": 25,
       "min_build": 14,
-      "url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.10.ipa",
-      "size": 11485723
+      "url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.11.ipa",
+      "size": 11489678
     },
     "windows": {
-      "version": "1.3.10",
-      "display_version": "1.3.10",
-      "build": 24,
+      "version": "1.3.11",
+      "display_version": "1.3.11",
+      "build": 25,
       "min_build": 14,
-      "url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.10-setup.exe",
-      "installer_url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.10-setup.exe",
-      "zip_url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.10-windows.zip",
-      "size": 15480193
+      "url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.11-setup.exe",
+      "installer_url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.11-setup.exe",
+      "zip_url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.11-windows.zip",
+      "size": 15484547
     }
   },
   "coming_soon": [
