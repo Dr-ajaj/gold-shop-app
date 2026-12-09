@@ -44,6 +44,13 @@ for d in "$site"/*/; do
   # keep this shop's PWA (web build) unless a new one is given below
   if [ -d "$work/old/$s/app" ]; then cp -R "$work/old/$s/app" "$site/$s/app"; fi
 done
+# keep any other folder already on the site that is not a shop (e.g. the
+# developer hub PWA), so a shop release never deletes it.
+for d in "$work/old"/*/; do
+  [ -d "$d" ] || continue
+  n="$(basename "$d")"
+  [ -e "$site/$n" ] || cp -R "$d" "$site/$n"
+done
 if [ -n "$SHOP" ] && [ -n "$ASSETS" ]; then
   s="${SHOP//_/}"
   mkdir -p "$site/$s/dl"
