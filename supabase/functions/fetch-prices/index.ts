@@ -26,8 +26,14 @@ const UA = "Mozilla/5.0 (GoldShopApp)";
 
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 1 });
 const T = (t: string) => sql(`${SCHEMA}.${t}`);
+// Browser (PWA) calls need CORS; native apps ignore these headers.
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
 const json = (b: unknown, status = 200) =>
-  new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
+  new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 async function get(url: string): Promise<string | null> {
   try {
@@ -103,6 +109,7 @@ async function runShop(shop: string) {
 }
 
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   memo.clear();
   const given = req.headers.get("x-cron-secret");
   const isCron = !!given && given === (await cronSecret());
