@@ -5,7 +5,7 @@
 // the request: the file is baked in at deploy time.
 import postgres from "npm:postgres@3.4.5";
 const KEY_HASH = "__KEY_HASH__";
-const MIGRATION = await Deno.readTextFile(new URL("./migration.sql", import.meta.url));
+import MIGRATION from "./migration.ts";
 const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { prepare: false, max: 1 });
 async function sha(s: string) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));

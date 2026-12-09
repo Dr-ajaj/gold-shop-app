@@ -40,7 +40,7 @@ jobs:
             hash=$(printf '%s' "$key" | sha256sum | cut -d' ' -f1)
             work=$(mktemp -d); d="$work/supabase/functions/apply-migration"; mkdir -p "$d"
             sed "s/__KEY_HASH__/$hash/" tools/apply-migration/index.ts > "$d/index.ts"
-            cp "$MIGRATION" "$d/migration.sql"
+            python3 -c "import json,sys; print('export default ' + json.dumps(open(sys.argv[1]).read()) + ';')" "$MIGRATION" > "$d/migration.ts"
             echo "== $shop → $ref"
             ( cd "$work" && SUPABASE_ACCESS_TOKEN="$token" supabase functions deploy apply-migration --project-ref "$ref" --no-verify-jwt --use-api --yes ) || { fail=1; continue; }
             sleep 12
