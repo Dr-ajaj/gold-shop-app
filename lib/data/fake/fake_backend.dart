@@ -3,6 +3,7 @@ import 'dart:async';
 import '../contracts.dart';
 import '../sync/seasonal_theme_store.dart';
 import '../sync/support_access_store.dart';
+import '../storage/storage.dart';
 import '../sync/write_lock.dart';
 import '../watch.dart';
 import 'fake_admin.dart';
@@ -37,6 +38,7 @@ class FakeBackend {
     admin = FakeAdminRepository(this);
     invites = FakeInvitesRepository(this);
     support = FakeSupportAccess(this);
+    storage = FakeStorageService(this);
     if (seed) _seed();
     if (signedInAs != null) auth.signInAs(signedInAs);
   }
@@ -62,6 +64,7 @@ class FakeBackend {
   late final FakeAdminRepository admin;
   late final FakeInvitesRepository invites;
   late final FakeSupportAccess support;
+  late final FakeStorageService storage;
 
   /// Demo accounts created with «إنشاء حساب» (no shop yet until approved).
   final Set<String> accounts = {};
@@ -1000,3 +1003,68 @@ class FakeFreeVersionService implements FreeVersionService {
   @override
   Future<bool> renew() async => true;
 }
+
+/// Server space in the demo: [usedBytes] of a 500 MB plan (set it to preview
+/// the 80 % / 90 % alerts). Owner or developer only, like the server.
+class FakeStorageService implements StorageService {
+  FakeStorageService(this.b);
+  final FakeBackend b;
+  int usedBytes = 30 * 1024 * 1024;
+  int limitBytes = 500 * 1024 * 1024;
+  int logsBytes = 2 * 1024 * 1024;
+
+  void _check() {
+    final u = b.auth.current.user;
+    if (u == null || !(u.isDeveloper || u.role == Role.owner)) throw DataException.permission;
+  }
+
+  @override
+  Future<StorageStatus> status() async {
+    _check();
+    return StorageStatus(
+      usedBytes: usedBytes,
+      limitBytes: limitBytes,
+      pct: (100 * usedBytes / limitBytes * 10).round() / 10,
+      dbBytes: usedBytes ~/ 2,
+      logsBytes: logsBytes,
+      dataBytes: 1600 * 1024,
+      oldestLogAt: b.snapshotsT.isEmpty ? null : b.snapshotsT.map((s) => s.takenAt).reduce((a, c) => a.isBefore(c) ? a : c),
+    );
+  }
+
+  @override
+  Future<int> prune({required int keepDays}) async {
+    _check();
+    if (keepDays < storageMinKeepDays) throw const DataException('validation', 'لازم يضل آخر 30 يوم عالأقل');
+    final cut = b.clock.now().subtract(Duration(days: keepDays));
+    final before = b.snapshotsT.length + b.activityT.length;
+    b.snapshotsT.removeWhere((s) => s.takenAt.isBefore(cut));
+    b.activityT.removeWhere((a) => a.at.isBefore(cut));
+    usedBytes = (usedBytes - logsBytes ~/ 2).clamp(0, limitBytes);
+    logsBytes ~/= 2;
+    b.changed();
+    return before - b.snapshotsT.length - b.activityT.length;
+  }
+
+  @override
+  Future<int> reset() async {
+    _check();
+    final n = b.salesT.length + b.purchasesT.length + b.customersT.length + b.debtPaymentsT.length +
+        b.customerDebtsT.length + b.expensesT.length + b.closesT.length + b.snapshotsT.length + b.activityT.length;
+    b.salesT.clear();
+    b.purchasesT.clear();
+    b.customersT.clear();
+    b.debtPaymentsT.clear();
+    b.customerDebtsT.clear();
+    b.expensesT.clear();
+    b.closesT.clear();
+    b.openingT.updateAll((_, _) => 0);
+    b.snapshotsT.clear();
+    b.activityT.clear();
+    usedBytes = 15 * 1024 * 1024;
+    logsBytes = 0;
+    b.changed();
+    return n;
+  }
+}
+

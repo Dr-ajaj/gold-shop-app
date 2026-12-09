@@ -29,6 +29,8 @@ import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/features/sales/sales_providers.dart';
 import 'package:gold_shop_app/features/sales/sales_screen.dart';
 import 'package:gold_shop_app/features/settings/widgets/write_lock_banner.dart';
+import 'package:gold_shop_app/features/storage/storage_banner.dart';
+import 'package:gold_shop_app/features/storage/storage_page.dart';
 import 'package:gold_shop_app/features/settings/data/app_lock.dart';
 import 'package:gold_shop_app/features/settings/data/lock_store.dart';
 import 'package:gold_shop_app/features/settings/data/update_service.dart';
@@ -635,6 +637,79 @@ void main() {
       await save(tester, '${name}_settings');
     });
   }
+
+  // 2026-12-09 (REFERENCE §21): «مساحة السيرفر» at 92 % (strip + page) and 6 %.
+  testWidgets('storage page', (tester) async {
+    Future<void> shotPage(FakeBackend fake, String name, {double scroll = 0}) async {
+      tester.view.physicalSize = _phone;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final theme = buildTheme(shop.colors);
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: shot,
+          child: ProviderScope(
+            key: UniqueKey(),
+            overrides: [
+              shopConfigProvider.overrideWithValue(shop),
+              dataBackendProvider.overrideWithValue(DataBackend.fake(fake)),
+            ],
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: theme.copyWith(textTheme: theme.textTheme.apply(fontFamily: AppFonts.body)),
+              locale: const Locale('ar'),
+              supportedLocales: const [Locale('ar')],
+              localizationsDelegates: GlobalMaterialLocalizations.delegates,
+              builder: (c, w) => Directionality(textDirection: TextDirection.rtl, child: StorageBanner(child: w!)),
+              home: const MediaQuery(data: MediaQueryData(size: _phone, disableAnimations: true), child: StoragePage()),
+            ),
+          ),
+        ),
+      );
+      await _settle(tester);
+      if (scroll != 0) {
+        await tester.drag(find.byType(Scrollable).last, Offset(0, -scroll));
+        await _settle(tester);
+      }
+      await save(tester, name);
+    }
+
+    await shotPage(FakeBackend(signedInAs: Role.owner)..storage.usedBytes = 460 * 1024 * 1024, 'storage_92_top');
+    await shotPage(FakeBackend(signedInAs: Role.owner)..storage.usedBytes = 460 * 1024 * 1024, 'storage_92_bottom', scroll: 600);
+    await shotPage(FakeBackend(signedInAs: Role.owner), 'storage_6_top');
+  });
+
+  // REFERENCE §21: «مساحة السيرفر» button inside لوحة المطوّر (phone).
+  testWidgets('admin storage button', (tester) async {
+    final fake = FakeBackend()..auth.signInAsDeveloper();
+    tester.view.physicalSize = _phone;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final theme = buildTheme(shop.colors);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: shot,
+        child: ProviderScope(
+          overrides: [
+            shopConfigProvider.overrideWithValue(shop),
+            lockStoreProvider.overrideWithValue(InMemoryLockStore()),
+            dataBackendProvider.overrideWithValue(DataBackend.fake(fake)),
+          ],
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: theme.copyWith(textTheme: theme.textTheme.apply(fontFamily: AppFonts.body)),
+            locale: const Locale('ar'),
+            builder: (c, w) => Directionality(textDirection: TextDirection.rtl, child: w!),
+            home: const AdminScreen(),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('adminStorage')));
+    await _settle(tester);
+    await save(tester, 'admin_storage');
+  });
 }
 
 /// Lets images decode (real async) and animations finish.

@@ -7,3 +7,4 @@ export 'fake/fake_backend.dart' show FakeBackend, FakeAuthService, FakePricesSer
 export 'providers.dart';
 export 'sync/seasonal_theme_store.dart' show SeasonalThemeState, SeasonalThemeStore;
 export 'sync/write_lock.dart' show WriteLock, WriteLockReason;
+export 'storage/storage.dart';

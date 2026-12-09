@@ -4,6 +4,8 @@ import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/admin/admin_screen.dart';
+import 'package:gold_shop_app/features/storage/storage_page.dart';
+import 'package:gold_shop_app/features/storage/storage_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/update_service.dart';
@@ -79,6 +81,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // the developer account itself).
     final isOwner = role == Role.owner && !(user?.isDeveloper ?? false);
     final supportVisible = isOwner && (ref.watch(supportNumbersVisibleProvider).value ?? false);
+    final canStorage = canSee && ref.watch(canManageStorageProvider);
+    final storage = canStorage ? ref.watch(storageStatusProvider).value : null;
 
     return SafeArea(
       bottom: false,
@@ -136,6 +140,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _Row(Icons.sell_outlined, 'الأسعار ومصدرها', () => 'الذهب: الليرة اليوم · الصرف: الليرة الآن', () => _push(const PricesPage())),
               if (free?.supported ?? false)
                 _Row(Icons.schedule, 'النسخة المجانية', () => exp == null ? '—' : freeLeft(exp.expiresAt, now).label, () => _push(const FreeVersionPage())),
+              if (canStorage)
+                _Row(
+                  Icons.storage_rounded,
+                  'مساحة السيرفر',
+                  () => storage == null ? 'نسخة احتياطية وتنظيف' : '\u2066${storage.pct.toStringAsFixed(1)}%\u2069 مستعملة',
+                  () => _push(const StoragePage()),
+                  badge: storage == null || storage.level == StorageLevel.ok ? null : 'قربت تمتلي',
+                ),
               _Row(Icons.system_update_alt, 'تحديث التطبيق', () => updateSub, () => _push(const UpdatePage()), badge: hasUpdate ? 'تحديث متوفر' : null),
               if (user?.isDeveloper ?? false)
                 _Row(Icons.admin_panel_settings_outlined, 'لوحة المطوّر', () => 'الترخيص والموظفين وسجل الدخول', () => _push(const AdminScreen())),
