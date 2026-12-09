@@ -1,6 +1,6 @@
--- Server-side prices (REFERENCE.md §19, 2026-12-09). NOT APPLIED to any shop yet:
--- apply to a shop's project only with the developer's OK (step 3), AFTER deploying
--- the `fetch-prices` Edge Function there. Additions only — nothing existing changes.
+-- Server-side prices (REFERENCE.md §19, 2026-12-09). Applied to Dar Dahab 2026-12-09 (step 3). For a new shop:
+-- apply only with the developer's OK, AFTER deploying the `fetch-prices` Edge Function
+-- there with Verify JWT OFF (the function checks login/membership or the cron secret). Additions only — nothing existing changes.
 --
 -- 1. price_fetch_log: one row per server fetch (status + the values seen).
 -- 2. admin_price_health(): for the developer panel — last good fetch per shop and
@@ -58,14 +58,14 @@ grant execute on function private.admin_price_health(), public.admin_price_healt
 
 -- ---------- schedules (pg_cron + pg_net) ----------
 -- The cron secret is generated here and stays in Vault; the Edge Function reads it
--- from Vault too. Replace <project-ref> and <anon key> (public) before applying.
+-- from Vault too. Replace <project-ref> before applying.
 create extension if not exists pg_net with schema extensions;
 create extension if not exists pg_cron;
 select vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'prices_cron_secret', 'fetch-prices cron caller');
 select cron.schedule('fetch-prices-15m', '*/15 * * * *', $$
   select net.http_post(
     url := 'https://<project-ref>.supabase.co/functions/v1/fetch-prices',
-    headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer <anon key>',
+    headers := jsonb_build_object('Content-Type', 'application/json',
       'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'prices_cron_secret')),
     body := '{}'::jsonb, timeout_milliseconds := 60000);
 $$);
