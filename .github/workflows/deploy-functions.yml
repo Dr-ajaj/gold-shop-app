@@ -4,9 +4,10 @@ name: Deploy server functions
 # changes never need the dashboard (or a computer). Runs when a function changes
 # on main, or by hand (Actions → Deploy server functions → Run workflow).
 #
-# Needs the repo secret SUPABASE_ACCESS_TOKEN: a Supabase personal access token
-# (supabase.com → Account → Access Tokens) of an account that is a member of the
-# shop's Supabase organization. The developer adds it himself; it never goes in chat.
+# One token PER SHOP (decision 2026-12-09): repo secret SUPABASE_TOKEN_<SHOP_ID upper>,
+# e.g. SUPABASE_TOKEN_DAR_DAHAB. A Supabase access token scoped to that shop's
+# organization with Edge Functions access only. The developer adds it himself; it
+# never goes in chat. A shop without its token is skipped (with a warning).
 #
 # --no-verify-jwt: the functions check sign-in / membership / the cron secret
 # themselves (REFERENCE §19). Without it the CLI would switch "Verify JWT" back on.
@@ -35,7 +36,7 @@ jobs:
     timeout-minutes: 15
     env:
       SHOP: ${{ github.event.inputs.shop || 'all' }}
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      ALL_SECRETS: ${{ toJSON(secrets) }}
     steps:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
@@ -43,15 +44,18 @@ jobs:
           version: latest
       - name: Deploy fetch-prices to every shop's own project
         run: |
-          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then echo "::error::Secret SUPABASE_ACCESS_TOKEN is missing"; exit 1; fi
           if [ "$SHOP" = "all" ]; then shops=$(ls shops); else shops="$SHOP"; fi
           fail=0
           for shop in $shops; do
             f="shops/$shop/shop.json"; [ -f "$f" ] || continue
             ref=$(python3 -c "import json,sys,re; u=json.load(open(sys.argv[1])).get('supabase_url',''); m=re.match(r'https://([a-z0-9]+)\.supabase\.co', u); print(m.group(1) if m else '')" "$f")
             [ -n "$ref" ] || { echo "skip $shop (no supabase_url)"; continue; }
+            name="SUPABASE_TOKEN_$(echo "$shop" | tr '[:lower:]' '[:upper:]')"
+            token=$(python3 -c "import json,os,sys; print(json.loads(os.environ['ALL_SECRETS']).get(sys.argv[1],''))" "$name")
+            [ -n "$token" ] || { echo "::warning::$shop skipped: secret $name is missing"; continue; }
+            echo "::add-mask::$token"
             echo "== $shop → $ref"
-            if supabase functions deploy fetch-prices --project-ref "$ref" --no-verify-jwt --use-api --yes; then
+            if SUPABASE_ACCESS_TOKEN="$token" supabase functions deploy fetch-prices --project-ref "$ref" --no-verify-jwt --use-api --yes; then
               sleep 10
               code=$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS "https://$ref.supabase.co/functions/v1/fetch-prices" \
                 -H 'Origin: https://dr-ajaj.github.io' -H 'Access-Control-Request-Method: POST')
