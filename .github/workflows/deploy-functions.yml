@@ -21,7 +21,7 @@ on:
         default: all
   push:
     branches: [main]
-    paths: ['supabase/functions/**']
+    paths: ['supabase/functions/**', '.github/workflows/deploy-functions.yml']
 
 concurrency:
   group: deploy-functions
@@ -50,8 +50,9 @@ jobs:
             f="shops/$shop/shop.json"; [ -f "$f" ] || continue
             ref=$(python3 -c "import json,sys,re; u=json.load(open(sys.argv[1])).get('supabase_url',''); m=re.match(r'https://([a-z0-9]+)\.supabase\.co', u); print(m.group(1) if m else '')" "$f")
             [ -n "$ref" ] || { echo "skip $shop (no supabase_url)"; continue; }
+            # SUPABASE_TOKEN_DAR_DAHAB or SUPABASE_TOKEN_DARDAHAB (shop id with or without "_")
             name="SUPABASE_TOKEN_$(echo "$shop" | tr '[:lower:]' '[:upper:]')"
-            token=$(python3 -c "import json,os,sys; print(json.loads(os.environ['ALL_SECRETS']).get(sys.argv[1],''))" "$name")
+            token=$(python3 -c "import json,os,sys; d=json.loads(os.environ['ALL_SECRETS']); n=sys.argv[1]; print(d.get(n) or d.get('SUPABASE_TOKEN_'+n[15:].replace('_','')) or '')" "$name")
             [ -n "$token" ] || { echo "::warning::$shop skipped: secret $name is missing"; continue; }
             echo "::add-mask::$token"
             echo "== $shop → $ref"
