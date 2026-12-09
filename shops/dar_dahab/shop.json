@@ -23,6 +23,8 @@
   "supabase_url": "https://llzpjbbgmauobyykajtg.supabase.co",
   "supabase_anon_key": "sb_publishable_sQ3bHS7aeIIlDioLahwEWQ_iJ3c8Qw_",
   "google_enabled": false,
+  "hub_url": "https://izvrjdxmwscsieykrrgl.supabase.co",
+  "hub_key": "sb_publishable_SkDPCOrY7X7po4X52JOk5Q_H_VlCxG0",
   "app_id": "app.goldshop.dardahab",
   "display_name": "دار دهب",
   "exe_name": "DarDahab"

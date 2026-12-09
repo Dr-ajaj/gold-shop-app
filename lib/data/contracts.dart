@@ -285,7 +285,7 @@ abstract interface class AdminRepository {
   Future<ShopLicense> setOwnerMessage(String shopId, String message);
 
   /// «مهلة»: until [until] the shop's apps keep writing although offline for
-  /// more than 3 days or on an older build (local lock and server GS426 guard
+  /// more than 10 days or on an older build (local lock and server GS426 guard
   /// are relaxed). Null cancels it. Never shown to owners / staff.
   Future<ShopLicense> setLockGrace(String shopId, DateTime? until);
 

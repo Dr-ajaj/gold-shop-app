@@ -112,7 +112,8 @@ enum LicenseVerdict {
 }
 
 /// How long the cached license is trusted without reaching the server.
-const licenseOfflineGrace = Duration(days: 3);
+/// 10 days (decision 2026-12-09, REFERENCE §19; was 3).
+const licenseOfflineGrace = Duration(days: 10);
 
 /// Owner banner shows from this many days before the last day.
 const licenseWarnDays = 7;

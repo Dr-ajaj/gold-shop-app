@@ -59,7 +59,7 @@ void main() {
       f.license.set(LicenseState(info: const LicenseInfo(type: LicenseType.until, until: '2026-11-04'), checkedAt: f.clock.now()));
       await pump(t, f, const Scaffold(body: Text('APP')), gate: true);
       expect(find.text(licenseStoppedAr), findsOneWidget);
-      f.license.set(LicenseState(info: LicenseInfo.permanent, checkedAt: f.clock.now().subtract(const Duration(days: 4))));
+      f.license.set(LicenseState(info: LicenseInfo.permanent, checkedAt: f.clock.now().subtract(const Duration(days: 11))));
       await t.pump();
       await t.pump();
       expect(find.text('لازم نتأكد من الترخيص'), findsOneWidget);
