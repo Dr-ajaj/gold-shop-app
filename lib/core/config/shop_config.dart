@@ -104,6 +104,8 @@ class ShopConfig {
     required this.supabaseUrl,
     required this.supabaseAnonKey,
     this.googleEnabled = false,
+    this.hubUrl = '',
+    this.hubKey = '',
   });
 
   final String shopId, nameAr, nameEn, owner, taglineAr;
@@ -122,6 +124,12 @@ class ShopConfig {
 
   bool get hasBackend => supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 
+  /// Developer's hub «قاعدة البيانات» (`hub_url` / `hub_key`, publishable key).
+  /// When set, the app asks it (`shop_gate`) whether the developer still has
+  /// access to this shop's Supabase; if not, data entry stops (read-only).
+  final String hubUrl, hubKey;
+  bool get hasHub => hubUrl.isNotEmpty && hubKey.isNotEmpty;
+
   factory ShopConfig.fromJson(String shopId, Map<String, Object?> j) {
     final dir = 'shops/$shopId';
     return ShopConfig(
@@ -137,6 +145,8 @@ class ShopConfig {
       supabaseUrl: Env.supabaseUrl.isNotEmpty ? Env.supabaseUrl : (j['supabase_url'] as String?) ?? '',
       supabaseAnonKey: Env.supabaseAnonKey.isNotEmpty ? Env.supabaseAnonKey : (j['supabase_anon_key'] as String?) ?? '',
       googleEnabled: (j['google_enabled'] as bool?) ?? false,
+      hubUrl: (j['hub_url'] as String?) ?? '',
+      hubKey: (j['hub_key'] as String?) ?? '',
     );
   }
 

@@ -36,9 +36,9 @@ void main() {
       expect(v(const LicenseInfo(type: LicenseType.until)), LicenseVerdict.expired); // no date
     });
 
-    test('offline grace of 3 days; known suspension stays locked offline', () {
-      expect(v(LicenseInfo.permanent, checked: now.subtract(const Duration(days: 2, hours: 23))), LicenseVerdict.ok);
-      expect(v(LicenseInfo.permanent, checked: now.subtract(const Duration(days: 3, minutes: 1))), LicenseVerdict.needsCheck);
+    test('offline grace of 10 days; known suspension stays locked offline', () {
+      expect(v(LicenseInfo.permanent, checked: now.subtract(const Duration(days: 9, hours: 23))), LicenseVerdict.ok);
+      expect(v(LicenseInfo.permanent, checked: now.subtract(const Duration(days: 10, minutes: 1))), LicenseVerdict.needsCheck);
       expect(evaluateLicense(null, checkedAt: null, now: now).verdict, LicenseVerdict.needsCheck);
       expect(v(const LicenseInfo(active: false), checked: now.subtract(const Duration(days: 10))), LicenseVerdict.suspended);
     });
@@ -108,7 +108,7 @@ void main() {
     final s = SupabaseLicenseService(store: store, clock: clock, recheck: () async => rechecks++);
     await s.load();
     expect(s.current.check(now).verdict, LicenseVerdict.ok);
-    clock.t = now.add(const Duration(days: 4));
+    clock.t = now.add(const Duration(days: 11));
     expect(s.current.check(clock.t).verdict, LicenseVerdict.needsCheck);
     await s.remember(const LicenseInfo(active: false));
     await s.refresh();

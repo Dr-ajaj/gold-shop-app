@@ -37,7 +37,7 @@ class _Clock implements AppClock {
 }
 
 /// Owner signed in, lock loaded at [_t0] then the clock moved 4 days on.
-Future<(FakeBackend, WriteLock, SyncQueue)> _lockedBackend({Duration offline = const Duration(days: 4), int build = 13}) async {
+Future<(FakeBackend, WriteLock, SyncQueue)> _lockedBackend({Duration offline = const Duration(days: 11), int build = 13}) async {
   final b = FakeBackend(signedInAs: Role.owner);
   final clock = _Clock(DateTime(2026, 11, 5, 10));
   final l = WriteLock(store: MemoryStore(), clock: clock, currentBuild: build);
@@ -197,7 +197,7 @@ void main() {
 void graceTests() {
   testWidgets('«مهلة»: no «تحديث مطلوب» block while the grace runs', (t) async {
     final (b, l, _) = await _lockedBackend(offline: Duration.zero);
-    await l.setGrace(DateTime(2026, 11, 5, 10).add(const Duration(days: 7)));
+    await l.setGrace(DateTime(2026, 11, 5, 10).add(const Duration(days: 14)));
     await _pumpApp(t, b, checker: _manifest(14));
     await t.pump(const Duration(milliseconds: 100));
     expect(l.requiredBuildSeen, 14);
@@ -209,11 +209,11 @@ void graceTests() {
   });
 
   testWidgets('«مهلة» extends the license offline lock; rolled-back clock does not', (t) async {
-    final (b, l, _) = await _lockedBackend(offline: const Duration(days: 5));
-    b.license.set(LicenseState(info: LicenseInfo.permanent, checkedAt: DateTime(2026, 11, 5, 10).subtract(const Duration(days: 5))));
+    final (b, l, _) = await _lockedBackend(offline: const Duration(days: 12));
+    b.license.set(LicenseState(info: LicenseInfo.permanent, checkedAt: DateTime(2026, 11, 5, 10).subtract(const Duration(days: 12))));
     await _pumpApp(t, b);
     expect(find.byKey(const ValueKey('licenseLocked')), findsOneWidget);
-    await l.setGrace(DateTime(2026, 11, 5, 10).add(const Duration(days: 10)));
+    await l.setGrace(DateTime(2026, 11, 5, 10).add(const Duration(days: 17)));
     await t.pump();
     await t.pump();
     expect(find.byKey(const ValueKey('licenseLocked')), findsNothing);

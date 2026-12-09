@@ -139,7 +139,7 @@ void main() {
     await _settle(tester);
   }
 
-  // v1.2.9 write lock: what the user sees when a sale is refused (4 days
+  // v1.2.9 write lock: what the user sees when a sale is refused (11 days
   // offline). The real banner + sales screen; text without a font family is
   // drawn with the bundled Arabic font (the test engine cannot stand in for
   // the phone's system font the way the screens above try to).
@@ -150,7 +150,7 @@ void main() {
     final clock = _ShiftClock(DateTime(2026, 11, 5, 10));
     final lock = WriteLock(store: MemoryStore(), clock: clock, currentBuild: 13);
     await tester.runAsync(lock.load);
-    clock.shift = const Duration(days: 4);
+    clock.shift = const Duration(days: 11);
     final fake = FakeBackend(signedInAs: Role.owner)..writeLock = lock;
     final theme = buildTheme(shop.colors);
     await tester.pumpWidget(
@@ -194,6 +194,60 @@ void main() {
     await tester.drag(find.byType(Scrollable).first, const Offset(0, -260));
     await _settle(tester);
     await save(tester, 'lock_v129');
+  });
+
+  // 2026-12-09: developer removed from the shop's Supabase → read-only.
+  testWidgets('dev access lock refusal', (tester) async {
+    tester.view.physicalSize = _phone;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final clock = _ShiftClock(DateTime(2026, 11, 5, 10));
+    final lock = WriteLock(store: MemoryStore(), clock: clock, currentBuild: 13, hubEnabled: true);
+    await tester.runAsync(lock.load);
+    await tester.runAsync(() => lock.markHub(locked: true));
+    final fake = FakeBackend(signedInAs: Role.owner)..writeLock = lock;
+    final theme = buildTheme(shop.colors);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: shot,
+        child: ProviderScope(
+          overrides: [
+            shopConfigProvider.overrideWithValue(shop),
+            dataBackendProvider.overrideWithValue(DataBackend.fake(fake)),
+          ],
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: theme.copyWith(textTheme: theme.textTheme.apply(fontFamily: AppFonts.body)),
+            locale: const Locale('ar'),
+            supportedLocales: const [Locale('ar')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            builder: (c, w) => Directionality(textDirection: TextDirection.rtl, child: WriteLockBanner(child: w!)),
+            home: const MediaQuery(
+              data: MediaQueryData(size: _phone, disableAnimations: true),
+              child: Scaffold(body: SalesScreen()),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+    final c = ProviderScope.containerOf(tester.element(find.byType(SalesScreen)));
+    c.read(saleFormProvider.notifier).open(const SaleFormRequest.create());
+    await _settle(tester);
+    final inputs = find.byType(TextField);
+    await tester.enterText(inputs.at(0), '110.5');
+    await tester.enterText(inputs.at(1), '4.31');
+    await tester.enterText(inputs.at(2), '535');
+    await tester.pump();
+    final saveBtn = find.text('حفظ').last;
+    await tester.ensureVisible(saveBtn);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(saveBtn);
+    await _settle(tester);
+    await tester.ensureVisible(saveBtn);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -260));
+    await _settle(tester);
+    await save(tester, 'lock_dev_access');
   });
 
   // Seasonal theme «ثيم الكريسماس ❄» switched on by the developer: home

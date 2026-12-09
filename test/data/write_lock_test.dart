@@ -25,7 +25,7 @@ const _newer = UpdateAvailable(UpdateInfo(version: '1.3.0', build: 14));
 
 void main() {
   test('messages are the agreed Arabic texts', () {
-    expect(WriteLockReason.offline.messageAr, 'ما في اتصال من أكتر من 3 أيام — وصّل النت لتقدر تسجّل');
+    expect(WriteLockReason.offline.messageAr, 'ما في اتصال من أكتر من 10 أيام — وصّل النت لتقدر تسجّل');
     expect(WriteLockReason.outdated.messageAr, 'في نسخة أحدث — لازم تحدّث البرنامج لتقدر تسجّل');
   });
 
@@ -36,9 +36,9 @@ void main() {
     expect(s.data['write_lock'], contains('verified_at'));
   });
 
-  test('locks after 72 hours without a verification', () async {
+  test('locks after 10 days without a verification', () async {
     final (l, c, _) = await _lock();
-    c.advance(const Duration(hours: 71, minutes: 59));
+    c.advance(const Duration(hours: 239, minutes: 59));
     expect(l.locked, isFalse);
     c.advance(const Duration(hours: 1));
     expect(l.reason, WriteLockReason.offline);
@@ -74,7 +74,7 @@ void main() {
 
   test('only a REQUIRED build (min_build) locks; an optional newer build verifies', () async {
     final (l, c, s) = await _lock();
-    c.advance(const Duration(days: 4));
+    c.advance(const Duration(days: 11));
     expect(l.reason, WriteLockReason.offline);
     // Optional release 14 (min_build 13 = this build): no lock, counts as verified.
     await l.noteUpdateResult(const UpdateAvailable(UpdateInfo(version: '1.3.0', build: 14, minBuild: 13, mandatory: false)));
@@ -119,7 +119,7 @@ void main() {
 
   test('unlocks after a successful verification / up-to-date check', () async {
     final (l, c, _) = await _lock();
-    c.advance(const Duration(days: 4));
+    c.advance(const Duration(days: 11));
     expect(l.reason, WriteLockReason.offline);
     final seen = <WriteLockReason>[];
     final sub = l.watch().listen(seen.add);
@@ -127,13 +127,13 @@ void main() {
     await l.markVerified();
     expect(l.reason, WriteLockReason.none);
 
-    c.advance(const Duration(days: 4));
+    c.advance(const Duration(days: 11));
     expect(l.reason, WriteLockReason.offline);
     await l.noteUpdateResult(const UpToDate('1.2.9'));
     expect(l.reason, WriteLockReason.none);
     expect(l.lastVerifiedAt, c.t);
     // A failed check is not a verification.
-    c.advance(const Duration(days: 4));
+    c.advance(const Duration(days: 11));
     await l.noteUpdateResult(const UpdateUnknown('offline'));
     expect(l.reason, WriteLockReason.offline);
     await sub.cancel();
@@ -142,12 +142,12 @@ void main() {
 
   test('developer grace extends the offline limit and relaxes the newer-build lock', () async {
     final (l, c, s) = await _lock();
-    await l.setGrace(_t0.add(const Duration(days: 7)));
+    await l.setGrace(_t0.add(const Duration(days: 14)));
     await l.markUpdateRequired();
-    c.advance(const Duration(days: 5));
+    c.advance(const Duration(days: 12));
     expect(l.reason, WriteLockReason.none);
     final (restarted, _, _) = await _lock(store: s, clock: c);
-    expect(restarted.graceUntil, _t0.add(const Duration(days: 7)));
+    expect(restarted.graceUntil, _t0.add(const Duration(days: 14)));
     expect(restarted.reason, WriteLockReason.none);
     c.advance(const Duration(days: 3)); // grace over
     expect(restarted.reason, WriteLockReason.outdated);
@@ -157,20 +157,20 @@ void main() {
   });
 
   test('grace extends the license offline lock, not with a rolled-back clock', () async {
-    final now = _t0.add(const Duration(days: 5));
+    final now = _t0.add(const Duration(days: 12));
     expect(evaluateLicense(LicenseInfo.permanent, checkedAt: _t0, now: now).verdict, LicenseVerdict.needsCheck);
-    expect(evaluateLicense(LicenseInfo.permanent, checkedAt: _t0, now: now, graceUntil: _t0.add(const Duration(days: 7))).verdict, LicenseVerdict.ok);
-    expect(evaluateLicense(LicenseInfo.permanent, checkedAt: _t0, now: _t0.add(const Duration(days: 8)), graceUntil: _t0.add(const Duration(days: 7))).verdict,
+    expect(evaluateLicense(LicenseInfo.permanent, checkedAt: _t0, now: now, graceUntil: _t0.add(const Duration(days: 14))).verdict, LicenseVerdict.ok);
+    expect(evaluateLicense(LicenseInfo.permanent, checkedAt: _t0, now: _t0.add(const Duration(days: 15)), graceUntil: _t0.add(const Duration(days: 14))).verdict,
         LicenseVerdict.needsCheck);
     // Suspension still wins.
-    expect(evaluateLicense(const LicenseInfo(active: false), checkedAt: _t0, now: now, graceUntil: _t0.add(const Duration(days: 7))).verdict,
+    expect(evaluateLicense(const LicenseInfo(active: false), checkedAt: _t0, now: now, graceUntil: _t0.add(const Duration(days: 14))).verdict,
         LicenseVerdict.suspended);
 
     final (l, c, _) = await _lock();
-    await l.setGrace(_t0.add(const Duration(days: 7)));
-    c.advance(const Duration(days: 5));
+    await l.setGrace(_t0.add(const Duration(days: 14)));
+    c.advance(const Duration(days: 12));
     expect(l.graceActive, isTrue);
-    expect(l.activeGraceUntil, _t0.add(const Duration(days: 7)));
+    expect(l.activeGraceUntil, _t0.add(const Duration(days: 14)));
     c.t = _t0.subtract(const Duration(hours: 2)); // clock rolled back
     expect(l.graceActive, isFalse);
     expect(l.reason, WriteLockReason.clockRolledBack);
@@ -182,7 +182,7 @@ void main() {
       final q = SyncQueue(store);
       final b = FakeBackend(signedInAs: role);
       final (l, c, _) = await _lock();
-      c.advance(const Duration(days: 4));
+      c.advance(const Duration(days: 11));
       b.writeLock = l;
       b.writeHook = (t, k, r) => q.enqueue(t, k, r);
       return (b, q, store);

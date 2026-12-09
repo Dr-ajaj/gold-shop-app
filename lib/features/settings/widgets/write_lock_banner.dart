@@ -7,11 +7,11 @@ import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 
 /// Small persistent strip (same style as the license banner) while the local
-/// [WriteLock] refuses data entry: «ما في اتصال من أكتر من 3 أيام…» or «في
+/// [WriteLock] refuses data entry: «ما في اتصال من أكتر من 10 أيام…» or «في
 /// نسخة أحدث…». Reading keeps working; the strip goes away by itself after
 /// the next successful check (sync / update check / sign-in).
 ///
-/// Re-reads the lock every minute and on resume, since the 3-day limit passes
+/// Re-reads the lock every minute and on resume, since the 10-day limit passes
 /// without any event. Hidden for the developer and when signed out.
 class WriteLockBanner extends ConsumerStatefulWidget {
   const WriteLockBanner({super.key, required this.child});
@@ -68,7 +68,7 @@ class _WriteLockBannerState extends ConsumerState<WriteLockBanner> with WidgetsB
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
                 children: [
-                  Icon(reason == WriteLockReason.outdated ? Icons.system_update_alt_rounded : Icons.wifi_off_rounded, size: 18, color: c.primary),
+                  Icon(switch (reason) { WriteLockReason.outdated => Icons.system_update_alt_rounded, WriteLockReason.devAccess => Icons.lock_outline_rounded, _ => Icons.wifi_off_rounded }, size: 18, color: c.primary),
                   const SizedBox(width: 8),
                   Expanded(child: Text(reason.messageAr, style: TextStyle(color: c.bg, fontSize: 13, height: 1.4))),
                 ],

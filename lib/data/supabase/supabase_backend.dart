@@ -58,7 +58,22 @@ class SupabaseBackend {
   final int appBuild;
   String? shopId;
 
-  static Future<SupabaseBackend> open({required sb.SupabaseClient client, required KeyValueStore store, String appVersion = '', int appBuild = 0}) async {
+  /// Developer's hub «قاعدة البيانات» (null = this shop has none).
+  sb.SupabaseClient? hub;
+
+  /// This app's shop id in the hub (`shops/<id>`).
+  String hubShopId = '';
+
+  /// [hubUrl] / [hubKey]: shop.json `hub_url` / `hub_key` (publishable key).
+  static Future<SupabaseBackend> open({
+    required sb.SupabaseClient client,
+    required KeyValueStore store,
+    String appVersion = '',
+    int appBuild = 0,
+    String hubUrl = '',
+    String hubKey = '',
+    String hubShopId = '',
+  }) async {
     final local = FakeBackend(clock: const SystemClock(), seed: false);
     final q = SyncQueue(store);
     await q.load();
@@ -66,7 +81,12 @@ class SupabaseBackend {
     await b._loadCache();
     b.license = SupabaseLicenseService(store: store, clock: local.clock, recheck: () => b.auth.recheck(), onChange: local.license.set);
     await b.license.load();
-    b.lock = WriteLock(store: store, clock: local.clock, currentBuild: appBuild);
+    final withHub = hubUrl.isNotEmpty && hubKey.isNotEmpty && hubShopId.isNotEmpty;
+    if (withHub) {
+      b.hub = sb.SupabaseClient(hubUrl, hubKey, authOptions: const sb.AuthClientOptions(autoRefreshToken: false));
+      b.hubShopId = hubShopId;
+    }
+    b.lock = WriteLock(store: store, clock: local.clock, currentBuild: appBuild, hubEnabled: withHub);
     await b.lock.load();
     local.writeLock = b.lock;
     b.themes = SeasonalThemeStore(store);
@@ -122,6 +142,19 @@ class SupabaseBackend {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Asks the developer's hub whether the developer still has access to this
+  /// shop's Supabase (`shop_gate`, decision 2026-12-09). Locked → read-only
+  /// until restored. No answer keeps the last one (the hub not answering for
+  /// more than [WriteLock.maxOffline] locks too). Never throws.
+  Future<void> checkHub() async {
+    final h = hub;
+    if (h == null) return;
+    try {
+      final r = await h.rpc('shop_gate', params: {'p_shop_id': hubShopId}).timeout(const Duration(seconds: 20));
+      await lock.markHub(locked: (r as Map)['locked'] == true);
+    } catch (_) {}
   }
 
   String? _registered;
@@ -382,6 +415,7 @@ class SupabaseAuthService implements AuthService {
   Future<AppUser?> _resolve() async {
     final u = b.client.auth.currentUser;
     if (u == null) return null;
+    unawaited(b.checkHub());
     await b.registerClient();
     AccessStatus? acc;
     try {

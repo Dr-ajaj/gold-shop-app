@@ -17,7 +17,13 @@ enum WriteLockReason {
 
   /// A REQUIRED build was published (latest.json `min_build` above this
   /// build) or the server answered GS426. An optional newer build never locks.
-  outdated;
+  outdated,
+
+  /// «قاعدة البيانات» (the developer's hub) says the developer was removed
+  /// from this shop's Supabase project (decision 2026-12-09). Read-only until
+  /// the developer is restored. No grace bypasses it (the shop's own server,
+  /// where the grace lives, is in the owner's hands).
+  devAccess;
 
   bool get locked => this != none;
 
@@ -25,6 +31,7 @@ enum WriteLockReason {
     offline => WriteLock.offlineMessageAr,
     clockRolledBack => WriteLock.clockMessageAr,
     outdated => WriteLock.outdatedMessageAr,
+    devAccess => WriteLock.devAccessMessageAr,
     none => '',
   };
 
@@ -43,12 +50,15 @@ enum WriteLockReason {
 ///   or this build + 1 after a GS426 answer); stays until the installed build
 ///   reaches it. Optional releases (newer `build`, same `min_build`) never set
 ///   it. Read from the older `newer_build` key when that is all there is;
-/// * `grace_until` — developer grace («مهلة») of the member's shop.
+/// * `grace_until` — developer grace («مهلة») of the member's shop;
+/// * `dev_access_locked` / `hub_verified_at` — last answer of the developer's
+///   hub (`shop_gate`), only when the shop has a hub ([hubEnabled]). The hub
+///   not answering for more than [maxOffline] locks too, grace or not.
 ///
 /// [FakeBackend.require] asks [refusal] before every local write, so a locked
 /// write never touches the cache or the sync queue. The developer is exempt.
 class WriteLock {
-  WriteLock({required this.store, required this.clock, required this.currentBuild});
+  WriteLock({required this.store, required this.clock, required this.currentBuild, this.hubEnabled = false});
 
   final KeyValueStore store;
   final AppClock clock;
@@ -56,22 +66,31 @@ class WriteLock {
   /// Running build (pubspec `+N`); 0 = unknown.
   final int currentBuild;
 
-  static const maxOffline = Duration(hours: 72);
+  /// The shop is watched by the developer's hub (shop.json `hub_url`).
+  final bool hubEnabled;
+
+  /// Offline limit (decision 2026-12-09, REFERENCE §19: 10 days, was 3).
+  static const maxOffline = Duration(days: 10);
   static const clockSkew = Duration(hours: 1);
-  static const offlineMessageAr = 'ما في اتصال من أكتر من 3 أيام — وصّل النت لتقدر تسجّل';
+  static const offlineMessageAr = 'ما في اتصال من أكتر من 10 أيام — وصّل النت لتقدر تسجّل';
   static const outdatedMessageAr = 'في نسخة أحدث — لازم تحدّث البرنامج لتقدر تسجّل';
   static const clockMessageAr = 'ساعة الجهاز مو مزبوطة — ظبّطها ووصّل النت لتقدر تسجّل';
+  static const devAccessMessageAr = 'البرنامج للقراءة بس — وصول المطوّر للسيرفر انشال، تواصل مع المطوّر';
   static const _key = 'write_lock';
 
   DateTime? _verifiedAt;
   int _requiredBuild = 0;
   DateTime? _graceUntil;
+  bool _devAccessLocked = false;
+  DateTime? _hubVerifiedAt;
   final _hub = ChangeHub();
 
   DateTime? get lastVerifiedAt => _verifiedAt;
   /// Highest required build (`min_build`) seen; 0 = none.
   int get requiredBuildSeen => _requiredBuild;
   DateTime? get graceUntil => _graceUntil;
+  bool get devAccessLocked => _devAccessLocked;
+  DateTime? get hubVerifiedAt => _hubVerifiedAt;
 
   /// Loads the saved state. The very first start (e.g. right after updating
   /// from a build without this lock) counts as verified, so the 3 days run
@@ -85,10 +104,13 @@ class WriteLock {
         // `newer_build` (≤ v1.2.9 installs) was always a required build.
         _requiredBuild = ((j['required_build'] ?? j['newer_build']) as num?)?.toInt() ?? 0;
         _graceUntil = dtOrNull(j['grace_until']);
+        _devAccessLocked = j['dev_access_locked'] == true;
+        _hubVerifiedAt = dtOrNull(j['hub_verified_at']);
       } catch (_) {}
     }
-    if (_verifiedAt == null) {
-      _verifiedAt = clock.now();
+    if (_verifiedAt == null || (hubEnabled && _hubVerifiedAt == null)) {
+      _verifiedAt ??= clock.now();
+      if (hubEnabled) _hubVerifiedAt ??= clock.now();
       await _save();
     }
   }
@@ -99,6 +121,8 @@ class WriteLock {
       'verified_at': _verifiedAt?.toUtc().toIso8601String(),
       'required_build': _requiredBuild,
       'grace_until': _graceUntil?.toUtc().toIso8601String(),
+      'dev_access_locked': _devAccessLocked,
+      'hub_verified_at': _hubVerifiedAt?.toUtc().toIso8601String(),
     }),
   );
 
@@ -115,6 +139,12 @@ class WriteLock {
   WriteLockReason get reason => reasonAt(clock.now());
 
   WriteLockReason reasonAt(DateTime now) {
+    if (hubEnabled) {
+      if (_devAccessLocked) return WriteLockReason.devAccess;
+      final h = _hubVerifiedAt;
+      if (h != null && now.isBefore(h.subtract(clockSkew))) return WriteLockReason.clockRolledBack;
+      if (h != null && now.difference(h) > maxOffline) return WriteLockReason.offline;
+    }
     final grace = _graceUntil != null && now.isBefore(_graceUntil!);
     if (!grace && _requiredBuild > currentBuild) return WriteLockReason.outdated;
     final v = _verifiedAt;
@@ -154,6 +184,13 @@ class WriteLock {
 
   /// The server refused a write with GS426 (this build is below min_build).
   Future<void> markUpdateRequired() => markRequiredBuild(currentBuild + 1);
+
+  /// The hub answered `shop_gate`: [locked] = developer removed from the
+  /// shop's Supabase. Counts as a hub verification either way.
+  Future<void> markHub({required bool locked}) => _change(() {
+    _devAccessLocked = locked;
+    _hubVerifiedAt = clock.now();
+  });
 
   /// Developer grace of the member's shop (null = none).
   Future<void> setGrace(DateTime? until) async {
