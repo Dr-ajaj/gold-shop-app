@@ -8,15 +8,16 @@
 #   distribution/<shop_id>/   -> <slug>/        (slug = shop id without "_")
 #   new binaries (optional)   -> <slug>/dl/      (replaces that shop's dl/)
 #   binaries of other shops   -> kept as they are
-#   <slug>/app/ (PWA)         -> kept as it is
+#   <slug>/app/ (PWA)         -> kept as it is, unless a new web build is given
 #
-# Usage: publish_site.sh [SHOP ASSETS_DIR]
+# Usage: publish_site.sh [SHOP ASSETS_DIR [WEB_DIR]]
 # Needs: env SITE_TOKEN (fine-grained token: Contents read/write on the site repo only).
 set -euo pipefail
 
 SITE_REPO="${SITE_REPO:-https://github.com/Dr-ajaj/dr-ajaj.github.io.git}"
 SHOP="${1:-}"
 ASSETS="${2:-}"
+WEB="${3:-}"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 work="$(mktemp -d)"
 
@@ -40,7 +41,7 @@ for d in "$site"/*/; do
   [ "$n" = "$s" ] || mv "$site/$n" "$site/$s"
   # keep this shop's published binaries unless new ones are given
   if [ -d "$work/old/$s/dl" ]; then cp -R "$work/old/$s/dl" "$site/$s/dl"; fi
-  # keep this shop's PWA (web build, published from the `pwa` branch)
+  # keep this shop's PWA (web build) unless a new one is given below
   if [ -d "$work/old/$s/app" ]; then cp -R "$work/old/$s/app" "$site/$s/app"; fi
 done
 if [ -n "$SHOP" ] && [ -n "$ASSETS" ]; then
@@ -67,6 +68,13 @@ for f in os.listdir(dl):
     if f not in refs:
         os.remove(os.path.join(dl, f))
 PY
+fi
+if [ -n "$SHOP" ] && [ -n "$WEB" ] && [ -f "$WEB/index.html" ]; then
+  s="${SHOP//_/}"
+  rm -rf "$site/$s/app"
+  mkdir -p "$site/$s/app"
+  cp -R "$WEB/." "$site/$s/app/"
+  echo "PWA updated: $s/app/"
 fi
 touch "$site/.nojekyll"
 

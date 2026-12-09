@@ -37,6 +37,7 @@ String presencePlatformAr(String? p) => switch (p?.toLowerCase()) {
   'android' => 'أندرويد',
   'ios' => 'آيفون',
   'macos' => 'ماك',
+  'web' => 'ويب',
   final o => o,
 };
 

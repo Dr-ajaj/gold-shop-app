@@ -198,11 +198,42 @@ jobs:
           path: out/*
           if-no-files-found: error
 
+  web:
+    # PWA (online-only web build) at https://dr-ajaj.github.io/<slug>/app/ ,
+    # published with every release so web users get the update on next open.
+    if: ${{ needs.prepare.outputs.go == 'true' && github.event.inputs.android_preview != 'true' }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SHOP: ${{ needs.prepare.outputs.shop }}
+      BUILD: ${{ needs.prepare.outputs.build }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build web (PWA)
+        run: |
+          slug="${SHOP//_/}"
+          defines=(--dart-define=SHOP="$SHOP" --dart-define=APP_BUILD="$BUILD")
+          [ -n "$SUPABASE_URL" ] && defines+=(--dart-define=SUPABASE_URL="$SUPABASE_URL")
+          [ -n "$SUPABASE_ANON_KEY" ] && defines+=(--dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY")
+          flutter build web --release --base-href "/$slug/app/" --pwa-strategy=none "${defines[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: build/web
+
   publish:
     if: ${{ needs.prepare.outputs.go == 'true' && github.event.inputs.android_preview != 'true' }}
     # iOS is built and published by its own workflow (release-ios.yml): a
     # macOS runner that is never acquired used to fail/cancel this whole run.
-    needs: [prepare, android, windows]
+    needs: [prepare, android, windows, web]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -219,8 +250,13 @@ jobs:
           ref: main
       - uses: actions/download-artifact@v4
         with:
+          pattern: '{android,windows}'
           path: dist
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: webapp
       - run: ls -la dist
       - name: Update distribution manifests
         run: |
@@ -230,7 +266,7 @@ jobs:
       - name: Publish site + binaries (public repo Dr-ajaj/dr-ajaj.github.io)
         env:
           SITE_TOKEN: ${{ secrets.SITE_TOKEN }}
-        run: bash distribution/scripts/publish_site.sh "$SHOP" dist
+        run: bash distribution/scripts/publish_site.sh "$SHOP" dist webapp
       - name: Commit manifests
         run: |
           git config user.name "github-actions[bot]"

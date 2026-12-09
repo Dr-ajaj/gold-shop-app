@@ -11,6 +11,7 @@ import 'dart:io' show zlib;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:pdf/pdf.dart';
 // The shaping/bidi pass of the pdf package is not exported publicly.
 // ignore: implementation_imports
@@ -184,7 +185,7 @@ Future<SalesPdf> buildSalesPdf({
   ExportOptions options = const ExportOptions(),
 }) async {
   final ledger = buildLedger(data, from, to, options);
-  final doc = PdfDocument(deflate: zlib.encode);
+  final doc = PdfDocument(deflate: kIsWeb ? null : zlib.encode);
   PdfInfo(doc, title: '${shop.nameAr} — سجل المبيعات $from → $to', author: shop.nameAr, creator: shop.nameAr);
   final texts = <String>[];
   final pen = _Pen(

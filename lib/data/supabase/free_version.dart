@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:flutter/services.dart';
 
 import '../contracts.dart';
@@ -74,4 +76,4 @@ Uri renewShortcutUrl() => Uri(
   },
 );
 
-FreeVersionService platformFreeVersion() => ProvisionFreeVersionService(isIos: Platform.isIOS);
+FreeVersionService platformFreeVersion() => ProvisionFreeVersionService(isIos: !kIsWeb && Platform.isIOS);

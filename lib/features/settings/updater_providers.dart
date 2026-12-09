@@ -4,12 +4,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/data/providers.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'data/app_updater.dart';
 import 'data/update_service.dart';
 import 'widgets/force_update_gate.dart' show updateTarget;
 
-final updatePlatformProvider = Provider<UpdatePlatform>((ref) => updatePlatformOf(defaultTargetPlatform));
+final updatePlatformProvider = Provider<UpdatePlatform>((ref) => kIsWeb ? UpdatePlatform.web : updatePlatformOf(defaultTargetPlatform));
 final updateDownloaderProvider = Provider<UpdateDownloader>((ref) => HttpUpdateDownloader());
 final updatePlatformOpsProvider = Provider<UpdatePlatformOps>((ref) => const RealUpdatePlatformOps());
 
@@ -146,7 +147,7 @@ class AppUpdater extends Notifier<UpdateFlow> {
           // Back in the app: cancelled or still on the installer screen → the
           // button stays available.
           state = opened ? UpdateReady(info, file) : UpdateFailed(info, 'تعذّر فتح شاشة التثبيت');
-        case UpdatePlatform.ios || UpdatePlatform.other:
+        case UpdatePlatform.ios || UpdatePlatform.web || UpdatePlatform.other:
           await openPage(info);
       }
     } on Object catch (e) {
@@ -171,6 +172,11 @@ class AppUpdater extends Notifier<UpdateFlow> {
   Future<void> openPage(UpdateInfo info) async {
     final shop = ref.read(shopConfigProvider);
     try {
+      // Web (PWA): the newest build is already on the server; reload this page.
+      if (platform == UpdatePlatform.web) {
+        await launchUrl(Uri.base.removeFragment(), webOnlyWindowName: '_self');
+        return;
+      }
       await _ops.openUrl(updateTarget(info, shop.shopId, ios: platform == UpdatePlatform.ios));
     } on Object {
       // nothing else to do

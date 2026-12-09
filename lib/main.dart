@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -35,8 +36,9 @@ Future<void> main() async {
       // implicit: email links (reset / confirm) open in a browser that has no PKCE verifier
       authOptions: const FlutterAuthClientOptions(authFlowType: AuthFlowType.implicit),
     );
-    final dir = Directory('${(await getApplicationSupportDirectory()).path}/${shop.shopId}');
-    final backend = await SupabaseBackend.open(client: Supabase.instance.client, store: FileStore(dir), appVersion: info.version, appBuild: build);
+    // Web (PWA): online only, nothing is kept on the device between visits.
+    final KeyValueStore store = kIsWeb ? MemoryStore() : FileStore(Directory('${(await getApplicationSupportDirectory()).path}/${shop.shopId}'));
+    final backend = await SupabaseBackend.open(client: Supabase.instance.client, store: store, appVersion: info.version, appBuild: build);
     overrides.add(dataBackendProvider.overrideWithValue(backend.data));
     if (backend.local.settingsV.autoRefresh) backend.prices.refresh();
   } else {

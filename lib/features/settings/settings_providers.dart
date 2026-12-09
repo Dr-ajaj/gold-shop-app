@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/data/data.dart';
@@ -9,7 +10,7 @@ import 'updater_providers.dart';
 
 // ---- app lock (device-local, not part of the data contracts) ----
 
-final lockStoreProvider = Provider<LockStore>((ref) => FileLockStore());
+final lockStoreProvider = Provider<LockStore>((ref) => kIsWeb ? InMemoryLockStore() : FileLockStore());
 final biometricProvider = Provider<BiometricAuth>((ref) => LocalAuthBiometric());
 
 /// App lock controller; the lock gate calls `init()` once at startup.
