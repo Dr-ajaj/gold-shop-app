@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'contracts.dart';
+import 'storage/storage.dart';
 import 'fake/fake_backend.dart';
 import 'sync/seasonal_theme_store.dart';
 import 'sync/write_lock.dart';
@@ -29,6 +30,7 @@ class DataBackend {
     this.writeLock,
     this.seasonalTheme,
     this.supportAccess,
+    this.storage,
     this.developerEmails = const {},
     this.demo = false,
   });
@@ -55,6 +57,7 @@ class DataBackend {
     writeLock: f.writeLock,
     seasonalTheme: f.seasonalTheme,
     supportAccess: f.support,
+    storage: f.storage,
     developerEmails: f.developerEmails,
     demo: true,
   );
@@ -86,6 +89,9 @@ class DataBackend {
 
   /// «الدعم الفني» (owner lets tech support see the numbers); null = hidden.
   final SupportAccessService? supportAccess;
+
+  /// Server space (REFERENCE §21); null = not offered.
+  final StorageService? storage;
 
   /// Developer e-mails known locally (lower case): never listed among the
   /// shop's staff. The live app ships none (the developer's e-mail is not in
@@ -182,3 +188,6 @@ class TodayNotifier extends Notifier<String> {
 }
 
 final todayProvider = NotifierProvider<TodayNotifier, String>(TodayNotifier.new);
+
+/// Server space of the shop (null when the backend has none).
+final storageServiceProvider = Provider<StorageService?>((ref) => ref.watch(dataBackendProvider).storage);

@@ -170,3 +170,6 @@ Uint8List _forceRtl(Uint8List xlsx) {
   }
   return Uint8List.fromList(ZipEncoder().encode(out)!);
 }
+
+/// Right-to-left views on every sheet (used by the full backup too).
+Uint8List forceRtlXlsx(Uint8List xlsx) => _forceRtl(xlsx);

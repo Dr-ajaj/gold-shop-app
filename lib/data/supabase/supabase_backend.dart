@@ -14,6 +14,7 @@ import '../providers.dart';
 import '../sync/seasonal_theme_store.dart';
 import '../sync/support_access_store.dart';
 import '../sync/sync_queue.dart';
+import '../storage/storage.dart';
 import '../sync/write_lock.dart';
 import '../watch.dart';
 import 'admin_backend.dart';
@@ -124,6 +125,7 @@ class SupabaseBackend {
     writeLock: lock,
     seasonalTheme: themes,
     supportAccess: SupabaseSupportAccess(this),
+    storage: SupabaseStorageService(this),
     developerEmails: local.developerEmails,
   );
 
@@ -343,7 +345,9 @@ class SyncEngine implements SyncService {
       replace(l.closesT, await q('cash_closes'), CashClose.fromRow, (c) => c.id);
       replace(l.debtPaymentsT, await q('debt_payments'), DebtPayment.fromRow, (d) => d.id);
       replace(l.customerDebtsT, await q('customer_debts'), CustomerDebt.fromRow, (d) => d.id);
-      for (final r in await q('stock_opening')) {
+      final opening = await q('stock_opening');
+      l.openingT.updateAll((_, _) => 0);
+      for (final r in opening) {
         l.openingT[(r['karat'] as num).toInt()] = numOr0(r['grams']);
       }
     }
@@ -725,6 +729,60 @@ class SupabaseSupportAccess implements SupportAccessService {
       throw const DataException('network', 'ما في نت — جرّب كمان شوي');
     }
   }
+}
+
+/// Server space (`storage_status` / `storage_prune` / `storage_reset`, v141):
+/// owner or developer, online only.
+class SupabaseStorageService implements StorageService {
+  SupabaseStorageService(this.b);
+  final SupabaseBackend b;
+
+  String _shop() {
+    final u = b.local.auth.current.user;
+    final shop = b.shopId;
+    if (u == null || shop == null || !(u.isDeveloper || u.role == Role.owner)) throw DataException.permission;
+    return shop;
+  }
+
+  Future<T> _call<T>(Future<T> Function() f) async {
+    try {
+      return await f();
+    } on sb.PostgrestException catch (e) {
+      throw e.code == '42501' ? DataException.permission : DataException('server', e.message);
+    } catch (e) {
+      if (e is DataException) rethrow;
+      throw const DataException('network', 'ما في نت — جرّب كمان شوي');
+    }
+  }
+
+  static int _total(Object? r) => r is Map ? ((r['total'] as num?)?.toInt() ?? 0) : 0;
+
+  @override
+  Future<StorageStatus> status() => _call(() async {
+        final r = await b.client.rpc('storage_status', params: {'p_shop': _shop()});
+        return StorageStatus.fromJson((r as Map).cast<String, Object?>());
+      });
+
+  @override
+  Future<int> prune({required int keepDays}) => _call(() async {
+        final r = await b.client.rpc('storage_prune', params: {'p_shop': _shop(), 'p_keep_days': keepDays});
+        await b.engine.syncNow();
+        return _total(r);
+      });
+
+  @override
+  Future<int> reset() => _call(() async {
+        final shop = _shop();
+        // Writes still waiting on this device go up first (then the reset
+        // removes them too), so nothing old comes back after the reset.
+        await b.engine.syncNow();
+        if (b.queue.pending > 0) {
+          throw const DataException('pending', 'في عمليات لسا ما انرفعت للسيرفر. اتصل بالنت وجرّب كمان مرة');
+        }
+        final r = await b.client.rpc('storage_reset', params: {'p_shop': shop, 'p_confirm': storageResetWord});
+        await b.engine.pull(); // the cache follows the (now empty) server
+        return _total(r);
+      });
 }
 
 /// Activity log read from the server (written by DB triggers).
