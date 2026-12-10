@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
+import 'dart:math' show Random;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
@@ -15,6 +16,7 @@ import '../sync/seasonal_theme_store.dart';
 import '../sync/support_access_store.dart';
 import '../sync/sync_queue.dart';
 import '../storage/storage.dart';
+import '../support_chat/support_chat.dart';
 import '../sync/write_lock.dart';
 import '../watch.dart';
 import 'admin_backend.dart';
@@ -126,6 +128,7 @@ class SupabaseBackend {
     seasonalTheme: themes,
     supportAccess: SupabaseSupportAccess(this),
     storage: SupabaseStorageService(this),
+    supportChat: SupabaseSupportChat(this),
     developerEmails: local.developerEmails,
   );
 
@@ -172,6 +175,29 @@ class SupabaseBackend {
     try {
       await client.rpc('register_client', params: {'p_build': appBuild, 'p_platform': kIsWeb ? 'web' : Platform.operatingSystem});
       _registered = key;
+    } catch (_) {}
+    await registerDevice();
+  }
+
+  /// «حظر الأجهزة» (v142): tells the server this device's random id, so the
+  /// developer can block it. A blocked device gets access_status «blocked»
+  /// (the usual developer-block screen). Never throws; old servers ignore it.
+  Future<void> registerDevice() async {
+    try {
+      var id = await store.read('device_id');
+      if (id == null || id.length < 16) {
+        final r = Random.secure();
+        id = base64Url.encode([for (var i = 0; i < 18; i++) r.nextInt(256)]).replaceAll('=', '');
+        await store.write('device_id', id);
+      }
+      final platform = kIsWeb ? 'web' : Platform.operatingSystem;
+      final r = await client.rpc('register_device', params: {
+        'p_device': id,
+        'p_platform': platform,
+        'p_label': kIsWeb ? 'web' : Platform.localHostname,
+        'p_build': appBuild,
+      });
+      if (r is Map && r['blocked'] == true) await license.refresh();
     } catch (_) {}
   }
 
@@ -782,6 +808,48 @@ class SupabaseStorageService implements StorageService {
         final r = await b.client.rpc('storage_reset', params: {'p_shop': shop, 'p_confirm': storageResetWord});
         await b.engine.pull(); // the cache follows the (now empty) server
         return _total(r);
+      });
+}
+
+/// «راسل الدعم» through `support_thread` / `support_send` (v142).
+class SupabaseSupportChat implements SupportChatService {
+  SupabaseSupportChat(this.b);
+  final SupabaseBackend b;
+
+  String _shop() {
+    final u = b.local.auth.current.user;
+    final shop = b.shopId;
+    if (u == null || shop == null || u.isDeveloper || u.role != Role.owner) throw DataException.permission;
+    return shop;
+  }
+
+  Future<T> _call<T>(Future<T> Function() f) async {
+    try {
+      return await f();
+    } on sb.PostgrestException catch (e) {
+      throw switch (e.code) {
+        '42501' => DataException.permission,
+        '54000' => const DataException('rate', 'بعتت رسائل كتير، جرّب بعد شوي'),
+        'PGRST202' || '42883' => const DataException('server', 'الخدمة لسا ما تفعّلت على السيرفر'),
+        _ => DataException('server', e.message),
+      };
+    } catch (e) {
+      if (e is DataException) rethrow;
+      throw const DataException('network', 'ما في نت — جرّب كمان شوي');
+    }
+  }
+
+  @override
+  Future<List<SupportMessage>> thread() => _call(() async {
+        final r = await b.client.rpc('support_thread', params: {'p_shop': _shop()});
+        return [for (final x in (r as List? ?? const [])) SupportMessage.fromJson((x as Map).cast<String, Object?>())];
+      });
+
+  @override
+  Future<void> send(String body) => _call(() async {
+        final t = body.trim();
+        if (t.isEmpty || t.length > supportMaxLength) throw const DataException('invalid', 'الرسالة فاضية أو طويلة كتير');
+        await b.client.rpc('support_send', params: {'p_shop': _shop(), 'p_body': t});
       });
 }
 
