@@ -4,6 +4,7 @@ import '../contracts.dart';
 import '../sync/seasonal_theme_store.dart';
 import '../sync/support_access_store.dart';
 import '../storage/storage.dart';
+import '../support_chat/support_chat.dart';
 import '../sync/write_lock.dart';
 import '../watch.dart';
 import 'fake_admin.dart';
@@ -39,6 +40,7 @@ class FakeBackend {
     invites = FakeInvitesRepository(this);
     support = FakeSupportAccess(this);
     storage = FakeStorageService(this);
+    supportChat = FakeSupportChat(this);
     if (seed) _seed();
     if (signedInAs != null) auth.signInAs(signedInAs);
   }
@@ -65,6 +67,7 @@ class FakeBackend {
   late final FakeInvitesRepository invites;
   late final FakeSupportAccess support;
   late final FakeStorageService storage;
+  late final FakeSupportChat supportChat;
 
   /// Demo accounts created with «إنشاء حساب» (no shop yet until approved).
   final Set<String> accounts = {};
@@ -1068,3 +1071,33 @@ class FakeStorageService implements StorageService {
   }
 }
 
+
+
+/// «راسل الدعم» in the demo: the developer answers once after each message.
+class FakeSupportChat implements SupportChatService {
+  FakeSupportChat(this.b);
+  final FakeBackend b;
+  final List<SupportMessage> messages = [];
+
+  void _check() {
+    final u = b.auth.current.user;
+    if (u == null || u.isDeveloper || u.role != Role.owner) throw DataException.permission;
+  }
+
+  @override
+  Future<List<SupportMessage>> thread() async {
+    _check();
+    return List.unmodifiable(messages);
+  }
+
+  @override
+  Future<void> send(String body) async {
+    _check();
+    final t = body.trim();
+    if (t.isEmpty || t.length > supportMaxLength) throw const DataException('invalid', 'الرسالة فاضية أو طويلة كتير');
+    final now = b.clock.now();
+    messages
+      ..add(SupportMessage(id: 'm${messages.length}', body: t, fromDeveloper: false, at: now))
+      ..add(SupportMessage(id: 'm${messages.length + 1}', body: 'وصلت رسالتك، منرد عليك بأقرب وقت.', fromDeveloper: true, at: now));
+  }
+}

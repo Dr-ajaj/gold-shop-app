@@ -31,6 +31,7 @@ import 'package:gold_shop_app/features/sales/sales_screen.dart';
 import 'package:gold_shop_app/features/settings/widgets/write_lock_banner.dart';
 import 'package:gold_shop_app/features/storage/storage_banner.dart';
 import 'package:gold_shop_app/features/storage/storage_page.dart';
+import 'package:gold_shop_app/features/support_chat/support_chat_page.dart';
 import 'package:gold_shop_app/features/settings/data/app_lock.dart';
 import 'package:gold_shop_app/features/settings/data/lock_store.dart';
 import 'package:gold_shop_app/features/settings/data/update_service.dart';
@@ -677,6 +678,19 @@ void main() {
     await shotPage(FakeBackend(signedInAs: Role.owner)..storage.usedBytes = 460 * 1024 * 1024, 'storage_92_top');
     await shotPage(FakeBackend(signedInAs: Role.owner)..storage.usedBytes = 460 * 1024 * 1024, 'storage_92_bottom', scroll: 600);
     await shotPage(FakeBackend(signedInAs: Role.owner), 'storage_6_top');
+  });
+
+  // 2026-12-10: «راسل الدعم» row (owner) + the chat page after one message.
+  testWidgets('support chat', (tester) async {
+    await pumpScreen(tester, FakeBackend(signedInAs: Role.owner), const SettingsScreen());
+    await tester.tap(find.byKey(const ValueKey('groupHeader_team')));
+    await _settle(tester);
+    final row = await grab(tester);
+    final fake = FakeBackend(signedInAs: Role.owner);
+    await fake.supportChat.send('مرحبا، سعر الأونصة ما عم يتحدث من الصبح');
+    await pumpScreen(tester, fake, const SupportChatPage());
+    final page = await grab(tester);
+    await saveSideBySide(tester, 'support_chat', [row, page]);
   });
 
   // REFERENCE §21: «مساحة السيرفر» button inside لوحة المطوّر (phone).

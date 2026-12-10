@@ -6,6 +6,7 @@ import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/admin/admin_screen.dart';
 import 'package:gold_shop_app/features/storage/storage_page.dart';
 import 'package:gold_shop_app/features/storage/storage_providers.dart';
+import 'package:gold_shop_app/features/support_chat/support_chat_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/update_service.dart';
@@ -135,6 +136,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   trailing: _EyeToggle(on: supportVisible),
                   chevron: false,
                 ),
+              if (isOwner && ref.watch(supportChatProvider) != null)
+                _Row(Icons.chat_bubble_outline, 'راسل الدعم', () => 'رسالة مباشرة للمطوّر', () => _push(const SupportChatPage())),
             ]),
             _Group('app', 'التطبيق', [
               _Row(Icons.sell_outlined, 'الأسعار ومصدرها', () => 'الذهب: الليرة اليوم · الصرف: الليرة الآن', () => _push(const PricesPage())),
