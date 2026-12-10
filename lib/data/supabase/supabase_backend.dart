@@ -194,7 +194,8 @@ class SupabaseBackend {
       final r = await client.rpc('register_device', params: {
         'p_device': id,
         'p_platform': platform,
-        'p_label': kIsWeb ? 'web' : Platform.localHostname,
+        // Android/iOS usually answer «localhost»: no useful name there.
+        'p_label': kIsWeb || Platform.localHostname == 'localhost' ? '' : Platform.localHostname,
         'p_build': appBuild,
       });
       if (r is Map && r['blocked'] == true) await license.refresh();
