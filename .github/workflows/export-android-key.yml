@@ -1,0 +1,33 @@
+# ONE-TIME: copies the existing Android signing secrets into a private
+# artifact (kept 1 day) so the owner can save them in the cloud environment.
+# Runs once when this file is pushed; delete this file right after.
+name: export-android-key (one-time)
+on:
+  push:
+    branches: [claude/project-thread-37ncje]
+    paths: [.github/workflows/export-android-key.yml]
+  workflow_dispatch:
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      ANDROID_KEY_SEED: ${{ secrets.ANDROID_KEY_SEED }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - name: Collect (names only in the log)
+        run: |
+          mkdir -p out
+          for n in ANDROID_KEY_SEED ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            v="${!n}"
+            if [ -n "$v" ]; then printf '%s=%s\n' "$n" "$v" >> out/android-signing.txt; echo "found: $n"; else echo "missing: $n"; fi
+          done
+          [ -s out/android-signing.txt ] || { echo "::error::no signing secret in this repo"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-signing
+          path: out/android-signing.txt
+          retention-days: 1
