@@ -12,6 +12,7 @@ import '../contracts.dart';
 import '../fake/fake_backend.dart';
 import '../prices/live_prices_service.dart';
 import '../providers.dart';
+import '../push/web_token.dart';
 import '../sync/seasonal_theme_store.dart';
 import '../sync/support_access_store.dart';
 import '../sync/sync_queue.dart';
@@ -177,6 +178,20 @@ class SupabaseBackend {
       _registered = key;
     } catch (_) {}
     await registerDevice();
+    await registerPush(ask: false);
+  }
+
+  /// Push notifications through «قاعدة البيانات» (v143, web only for now):
+  /// saves this browser's Firebase token on the shop server. [ask] shows the
+  /// browser's permission question (only from a tap). Never throws.
+  Future<void> registerPush({required bool ask}) async {
+    final shop = shopId;
+    if (shop == null || !webPushSupported()) return;
+    try {
+      final token = await webPushToken(ask: ask);
+      if (token.isEmpty) return;
+      await client.rpc('register_push_token', params: {'p_shop': shop, 'p_token': token, 'p_platform': 'web'});
+    } catch (_) {}
   }
 
   /// «حظر الأجهزة» (v142): tells the server this device's random id, so the
@@ -850,6 +865,7 @@ class SupabaseSupportChat implements SupportChatService {
   Future<void> send(String body) => _call(() async {
         final t = body.trim();
         if (t.isEmpty || t.length > supportMaxLength) throw const DataException('invalid', 'الرسالة فاضية أو طويلة كتير');
+        unawaited(b.registerPush(ask: true)); // so the developer's reply can notify
         await b.client.rpc('support_send', params: {'p_shop': _shop(), 'p_body': t});
       });
 }

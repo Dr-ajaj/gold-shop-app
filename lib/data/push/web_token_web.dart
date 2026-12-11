@@ -1,0 +1,17 @@
+import 'dart:js_interop';
+
+@JS('shopPush.supported')
+external bool _supported();
+@JS('shopPush.token')
+external JSPromise<JSString> _token(bool ask);
+
+bool webPushSupported() {
+  try {
+    return _supported();
+  } catch (_) {
+    return false;
+  }
+}
+
+/// FCM token of this browser ('' when permission was not given and [ask] is false).
+Future<String> webPushToken({required bool ask}) async => (await _token(ask).toDart).toDart;
