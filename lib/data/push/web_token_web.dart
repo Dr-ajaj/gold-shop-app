@@ -4,6 +4,8 @@ import 'dart:js_interop';
 external bool _supported();
 @JS('shopPush.permission')
 external String _permission();
+@JS('shopPush.autoAsk')
+external JSPromise<JSString> _autoAsk();
 @JS('shopPush.token')
 external JSPromise<JSString> _token(bool ask);
 
@@ -21,6 +23,15 @@ Future<String> webPushToken({required bool ask}) async => (await _token(ask).toD
 String webPushPermission() {
   try {
     return _permission();
+  } catch (_) {
+    return 'unsupported';
+  }
+}
+
+/// Asks once by itself on the first tap; the permission after that tap.
+Future<String> webPushAutoAsk() async {
+  try {
+    return (await _autoAsk().toDart).toDart;
   } catch (_) {
     return 'unsupported';
   }

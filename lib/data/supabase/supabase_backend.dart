@@ -180,7 +180,14 @@ class SupabaseBackend {
       _registered = key;
     } catch (_) {}
     await registerDevice();
-    await registerPush(ask: false);
+    if (!await registerPush(ask: false)) unawaited(_autoAskPush());
+  }
+
+  /// First sign-in on this browser: the permission question comes by itself
+  /// with the first tap (no button), then the token is saved.
+  Future<void> _autoAskPush() async {
+    if (!webPushSupported()) return;
+    if (await webPushAutoAsk() == 'granted') await registerPush(ask: false);
   }
 
   /// Push notifications through «قاعدة البيانات» (v143, web only for now):

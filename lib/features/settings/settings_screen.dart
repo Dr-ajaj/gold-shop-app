@@ -50,18 +50,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  /// «فعّل الإشعارات»: asks the browser, then saves this device on the server.
-  Future<void> _enablePush(PushService push) async {
-    if (push.permission == 'denied') {
-      showToast(context, 'الإشعارات مسكّرة من إعدادات المتصفح: افتحها من قفل العنوان ← الإشعارات');
-      return;
-    }
-    final ok = await push.enable();
-    if (!mounted) return;
-    setState(() {});
-    showToast(context, ok ? 'تفعّلت الإشعارات على هالجهاز ✓' : 'ما تفعّلت الإشعارات');
-  }
-
   Future<void> _logout() async {
     final name = ref.read(currentUserProvider)?.displayName ?? '';
     final ok = await confirmDialog(context, title: 'تسجيل الخروج', message: 'بدك تطلع من حساب $name؟', confirmLabel: 'خروج', danger: true);
@@ -96,7 +84,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final supportVisible = isOwner && (ref.watch(supportNumbersVisibleProvider).value ?? false);
     final canStorage = canSee && ref.watch(canManageStorageProvider);
     final storage = canStorage ? ref.watch(storageStatusProvider).value : null;
-    final push = ref.watch(pushServiceProvider);
 
     return SafeArea(
       bottom: false,
@@ -163,18 +150,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   () => storage == null ? 'نسخة احتياطية وتنظيف' : '\u2066${storage.pct.toStringAsFixed(1)}%\u2069 مستعملة',
                   () => _push(const StoragePage()),
                   badge: storage == null || storage.level == StorageLevel.ok ? null : 'قربت تمتلي',
-                ),
-              if (push != null)
-                _Row(
-                  Icons.notifications_none,
-                  'الإشعارات',
-                  () => switch (push.permission) {
-                    'granted' => 'شغّالة على هالجهاز',
-                    'denied' => 'مسكّرة من المتصفح',
-                    _ => 'فعّل الإشعارات على هالجهاز',
-                  },
-                  () => _enablePush(push),
-                  badge: push.permission == 'default' ? 'فعّلها' : null,
                 ),
               _Row(Icons.system_update_alt, 'تحديث التطبيق', () => updateSub, () => _push(const UpdatePage()), badge: hasUpdate ? 'تحديث متوفر' : null),
               if (user?.isDeveloper ?? false)
