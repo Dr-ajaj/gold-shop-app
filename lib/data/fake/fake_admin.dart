@@ -83,6 +83,16 @@ class FakeAdminRepository implements AdminRepository {
     return _shop;
   }
 
+  /// Notifications sent from the developer panel (tests read it).
+  final pushed = <(String, String)>[];
+
+  @override
+  Future<int> pushNotify(String shopId, {required String title, required String text}) async {
+    _requireDev();
+    pushed.add((title, text));
+    return 0;
+  }
+
   @override
   Future<ShopLicense> setLockGrace(String shopId, DateTime? until) async {
     _requireDev();

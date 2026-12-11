@@ -12,6 +12,7 @@ import '../contracts.dart';
 import '../fake/fake_backend.dart';
 import '../prices/live_prices_service.dart';
 import '../providers.dart';
+import '../push/push_service.dart';
 import '../push/web_token.dart';
 import '../sync/seasonal_theme_store.dart';
 import '../sync/support_access_store.dart';
@@ -130,6 +131,7 @@ class SupabaseBackend {
     supportAccess: SupabaseSupportAccess(this),
     storage: SupabaseStorageService(this),
     supportChat: SupabaseSupportChat(this),
+    push: webPushSupported() ? SupabasePush(this) : null,
     developerEmails: local.developerEmails,
   );
 
@@ -184,14 +186,17 @@ class SupabaseBackend {
   /// Push notifications through «قاعدة البيانات» (v143, web only for now):
   /// saves this browser's Firebase token on the shop server. [ask] shows the
   /// browser's permission question (only from a tap). Never throws.
-  Future<void> registerPush({required bool ask}) async {
+  Future<bool> registerPush({required bool ask}) async {
     final shop = shopId;
-    if (shop == null || !webPushSupported()) return;
+    if (shop == null || !webPushSupported()) return false;
     try {
       final token = await webPushToken(ask: ask);
-      if (token.isEmpty) return;
+      if (token.isEmpty) return false;
       await client.rpc('register_push_token', params: {'p_shop': shop, 'p_token': token, 'p_platform': 'web'});
-    } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// «حظر الأجهزة» (v142): tells the server this device's random id, so the
@@ -825,6 +830,16 @@ class SupabaseStorageService implements StorageService {
         await b.engine.pull(); // the cache follows the (now empty) server
         return _total(r);
       });
+}
+
+/// «فعّل الإشعارات»: the browser's permission + token on the shop server.
+class SupabasePush implements PushService {
+  SupabasePush(this.b);
+  final SupabaseBackend b;
+  @override
+  String get permission => webPushPermission();
+  @override
+  Future<bool> enable() => b.registerPush(ask: true);
 }
 
 /// «راسل الدعم» through `support_thread` / `support_send` (v142).

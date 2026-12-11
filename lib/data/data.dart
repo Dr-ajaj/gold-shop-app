@@ -9,3 +9,4 @@ export 'sync/seasonal_theme_store.dart' show SeasonalThemeState, SeasonalThemeSt
 export 'sync/write_lock.dart' show WriteLock, WriteLockReason;
 export 'storage/storage.dart';
 export 'support_chat/support_chat.dart';
+export 'push/push_service.dart';

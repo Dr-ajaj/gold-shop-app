@@ -284,6 +284,10 @@ abstract interface class AdminRepository {
   /// Message the owner sees as a dismissible banner ('' clears it).
   Future<ShopLicense> setOwnerMessage(String shopId, String message);
 
+  /// «إشعار للموبايل» (v144): a notification to every phone/browser of the
+  /// shop that turned notifications on. Returns how many devices it went to.
+  Future<int> pushNotify(String shopId, {required String title, required String text});
+
   /// «مهلة»: until [until] the shop's apps keep writing although offline for
   /// more than 10 days or on an older build (local lock and server GS426 guard
   /// are relaxed). Null cancels it. Never shown to owners / staff.

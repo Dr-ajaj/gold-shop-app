@@ -5,6 +5,7 @@ import '../sync/seasonal_theme_store.dart';
 import '../sync/support_access_store.dart';
 import '../storage/storage.dart';
 import '../support_chat/support_chat.dart';
+import '../push/push_service.dart';
 import '../sync/write_lock.dart';
 import '../watch.dart';
 import 'fake_admin.dart';
@@ -68,6 +69,9 @@ class FakeBackend {
   late final FakeSupportAccess support;
   late final FakeStorageService storage;
   late final FakeSupportChat supportChat;
+
+  /// «فعّل الإشعارات» in the demo: only remembers the tap.
+  final FakePush push = FakePush();
 
   /// Demo accounts created with «إنشاء حساب» (no shop yet until approved).
   final Set<String> accounts = {};
@@ -1099,5 +1103,16 @@ class FakeSupportChat implements SupportChatService {
     messages
       ..add(SupportMessage(id: 'm${messages.length}', body: t, fromDeveloper: false, at: now))
       ..add(SupportMessage(id: 'm${messages.length + 1}', body: 'وصلت رسالتك، منرد عليك بأقرب وقت.', fromDeveloper: true, at: now));
+  }
+}
+
+/// Demo / tests: notifications are «not asked yet» until [enable].
+class FakePush implements PushService {
+  @override
+  String permission = 'default';
+  @override
+  Future<bool> enable() async {
+    permission = 'granted';
+    return true;
   }
 }

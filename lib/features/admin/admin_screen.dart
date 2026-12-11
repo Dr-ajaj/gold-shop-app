@@ -181,6 +181,8 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
   late DateTime? _grace = widget.shop.lockGraceUntil;
   late String? _theme = widget.shop.activeTheme;
   bool _busy = false;
+  /// «إشعار للموبايل»: off = the change shows inside the app only.
+  bool _notify = false;
   String? _error;
 
   @override
@@ -212,17 +214,27 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
   }
 
   /// Runs a pause / message RPC and refreshes the list.
-  Future<void> _run(Future<ShopLicense> Function(AdminRepository r) f, String done) async {
+  Future<bool> _run(Future<ShopLicense> Function(AdminRepository r) f, String done) async {
     setState(() => _busy = true);
     final repo = ref.read(adminRepoProvider);
     ShopLicense? res;
     final ok = await adminRun(context, () async => res = await f(repo), done: done);
-    if (!mounted) return;
+    if (!mounted) return ok;
     setState(() {
       _busy = false;
       if (ok && res != null) _l = _l.copyWith(paused: res!.license.paused, ownerMessage: res!.license.ownerMessage);
     });
     if (ok) ref.invalidate(adminShopsProvider);
+    return ok;
+  }
+
+  /// Sends a phone notification when «إشعار للموبايل» is on. A failed push
+  /// never undoes the change itself.
+  Future<void> _notifyIfOn(String title, String text) async {
+    if (!_notify || text.trim().isEmpty) return;
+    try {
+      await ref.read(adminRepoProvider).pushNotify(widget.shop.shopId, title: title, text: text);
+    } catch (_) {}
   }
 
   Future<void> _togglePause() async {
@@ -235,12 +247,17 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
           : 'المحل رح يرجع يشتغل طبيعي.',
       confirmLabel: pause ? 'إيقاف مؤقت' : 'استئناف',
     );
-    if (ok) await _run((r) => r.setPaused(widget.shop.shopId, paused: pause), pause ? 'توقف مؤقتاً' : 'رجع يشتغل ✓');
+    if (ok && await _run((r) => r.setPaused(widget.shop.shopId, paused: pause), pause ? 'توقف مؤقتاً' : 'رجع يشتغل ✓')) {
+      await _notifyIfOn(widget.shop.nameAr, pause ? 'التطبيق متوقف مؤقتاً' : 'رجع التطبيق يشتغل');
+    }
   }
 
   Future<void> _sendMessage({bool clear = false}) async {
     if (clear) _msg.clear();
-    await _run((r) => r.setOwnerMessage(widget.shop.shopId, _msg.text), clear ? 'انمسحت الرسالة' : 'انبعتت الرسالة ✓');
+    final text = _msg.text;
+    if (await _run((r) => r.setOwnerMessage(widget.shop.shopId, text), clear ? 'انمسحت الرسالة' : 'انبعتت الرسالة ✓') && !clear) {
+      await _notifyIfOn('رسالة جديدة', text);
+    }
   }
 
   /// «مهلة»: [days] from now, or null to cancel.
@@ -268,6 +285,7 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
     final ok = await adminRun(context, () async => res = await repo.setTheme(widget.shop.shopId, on ? t.id : null),
         done: on ? 'اشتغل ${t.nameAr} ✓' : 'انطفى ${t.nameAr}');
     if (ok) await ref.read(seasonalThemeStoreProvider).setActive(res?.activeTheme);
+    if (ok && on) await _notifyIfOn(widget.shop.nameAr, 'شكل جديد للتطبيق: ${t.nameAr}');
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -327,6 +345,17 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
               ErrorLine(_error),
               PillButton(_busy ? 'عم نحفظ…' : 'حفظ الترخيص', key: const ValueKey('licSave'), block: true, onPressed: _busy ? null : () => _save()),
             ],
+          ),
+        ),
+        ShopCard(
+          key: const ValueKey('notifyCard'),
+          padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+          child: ToggleRow(
+            key: const ValueKey('notifyToggle'),
+            title: 'إشعار للموبايل',
+            subtitle: _notify ? 'الرسالة والثيم والإيقاف بيوصلوا كمان كإشعار' : 'التغييرات بتبين جوّا التطبيق بس',
+            value: _notify,
+            onChanged: _busy ? null : (v) => setState(() => _notify = v),
           ),
         ),
         ShopCard(
