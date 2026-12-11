@@ -1,0 +1,48 @@
+# Windows build on Azure Pipelines (free Microsoft-hosted Windows agent,
+# separate from GitHub Actions minutes). Manual only: run it from Azure DevOps
+# when a release needs Windows. Output: pipeline artifact «windows»
+# (zip + Inno Setup installer), published to the site from the Claude session.
+trigger: none
+pr: none
+
+pool:
+  vmImage: windows-latest
+
+variables:
+  SHOP: dar_dahab
+
+steps:
+  - checkout: self
+    fetchDepth: 1
+  - pwsh: |
+      git clone --depth 1 -b stable https://github.com/flutter/flutter.git "$(Agent.TempDirectory)/flutter"
+      Write-Host "##vso[task.prependpath]$(Agent.TempDirectory)/flutter/bin"
+    displayName: Install Flutter (stable)
+  - pwsh: |
+      $v = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)').Matches[0].Groups[1].Value
+      $ver, $build = $v.Split('+')
+      Write-Host "##vso[task.setvariable variable=VERSION]$ver"
+      Write-Host "##vso[task.setvariable variable=BUILD]$build"
+      flutter --version
+      flutter pub get
+    displayName: Version + pub get
+  - pwsh: |
+      dart run flutter_launcher_icons
+      python -m pip install --quiet pillow
+      python tool/make_app_icon.py $(SHOP) --ico-only
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      flutter build windows --release "--dart-define=SHOP=$(SHOP)" "--dart-define=APP_BUILD=$(BUILD)"
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      New-Item -ItemType Directory -Force -Path out | Out-Null
+      $dir = (Resolve-Path 'build/windows/x64/runner/Release').Path
+      Compress-Archive -Path "$dir\*" -DestinationPath "out/$(SHOP)-$(VERSION)-windows.zip" -Force
+      $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+      if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+      $shopJson = Get-Content "shops/$(SHOP)/shop.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+      $nameEn = if ($shopJson.name_en) { $shopJson.name_en } else { "$(SHOP)" }
+      $exe = (Get-ChildItem -Path $dir -Filter *.exe | Select-Object -First 1).Name
+      & $iscc "/DAppName=$nameEn" "/DAppVersion=$(VERSION)" "/DAppExe=$exe" "/DSourceDir=$dir" "/DOutDir=$((Resolve-Path out).Path)" "/DOutName=$(SHOP)-$(VERSION)-setup" "/DAppId=$(SHOP)" distribution/windows/installer.iss
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    displayName: Build Windows + installer
+  - publish: out
+    artifact: windows
