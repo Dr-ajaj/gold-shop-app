@@ -1,5 +1,5 @@
 # ONE-TIME: copies the existing Android signing secrets into a private
-# artifact (kept 1 day) so the owner can save them in the cloud environment.
+# DRAFT release (artifact storage is full) so the owner can save them in the cloud environment.
 # Runs once when this file is pushed; delete this file right after.
 name: export-android-key (one-time)
 on:
@@ -10,6 +10,8 @@ on:
 jobs:
   export:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 3
     env:
       ANDROID_KEY_SEED: ${{ secrets.ANDROID_KEY_SEED }}
@@ -26,8 +28,12 @@ jobs:
             if [ -n "$v" ]; then printf '%s=%s\n' "$n" "$v" >> out/android-signing.txt; echo "found: $n"; else echo "missing: $n"; fi
           done
           [ -s out/android-signing.txt ] || { echo "::error::no signing secret in this repo"; exit 1; }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: android-signing
-          path: out/android-signing.txt
-          retention-days: 1
+          echo "seed fingerprint (sha256, first 8): $(printf '%s' "$ANDROID_KEY_SEED" | sha256sum | cut -c1-8)"
+      - name: Private draft release (only repo members see drafts)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-key-export -R "$GITHUB_REPOSITORY" -y 2>/dev/null || true
+          gh release create android-key-export out/android-signing.txt -R "$GITHUB_REPOSITORY" \
+            --draft --target "$GITHUB_SHA" --title "android-key-export (delete after copying)" \
+            --notes "One-time export of the Android signing secret. Copy it, then delete this draft."
