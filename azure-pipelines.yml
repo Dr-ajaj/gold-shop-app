@@ -1,0 +1,98 @@
+# Release builds on Azure Pipelines (free tier: 1,800 min/month, separate from
+# GitHub Actions). Order agreed: Azure first, then GitHub, then the Claude
+# session. Manual only: «Run pipeline» → choose the shop and the platforms.
+# Artifacts: android / windows / web (published to the site from the session).
+# Secret variable to set in Azure (never in the repo): ANDROID_KEY_SEED
+# (one per shop app later: ANDROID_KEY_SEED_<SHOP>, see the android job).
+trigger: none
+pr: none
+
+parameters:
+  - name: shop
+    displayName: التطبيق (المحل)
+    type: string
+    default: dar_dahab
+    values: [dar_dahab]
+  - name: android
+    displayName: Android (APK)
+    type: boolean
+    default: true
+  - name: windows
+    displayName: Windows
+    type: boolean
+    default: true
+  - name: web
+    displayName: Web (PWA)
+    type: boolean
+    default: true
+
+variables:
+  SHOP: ${{ parameters.shop }}
+
+jobs:
+  - ${{ if eq(parameters.android, true) }}:
+    - job: android
+      pool: { vmImage: ubuntu-latest }
+      steps:
+        - checkout: self
+          fetchDepth: 1
+        - template: tool/azure/flutter-setup.yml
+        - bash: |
+            set -e
+            export ANDROID_KEY_SEED="$SEED"
+            if [ -z "$ANDROID_KEY_SEED" ]; then echo "##vso[task.logissue type=error]ANDROID_KEY_SEED is missing"; exit 1; fi
+            python3 -m pip install --quiet cryptography
+            python3 tool/derive_android_key.py "$(Agent.TempDirectory)"
+            dart run flutter_launcher_icons
+            flutter build apk --release --dart-define=SHOP=$(SHOP) --dart-define=APP_BUILD=$(BUILD)
+            mkdir -p out && cp build/app/outputs/flutter-apk/app-release.apk "out/$(SHOP)-$(VERSION).apk"
+          env:
+            SEED: $(ANDROID_KEY_SEED)
+          displayName: Build signed APK
+        - publish: out
+          artifact: android
+
+  - ${{ if eq(parameters.web, true) }}:
+    - job: web
+      pool: { vmImage: ubuntu-latest }
+      steps:
+        - checkout: self
+          fetchDepth: 1
+        - template: tool/azure/flutter-setup.yml
+        - bash: |
+            set -e
+            slug="${SHOP//_/}"
+            flutter build web --release --base-href "/$slug/app/" --pwa-strategy=none --dart-define=SHOP=$(SHOP) --dart-define=APP_BUILD=$(BUILD)
+            find build/web -name '*.map' -delete
+          displayName: Build web
+        - publish: build/web
+          artifact: web
+
+  - ${{ if eq(parameters.windows, true) }}:
+    - job: windows
+      pool: { vmImage: windows-latest }
+      timeoutInMinutes: 45
+      steps:
+        - checkout: self
+          fetchDepth: 1
+        - template: tool/azure/flutter-setup.yml
+        - pwsh: |
+            dart run flutter_launcher_icons
+            python -m pip install --quiet pillow
+            python tool/make_app_icon.py $(SHOP) --ico-only
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            flutter build windows --release "--dart-define=SHOP=$(SHOP)" "--dart-define=APP_BUILD=$(BUILD)"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            New-Item -ItemType Directory -Force -Path out | Out-Null
+            $dir = (Resolve-Path 'build/windows/x64/runner/Release').Path
+            Compress-Archive -Path "$dir\*" -DestinationPath "out/$(SHOP)-$(VERSION)-windows.zip" -Force
+            $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+            $shopJson = Get-Content "shops/$(SHOP)/shop.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+            $nameEn = if ($shopJson.name_en) { $shopJson.name_en } else { "$(SHOP)" }
+            $exe = (Get-ChildItem -Path $dir -Filter *.exe | Select-Object -First 1).Name
+            & $iscc "/DAppName=$nameEn" "/DAppVersion=$(VERSION)" "/DAppExe=$exe" "/DSourceDir=$dir" "/DOutDir=$((Resolve-Path out).Path)" "/DOutName=$(SHOP)-$(VERSION)-setup" "/DAppId=$(SHOP)" distribution/windows/installer.iss
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          displayName: Build Windows + installer
+        - publish: out
+          artifact: windows

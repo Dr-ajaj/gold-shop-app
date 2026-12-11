@@ -1,0 +1,18 @@
+# Shared steps (Linux + Windows agents): Flutter stable, version/build from
+# pubspec, pub get. PowerShell runs on both agents.
+steps:
+  - pwsh: |
+      $f = Join-Path "$(Agent.TempDirectory)" "flutter"
+      git clone --depth 1 -b stable https://github.com/flutter/flutter.git $f
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      Write-Host "##vso[task.prependpath]$(Join-Path $f 'bin')"
+      $v = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)').Matches[0].Groups[1].Value
+      $ver, $build = $v.Split('+')
+      Write-Host "##vso[task.setvariable variable=VERSION]$ver"
+      Write-Host "##vso[task.setvariable variable=BUILD]$build"
+    displayName: Install Flutter + read version
+  - pwsh: |
+      flutter --version
+      flutter pub get
+      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    displayName: pub get
