@@ -11,6 +11,8 @@ import 'app/app.dart';
 import 'core/config/env.dart';
 import 'core/config/shop_config.dart';
 import 'core/providers.dart';
+import 'data/crash_report/crash_handlers.dart';
+import 'data/crash_report/crash_report.dart';
 import 'data/fake/fake_backend.dart';
 import 'data/providers.dart';
 import 'data/supabase/supabase_backend.dart';
@@ -28,6 +30,8 @@ Future<void> main() async {
   if (Env.demo) {
     // Explicit `--dart-define=DEMO=true` (tests / development only).
     overrides.add(dataBackendProvider.overrideWithValue(DataBackend.fake(FakeBackend())));
+    // «تقارير الأعطال» stage 1 (§24): collected on the device, fake sink (no hub yet).
+    installCrashHandlers(CrashReporter(store: MemoryStore(), sink: FakeCrashSink(), shopId: shop.shopId, appVersion: info.version, appBuild: build, platform: crashPlatformName()));
   } else if (shop.hasBackend) {
     // Session is persisted by supabase_flutter (stays signed in).
     await Supabase.initialize(
