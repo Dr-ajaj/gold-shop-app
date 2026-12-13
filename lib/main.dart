@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -13,6 +14,7 @@ import 'core/config/shop_config.dart';
 import 'core/providers.dart';
 import 'data/crash_report/crash_handlers.dart';
 import 'data/crash_report/crash_report.dart';
+import 'data/crash_report/hub_crash_sink.dart';
 import 'data/fake/fake_backend.dart';
 import 'data/providers.dart';
 import 'data/supabase/supabase_backend.dart';
@@ -44,6 +46,14 @@ Future<void> main() async {
     final KeyValueStore store = kIsWeb ? MemoryStore() : FileStore(Directory('${(await getApplicationSupportDirectory()).path}/${shop.shopId}'));
     final backend = await SupabaseBackend.open(client: Supabase.instance.client, store: store, appVersion: info.version, appBuild: build, hubUrl: shop.hubUrl, hubKey: shop.hubKey, hubShopId: shop.shopId);
     overrides.add(dataBackendProvider.overrideWithValue(backend.data));
+    // «تقارير الأعطال» (§24): only when this shop is linked to the hub.
+    final hub = backend.hub;
+    if (hub != null) {
+      final crashes = CrashReporter(store: store, sink: HubCrashSink(hub), shopId: backend.hubShopId, appVersion: info.version, appBuild: build, platform: crashPlatformName());
+      installCrashHandlers(crashes);
+      unawaited(crashes.flush());
+      Timer.periodic(const Duration(minutes: 5), (_) => crashes.flush());
+    }
     if (backend.local.settingsV.autoRefresh) backend.prices.refresh();
   } else {
     // Never fall back to the demo backend in a real build.
