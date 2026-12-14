@@ -137,6 +137,7 @@ jobs:
           name: android
           path: out/*
           if-no-files-found: error
+          retention-days: 1
 
   windows:
     if: ${{ needs.prepare.outputs.go == 'true' && github.event.inputs.android_preview != 'true' }}
@@ -197,6 +198,7 @@ jobs:
           name: windows
           path: out/*
           if-no-files-found: error
+          retention-days: 1
 
   web:
     # PWA (online-only web build) at https://dr-ajaj.github.io/<slug>/app/ ,
@@ -228,6 +230,7 @@ jobs:
         with:
           name: web
           path: build/web
+          retention-days: 1
 
   publish:
     if: ${{ needs.prepare.outputs.go == 'true' && github.event.inputs.android_preview != 'true' }}
