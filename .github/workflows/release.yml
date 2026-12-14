@@ -300,4 +300,8 @@ jobs:
         if: always()
         env:
           T: staging-${{ github.run_id }}
-        run: gh release delete "$T" -R "$GITHUB_REPOSITORY" -y || true
+        run: |
+          # drafts have no git tag, and parallel jobs can make two: delete each by id
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.draft and .tag_name == \"$T\") | .id"); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id" || true
+          done
