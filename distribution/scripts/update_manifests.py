@@ -15,6 +15,8 @@ ap.add_argument("--assets", required=True)  # dir with built files
 ap.add_argument("--site", default=None)  # e.g. https://dr-ajaj.github.io (binaries served from <slug>/dl/)
 # REQUIRED (إجباري) / OPTIONAL (عادي) release: true|false, or auto = shops/<shop>/release.json (default required)
 ap.add_argument("--required", default="auto")
+# the web (PWA) build was published in this run too
+ap.add_argument("--web", action="store_true")
 a = ap.parse_args()
 
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -147,6 +149,10 @@ latest = {
 # A platform without a new binary in this run (e.g. iOS still queued, published
 # later by the publish_ios job) keeps its previous entry untouched.
 _prev_pl = _prev.get("platforms") or {}
+if a.web:
+    latest["platforms"]["web"] = {"version": legacy_version, "display_version": a.version, "build": build_no, "min_build": next_min_build(_prev, build_no, required, "web"), "url": f"{pages}/app/"}
+elif _prev_pl.get("web"):
+    latest["platforms"]["web"] = _prev_pl["web"]
 for _p, _has in (("android", apk), ("ios", ipa), ("windows", exe or zp)):
     if not _has and _prev_pl.get(_p):
         latest["platforms"][_p] = _prev_pl[_p]

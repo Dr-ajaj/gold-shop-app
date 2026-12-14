@@ -282,7 +282,7 @@ jobs:
         run: |
           python3 distribution/scripts/update_manifests.py \
             --shop "$SHOP" --version "$VERSION" --build "$BUILD" --tag "$TAG" --required "${REQUIRED:-true}" \
-            --repo "${{ github.repository }}" --assets dist --site https://dr-ajaj.github.io
+            --repo "${{ github.repository }}" --assets dist --site https://dr-ajaj.github.io --web
       - name: Publish site + binaries (public repo Dr-ajaj/dr-ajaj.github.io)
         env:
           SITE_TOKEN: ${{ secrets.SITE_TOKEN }}
