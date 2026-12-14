@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../contracts.dart';
+import '../sync/feature_store.dart';
 import '../sync/seasonal_theme_store.dart';
 import '../sync/support_access_store.dart';
 import '../storage/storage.dart';
@@ -109,6 +110,9 @@ class FakeBackend {
   /// «الدعم الفني» of the demo shop (`shops.support_numbers_visible`, in
   /// memory; default false = numbers hidden from the developer).
   SupportAccessStore supportAccess = SupportAccessStore.memory();
+
+  /// «مفاتيح الأدوات» (v145): open tools (in memory; default none).
+  FeatureStore features = FeatureStore.memory();
 
   /// Every local write starts here: role check, then the [writeLock]. Throws
   /// before the cache or the sync queue is touched.
