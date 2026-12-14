@@ -117,6 +117,7 @@ jobs:
         with:
           name: ios-build-log
           path: build-ios.log
+          retention-days: 1
       - name: Package unsigned IPA (for SideStore)
         run: |
           mkdir -p out Payload
@@ -131,6 +132,7 @@ jobs:
           name: ios
           path: out/*
           if-no-files-found: error
+          retention-days: 1
 
   publish_ios:
     if: ${{ always() && needs.prepare.outputs.go == 'true' && github.event.inputs.android_preview != 'true' && needs.ios.result == 'success' }}
