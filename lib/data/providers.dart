@@ -4,6 +4,7 @@ import 'contracts.dart';
 import 'storage/storage.dart';
 import 'support_chat/support_chat.dart';
 import 'fake/fake_backend.dart';
+import 'sync/feature_store.dart';
 import 'sync/seasonal_theme_store.dart';
 import 'sync/write_lock.dart';
 
@@ -31,6 +32,7 @@ class DataBackend {
     this.writeLock,
     this.seasonalTheme,
     this.supportAccess,
+    this.features,
     this.storage,
     this.supportChat,
     this.developerEmails = const {},
@@ -59,6 +61,7 @@ class DataBackend {
     writeLock: f.writeLock,
     seasonalTheme: f.seasonalTheme,
     supportAccess: f.support,
+    features: f.features,
     storage: f.storage,
     supportChat: f.supportChat,
     developerEmails: f.developerEmails,
@@ -92,6 +95,9 @@ class DataBackend {
 
   /// «الدعم الفني» (owner lets tech support see the numbers); null = hidden.
   final SupportAccessService? supportAccess;
+
+  /// «مفاتيح الأدوات» (v143): open tools of this shop; null = none open.
+  final FeatureStore? features;
 
   /// Server space (REFERENCE §21); null = not offered.
   final StorageService? storage;
@@ -198,3 +204,17 @@ final todayProvider = NotifierProvider<TodayNotifier, String>(TodayNotifier.new)
 /// Server space of the shop (null when the backend has none).
 final supportChatProvider = Provider<SupportChatService?>((ref) => ref.watch(dataBackendProvider).supportChat);
 final storageServiceProvider = Provider<StorageService?>((ref) => ref.watch(dataBackendProvider).storage);
+
+// ---- «مفاتيح الأدوات» (v143, REFERENCE §26) ----
+
+/// Keys of the new tools open for this shop (empty = all locked + hidden).
+final openFeaturesProvider = StreamProvider<Set<String>>((ref) {
+  final f = ref.watch(dataBackendProvider).features;
+  return f == null ? Stream.value(const <String>{}) : f.watch();
+});
+
+/// One tool open? Unknown yet (loading) → closed, so a locked tool never
+/// flashes on screen.
+final featureOpenProvider = Provider.family<bool, String>((ref, key) {
+  return ref.watch(openFeaturesProvider).value?.contains(key) ?? false;
+});

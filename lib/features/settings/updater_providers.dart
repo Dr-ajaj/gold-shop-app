@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'data/app_updater.dart';
 import 'data/update_service.dart';
+import 'settings_providers.dart' show appBuildProvider;
 import 'widgets/force_update_gate.dart' show updateTarget;
 
 final updatePlatformProvider = Provider<UpdatePlatform>((ref) => kIsWeb ? UpdatePlatform.web : updatePlatformOf(defaultTargetPlatform));
@@ -44,8 +45,23 @@ final updateGraceActiveProvider = Provider<bool>((ref) {
 /// The newer build the forced «تحديث مطلوب» gate shows (null = not blocking).
 final forcedUpdateProvider = Provider<UpdateInfo?>((ref) {
   final known = ref.watch(knownUpdateProvider);
-  return forcedUpdateBlocks(known, graceActive: ref.watch(updateGraceActiveProvider)) ? known : null;
+  final grace = ref.watch(updateGraceActiveProvider);
+  if (forcedUpdateBlocks(known, graceActive: grace)) return known;
+  // The shop's own server wants a newer build (`app_config.min_build`, set
+  // per shop from the hub, or a GS426 answer): block too once latest.json
+  // names a build that reaches it, so the gate's button has something to
+  // install. Without one the write lock alone stops data entry.
+  ref.watch(writeLockReasonProvider);
+  final required = ref.watch(writeLockProvider)?.requiredBuildSeen ?? 0;
+  return serverForcedUpdate(known, requiredBuild: required, currentBuild: ref.watch(appBuildProvider), graceActive: grace);
 });
+
+/// Pure part of [forcedUpdateProvider] for the server's `min_build`.
+UpdateInfo? serverForcedUpdate(UpdateInfo? known, {required int requiredBuild, required int currentBuild, required bool graceActive}) {
+  if (known == null || graceActive || currentBuild <= 0) return null;
+  if (requiredBuild <= currentBuild || known.build < requiredBuild) return null;
+  return known;
+}
 
 /// Small «تحديث جديد» dot on the settings tab and in the header.
 final updateBadgeProvider = Provider<bool>((ref) {

@@ -12,6 +12,7 @@ import '../contracts.dart';
 import '../fake/fake_backend.dart';
 import '../prices/live_prices_service.dart';
 import '../providers.dart';
+import '../sync/feature_store.dart';
 import '../sync/seasonal_theme_store.dart';
 import '../sync/support_access_store.dart';
 import '../sync/sync_queue.dart';
@@ -97,6 +98,8 @@ class SupabaseBackend {
     b.support = SupportAccessStore(store);
     await b.support.load();
     local.supportAccess = b.support; // developer writes refused while hidden
+    local.features = FeatureStore(store);
+    await local.features.load();
     b.engine = SyncEngine(b);
     b.auth = SupabaseAuthService(b);
     b.prices = LivePricesService(settings: local.settings, snapshots: local.priceSnapshots, clock: local.clock, server: b.serverPrices);
@@ -127,6 +130,7 @@ class SupabaseBackend {
     writeLock: lock,
     seasonalTheme: themes,
     supportAccess: SupabaseSupportAccess(this),
+    features: local.features,
     storage: SupabaseStorageService(this),
     supportChat: SupabaseSupportChat(this),
     developerEmails: local.developerEmails,
@@ -173,8 +177,13 @@ class SupabaseBackend {
     final key = sessionIdOf(s.accessToken) ?? s.refreshToken ?? s.accessToken;
     if (_registered == key) return;
     try {
-      await client.rpc('register_client', params: {'p_build': appBuild, 'p_platform': kIsWeb ? 'web' : Platform.operatingSystem});
+      final r = await client.rpc('register_client', params: {'p_build': appBuild, 'p_platform': kIsWeb ? 'web' : Platform.operatingSystem});
       _registered = key;
+      // The shop's own server asks for a newer build (the developer forced
+      // an update for this shop from the hub, or a required release): lock
+      // data entry and let the «تحديث مطلوب» gate cover the app.
+      final min = r is Map ? (r['min_build'] as num?)?.toInt() ?? 0 : 0;
+      if (appBuild > 0 && min > appBuild) await lock.markRequiredBuild(min);
     } catch (_) {}
     await registerDevice();
   }
@@ -471,6 +480,11 @@ class SupabaseAuthService implements AuthService {
       // «الدعم الفني»: same shop rule as the theme; false hides the numbers
       // from the developer account.
       await b.support.set(acc.supportNumbersVisible);
+      // «مفاتيح الأدوات» (v143): servers without it answer an error → the
+      // last answer stays (nothing open by default).
+      try {
+        await b.local.features.apply(await b.client.rpc('my_features'), now: b.local.clock.now());
+      } catch (_) {}
       await b.lock.markVerified();
       await b.store.write('access', jsonEncode({'user': u.id, 'developer': dev}));
     } else {
