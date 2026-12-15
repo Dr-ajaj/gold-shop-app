@@ -4,6 +4,7 @@ import '../contracts.dart';
 import '../sync/feature_store.dart';
 import '../sync/seasonal_theme_store.dart';
 import '../sync/support_access_store.dart';
+import '../sync/whats_new_store.dart';
 import '../storage/storage.dart';
 import '../support_chat/support_chat.dart';
 import '../push/push_service.dart';
@@ -126,6 +127,9 @@ class FakeBackend {
   /// «مفاتيح الأدوات» (v145): open tools (in memory; default none).
   FeatureStore features = FeatureStore.memory();
 
+  /// «شو الجديد»: release videos offered to the shop (in memory; default none).
+  WhatsNewStore whatsNew = WhatsNewStore.memory();
+
   /// Every local write starts here: role check, then the [writeLock]. Throws
   /// before the cache or the sync queue is touched.
   void require(bool Function(Role r) allowed) {
@@ -179,6 +183,7 @@ class FakeBackend {
   /// Sample data for the tools preview (all five tools open).
   void _seedTools() {
     features.openForDemo({Features.scrap, Features.workshop, Features.customOrders, Features.repairs, Features.priceAlerts});
+    whatsNew.seedForDemo(const [WhatsNewItem(version: '1.3.19', build: 33, titleAr: 'أدوات جديدة: الكسر والورشة والتفصيل والتصليح وتنبيه السعر')]);
     final t = DateTime.utc(2026, 11, 1, 9);
     DateTime at(int h) => t.add(Duration(hours: h));
     workshopsT['w1'] = Workshop(id: 'w1', name: 'ورشة أبو سمير', number: '1', phone: '0933111222', createdAt: at(0));

@@ -17,6 +17,7 @@ import '../push/web_token.dart';
 import '../sync/feature_store.dart';
 import '../sync/seasonal_theme_store.dart';
 import '../sync/support_access_store.dart';
+import '../sync/whats_new_store.dart';
 import '../sync/sync_queue.dart';
 import '../storage/storage.dart';
 import '../support_chat/support_chat.dart';
@@ -102,6 +103,8 @@ class SupabaseBackend {
     local.supportAccess = b.support; // developer writes refused while hidden
     local.features = FeatureStore(store);
     await local.features.load();
+    local.whatsNew = WhatsNewStore(store);
+    await local.whatsNew.load();
     b.engine = SyncEngine(b);
     b.auth = SupabaseAuthService(b);
     b.prices = LivePricesService(settings: local.settings, snapshots: local.priceSnapshots, clock: local.clock, server: b.serverPrices);
@@ -136,6 +139,7 @@ class SupabaseBackend {
     seasonalTheme: themes,
     supportAccess: SupabaseSupportAccess(this),
     features: local.features,
+    whatsNew: local.whatsNew,
     storage: SupabaseStorageService(this),
     supportChat: SupabaseSupportChat(this),
     push: webPushSupported() ? SupabasePush(this) : null,
@@ -546,6 +550,10 @@ class SupabaseAuthService implements AuthService {
       // last answer stays (nothing open by default).
       try {
         await b.local.features.apply(await b.client.rpc('my_features'), now: b.local.clock.now());
+      } catch (_) {}
+      // «شو الجديد»: same rule (servers without it → the last answer stays).
+      try {
+        await b.local.whatsNew.apply(await b.client.rpc('my_whats_new'));
       } catch (_) {}
       await b.lock.markVerified();
       await b.store.write('access', jsonEncode({'user': u.id, 'developer': dev}));

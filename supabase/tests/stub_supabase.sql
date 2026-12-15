@@ -20,3 +20,9 @@ grant usage on schema auth to anon, authenticated;
 grant execute on all functions in schema auth to anon, authenticated;
 grant usage on schema public to anon, authenticated;
 alter default privileges in schema public grant all on tables to anon, authenticated;
+-- pg_cron is not available locally: just enough of its schema for migrations
+-- that schedule a job or read its run log (v141). Nothing runs.
+create schema if not exists cron;
+create table if not exists cron.job_run_details (runid bigserial primary key, end_time timestamptz);
+create or replace function cron.schedule(p_name text, p_schedule text, p_command text) returns bigint
+language sql as $$ select 1::bigint $$;
