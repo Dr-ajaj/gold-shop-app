@@ -9,6 +9,7 @@ import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/exchange/exchange_view.dart';
 import 'package:gold_shop_app/features/purchases/purchases_providers.dart';
 import 'package:gold_shop_app/features/purchases/purchases_view.dart';
+import 'package:gold_shop_app/features/tools/price_alert_strip.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'sales_providers.dart';
@@ -64,6 +65,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        const PriceAlertStrip(),
                         const SiteWarnBanner(),
                         const PricesCard(),
                         SegControl<MainSegment>(
@@ -136,6 +138,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
+                                  const PriceAlertStrip(),
                                   const SiteWarnBanner(),
                                   const PricesCard(),
                                   seg,

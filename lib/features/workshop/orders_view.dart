@@ -1,0 +1,492 @@
+/// «التفصيل» (custom orders) and «التصليح» (repairs) segments: one list each,
+/// open orders first (by due date), delivered ones at the bottom, faded.
+/// Delivering does NOT record a sale.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/widgets/number_mask.dart';
+import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/customers/customer_picker.dart';
+import 'package:gold_shop_app/features/sales/sales_providers.dart' show customersProvider, selKaratProvider;
+import 'package:gold_shop_app/features/sales/widgets/sale_form.dart' show formKarats;
+import 'package:gold_shop_app/features/sales/widgets/ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'workshop_providers.dart';
+
+/// Button that moves an order to its next status.
+String nextStepLabel(OrderStatus s) => switch (s) {
+  OrderStatus.fresh => 'بعتو للورشة',
+  OrderStatus.atWorkshop => 'صار جاهز',
+  OrderStatus.ready => 'تسلّمو الزبون',
+  OrderStatus.delivered => '',
+};
+
+class OrdersView extends ConsumerStatefulWidget {
+  const OrdersView({super.key, required this.kind});
+  final OrderKind kind;
+  @override
+  ConsumerState<OrdersView> createState() => _OrdersViewState();
+}
+
+class _OrdersViewState extends ConsumerState<OrdersView> {
+  /// Open form: null = closed; (order: null) = new.
+  ({ShopOrder? order})? _form;
+  final _formKey = GlobalKey();
+
+  bool get _repair => widget.kind == OrderKind.repair;
+
+  void _open(ShopOrder? o) {
+    setState(() => _form = (order: o));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _formKey.currentContext;
+      if (ctx != null) Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 300));
+    });
+  }
+
+  Future<void> _advance(ShopOrder o) async {
+    final next = o.status.next;
+    if (next == null) return;
+    if (next == OrderStatus.delivered) {
+      final ok = await askConfirm(
+        context,
+        title: _repair ? 'تسليم التصليح' : 'تسليم الطلب',
+        message: 'الزبون استلم «${o.title}»؟\nالتسليم ما بيسجّل بيعة. سجّل البيعة من المبيعات إذا لزم',
+        okText: 'تسلّم',
+      );
+      if (!ok || !mounted) return;
+    }
+    if (refuseHiddenWrite(context)) return;
+    try {
+      await ref.read(ordersRepoProvider).save(o.copyWith(status: next));
+      if (mounted) showToast(context, '${next.label} ✓');
+    } on DataException catch (e) {
+      if (mounted) showToast(context, e.messageAr);
+    }
+  }
+
+  Future<void> _delete(ShopOrder o) async {
+    final ok = await askConfirm(
+      context,
+      title: _repair ? 'حذف التصليح' : 'حذف الطلب',
+      message: 'بدك تحذف «${o.title}»؟',
+      okText: 'حذف',
+      danger: true,
+    );
+    if (!ok || !mounted || refuseHiddenWrite(context)) return;
+    try {
+      await ref.read(ordersRepoProvider).delete(o.id);
+      if (mounted) showToast(context, 'تم الحذف ✓');
+    } on DataException catch (e) {
+      if (mounted) showToast(context, e.messageAr);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (ref.watch(numbersMaskedProvider)) return const HiddenDataCard();
+    final list = ref.watch(shopOrdersProvider(widget.kind)).value ?? const <ShopOrder>[];
+    final customers = ref.watch(customersProvider).value ?? const <Customer>[];
+    final shops = ref.watch(workshopsProvider).value ?? const <Workshop>[];
+    final today = ref.watch(todayProvider);
+    final names = {for (final c in customers) c.id: c.name};
+    final wsNames = {for (final w in shops) w.id: w.name};
+    final open = list.where((o) => o.status != OrderStatus.delivered).toList();
+    final done = list.where((o) => o.status == OrderStatus.delivered).toList();
+    final f = _form;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        StatGrid(tiles: [
+          StatTile(label: _repair ? 'تصليحات مفتوحة' : 'طلبات مفتوحة', value: fCount(open.length)),
+          StatTile(label: r'باقي عالزبائن $', value: f2(open.fold<double>(0, (a, o) => a + o.remaining))),
+        ]),
+        const SizedBox(height: 12),
+        if (f == null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: PillButton(
+              key: ValueKey(_repair ? 'addRepair' : 'addCustom'),
+              label: _repair ? '+ تصليح' : '+ طلب تفصيل',
+              onPressed: () => _open(null),
+            ),
+          ),
+        if (f != null)
+          OrderFormCard(
+            key: _formKey,
+            kind: widget.kind,
+            editing: f.order,
+            workshops: shops,
+            onClose: () => setState(() => _form = null),
+          ),
+        if (list.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
+            child: Center(child: SmallText(_repair ? 'ما في تصليحات' : 'ما في طلبات تفصيل', size: 16)),
+          ),
+        for (final o in [...open, ...done])
+          OrderCard(
+            order: o,
+            customer: o.customerId == null ? null : names[o.customerId],
+            workshop: o.workshopId == null ? null : wsNames[o.workshopId],
+            today: today,
+            onNext: () => _advance(o),
+            onEdit: () => _open(o),
+            onDelete: () => _delete(o),
+          ),
+      ],
+    );
+  }
+}
+
+/// One order / repair card. Overdue ones get the warning tone; delivered
+/// ones are faded.
+class OrderCard extends StatelessWidget {
+  const OrderCard({
+    super.key,
+    required this.order,
+    required this.customer,
+    required this.workshop,
+    required this.today,
+    required this.onNext,
+    required this.onEdit,
+    required this.onDelete,
+  });
+  final ShopOrder order;
+  final String? customer, workshop;
+  final String today;
+  final VoidCallback onNext, onEdit, onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    final o = order;
+    final repair = o.kind == OrderKind.repair;
+    final late = o.overdue(today);
+    final delivered = o.status == OrderStatus.delivered;
+    final (bg, fg) = switch (o.status) {
+      OrderStatus.fresh => (c.soft, c.value),
+      OrderStatus.atWorkshop => (c.soft, c.primaryPress),
+      OrderStatus.ready => (const Color(0xFFE5EAD9), c.ok),
+      OrderStatus.delivered => (c.soft, c.label),
+    };
+    final card = Container(
+      key: ValueKey('order-${o.id}'),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: late ? c.danger : c.line, width: late ? 1 : .5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            Expanded(child: Text(o.title, style: TextStyle(fontWeight: FontWeight.w700, color: c.text))),
+            if (late) ...[
+              Badge2('متأخر', bg: const Color(0xFFF3E3D6), fg: c.danger),
+              const SizedBox(width: 6),
+            ],
+            Badge2(o.status.label, bg: bg, fg: fg),
+          ]),
+          Kv('الزبون', customer ?? '—', numeric: false),
+          if (o.karat != null) Kv('العيار', '${o.karat}'),
+          if (o.weight > 0) Kv(repair ? 'الوزن (غ)' : 'الوزن التقريبي (غ)', f2(o.weight)),
+          if (repair && o.problem.isNotEmpty) Kv('المشكلة', o.problem, numeric: false),
+          if (repair) ...[
+            if (o.price > 0) Kv(r'الأجرة $', f2(o.price)),
+            if (o.deposit > 0) Kv(r'مدفوع سلف $', f2(o.deposit)),
+          ] else ...[
+            Kv(r'العربون $', f2(o.deposit)),
+            if (o.price > 0) Kv(r'السعر $', f2(o.price)),
+          ],
+          if (o.price > 0) Kv(r'باقي $', f2(o.remaining)),
+          if (o.dueDate != null)
+            MergeSemantics(
+              child: Row(children: [
+                Expanded(child: Text('موعد التسليم', style: TextStyle(fontSize: 14, color: late ? c.danger : c.label))),
+                Text(
+                  o.dueDate!,
+                  textDirection: TextDirection.ltr,
+                  style: numberStyle(c, size: 14, weight: FontWeight.w500).copyWith(color: late ? c.danger : c.value),
+                ),
+              ]),
+            ),
+          if (workshop != null) Kv('الورشة', workshop!, numeric: false),
+          if (o.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: SmallText(o.note, size: 12)),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(children: [
+              if (!delivered) ...[
+                Expanded(flex: 2, child: PillButton(label: nextStepLabel(o.status), small: true, onPressed: onNext)),
+                const SizedBox(width: 8),
+              ],
+              Expanded(child: PillButton(label: 'تعديل', kind: BtnKind.ghost, small: true, onPressed: onEdit)),
+              const SizedBox(width: 8),
+              Expanded(child: PillButton(label: 'حذف', kind: BtnKind.danger, small: true, onPressed: onDelete)),
+            ]),
+          ),
+        ],
+      ),
+    );
+    return delivered ? Opacity(opacity: .55, child: card) : card;
+  }
+}
+
+/// «+ طلب تفصيل» / «+ تصليح» form (also edits).
+class OrderFormCard extends ConsumerStatefulWidget {
+  const OrderFormCard({super.key, required this.kind, required this.editing, required this.workshops, required this.onClose});
+  final OrderKind kind;
+  final ShopOrder? editing;
+  final List<Workshop> workshops;
+  final VoidCallback onClose;
+  @override
+  ConsumerState<OrderFormCard> createState() => _OrderFormCardState();
+}
+
+class _OrderFormCardState extends ConsumerState<OrderFormCard> {
+  bool get _repair => widget.kind == OrderKind.repair;
+  String? _customerId, _workshopId, _due;
+  late int _karat;
+  final _title = TextEditingController();
+  final _weight = TextEditingController();
+  final _problem = TextEditingController();
+  final _deposit = TextEditingController();
+  final _price = TextEditingController();
+  final _note = TextEditingController();
+  String _err = '';
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final o = widget.editing;
+    final int? k = o?.karat ?? ref.read(selKaratProvider);
+    _karat = k != null && formKarats.contains(k) ? k : 21;
+    if (o != null) {
+      _customerId = o.customerId;
+      _workshopId = widget.workshops.any((w) => w.id == o.workshopId) ? o.workshopId : null;
+      _due = o.dueDate;
+      _title.text = o.title;
+      _problem.text = o.problem;
+      _note.text = o.note;
+      if (o.weight > 0) _weight.text = jsNum(o.weight);
+      if (o.deposit > 0) _deposit.text = jsNum(o.deposit);
+      if (o.price > 0) _price.text = jsNum(o.price);
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final t in [_title, _weight, _problem, _deposit, _price, _note]) {
+      t.dispose();
+    }
+    super.dispose();
+  }
+
+  double _opt(TextEditingController t) => t.text.trim().isEmpty ? 0 : parseNum(t.text);
+
+  Future<void> _save() async {
+    if (_busy || refuseHiddenWrite(context)) return;
+    final weight = _opt(_weight), deposit = _opt(_deposit), price = _opt(_price);
+    String? e;
+    if (_title.text.trim().isEmpty) {
+      e = _repair ? 'اكتب شو القطعة' : 'اكتب شو بدو الزبون';
+    } else if (!(weight >= 0)) {
+      e = 'الوزن لازم يكون رقم';
+    } else if (!(deposit >= 0) || !(price >= 0)) {
+      e = 'المبالغ لازم تكون أرقام';
+    } else if (price > 0 && deposit > price) {
+      e = _repair ? 'المدفوع سلف أكبر من الأجرة' : 'العربون أكبر من السعر';
+    }
+    if (e != null) {
+      setState(() => _err = e!);
+      return;
+    }
+    final old = widget.editing;
+    final o = old == null
+        ? ShopOrder.create(
+            kind: widget.kind,
+            date: ref.read(clockProvider).today(),
+            title: _title.text,
+            customerId: _customerId,
+            karat: _karat,
+            weight: weight,
+            problem: _repair ? _problem.text : '',
+            deposit: deposit,
+            price: price,
+            dueDate: _due,
+            workshopId: _workshopId,
+            note: _note.text.trim(),
+          )
+        : old.copyWith(
+            title: _title.text.trim(),
+            customerId: () => _customerId,
+            karat: () => _karat,
+            weight: weight,
+            problem: _repair ? _problem.text.trim() : '',
+            deposit: deposit,
+            price: price,
+            dueDate: () => _due,
+            workshopId: () => _workshopId,
+            note: _note.text.trim(),
+          );
+    setState(() => _busy = true);
+    try {
+      await ref.read(ordersRepoProvider).save(o);
+    } on DataException catch (x) {
+      if (mounted) {
+        setState(() {
+          _err = x.messageAr;
+          _busy = false;
+        });
+      }
+      return;
+    }
+    if (!mounted) return;
+    showToast(context, 'تم الحفظ ✓');
+    widget.onClose();
+  }
+
+  Future<void> _pickDue() async {
+    final today = ref.read(clockProvider).today();
+    final last = '${int.parse(today.substring(0, 4)) + 3}${today.substring(4)}';
+    final d = await pickDay(context, _due ?? today, last: last);
+    if (d != null) setState(() => _due = d);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    final r = _repair;
+    final editing = widget.editing != null;
+    return GCard(
+      semanticsLabel: r ? 'نموذج التصليح' : 'نموذج طلب التفصيل',
+      title: r ? (editing ? 'تعديل التصليح' : 'تصليح جديد') : (editing ? 'تعديل طلب التفصيل' : 'طلب تفصيل جديد'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Field(
+            label: 'الزبون',
+            child: CustomerPickerField(value: _customerId, onChanged: (v) => setState(() => _customerId = v)),
+          ),
+          Field(
+            label: r ? 'القطعة' : 'شو بدو',
+            child: AppInput(key: const ValueKey('orderTitle'), controller: _title, semanticsLabel: r ? 'القطعة' : 'شو بدو الزبون'),
+          ),
+          TwoCols(
+            Field(
+              label: r ? 'الوزن (غ)' : 'الوزن التقريبي (غ)',
+              child: AppInput(controller: _weight, numeric: true, semanticsLabel: 'الوزن بالغرام'),
+            ),
+            Field(
+              label: 'العيار',
+              child: SelectBox<int>(
+                value: _karat,
+                numeric: true,
+                semanticsLabel: 'العيار',
+                items: [for (final k in formKarats) (k, '$k')],
+                onChanged: (k) => setState(() => _karat = k),
+              ),
+            ),
+          ),
+          if (r) Field(label: 'المشكلة', child: AppInput(controller: _problem, semanticsLabel: 'المشكلة')),
+          if (r)
+            TwoCols(
+              Field(label: r'الأجرة $', child: AppInput(controller: _price, numeric: true, semanticsLabel: 'الأجرة بالدولار')),
+              Field(label: r'مدفوع سلف $', child: AppInput(controller: _deposit, numeric: true, semanticsLabel: 'المدفوع سلف بالدولار')),
+            )
+          else
+            TwoCols(
+              Field(label: r'العربون $', child: AppInput(controller: _deposit, numeric: true, semanticsLabel: 'العربون بالدولار')),
+              Field(
+                label: r'السعر المتفق $ (اختياري)',
+                child: AppInput(controller: _price, numeric: true, semanticsLabel: 'السعر المتفق بالدولار'),
+              ),
+            ),
+          TwoCols(
+            Field(
+              label: 'موعد التسليم',
+              below: _due == null
+                  ? null
+                  : Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton(
+                        onPressed: () => setState(() => _due = null),
+                        child: Text('بلا موعد', style: TextStyle(fontSize: 12, color: c.primaryPress)),
+                      ),
+                    ),
+              child: PickerBox(
+                text: _due ?? '—',
+                icon: Icons.calendar_today_outlined,
+                semanticsLabel: 'موعد التسليم',
+                onTap: _pickDue,
+              ),
+            ),
+            Field(
+              label: 'الورشة (اختياري)',
+              child: SelectBox<String?>(
+                value: _workshopId,
+                semanticsLabel: 'الورشة',
+                items: [(null, '— بدون —'), for (final w in widget.workshops) (w.id, w.name)],
+                onChanged: (v) => setState(() => _workshopId = v),
+              ),
+            ),
+          ),
+          Field(label: 'ملاحظة', child: AppInput(controller: _note, semanticsLabel: 'ملاحظة')),
+          ErrText(_err),
+          TwoCols(
+            PillButton(key: const ValueKey('orderSave'), label: 'حفظ', onPressed: _busy ? null : _save),
+            PillButton(label: 'إلغاء', kind: BtnKind.ghost, onPressed: widget.onClose),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Example cards for a locked «التفصيل» / «التصليح» (faded by [LockedLook]).
+class OrdersLook extends StatelessWidget {
+  const OrdersLook({super.key, required this.kind});
+  final OrderKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = kind == OrderKind.repair;
+    final examples = r
+        ? [
+            const ShopOrder(id: 'x1', kind: OrderKind.repair, date: '2026-11-01', title: 'خاتم', karat: 21, weight: 4.2, problem: 'تصغير قياس', price: 10, deposit: 5, dueDate: '2026-11-08', status: OrderStatus.atWorkshop),
+            const ShopOrder(id: 'x2', kind: OrderKind.repair, date: '2026-10-28', title: 'سلسال', karat: 18, weight: 6.1, problem: 'قفل مكسور', price: 6, dueDate: '2026-11-02', status: OrderStatus.ready),
+          ]
+        : [
+            const ShopOrder(id: 'x1', kind: OrderKind.custom, date: '2026-11-01', title: 'خاتم باسم', karat: 21, weight: 5, deposit: 100, price: 450, dueDate: '2026-11-12', status: OrderStatus.atWorkshop),
+            const ShopOrder(id: 'x2', kind: OrderKind.custom, date: '2026-10-25', title: 'إسوارة محفورة', karat: 18, weight: 12, deposit: 200, dueDate: '2026-11-20'),
+          ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        StatGrid(tiles: [
+          StatTile(label: r ? 'تصليحات مفتوحة' : 'طلبات مفتوحة', value: '2'),
+          StatTile(label: r'باقي عالزبائن $', value: f2(r ? 6 : 350)),
+        ]),
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: PillButton(label: r ? '+ تصليح' : '+ طلب تفصيل', onPressed: () {}),
+        ),
+        for (final o in examples)
+          OrderCard(
+            order: o,
+            customer: r ? 'أبو محمد' : 'أم خالد',
+            workshop: o.status == OrderStatus.atWorkshop ? 'ورشة النور' : null,
+            today: '2026-11-05',
+            onNext: () {},
+            onEdit: () {},
+            onDelete: () {},
+          ),
+      ],
+    );
+  }
+}

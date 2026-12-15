@@ -27,7 +27,7 @@ Future<void> main() async {
   final overrides = [appVersionProvider.overrideWithValue(info.version), appBuildProvider.overrideWithValue(build), shopConfigProvider.overrideWithValue(shop), homeExportSlotProvider.overrideWithValue(homeExportSlotBuilder)];
   if (Env.demo) {
     // Explicit `--dart-define=DEMO=true` (tests / development only).
-    overrides.add(dataBackendProvider.overrideWithValue(DataBackend.fake(FakeBackend())));
+    overrides.add(dataBackendProvider.overrideWithValue(DataBackend.fake(FakeBackend(openTools: Env.toolsPreview))));
   } else if (shop.hasBackend) {
     // Session is persisted by supabase_flutter (stays signed in).
     await Supabase.initialize(

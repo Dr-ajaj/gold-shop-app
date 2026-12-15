@@ -1,6 +1,7 @@
 import 'package:gold_core/gold_core.dart';
 
 import 'common.dart';
+import 'tools.dart';
 
 /// How SYP amounts are shown: جديدة / قديمة / الاثنتين (gold_core [LiraMode]).
 extension LiraModeX on LiraMode {
@@ -145,4 +146,21 @@ class ShopSettings {
       extra: {for (final e in kv.entries) if (!_known.contains(e.key)) e.key: e.value},
     );
   }
+}
+
+/// «تنبيه حركة السعر» limits, kept with the shop settings (`price_alerts`).
+extension PriceAlertsX on ShopSettings {
+  Map<int, PriceAlert> get priceAlerts {
+    final raw = extra['price_alerts'];
+    if (raw is! Map) return const {};
+    return {
+      for (final e in raw.entries)
+        if (int.tryParse('${e.key}') != null && !PriceAlert.fromJson(e.value).isEmpty) int.parse('${e.key}'): PriceAlert.fromJson(e.value),
+    };
+  }
+
+  ShopSettings withPriceAlerts(Map<int, PriceAlert> a) => copyWith(extra: {
+    ...extra,
+    'price_alerts': {for (final e in a.entries) if (!e.value.isEmpty) '${e.key}': e.value.toJson()},
+  });
 }

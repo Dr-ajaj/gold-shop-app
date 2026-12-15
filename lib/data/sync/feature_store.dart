@@ -45,6 +45,12 @@ class FeatureStore {
     } catch (_) {}
   }
 
+  /// Tests / demo preview: open [keys] without a server answer.
+  void openForDemo(Set<String> keys) {
+    _open = {...keys};
+    _hub.notify();
+  }
+
   /// A `my_features` answer: `{"open": [...], ...}`. Anything unreadable is
   /// ignored (the last answer stays).
   Future<void> apply(Object? answer, {required DateTime now}) async {

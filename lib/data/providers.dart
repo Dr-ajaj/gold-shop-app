@@ -7,6 +7,7 @@ import 'push/push_service.dart';
 import 'fake/fake_backend.dart';
 import 'sync/feature_store.dart';
 import 'sync/seasonal_theme_store.dart';
+import 'sync/whats_new_store.dart';
 import 'sync/write_lock.dart';
 
 /// Every repository/service of one backend (fake or Supabase).
@@ -30,10 +31,14 @@ class DataBackend {
     required this.license,
     required this.admin,
     required this.invites,
+    required this.scrap,
+    required this.workshops,
+    required this.orders,
     this.writeLock,
     this.seasonalTheme,
     this.supportAccess,
     this.features,
+    this.whatsNew,
     this.storage,
     this.supportChat,
     this.push,
@@ -60,10 +65,14 @@ class DataBackend {
     license: f.license,
     admin: f.admin,
     invites: f.invites,
+    scrap: f.scrap,
+    workshops: f.workshops,
+    orders: f.orders,
     writeLock: f.writeLock,
     seasonalTheme: f.seasonalTheme,
     supportAccess: f.support,
     features: f.features,
+    whatsNew: f.whatsNew,
     storage: f.storage,
     supportChat: f.supportChat,
     push: f.push,
@@ -90,6 +99,15 @@ class DataBackend {
   final AdminRepository admin;
   final InvitesRepository invites;
 
+  /// «الكسر» (tool, REFERENCE §26).
+  final ScrapRepository scrap;
+
+  /// «الورشة» (tool, REFERENCE §26).
+  final WorkshopRepository workshops;
+
+  /// «التفصيل» و«التصليح».
+  final OrdersRepository orders;
+
   /// Local write lock (old / long-offline copies stop saving); null = none.
   final WriteLock? writeLock;
 
@@ -101,6 +119,9 @@ class DataBackend {
 
   /// «مفاتيح الأدوات» (v145): open tools of this shop; null = none open.
   final FeatureStore? features;
+
+  /// «شو الجديد»: release videos offered to this shop; null = none.
+  final WhatsNewStore? whatsNew;
 
   /// Server space (REFERENCE §21); null = not offered.
   final StorageService? storage;
@@ -131,6 +152,9 @@ final authServiceProvider = Provider<AuthService>((ref) => ref.watch(dataBackend
 final salesRepoProvider = Provider<SalesRepository>((ref) => ref.watch(dataBackendProvider).sales);
 final purchasesRepoProvider = Provider<PurchasesRepository>((ref) => ref.watch(dataBackendProvider).purchases);
 final customersRepoProvider = Provider<CustomersRepository>((ref) => ref.watch(dataBackendProvider).customers);
+final scrapRepoProvider = Provider<ScrapRepository>((ref) => ref.watch(dataBackendProvider).scrap);
+final ordersRepoProvider = Provider<OrdersRepository>((ref) => ref.watch(dataBackendProvider).orders);
+final workshopRepoProvider = Provider<WorkshopRepository>((ref) => ref.watch(dataBackendProvider).workshops);
 final expensesRepoProvider = Provider<ExpensesRepository>((ref) => ref.watch(dataBackendProvider).expenses);
 final cashClosesRepoProvider = Provider<CashClosesRepository>((ref) => ref.watch(dataBackendProvider).cashCloses);
 final stockRepoProvider = Provider<StockRepository>((ref) => ref.watch(dataBackendProvider).stock);
@@ -224,4 +248,12 @@ final openFeaturesProvider = StreamProvider<Set<String>>((ref) {
 /// flashes on screen.
 final featureOpenProvider = Provider.family<bool, String>((ref, key) {
   return ref.watch(openFeaturesProvider).value?.contains(key) ?? false;
+});
+
+// ---- «شو الجديد» ----
+
+/// Release videos offered to this shop + builds already watched.
+final whatsNewStateProvider = StreamProvider<WhatsNewState>((ref) {
+  final w = ref.watch(dataBackendProvider).whatsNew;
+  return w == null ? Stream.value(const WhatsNewState()) : w.watch();
 });

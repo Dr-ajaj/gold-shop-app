@@ -22,6 +22,7 @@ import 'models/records.dart';
 import 'models/sale.dart';
 import 'models/session.dart';
 import 'models/settings.dart';
+import 'models/tools.dart';
 
 export 'package:gold_core/gold_core.dart';
 
@@ -32,6 +33,7 @@ export 'models/records.dart';
 export 'models/sale.dart';
 export 'models/session.dart';
 export 'models/settings.dart';
+export 'models/tools.dart';
 
 abstract interface class SalesRepository {
   /// Non-deleted sales, newest first (date desc, then createdAt desc).
@@ -52,6 +54,32 @@ abstract interface class PurchasesRepository {
   Stream<List<Purchase>> watchPurchases({DateRange? range});
   Future<Purchase> add(Purchase p);
   Future<Purchase> update(Purchase p);
+  Future<void> delete(String id);
+}
+
+/// «الكسر» (REFERENCE §26): scrap purchases, apart from [PurchasesRepository].
+/// Writes need the shop's `scrap` tool open.
+abstract interface class ScrapRepository {
+  Stream<List<ScrapPurchase>> watchScrap({DateRange? range});
+  Future<ScrapPurchase> add(ScrapPurchase s);
+  Future<ScrapPurchase> update(ScrapPurchase s);
+  Future<void> delete(String id);
+}
+
+/// «الورشة» (REFERENCE §26): workshops and their moves. Writes need the
+/// shop's `workshop` tool open.
+abstract interface class WorkshopRepository {
+  Stream<List<Workshop>> watchWorkshops();
+  Stream<List<WorkshopMove>> watchMoves({String? workshopId});
+  Future<Workshop> saveWorkshop(Workshop w);
+  Future<void> deleteWorkshop(String id);
+  Future<WorkshopMove> addMove(WorkshopMove m);
+  Future<void> deleteMove(String id);
+}
+
+abstract interface class OrdersRepository {
+  Stream<List<ShopOrder>> watchOrders(OrderKind kind);
+  Future<ShopOrder> save(ShopOrder o);
   Future<void> delete(String id);
 }
 

@@ -19,6 +19,10 @@ abstract final class Env {
   /// `--dart-define=DEMO=true`. Production builds never set this.
   static const demo = bool.fromEnvironment('DEMO');
 
+  /// Demo only: open the shop tools and add sample workshops / orders, for a
+  /// clickable preview (`--dart-define=TOOLS_PREVIEW=true`).
+  static const toolsPreview = bool.fromEnvironment('TOOLS_PREVIEW');
+
   /// Build number (pubspec `+N`) passed by the release workflow; fallback
   /// when the platform does not report one.
   static const appBuild = int.fromEnvironment('APP_BUILD');

@@ -43,6 +43,8 @@ class _PricesPageState extends ConsumerState<PricesPage> {
     final prefs = ref.watch(shopSettingsProvider).value ?? const ShopSettings();
     ref.watch(todayProvider); // re-evaluate when the day changes
     final now = ref.watch(clockProvider).now();
+    // «تنبيه حركة السعر»: only when the shop's tool is open, owner / manager.
+    final alertsOn = ref.watch(featureOpenProvider(Features.priceAlerts)) && (ref.watch(currentRoleProvider)?.canEditSettings ?? false);
     Future<void> save(ShopSettings s) async {
       try {
         await ref.read(settingsRepoProvider).save(s);
@@ -184,6 +186,23 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                     if (context.mounted) showToast(context, e.messageAr);
                   }
                 }),
+              ],
+              if (alertsOn) ...[
+                const SizedBox(height: 16),
+                _PriceAlertsCard(
+                  key: const ValueKey('priceAlerts'),
+                  saved: prefs.priceAlerts,
+                  current: {for (final k in karats) k: ?ps.usdPerGram(k, Side.sell)},
+                  onSave: (a) async {
+                    final latest = ref.read(shopSettingsProvider).value ?? prefs;
+                    try {
+                      await ref.read(settingsRepoProvider).save(latest.withPriceAlerts(a));
+                      if (context.mounted) showToast(context, 'تم حفظ التنبيهات ✓');
+                    } on DataException catch (e) {
+                      if (context.mounted) showToast(context, e.messageAr);
+                    }
+                  },
+                ),
               ],
             ],
           );
@@ -364,6 +383,105 @@ class _ManualPricesState extends State<_ManualPrices> {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// «تنبيه حركة السعر»: an optional upper and lower limit (USD per gram, the
+/// sell price) for each karat. Crossing one shows a strip on the home screen.
+class _PriceAlertsCard extends StatefulWidget {
+  const _PriceAlertsCard({super.key, required this.saved, required this.current, required this.onSave});
+  final Map<int, PriceAlert> saved;
+  final Map<int, double> current;
+  final Future<void> Function(Map<int, PriceAlert>) onSave;
+
+  @override
+  State<_PriceAlertsCard> createState() => _PriceAlertsCardState();
+}
+
+class _PriceAlertsCardState extends State<_PriceAlertsCard> {
+  final _ctl = <String, TextEditingController>{};
+  String? _error;
+  bool _saving = false;
+
+  TextEditingController _c(String k, double? v) => _ctl.putIfAbsent(k, () => TextEditingController(text: v == null ? '' : _num(v)));
+
+  static String _num(double v) => v == v.truncateToDouble() ? v.toInt().toString() : v.toString();
+
+  @override
+  void dispose() {
+    for (final c in _ctl.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final out = <int, PriceAlert>{};
+    double? read(String key) {
+      final t = _ctl[key]?.text.trim() ?? '';
+      if (t.isEmpty) return null;
+      final v = parseNum(t);
+      return v > 0 ? v : double.nan;
+    }
+
+    for (final k in karats) {
+      final up = read('u$k'), down = read('d$k');
+      if ((up?.isNaN ?? false) || (down?.isNaN ?? false)) {
+        setState(() => _error = 'الحدود لازم تكون أرقام أكبر من صفر');
+        return;
+      }
+      if (up != null && down != null && down >= up) {
+        setState(() => _error = 'عيار $k: حد النزول لازم يكون أقل من حد الطلوع');
+        return;
+      }
+      final a = PriceAlert(above: up, below: down);
+      if (!a.isEmpty) out[k] = a;
+    }
+    setState(() {
+      _error = null;
+      _saving = true;
+    });
+    await widget.onSave(out);
+    if (mounted) setState(() => _saving = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    return ShopCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const CardTitle('تنبيه حركة السعر'),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text('التنبيه بيبين بالواجهة وإنت فاتح التطبيق', style: TextStyle(fontSize: 12, color: c.label, height: 1.6)),
+          ),
+          for (final k in karats) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+              child: Text(
+                widget.current[k] == null ? 'عيار $k' : 'عيار $k · الآن \u2066${f2(widget.current[k])}\u2069 \$',
+                style: TextStyle(fontWeight: FontWeight.w700, color: c.value),
+              ),
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: LabeledField(label: r'نبهني إذا طلع فوق $', numeric: true, controller: _c('u$k', widget.saved[k]?.above), fieldKey: ValueKey('pa${k}u')),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: LabeledField(label: r'نبهني إذا نزل تحت $', numeric: true, controller: _c('d$k', widget.saved[k]?.below), fieldKey: ValueKey('pa${k}d')),
+                ),
+              ],
+            ),
+          ],
+          ErrorLine(_error),
+          PillButton(_saving ? '…' : 'حفظ التنبيهات', key: const ValueKey('paSave'), block: true, onPressed: _saving ? null : _save),
+        ],
+      ),
     );
   }
 }
