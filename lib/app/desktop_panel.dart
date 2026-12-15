@@ -5,6 +5,7 @@ import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/widgets/gold_logo.dart';
 import 'package:gold_shop_app/features/settings/widgets/update_sheet.dart';
+import 'package:gold_shop_app/features/tools/locked_tool.dart';
 
 import 'shell.dart';
 
@@ -12,8 +13,9 @@ import 'shell.dart';
 /// (right in RTL) with the shop logo on top. Same tabs, icons and colours as
 /// the bottom bar.
 class DesktopSidePanel extends ConsumerWidget {
-  const DesktopSidePanel({super.key, required this.tabs, required this.index, required this.onTap});
+  const DesktopSidePanel({super.key, required this.tabs, required this.index, required this.onTap, this.locked = const {}});
   final List<AppTab> tabs;
+  final Set<int> locked;
   final int index;
   final ValueChanged<int> onTap;
 
@@ -23,6 +25,9 @@ class DesktopSidePanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.shop;
     final shop = ref.watch(shopConfigProvider);
+    Widget badged(AppTab t, Widget icon) => t.branch == settingsBranch
+        ? UpdateBadgeDot(child: icon)
+        : LockBadge(locked: locked.contains(t.branch), size: 12, child: icon);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: c.card,
@@ -55,8 +60,8 @@ class DesktopSidePanel extends ConsumerWidget {
         destinations: [
           for (final t in tabs)
             NavigationRailDestination(
-              icon: t.branch == settingsBranch ? UpdateBadgeDot(child: Icon(t.icon)) : Icon(t.icon),
-              selectedIcon: t.branch == settingsBranch ? UpdateBadgeDot(child: Icon(t.activeIcon)) : Icon(t.activeIcon),
+              icon: badged(t, Icon(t.icon)),
+              selectedIcon: badged(t, Icon(t.activeIcon)),
               label: Text(t.label),
             ),
         ],

@@ -2,14 +2,16 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/features/settings/widgets/update_sheet.dart';
+import 'package:gold_shop_app/features/tools/locked_tool.dart';
 
 import 'shell.dart';
 
 /// Bottom tab bar as in the prototype: card background, hairline top border,
 /// label colour for idle tabs, value colour + bold + gold icon for the active one.
 class BottomNav extends StatelessWidget {
-  const BottomNav({super.key, required this.tabs, required this.index, required this.onTap});
+  const BottomNav({super.key, required this.tabs, required this.index, required this.onTap, this.locked = const {}});
   final List<AppTab> tabs;
+  final Set<int> locked;
   final int index;
   final ValueChanged<int> onTap;
 
@@ -44,6 +46,7 @@ class BottomNav extends StatelessWidget {
                           children: [
                             _icon(
                               tabs[i],
+                              locked,
                               Icon(
                                 i == index ? tabs[i].activeIcon : tabs[i].icon,
                                 size: 25,
@@ -74,4 +77,6 @@ class BottomNav extends StatelessWidget {
 }
 
 /// The settings tab carries the «تحديث جديد» dot.
-Widget _icon(AppTab t, Widget icon) => t.branch == settingsBranch ? UpdateBadgeDot(child: icon) : icon;
+Widget _icon(AppTab t, Set<int> locked, Widget icon) => t.branch == settingsBranch
+    ? UpdateBadgeDot(child: icon)
+    : LockBadge(locked: locked.contains(t.branch), size: 12, child: icon);

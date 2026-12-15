@@ -11,6 +11,7 @@ import 'package:gold_shop_app/features/customers/customer_picker.dart';
 import 'package:gold_shop_app/features/sales/sales_providers.dart';
 import 'package:gold_shop_app/features/sales/widgets/sale_form.dart' show formKarats;
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
+import 'package:gold_shop_app/features/tools/locked_tool.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
@@ -259,6 +260,9 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
   final _weight = TextEditingController();
   String? _customerId;
   bool _auto = true;
+
+  /// The locked «كسر» option was tapped: show its one-line note.
+  bool _scrapLockedTap = false;
   String _err = '';
   final _tick = ValueNotifier(0);
 
@@ -352,6 +356,22 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Tool الكسر (step 2): the option shows now; the calculation above
+        // stays as it is. Locked until the developer opens it for the shop.
+        if (_editing == null) ...[
+          SegControl<bool>(
+            small: true,
+            semanticsLabel: 'نوع الشراء',
+            options: const [(false, 'دهب عادي'), (true, 'كسر')],
+            selected: false,
+            locked: {if (!ref.watch(featureOpenProvider(ToolKeys.scrap))) true},
+            onLockedTap: (_) => setState(() => _scrapLockedTap = true),
+            onChanged: (scrap) {
+              if (scrap) showToast(context, 'الكسر جاي بالتحديث الجاي');
+            },
+          ),
+          if (_scrapLockedTap) const LockedToolNote('الكسر مقفول لهالمحل.'),
+        ],
         TwoCols(
           Field(label: 'اليوم', child: ReadOnlyBox(dayNameAr(_date), numeric: false, semanticsLabel: 'اليوم')),
           Field(

@@ -19,10 +19,14 @@ class AppTab {
 /// Branch of الإعدادات (carries the update dot).
 const settingsBranch = 3;
 
+/// Branch of الورشة (a tool: tilted lock while the shop has not opened it).
+const workshopBranch = 4;
+
 const allTabs = [
   AppTab(0, 'الرئيسية', Icons.home_outlined, Icons.home_rounded),
   AppTab(1, 'التقارير', Icons.bar_chart_outlined, Icons.bar_chart_rounded),
   AppTab(2, 'الزبائن', Icons.people_outline, Icons.people_rounded),
+  AppTab(4, 'الورشة', Icons.handyman_outlined, Icons.handyman_rounded),
   AppTab(3, 'الإعدادات', Icons.settings_outlined, Icons.settings_rounded),
 ];
 
@@ -43,6 +47,7 @@ class AppShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tabs = tabsFor(ref.watch(currentRoleProvider));
+    final locked = {if (!ref.watch(featureOpenProvider('workshop'))) workshopBranch};
     final selected = tabs.indexWhere((t) => t.branch == shell.currentIndex).clamp(0, tabs.length - 1);
     void go(int i) {
       final b = tabs[i].branch;
@@ -53,12 +58,12 @@ class AppShell extends ConsumerWidget {
       return Scaffold(
         body: Row(
           children: [
-            DesktopSidePanel(tabs: tabs, index: selected, onTap: go),
+            DesktopSidePanel(tabs: tabs, index: selected, onTap: go, locked: locked),
             Expanded(child: shell),
           ],
         ),
       );
     }
-    return Scaffold(body: shell, bottomNavigationBar: BottomNav(tabs: tabs, index: selected, onTap: go));
+    return Scaffold(body: shell, bottomNavigationBar: BottomNav(tabs: tabs, index: selected, onTap: go, locked: locked));
   }
 }

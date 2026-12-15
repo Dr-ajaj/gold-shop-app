@@ -14,6 +14,7 @@ import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/providers.dart' show todayProvider;
 import 'package:gold_shop_app/features/sales/widgets/day_picker_dialog.dart';
+import 'package:gold_shop_app/features/tools/locked_tool.dart' show LockBadge, PressBounce;
 
 /// `.neg` colour of the owner's page.
 const negColor = Color(0xFFA32D2D);
@@ -368,10 +369,18 @@ class SegControl<T> extends StatelessWidget {
     this.small = false,
     this.semanticsLabel,
     this.margin,
+    this.locked = const {},
+    this.onLockedTap,
   });
   final List<(T, String)> options;
   final T selected;
   final ValueChanged<T> onChanged;
+
+  /// Options of a tool the shop has not opened: same look, a small tilted
+  /// lock in the corner, a press-in on tap and [onLockedTap] instead of
+  /// [onChanged].
+  final Set<T> locked;
+  final ValueChanged<T>? onLockedTap;
   final bool small;
   final EdgeInsets? margin;
   final String? semanticsLabel;
@@ -391,11 +400,16 @@ class SegControl<T> extends StatelessWidget {
             for (var i = 0; i < options.length; i++) ...[
               if (i > 0) const SizedBox(width: 4),
               Expanded(
-                child: _SegButton(
-                  label: options[i].$2,
-                  selected: options[i].$1 == selected,
-                  onTap: () => onChanged(options[i].$1),
-                ),
+                child: locked.contains(options[i].$1)
+                    ? PressBounce(
+                        onTap: () => onLockedTap?.call(options[i].$1),
+                        child: _SegButton(label: options[i].$2, selected: false, locked: true, onTap: null),
+                      )
+                    : _SegButton(
+                        label: options[i].$2,
+                        selected: options[i].$1 == selected,
+                        onTap: () => onChanged(options[i].$1),
+                      ),
               ),
             ],
           ],
@@ -406,17 +420,26 @@ class SegControl<T> extends StatelessWidget {
 }
 
 class _SegButton extends StatelessWidget {
-  const _SegButton({required this.label, required this.selected, required this.onTap});
+  const _SegButton({required this.label, required this.selected, required this.onTap, this.locked = false});
   final String label;
-  final bool selected;
-  final VoidCallback onTap;
+  final bool selected, locked;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
+    final text = Text(
+      label,
+      style: TextStyle(
+        fontSize: 16,
+        color: selected ? c.value : c.label,
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      ),
+    );
     return Semantics(
       button: true,
       selected: selected,
+      label: locked ? '$label، مقفول' : null,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
@@ -429,14 +452,7 @@ class _SegButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(999),
             border: selected ? Border.all(color: c.line, width: .5) : null,
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 16,
-              color: selected ? c.value : c.label,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            ),
-          ),
+          child: locked ? LockBadge(size: 11, child: text) : text,
         ),
       ),
     );

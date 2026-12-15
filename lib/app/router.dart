@@ -11,6 +11,7 @@ import 'package:gold_shop_app/features/customers/customers_screen.dart';
 import 'package:gold_shop_app/features/reports/reports_screen.dart';
 import 'package:gold_shop_app/features/sales/sales_screen.dart';
 import 'package:gold_shop_app/features/settings/settings_screen.dart';
+import 'package:gold_shop_app/features/workshop/workshop_screen.dart';
 
 import 'routes.dart';
 import 'shell.dart';
@@ -75,6 +76,7 @@ GoRouter buildRouter({required AuthService auth, String? initialLocation}) {
           StatefulShellBranch(routes: [GoRoute(path: Routes.reports, builder: (_, _) => const ReportsScreen())]),
           StatefulShellBranch(routes: [GoRoute(path: Routes.customers, builder: (_, _) => const CustomersScreen())]),
           StatefulShellBranch(routes: [GoRoute(path: Routes.settings, builder: (_, _) => const SettingsScreen())]),
+          StatefulShellBranch(routes: [GoRoute(path: Routes.workshop, builder: (_, _) => const WorkshopScreen())]),
         ],
       ),
     ],

@@ -93,6 +93,15 @@ void main() {
     expect(find.text('التقارير'), findsNothing);
   });
 
+  testWidgets('الورشة tab shows in the bar with a small lock until opened', (tester) async {
+    await pumpApp(tester, as: Role.owner);
+    expect(find.descendant(of: find.byType(BottomNav), matching: find.text('الورشة')), findsOneWidget);
+    expect(find.descendant(of: find.byType(BottomNav), matching: find.byKey(const ValueKey('lockBadge'))), findsOneWidget);
+    await tester.tap(find.text('الورشة'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('الورشة مقفولة لهالمحل'), findsOneWidget);
+  });
+
   group('tab bar (RTL)', () {
     String selectedTab(WidgetTester tester) => tester
         .widget<Semantics>(
