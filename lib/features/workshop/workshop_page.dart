@@ -1,0 +1,218 @@
+/// One workshop's «كشف حساب»: its moves oldest → newest with the gold and
+/// wage balance after each, delete a move, edit or delete the workshop.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/widgets/number_mask.dart';
+import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/sales/widgets/ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'workshop_providers.dart';
+import 'workshops_view.dart';
+
+/// Page frame with a back link (same look as the settings sub-pages).
+class ToolSubPage extends StatelessWidget {
+  const ToolSubPage({super.key, required this.title, required this.child, this.backLabel = 'الورشة'});
+  final String title, backLabel;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    return Scaffold(
+      backgroundColor: c.bg,
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        centerTitle: true,
+        toolbarHeight: 52,
+        shape: Border(bottom: BorderSide(color: c.line, width: .5)),
+        leadingWidth: 120,
+        leading: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: Icon(Icons.chevron_left, color: c.primaryPress),
+            label: Text(backLabel, style: TextStyle(color: c.primaryPress, fontWeight: FontWeight.w700)),
+          ),
+        ),
+        title: Text(title, style: const TextStyle(fontSize: 17)),
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: child)),
+        ),
+      ),
+    );
+  }
+}
+
+class WorkshopPage extends ConsumerStatefulWidget {
+  const WorkshopPage({super.key, required this.workshopId});
+  final String workshopId;
+  @override
+  ConsumerState<WorkshopPage> createState() => _WorkshopPageState();
+}
+
+class _WorkshopPageState extends ConsumerState<WorkshopPage> {
+  bool _form = false;
+
+  Future<void> _deleteWorkshop(Workshop w) async {
+    final ok = await askConfirm(context, title: 'حذف الورشة', message: 'بدك تحذف «${w.name}»؟', okText: 'حذف', danger: true);
+    if (!ok || !mounted || refuseHiddenWrite(context)) return;
+    try {
+      await ref.read(workshopRepoProvider).deleteWorkshop(w.id);
+    } on DataException catch (e) {
+      if (mounted) showToast(context, e.messageAr);
+      return;
+    }
+    if (!mounted) return;
+    showToast(context, 'تم الحذف ✓');
+    Navigator.of(context).maybePop();
+  }
+
+  Future<void> _deleteMove(WorkshopMove m) async {
+    final ok = await askConfirm(
+      context,
+      title: 'حذف الحركة',
+      message: 'بدك تحذف «${m.kind.label}» تاريخ ${m.date}؟ الرصيد بيرجع يتحسب بدونها.',
+      okText: 'حذف',
+      danger: true,
+    );
+    if (!ok || !mounted || refuseHiddenWrite(context)) return;
+    try {
+      await ref.read(workshopRepoProvider).deleteMove(m.id);
+      if (mounted) showToast(context, 'تم الحذف ✓');
+    } on DataException catch (e) {
+      if (mounted) showToast(context, e.messageAr);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    if (ref.watch(numbersMaskedProvider)) return const ToolSubPage(title: 'كشف حساب', child: HiddenDataCard());
+    final shops = ref.watch(workshopsProvider).value ?? const <Workshop>[];
+    final w = shops.where((x) => x.id == widget.workshopId).firstOrNull;
+    if (w == null) return const ToolSubPage(title: '', child: SizedBox());
+    final all = ref.watch(workshopMovesProvider).value ?? const <WorkshopMove>[];
+    final mine = all.where((m) => m.workshopId == w.id).toList();
+    final lines = workshopStatement(mine);
+    final bal = lines.isEmpty ? WorkshopBalance.zero : lines.last.after;
+    return ToolSubPage(
+      title: 'كشف حساب ${w.name}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(children: [
+                  Expanded(child: Text(w.name, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: c.text))),
+                  if (w.number != null) Badge2('رقم الورشة ${w.number}'),
+                ]),
+                if (w.phone != null) Kv('موبايل', w.phone!),
+                const SizedBox(height: 8),
+                StatGrid(tiles: [
+                  StatTile(label: 'دهب عندها (غ)', value: f4(bal.gold)),
+                  StatTile(label: r'أجور عليك $', value: f2(bal.wage)),
+                ]),
+                const SizedBox(height: 12),
+                TwoCols(
+                  PillButton(
+                    key: const ValueKey('wsEdit'),
+                    label: 'تعديل',
+                    kind: BtnKind.ghost,
+                    small: true,
+                    onPressed: () => showWorkshopForm(context, ref, editing: w),
+                  ),
+                  PillButton(
+                    key: const ValueKey('wsDelete'),
+                    label: 'حذف الورشة',
+                    kind: BtnKind.danger,
+                    small: true,
+                    onPressed: () => _deleteWorkshop(w),
+                  ),
+                  gap: 8,
+                ),
+              ],
+            ),
+          ),
+          if (!_form)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: PillButton(label: '+ حركة', onPressed: () => setState(() => _form = true)),
+            ),
+          if (_form)
+            MoveFormCard(
+              workshops: shops,
+              balances: {w.id: bal},
+              workshopId: w.id,
+              onClose: () => setState(() => _form = false),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: SmallText('كشف الحساب · من الأقدم للأحدث', size: 12, bold: true),
+          ),
+          if (lines.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(child: SmallText('ما في حركات لهالورشة', size: 16)),
+            ),
+          for (final l in lines) _StatementTile(line: l, onDelete: () => _deleteMove(l.move)),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatementTile extends StatelessWidget {
+  const _StatementTile({required this.line, required this.onDelete});
+  final StatementLine line;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    final m = line.move;
+    return Container(
+      key: ValueKey('mv-${m.id}'),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.line, width: .5)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            Expanded(child: Text(m.kind.label, style: TextStyle(fontWeight: FontWeight.w700, color: c.text))),
+            Badge2(m.karat == null ? m.date : '${m.date} · عيار ${m.karat}'),
+          ]),
+          ...switch (m.kind) {
+            MoveKind.goldOut => [Kv('الوزن (غ)', f4(m.weight))],
+            MoveKind.workIn => [
+              Kv('الوزن المستلم (غ)', f4(m.weight)),
+              if (m.loss != 0) Kv('الهالك (غ)', f4(m.loss)),
+              Kv(r'أجرة الورشة $', f2(m.wage)),
+            ],
+            MoveKind.wagePaid => [Kv(r'المبلغ $', f2(m.amount))],
+          },
+          if (m.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: SmallText(m.note, size: 12)),
+          const Divider(height: 14),
+          Kv('بعدها عند الورشة (غ)', f4(line.after.gold)),
+          Kv(r'بعدها أجور عليك $', f2(line.after.wage)),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: PillButton(label: 'حذف', kind: BtnKind.danger, small: true, onPressed: onDelete),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

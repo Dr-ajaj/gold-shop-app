@@ -1,7 +1,7 @@
-/// «الورشة» tab (REFERENCE §26). The tool itself comes in step 3. Until the
-/// developer opens it for the shop (and it is released) the tab shows the
-/// tool's real look with example numbers, faded, and nothing can be used
-/// (decision 2026-12-15).
+/// «الورشة» tab (REFERENCE §26): three segments «الورشات · التفصيل ·
+/// التصليح», each gated by its own tool key. A closed segment keeps its
+/// place with a small lock; tapping it shows its real look, faded. With none
+/// opened the tab shows the workshop's faded look only (decision 2026-12-15).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,19 +10,38 @@ import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
 import 'package:gold_shop_app/features/tools/locked_tool.dart';
+import 'orders_view.dart';
+import 'workshops_view.dart';
 import 'package:material_ui/material_ui.dart';
 
-class WorkshopScreen extends ConsumerWidget {
+enum _Seg { workshops, custom, repairs }
+
+const _segKeys = {_Seg.workshops: Features.workshop, _Seg.custom: Features.customOrders, _Seg.repairs: Features.repairs};
+
+class WorkshopScreen extends ConsumerStatefulWidget {
   const WorkshopScreen({super.key});
+  @override
+  ConsumerState<WorkshopScreen> createState() => _WorkshopScreenState();
+}
+
+class _WorkshopScreenState extends ConsumerState<WorkshopScreen> {
+  /// Chosen segment (null = the first open one).
+  _Seg? _seg;
+
+  /// A locked segment was tapped: show its faded look.
+  _Seg? _lockedTap;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final open = ref.watch(featureOpenProvider(ToolKeys.workshop));
-    if (open) return const Center(child: Text('الورشة جاية بالتحديث الجاي'));
+  Widget build(BuildContext context) {
+    final open = {for (final s in _Seg.values) s: ref.watch(featureOpenProvider(_segKeys[s]!))};
     final desktop = isDesktopLayout(context);
+    final anyOpen = open.values.any((v) => v);
+    final seg = _seg != null && open[_seg]! ? _seg! : _Seg.values.firstWhere((s) => open[s]!, orElse: () => _Seg.workshops);
+    final shown = _lockedTap ?? seg;
     return SafeArea(
       bottom: false,
       child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: desktop ? const EdgeInsets.fromLTRB(24, 22, 24, 24) : const EdgeInsets.fromLTRB(16, 16, 16, 24),
         child: Center(
           child: ConstrainedBox(
@@ -32,8 +51,29 @@ class WorkshopScreen extends ConsumerWidget {
               children: [
                 Text('الورشة', style: Theme.of(context).textTheme.headlineLarge),
                 const SizedBox(height: 12),
-                const LockedToolNote('الورشة مقفولة لهالمحل. هاد شكلها بس، والأرقام أمثلة.'),
-                const LockedLook(message: 'الورشة مقفولة لهالمحل', child: WorkshopLook()),
+                // Nothing opened for the shop: the workshop's faded look, as before.
+                if (!anyOpen) ...[
+                  const LockedToolNote('الورشة مقفولة لهالمحل. هاد شكلها بس، والأرقام أمثلة.'),
+                  const LockedLook(message: 'الورشة مقفولة لهالمحل', child: WorkshopLook()),
+                ] else ...[
+                  SegControl<_Seg>(
+                    semanticsLabel: 'أقسام الورشة',
+                    options: const [(_Seg.workshops, 'الورشات'), (_Seg.custom, 'التفصيل'), (_Seg.repairs, 'التصليح')],
+                    selected: _lockedTap ?? seg,
+                    locked: {for (final s in _Seg.values) if (!open[s]!) s},
+                    onLockedTap: (s) => setState(() => _lockedTap = s),
+                    onChanged: (s) => setState(() {
+                      _seg = s;
+                      _lockedTap = null;
+                    }),
+                  ),
+                  if (_lockedTap != null) ..._locked(_lockedTap!) else
+                    switch (shown) {
+                      _Seg.workshops => const WorkshopsView(),
+                      _Seg.custom => const OrdersView(key: ValueKey('customOrders'), kind: OrderKind.custom),
+                      _Seg.repairs => const OrdersView(key: ValueKey('repairs'), kind: OrderKind.repair),
+                    },
+                ],
               ],
             ),
           ),
@@ -41,6 +81,21 @@ class WorkshopScreen extends ConsumerWidget {
       ),
     );
   }
+
+  List<Widget> _locked(_Seg s) => switch (s) {
+    _Seg.workshops => const [
+      LockedToolNote('الورشات مقفولة لهالمحل. هاد شكلها بس، والأرقام أمثلة.'),
+      LockedLook(message: 'الورشات مقفولة لهالمحل', child: WorkshopLook()),
+    ],
+    _Seg.custom => const [
+      LockedToolNote('التفصيل مقفول لهالمحل. هاد شكلو بس، والأرقام أمثلة.'),
+      LockedLook(message: 'التفصيل مقفول لهالمحل', child: OrdersLook(kind: OrderKind.custom)),
+    ],
+    _Seg.repairs => const [
+      LockedToolNote('التصليح مقفول لهالمحل. هاد شكلو بس، والأرقام أمثلة.'),
+      LockedLook(message: 'التصليح مقفول لهالمحل', child: OrdersLook(kind: OrderKind.repair)),
+    ],
+  };
 }
 
 class _Ws {
@@ -119,7 +174,7 @@ class _MoveLook extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SegControl<int>(small: true, options: const [(0, 'تسليم دهب'), (1, 'استلام شغل')], selected: 1, onChanged: (_) {}),
+            SegControl<int>(small: true, options: const [(0, 'تسليم دهب'), (1, 'استلام شغل'), (2, 'دفع أجور')], selected: 1, onChanged: (_) {}),
             TwoCols(
               Field(label: 'الورشة', child: SelectBox<int>(value: 0, items: const [(0, 'ورشة النور'), (1, 'ورشة الأمانة')], onChanged: (_) {})),
               Field(label: 'العيار', child: SelectBox<int>(value: 21, numeric: true, items: const [(18, '18'), (21, '21'), (24, '24')], onChanged: (_) {})),

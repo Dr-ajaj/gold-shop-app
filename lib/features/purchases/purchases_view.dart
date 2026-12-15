@@ -28,6 +28,8 @@ class PurchasesView extends ConsumerWidget {
     final cur = ref.watch(todayProvider.select((d) => d.substring(0, 7)));
     final sales = ref.watch(monthSalesProvider(ym)).value ?? const <Sale>[];
     final purch = ref.watch(monthPurchasesProvider(ym)).value ?? const <Purchase>[];
+    // «كسر» records sit in the list only: never in the comparison below.
+    final scrap = ref.watch(monthScrapProvider(ym)).value ?? const <ScrapPurchase>[];
     final cmp = monthCompare(sales.where((s) => s.counts).map((s) => s.monthSale), purch.map((p) => p.input), ym);
     final m = ref.read(buyMonthProvider.notifier);
     return Column(
@@ -85,7 +87,7 @@ class PurchasesView extends ConsumerWidget {
             ),
           ),
         if (form != null && !isDesktopLayout(context)) PurchaseFormCard(key: formKey, request: form),
-        _PurchaseList(list: purch, formKey: formKey),
+        _PurchaseList(list: purch, scrap: scrap, formKey: formKey),
       ],
     );
   }
@@ -140,15 +142,16 @@ class _CompareSummary extends StatelessWidget {
 }
 
 class _PurchaseList extends ConsumerWidget {
-  const _PurchaseList({required this.list, required this.formKey});
+  const _PurchaseList({required this.list, required this.formKey, this.scrap = const []});
   final List<Purchase> list;
+  final List<ScrapPurchase> scrap;
   final GlobalKey formKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.shop;
     if (ref.watch(numbersMaskedProvider)) return const HiddenDataCard();
-    if (list.isEmpty) {
+    if (list.isEmpty && scrap.isEmpty) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 24, horizontal: 8),
         child: Center(child: SmallText('لا توجد عمليات شراء في هذا الشهر', size: 16)),
@@ -158,23 +161,43 @@ class _PurchaseList extends ConsumerWidget {
     for (final p in list) {
       (by[p.date] ??= []).add(p);
     }
-    final days = by.keys.toList()..sort((a, b) => b.compareTo(a));
+    final scrapBy = <String, List<ScrapPurchase>>{};
+    for (final s in scrap) {
+      (scrapBy[s.date] ??= []).add(s);
+    }
+    final days = {...by.keys, ...scrapBy.keys}.toList()..sort((a, b) => b.compareTo(a));
+    DateTime at(Object x) => (x is Purchase ? x.createdAt : (x as ScrapPurchase).createdAt) ?? DateTime(0);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final d in days) ...[
           Builder(
             builder: (_) {
-              final g = by[d]!
-                ..sort((a, b) => (a.createdAt ?? DateTime(0)).compareTo(b.createdAt ?? DateTime(0)));
+              final g = by[d] ?? const <Purchase>[];
               final w = g.fold(0.0, (a, x) => a + x.weight);
+              final sg = scrapBy[d] ?? const <ScrapPurchase>[];
+              final sw = sg.fold(0.0, (a, x) => a + x.weight);
+              final parts = [
+                if (g.isNotEmpty) '${fCount(g.length)} شراء · \u2066${f4(w)}\u2069 غ',
+                if (sg.isNotEmpty) '${fCount(sg.length)} كسر · \u2066${f4(sw)}\u2069 غ',
+              ];
               return Padding(
                 padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
-                child: SmallText('${dayNameAr(d)} \u2066$d\u2069 · ${fCount(g.length)} شراء · \u2066${f4(w)}\u2069 غ', size: 12, bold: true),
+                child: SmallText('${dayNameAr(d)} \u2066$d\u2069 · ${parts.join(' · ')}', size: 12, bold: true),
               );
             },
           ),
-          for (final p in by[d]!)
+          // Purchases and «كسر» of the day, mixed by entry time.
+          for (final x in <Object>[...?by[d], ...?scrapBy[d]]..sort((a, b) => at(a).compareTo(at(b))))
+            if (x case final ScrapPurchase s)
+              _ScrapCard(
+                s: s,
+                onTap: () {
+                  ref.read(purchaseFormProvider.notifier).open(PurchaseFormRequest.editScrap(s));
+                  _reveal(formKey);
+                },
+              )
+            else if (x case final Purchase p)
             Container(
               key: ValueKey(p.id),
               margin: const EdgeInsets.only(bottom: 10),
@@ -254,12 +277,21 @@ class PurchaseFormCard extends ConsumerStatefulWidget {
 
 class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
   Purchase? get _editing => widget.request.editing;
+  ScrapPurchase? get _editingScrap => widget.request.scrap;
   late String _date;
   late int _karat;
   final _price = TextEditingController();
   final _weight = TextEditingController();
   String? _customerId;
   bool _auto = true;
+
+  /// «كسر» picked (tool open) or a scrap record opened for edit.
+  late bool _scrap;
+  ScrapDiscount _mode = ScrapDiscount.perGram;
+  final _discount = TextEditingController();
+
+  /// Discount not typed by hand yet: follows the last scrap of the karat.
+  bool _discAuto = true;
 
   /// The locked «كسر» option was tapped: show its one-line note.
   bool _scrapLockedTap = false;
@@ -270,33 +302,43 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
   void initState() {
     super.initState();
     final p = _editing;
+    final sp = _editingScrap;
     final today = ref.read(clockProvider).today(); // fresh, not a cached day
     final ym = ref.read(buyMonthProvider);
-    _date = p?.date ?? (ym == today.substring(0, 7) ? today : '$ym-01');
-    _karat = p?.karat ?? ref.read(selKaratProvider);
-    _auto = p == null;
-    _customerId = p?.customerId;
+    _scrap = sp != null;
+    _date = p?.date ?? sp?.date ?? (ym == today.substring(0, 7) ? today : '$ym-01');
+    _karat = p?.karat ?? sp?.karat ?? ref.read(selKaratProvider);
+    _auto = p == null && sp == null;
+    _customerId = p?.customerId ?? sp?.customerId;
     if (p != null) {
       _price.text = jsNum(p.price);
       _weight.text = jsNum(p.weight);
+    } else if (sp != null) {
+      _price.text = jsNum(sp.goldPrice);
+      _weight.text = jsNum(sp.weight);
+      _mode = sp.mode;
+      _discount.text = jsNum(sp.discount);
+      _discAuto = false;
     } else {
       _autoPrice();
     }
     _price.addListener(() => _tick.value++);
     _weight.addListener(() => _tick.value++);
+    _discount.addListener(() => _tick.value++);
   }
 
   @override
   void dispose() {
     _price.dispose();
     _weight.dispose();
+    _discount.dispose();
     _tick.dispose();
     super.dispose();
   }
 
   /// Karat buy price of today, else the last purchase price.
   void _autoPrice() {
-    if (_editing != null || !_auto) return;
+    if (_editing != null || _editingScrap != null || !_auto) return;
     final ps = ref.read(pricesStateProvider).value;
     double? v = ps?.usdPerGram(_karat, Side.buy);
     if (v == null) {
@@ -305,6 +347,91 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
       v = (all.where((p) => p.date == _date).firstOrNull ?? all.firstOrNull)?.price;
     }
     _price.text = v == null ? '' : jsNum(v);
+  }
+
+  /// Mode and discount of the newest scrap of [_karat] (new records only,
+  /// until the discount is typed by hand). Nothing to copy: left as it is.
+  void _prefillDiscount() {
+    if (_editingScrap != null || !_discAuto) return;
+    final all = [...?ref.read(allScrapProvider).value]
+      ..sort((a, b) {
+        final d = b.date.compareTo(a.date);
+        return d != 0 ? d : (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0));
+      });
+    final last = all.where((s) => s.karat == _karat).firstOrNull;
+    if (last == null) return;
+    _mode = last.mode;
+    _discount.text = jsNum(last.discount);
+  }
+
+  Future<void> _saveScrap() async {
+    if (refuseHiddenWrite(context)) return;
+    final gold = parseNum(_price.text), disc = parseNum(_discount.text), weight = parseNum(_weight.text);
+    String? e;
+    if (_date.isEmpty) {
+      e = 'اختر التاريخ';
+    } else if (!(gold > 0)) {
+      e = 'أدخل سعر غرام الذهب';
+    } else if (!(disc >= 0)) {
+      e = 'أدخل خصم الكسر';
+    } else if (!scrapPricePerGram(gold, _mode, disc).isFinite) {
+      e = _mode == ScrapDiscount.percent ? 'نسبة الخصم لازم تكون أقل من 100' : 'الخصم أكبر من سعر الغرام';
+    } else if (!(weight > 0)) {
+      e = 'أدخل الوزن المشترى';
+    }
+    if (e != null) {
+      setState(() => _err = e!);
+      return;
+    }
+    final repo = ref.read(scrapRepoProvider);
+    final old = _editingScrap;
+    try {
+      final rec = ScrapPurchase.create(
+        id: old?.id,
+        date: _date,
+        karat: _karat,
+        goldPrice: gold,
+        mode: _mode,
+        discount: disc,
+        weight: weight,
+        note: old?.note ?? '',
+        customerId: _customerId,
+      );
+      if (old == null) {
+        await repo.add(rec);
+      } else {
+        await repo.update(rec);
+      }
+    } on DataException catch (x) {
+      setState(() => _err = x.messageAr);
+      return;
+    }
+    if (!mounted) return;
+    ref.read(buyMonthProvider.notifier).set(_date.substring(0, 7));
+    showToast(context, 'تم الحفظ ✓');
+    ref.read(purchaseFormProvider.notifier).close();
+  }
+
+  Future<void> _deleteScrap() async {
+    final old = _editingScrap;
+    if (old == null) return;
+    final ok = await askConfirm(
+      context,
+      title: 'حذف الكسر',
+      message: 'هل تريد حذف شراء الكسر هذا؟',
+      okText: 'حذف',
+      danger: true,
+    );
+    if (!ok) return;
+    try {
+      await ref.read(scrapRepoProvider).delete(old.id);
+    } on DataException catch (x) {
+      if (mounted) setState(() => _err = x.messageAr);
+      return;
+    }
+    if (!mounted) return;
+    showToast(context, 'تم الحذف ✓');
+    ref.read(purchaseFormProvider.notifier).close();
   }
 
   Future<void> _save() async {
@@ -350,24 +477,43 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
   }
 
   @override
-  Widget build(BuildContext context) => GCard(
-    semanticsLabel: 'نموذج الشراء',
-    title: _editing == null ? 'شراء جديد' : 'تعديل عملية شراء',
+  Widget build(BuildContext context) {
+    final scrapOpen = ref.watch(featureOpenProvider(ToolKeys.scrap));
+    if (scrapOpen) {
+      // The last discount per karat may arrive after the form opened.
+      ref.listen(allScrapProvider, (_, next) {
+        if (_scrap && _discAuto && _discount.text.isEmpty && next.hasValue) setState(_prefillDiscount);
+      });
+    }
+    final scrap = _scrap;
+    return GCard(
+    semanticsLabel: scrap ? 'نموذج شراء الكسر' : 'نموذج الشراء',
+    title: _editing != null
+        ? 'تعديل عملية شراء'
+        : _editingScrap != null
+        ? 'تعديل شراء كسر'
+        : 'شراء جديد',
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Tool الكسر (step 2): the option shows now; the calculation above
-        // stays as it is. Locked until the developer opens it for the shop.
-        if (_editing == null) ...[
+        // Tool الكسر: locked (faded look only) until the developer opens it
+        // for the shop; when open, «كسر» swaps in the scrap fields below.
+        // The purchase calculation stays as it is.
+        if (_editing == null && _editingScrap == null) ...[
           SegControl<bool>(
             small: true,
             semanticsLabel: 'نوع الشراء',
             options: const [(false, 'دهب عادي'), (true, 'كسر')],
-            selected: false,
-            locked: {if (!ref.watch(featureOpenProvider(ToolKeys.scrap))) true},
+            selected: scrapOpen && scrap,
+            locked: {if (!scrapOpen) true},
             onLockedTap: (_) => setState(() => _scrapLockedTap = true),
-            onChanged: (scrap) {
-              if (scrap) showToast(context, 'الكسر جاي بالتحديث الجاي');
+            onChanged: (v) {
+              if (!scrapOpen || v == _scrap) return;
+              setState(() {
+                _scrap = v;
+                _err = '';
+                if (v) _prefillDiscount();
+              });
             },
           ),
           if (_scrapLockedTap) ...[
@@ -409,6 +555,10 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
                 _karat = k;
                 _auto = true;
                 _autoPrice();
+                if (_scrap) {
+                  _discAuto = true;
+                  _prefillDiscount();
+                }
               }),
             ),
           ),
@@ -422,6 +572,41 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
             ),
           ),
         ),
+        if (scrap) ...[
+          SegControl<ScrapDiscount>(
+            small: true,
+            semanticsLabel: 'نوع خصم الكسر',
+            options: const [(ScrapDiscount.perGram, 'خصم لكل غرام \$'), (ScrapDiscount.percent, 'خصم نسبة %')],
+            selected: _mode,
+            onChanged: (m) => setState(() {
+              _mode = m;
+              _discAuto = false;
+              _tick.value++;
+            }),
+          ),
+          TwoCols(
+            Field(
+              label: _mode == ScrapDiscount.perGram ? 'خصم الكسر \$ للغرام (عيار $_karat)' : 'خصم الكسر % (عيار $_karat)',
+              child: AppInput(
+                key: const ValueKey('scrapDiscount'),
+                controller: _discount,
+                numeric: true,
+                semanticsLabel: 'خصم الكسر',
+                onChanged: (_) => _discAuto = false,
+              ),
+            ),
+            Field(
+              label: 'سعر غرام الكسر \$',
+              child: ValueListenableBuilder(
+                valueListenable: _tick,
+                builder: (_, _, _) {
+                  final v = scrapPricePerGram(parseNum(_price.text), _mode, parseNum(_discount.text));
+                  return ReadOnlyBox(v.isFinite ? f2(v) : '—', semanticsLabel: 'سعر غرام الكسر');
+                },
+              ),
+            ),
+          ),
+        ],
         Field(
           label: 'الوزن المشترى (غ)',
           child: AppInput(controller: _weight, numeric: true, semanticsLabel: 'الوزن المشترى بالغرام'),
@@ -430,6 +615,24 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
           label: 'الزبون (اختياري)',
           child: CustomerPickerField(value: _customerId, onChanged: (v) => setState(() => _customerId = v)),
         ),
+        if (scrap)
+          ValueListenableBuilder(
+            valueListenable: _tick,
+            builder: (_, _, _) {
+              final sp = scrapPricePerGram(parseNum(_price.text), _mode, parseNum(_discount.text));
+              final w = parseNum(_weight.text);
+              final ok = sp.isFinite && w.isFinite && w > 0;
+              return ResultBox(
+                child: ok
+                    ? HeroBox(
+                        label: 'إجمالي الكسر \$ (سعر الكسر × الوزن)',
+                        child: NetText(sp * w, text: f2(sp * w), suffix: ''),
+                      )
+                    : const SmallText('يظهر إجمالي الكسر بعد إدخال السعر والخصم والوزن'),
+              );
+            },
+          )
+        else
         ValueListenableBuilder(
           valueListenable: _tick,
           builder: (_, _, _) {
@@ -447,18 +650,68 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
         ),
         ErrText(_err),
         TwoCols(
-          PillButton(label: 'حفظ', onPressed: _save),
+          PillButton(label: 'حفظ', onPressed: scrap ? _saveScrap : _save),
           PillButton(
             label: 'إلغاء',
             kind: BtnKind.ghost,
             onPressed: () => ref.read(purchaseFormProvider.notifier).close(),
           ),
         ),
+        if (_editingScrap != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: PillButton(label: 'حذف', kind: BtnKind.danger, onPressed: _deleteScrap),
+          ),
       ],
     ),
   );
+  }
 }
 
+
+/// One «كسر» record in the purchases list; a tap opens it in the scrap form.
+class _ScrapCard extends StatelessWidget {
+  const _ScrapCard({required this.s, required this.onTap});
+  final ScrapPurchase s;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    return Padding(
+      key: ValueKey('scrap-${s.id}'),
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: c.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: c.line, width: .5)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Badge2('كسر', bg: c.soft, fg: c.primaryPress),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text('\u2066${f4(s.weight)}\u2069 غ', style: TextStyle(fontWeight: FontWeight.w700, color: c.text)),
+                    ),
+                    Flexible(child: Badge2('عيار ${s.karat} · \u2066${f2(s.price)}\u2069 \$ للغرام')),
+                  ],
+                ),
+                Kv('سعر غرام الكسر \$', f2(s.price)),
+                Kv('إجمالي الكسر \$', f2(s.total)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// What «كسر» adds to the purchase form (approved preview 2026-12-14), shown
 /// faded with example numbers while the tool is locked. Nothing here takes
