@@ -67,7 +67,10 @@ void main() {
     await t.tap(find.text('كسر'));
     await _settle(t);
     expect(find.byKey(const ValueKey('lockedToolNote')), findsOneWidget);
-    expect(find.text('الكسر مقفول لهالمحل.'), findsOneWidget);
+    expect(find.text('الكسر مقفول لهالمحل. هاد شكلو بس.'), findsOneWidget);
+    // Its look shows (faded) but takes no taps or typing.
+    expect(find.byKey(const ValueKey('lockedLook')), findsOneWidget);
+    expect(find.descendant(of: find.byType(AbsorbPointer), matching: find.text('سعر غرام الكسر \$')), findsOneWidget);
     // The purchase calculation is untouched.
     expect(find.text('الإجمالي \$ (سعر الغرام × الوزن)'), findsNothing);
     expect(find.bySemanticsLabel('سعر غرام الذهب بالدولار'), findsOneWidget);
@@ -82,12 +85,17 @@ void main() {
     expect(find.byKey(const ValueKey('lockBadge')), findsNothing);
   });
 
-  testWidgets('الورشة locked: a locked page with the lock badge', (t) async {
+  testWidgets('الورشة locked: its real look shows, faded, and nothing can be used', (t) async {
     final c = _container();
     addTearDown(c.dispose);
     await t.pumpWidget(_app(c, const WorkshopScreen()));
     await _settle(t);
-    expect(find.text('الورشة مقفولة لهالمحل'), findsOneWidget);
-    expect(find.byKey(const ValueKey('lockBadge')), findsOneWidget);
+    expect(find.text('الورشة مقفولة لهالمحل. هاد شكلها بس، والأرقام أمثلة.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('lockedLook')), findsOneWidget);
+    expect(find.descendant(of: find.byType(AbsorbPointer), matching: find.text('+ حركة')), findsOneWidget);
+    expect(find.descendant(of: find.byType(AbsorbPointer), matching: find.text('حركة ورشة')), findsOneWidget);
+    await t.tap(find.text('+ حركة'), warnIfMissed: false);
+    await t.pump();
+    expect(find.text('الورشة مقفولة لهالمحل'), findsOneWidget); // the toast
   });
 }

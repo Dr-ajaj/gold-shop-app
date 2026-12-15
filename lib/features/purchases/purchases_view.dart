@@ -370,7 +370,11 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
               if (scrap) showToast(context, 'الكسر جاي بالتحديث الجاي');
             },
           ),
-          if (_scrapLockedTap) const LockedToolNote('الكسر مقفول لهالمحل.'),
+          if (_scrapLockedTap) ...[
+            const LockedToolNote('الكسر مقفول لهالمحل. هاد شكلو بس.'),
+            const LockedLook(message: 'الكسر مقفول لهالمحل', child: _ScrapLook()),
+            const SizedBox(height: 12),
+          ],
         ],
         TwoCols(
           Field(label: 'اليوم', child: ReadOnlyBox(dayNameAr(_date), numeric: false, semanticsLabel: 'اليوم')),
@@ -453,4 +457,28 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
       ],
     ),
   );
+}
+
+
+/// What «كسر» adds to the purchase form (approved preview 2026-12-14), shown
+/// faded with example numbers while the tool is locked. Nothing here takes
+/// part in any calculation.
+class _ScrapLook extends StatelessWidget {
+  const _ScrapLook();
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SegControl<int>(
+            small: true,
+            options: const [(0, 'خصم لكل غرام \$'), (1, 'خصم نسبة %')],
+            selected: 0,
+            onChanged: (_) {},
+          ),
+          const TwoCols(
+            Field(label: 'خصم الكسر \$ للغرام', child: ReadOnlyBox('2')),
+            Field(label: 'سعر غرام الكسر \$', child: ReadOnlyBox('—')),
+          ),
+        ],
+      );
 }

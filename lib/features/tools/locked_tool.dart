@@ -190,3 +190,29 @@ class LockedToolPage extends ConsumerWidget {
     );
   }
 }
+
+/// A locked tool shows its real look (decision 2026-12-15): what is inside
+/// and how it looks, faded a little, but nothing can be tapped, typed or
+/// saved. A tap anywhere only says it is locked.
+class LockedLook extends StatelessWidget {
+  const LockedLook({super.key, required this.child, required this.message});
+  final Widget child;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => showToast(context, message),
+      child: Semantics(
+        key: const ValueKey('lockedLook'),
+        label: message,
+        child: ExcludeSemantics(
+          child: AbsorbPointer(
+            child: Opacity(opacity: .6, child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}
