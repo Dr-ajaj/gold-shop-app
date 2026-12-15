@@ -213,7 +213,7 @@ class FakeBackend {
     ]) {
       scrapT[s.id] = s;
     }
-    settingsV = settingsV.withPriceAlerts({21: const PriceAlert(above: 109, below: 100)});
+    settingsV = settingsV.withPriceAlerts({21: const PriceAlert(above: 104, below: 98)});
   }
 
   void _seed() {
