@@ -30,6 +30,9 @@ class DataBackend {
     required this.license,
     required this.admin,
     required this.invites,
+    required this.scrap,
+    required this.workshops,
+    required this.orders,
     this.writeLock,
     this.seasonalTheme,
     this.supportAccess,
@@ -60,6 +63,9 @@ class DataBackend {
     license: f.license,
     admin: f.admin,
     invites: f.invites,
+    scrap: f.scrap,
+    workshops: f.workshops,
+    orders: f.orders,
     writeLock: f.writeLock,
     seasonalTheme: f.seasonalTheme,
     supportAccess: f.support,
@@ -89,6 +95,15 @@ class DataBackend {
   final LicenseService license;
   final AdminRepository admin;
   final InvitesRepository invites;
+
+  /// «الكسر» (tool, REFERENCE §26).
+  final ScrapRepository scrap;
+
+  /// «الورشة» (tool, REFERENCE §26).
+  final WorkshopRepository workshops;
+
+  /// «التفصيل» و«التصليح».
+  final OrdersRepository orders;
 
   /// Local write lock (old / long-offline copies stop saving); null = none.
   final WriteLock? writeLock;
@@ -131,6 +146,9 @@ final authServiceProvider = Provider<AuthService>((ref) => ref.watch(dataBackend
 final salesRepoProvider = Provider<SalesRepository>((ref) => ref.watch(dataBackendProvider).sales);
 final purchasesRepoProvider = Provider<PurchasesRepository>((ref) => ref.watch(dataBackendProvider).purchases);
 final customersRepoProvider = Provider<CustomersRepository>((ref) => ref.watch(dataBackendProvider).customers);
+final scrapRepoProvider = Provider<ScrapRepository>((ref) => ref.watch(dataBackendProvider).scrap);
+final ordersRepoProvider = Provider<OrdersRepository>((ref) => ref.watch(dataBackendProvider).orders);
+final workshopRepoProvider = Provider<WorkshopRepository>((ref) => ref.watch(dataBackendProvider).workshops);
 final expensesRepoProvider = Provider<ExpensesRepository>((ref) => ref.watch(dataBackendProvider).expenses);
 final cashClosesRepoProvider = Provider<CashClosesRepository>((ref) => ref.watch(dataBackendProvider).cashCloses);
 final stockRepoProvider = Provider<StockRepository>((ref) => ref.watch(dataBackendProvider).stock);

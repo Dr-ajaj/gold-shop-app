@@ -1,0 +1,210 @@
+/// Local (in-memory) side of the shop tools: «الكسر» and «الورشة». The
+/// Supabase backend uses these as its offline cache, like every other table.
+/// Same rules as the server (v147): owner / manager only, and only while the
+/// shop's tool is open.
+library;
+
+import '../contracts.dart';
+import '../sync/feature_store.dart';
+import 'fake_backend.dart';
+
+/// Refusal while the tool is closed for this shop.
+const toolLocked = DataException('tool_locked', 'هالأداة مقفولة لهالمحل');
+
+void _requireTool(FakeBackend b, String key) {
+  b.require((r) => r.isAdmin);
+  if (!b.features.isOpen(key)) throw toolLocked;
+}
+
+class FakeScrap implements ScrapRepository {
+  FakeScrap(this.b);
+  final FakeBackend b;
+
+  @override
+  Stream<List<ScrapPurchase>> watchScrap({DateRange? range}) => b.hub.watch(() {
+    if (b.role == null || !b.role!.canSeeAllSales) return const <ScrapPurchase>[];
+    return b.scrapT.values.where((s) => s.deletedAt == null && (range == null || range.contains(s.date))).toList()
+      ..sort((x, y) {
+        final d = y.date.compareTo(x.date);
+        return d != 0 ? d : (y.createdAt ?? DateTime(0)).compareTo(x.createdAt ?? DateTime(0));
+      });
+  });
+
+  String _sum(ScrapPurchase s) => 'كسر: ${f2(s.weight)} غ عيار ${s.karat} · ${f2(s.price)} \$/غ';
+
+  @override
+  Future<ScrapPurchase> add(ScrapPurchase s) async {
+    _requireTool(b, Features.scrap);
+    final x = s.copyWith(createdAt: b.clock.now(), createdBy: b.auth.current.user?.id);
+    b.scrapT[x.id] = x;
+    b.wrote('scrap_purchases', 'upsert', x.toRow(''));
+    b.log(ActivityAction.add, 'scrap_purchases', x.id, NumMask.raw(() => _sum(x)));
+    b.changed();
+    return x;
+  }
+
+  @override
+  Future<ScrapPurchase> update(ScrapPurchase s) async {
+    _requireTool(b, Features.scrap);
+    final old = b.scrapT[s.id];
+    if (old == null) throw DataException.notFound;
+    final x = old.edited(s);
+    b.scrapT[x.id] = x;
+    b.wrote('scrap_purchases', 'upsert', x.toRow(''));
+    b.log(ActivityAction.edit, 'scrap_purchases', x.id, NumMask.raw(() => _sum(x)));
+    b.changed();
+    return x;
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    _requireTool(b, Features.scrap);
+    final s = b.scrapT[id];
+    if (s == null) throw DataException.notFound;
+    final x = s.copyWith(deletedAt: () => b.clock.now());
+    b.scrapT[id] = x;
+    b.wrote('scrap_purchases', 'upsert', x.toRow(''));
+    b.log(ActivityAction.delete, 'scrap_purchases', id, NumMask.raw(() => _sum(s)));
+    b.changed();
+  }
+}
+
+class FakeWorkshops implements WorkshopRepository {
+  FakeWorkshops(this.b);
+  final FakeBackend b;
+
+  bool get _canSee => b.role != null && b.role!.canSeeAllSales;
+
+  @override
+  Stream<List<Workshop>> watchWorkshops() => b.hub.watch(() {
+    if (!_canSee) return const <Workshop>[];
+    return b.workshopsT.values.where((w) => w.deletedAt == null).toList()
+      ..sort((x, y) => (x.createdAt ?? DateTime(0)).compareTo(y.createdAt ?? DateTime(0)));
+  });
+
+  @override
+  Stream<List<WorkshopMove>> watchMoves({String? workshopId}) => b.hub.watch(() {
+    if (!_canSee) return const <WorkshopMove>[];
+    return b.workshopMovesT.values
+        .where((m) => m.deletedAt == null && (workshopId == null || m.workshopId == workshopId))
+        .toList()
+      ..sort((x, y) {
+        final d = y.date.compareTo(x.date);
+        return d != 0 ? d : (y.createdAt ?? DateTime(0)).compareTo(x.createdAt ?? DateTime(0));
+      });
+  });
+
+  @override
+  Future<Workshop> saveWorkshop(Workshop w) async {
+    _requireTool(b, Features.workshop);
+    if (w.name.trim().isEmpty) throw const DataException('invalid', 'اكتب اسم الورشة');
+    final old = b.workshopsT[w.id];
+    final x = old == null ? w.copyWith(createdAt: b.clock.now()) : w.copyWith(createdAt: old.createdAt);
+    b.workshopsT[x.id] = x;
+    b.wrote('workshops', 'upsert', x.toRow(''));
+    b.log(old == null ? ActivityAction.add : ActivityAction.edit, 'workshops', x.id, 'ورشة: ${x.name}');
+    b.changed();
+    return x;
+  }
+
+  @override
+  Future<void> deleteWorkshop(String id) async {
+    _requireTool(b, Features.workshop);
+    final w = b.workshopsT[id];
+    if (w == null) throw DataException.notFound;
+    final bal = WorkshopBalance.of(b.workshopMovesT.values.where((m) => m.workshopId == id));
+    if (!bal.settled) throw const DataException('not_settled', 'الورشة إلها حساب مفتوح. سكّر الحساب أول');
+    final x = w.copyWith(deletedAt: () => b.clock.now());
+    b.workshopsT[id] = x;
+    b.wrote('workshops', 'upsert', x.toRow(''));
+    b.log(ActivityAction.delete, 'workshops', id, 'ورشة: ${w.name}');
+    b.changed();
+  }
+
+  String _sum(WorkshopMove m) {
+    final w = b.workshopsT[m.workshopId]?.name ?? '';
+    return switch (m.kind) {
+      MoveKind.goldOut => 'تسليم دهب لـ$w: ${f2(m.weight)} غ',
+      MoveKind.workIn => 'استلام شغل من $w: ${f2(m.weight)} غ · هالك ${f2(m.loss)} · أجرة ${f2(m.wage)} \$',
+      MoveKind.wagePaid => 'دفع أجور لـ$w: ${f2(m.amount)} \$',
+    };
+  }
+
+  @override
+  Future<WorkshopMove> addMove(WorkshopMove m) async {
+    _requireTool(b, Features.workshop);
+    final w = b.workshopsT[m.workshopId];
+    if (w == null || w.deletedAt != null) throw DataException.notFound;
+    final x = m.copyWith(createdAt: b.clock.now(), createdBy: b.auth.current.user?.id);
+    b.workshopMovesT[x.id] = x;
+    b.wrote('workshop_moves', 'upsert', x.toRow(''));
+    b.log(ActivityAction.add, 'workshop_moves', x.id, NumMask.raw(() => _sum(x)));
+    b.changed();
+    return x;
+  }
+
+  @override
+  Future<void> deleteMove(String id) async {
+    _requireTool(b, Features.workshop);
+    final m = b.workshopMovesT[id];
+    if (m == null) throw DataException.notFound;
+    final x = m.copyWith(deletedAt: () => b.clock.now());
+    b.workshopMovesT[id] = x;
+    b.wrote('workshop_moves', 'upsert', x.toRow(''));
+    b.log(ActivityAction.delete, 'workshop_moves', id, NumMask.raw(() => _sum(m)));
+    b.changed();
+  }
+}
+
+/// «التفصيل» and «التصليح» share one table (`shop_orders`, kind custom|repair);
+/// each kind is gated by its own switch.
+class FakeOrders implements OrdersRepository {
+  FakeOrders(this.b);
+  final FakeBackend b;
+
+  static String _key(OrderKind k) => k == OrderKind.repair ? Features.repairs : Features.customOrders;
+
+  @override
+  Stream<List<ShopOrder>> watchOrders(OrderKind kind) => b.hub.watch(() {
+    if (b.role == null || !b.role!.canSeeAllSales) return const <ShopOrder>[];
+    return b.ordersT.values.where((o) => o.deletedAt == null && o.kind == kind).toList()
+      ..sort((x, y) {
+        // open first, then by due date (soonest), then newest.
+        final dx = x.status == OrderStatus.delivered ? 1 : 0, dy = y.status == OrderStatus.delivered ? 1 : 0;
+        if (dx != dy) return dx - dy;
+        final a = x.dueDate ?? '9999', c = y.dueDate ?? '9999';
+        final d = dx == 1 ? c.compareTo(a) : a.compareTo(c);
+        return d != 0 ? d : y.date.compareTo(x.date);
+      });
+  });
+
+  String _sum(ShopOrder o) =>
+      '${o.kind == OrderKind.repair ? 'تصليح' : 'تفصيل'}: ${o.title} · ${o.status.label}';
+
+  @override
+  Future<ShopOrder> save(ShopOrder o) async {
+    _requireTool(b, _key(o.kind));
+    if (o.title.trim().isEmpty) throw const DataException('invalid', 'اكتب شو الطلب');
+    final old = b.ordersT[o.id];
+    final x = old == null
+        ? o.copyWith(createdAt: b.clock.now(), createdBy: b.auth.current.user?.id)
+        : o.copyWith(createdAt: old.createdAt, createdBy: old.createdBy);
+    b.ordersT[x.id] = x;
+    b.wrote('shop_orders', 'upsert', x.toRow(''));
+    b.log(old == null ? ActivityAction.add : ActivityAction.edit, 'shop_orders', x.id, _sum(x));
+    b.changed();
+    return x;
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    final o = b.ordersT[id];
+    if (o == null) throw DataException.notFound;
+    _requireTool(b, _key(o.kind));
+    final x = o.copyWith(deletedAt: () => b.clock.now());
+    b.ordersT[id] = x;
+    b.wrote('shop_orders', 'upsert', x.toRow(''));
+    b.log(ActivityAction.delete, 'shop_orders', id, _sum(o));
+    b.changed();
+  }
+}

@@ -129,6 +129,9 @@ class SupabaseBackend {
     license: license,
     admin: SupabaseAdminRepository(client),
     invites: SupabaseInvitesRepository(this),
+    scrap: local.scrap,
+    workshops: local.workshops,
+    orders: local.orders,
     writeLock: lock,
     seasonalTheme: themes,
     supportAccess: SupabaseSupportAccess(this),
@@ -259,6 +262,10 @@ class SupabaseBackend {
       'stock': {for (final e in local.openingT.entries) '${e.key}': e.value},
       'members': [for (final m in local.membersT.values) m.toJson()],
       'snapshots': [for (final s in local.snapshotsT.take(20)) s.toJson()],
+      'scrap_purchases': [for (final s in local.scrapT.values) s.toJson()],
+      'workshops': [for (final w in local.workshopsT.values) w.toJson()],
+      'shop_orders': [for (final o in local.ordersT.values) o.toJson()],
+      'workshop_moves': [for (final m in local.workshopMovesT.values) m.toJson()],
       'settings': local.settingsV.toKv(),
     }),
   );
@@ -305,6 +312,22 @@ class SupabaseBackend {
       local.membersT[m.id] = m;
     }
     local.snapshotsT.addAll(l('snapshots').map(PriceSnapshot.fromJson));
+    for (final r in l('scrap_purchases')) {
+      final x = ScrapPurchase.fromJson(r);
+      local.scrapT[x.id] = x;
+    }
+    for (final r in l('workshops')) {
+      final x = Workshop.fromJson(r);
+      local.workshopsT[x.id] = x;
+    }
+    for (final r in l('workshop_moves')) {
+      final x = WorkshopMove.fromJson(r);
+      local.workshopMovesT[x.id] = x;
+    }
+    for (final r in l('shop_orders')) {
+      final x = ShopOrder.fromJson(r);
+      local.ordersT[x.id] = x;
+    }
     if (j['settings'] is Map) local.settingsV = ShopSettings.fromKv((j['settings'] as Map).cast());
   }
 }
@@ -413,6 +436,18 @@ class SyncEngine implements SyncService {
       for (final r in opening) {
         l.openingT[(r['karat'] as num).toInt()] = numOr0(r['grams']);
       }
+      // Tools (v147): a server without their tables (SQL not applied yet)
+      // must not break the sync of everything else.
+      Future<void> tool(Future<void> Function() f) async {
+        try {
+          await f();
+        } on sb.PostgrestException catch (_) {}
+      }
+
+      await tool(() async => replace(l.scrapT, await q('scrap_purchases'), ScrapPurchase.fromRow, (x) => x.id));
+      await tool(() async => replace(l.workshopsT, await q('workshops'), Workshop.fromRow, (x) => x.id));
+      await tool(() async => replace(l.ordersT, await q('shop_orders'), ShopOrder.fromRow, (x) => x.id));
+      await tool(() async => replace(l.workshopMovesT, await q('workshop_moves'), WorkshopMove.fromRow, (x) => x.id));
     }
     replace(l.customersT, await q('customers'), Customer.fromRow, (c) => c.id);
     replace(l.membersT, await q('members'), Member.fromRow, (m) => m.id);

@@ -10,6 +10,7 @@ import '../push/push_service.dart';
 import '../sync/write_lock.dart';
 import '../watch.dart';
 import 'fake_admin.dart';
+import 'fake_tools.dart';
 
 /// In-memory backend seeded with the PDF / prototype demo data
 /// (demo "today" = 2026-11-05). Every repository and service of
@@ -21,7 +22,7 @@ import 'fake_admin.dart';
 /// * samer@dardahab.com — sales (سامر)
 /// * layla@dardahab.com — viewer (ليلى)
 class FakeBackend {
-  FakeBackend({AppClock? clock, bool seed = true, Role? signedInAs})
+  FakeBackend({AppClock? clock, bool seed = true, Role? signedInAs, bool openTools = false})
     : clock = clock ?? FixedDayClock(DateTime(2026, 11, 5)) {
     auth = FakeAuthService(this);
     sales = _FakeSales(this);
@@ -43,7 +44,11 @@ class FakeBackend {
     support = FakeSupportAccess(this);
     storage = FakeStorageService(this);
     supportChat = FakeSupportChat(this);
+    scrap = FakeScrap(this);
+    workshops = FakeWorkshops(this);
+    orders = FakeOrders(this);
     if (seed) _seed();
+    if (seed && openTools) _seedTools();
     if (signedInAs != null) auth.signInAs(signedInAs);
   }
 
@@ -70,6 +75,9 @@ class FakeBackend {
   late final FakeSupportAccess support;
   late final FakeStorageService storage;
   late final FakeSupportChat supportChat;
+  late final FakeScrap scrap;
+  late final FakeWorkshops workshops;
+  late final FakeOrders orders;
 
   /// «فعّل الإشعارات» in the demo: only remembers the tap.
   final FakePush push = FakePush();
@@ -97,6 +105,10 @@ class FakeBackend {
   final Map<String, Member> membersT = {};
   final List<ActivityEntry> activityT = [];
   final List<PriceSnapshot> snapshotsT = [];
+  final Map<String, ScrapPurchase> scrapT = {};
+  final Map<String, Workshop> workshopsT = {};
+  final Map<String, ShopOrder> ordersT = {};
+  final Map<String, WorkshopMove> workshopMovesT = {};
   ShopSettings settingsV = const ShopSettings();
 
   Role? get role => auth.current.user?.role;
@@ -163,6 +175,46 @@ class FakeBackend {
   /// Called after every local write (the Supabase backend queues it for sync).
   void Function(String table, String kind, Map<String, Object?> row)? writeHook;
   void wrote(String table, String kind, Map<String, Object?> row) => writeHook?.call(table, kind, row);
+
+  /// Sample data for the tools preview (all five tools open).
+  void _seedTools() {
+    features.openForDemo({Features.scrap, Features.workshop, Features.customOrders, Features.repairs, Features.priceAlerts});
+    final t = DateTime.utc(2026, 11, 1, 9);
+    DateTime at(int h) => t.add(Duration(hours: h));
+    workshopsT['w1'] = Workshop(id: 'w1', name: 'ورشة أبو سمير', number: '1', phone: '0933111222', createdAt: at(0));
+    workshopsT['w2'] = Workshop(id: 'w2', name: 'ورشة الأمين', number: '2', phone: '0944333444', createdAt: at(1));
+    WorkshopMove mv(String id, String w, String date, MoveKind k, int h, {double weight = 0, double loss = 0, double wage = 0, double amount = 0, String note = ''}) =>
+        WorkshopMove(id: id, workshopId: w, date: date, kind: k, karat: k == MoveKind.wagePaid ? null : 21, weight: weight, loss: loss, wage: wage, amount: amount, note: note, createdAt: at(h), createdBy: 'u-owner');
+    for (final m in [
+      mv('m1', 'w1', '2026-11-01', MoveKind.goldOut, 2, weight: 120),
+      mv('m2', 'w1', '2026-11-03', MoveKind.workIn, 50, weight: 78.5, loss: 1.5, wage: 160, note: '12 خاتم'),
+      mv('m3', 'w1', '2026-11-04', MoveKind.wagePaid, 74, amount: 100),
+      mv('m4', 'w2', '2026-11-02', MoveKind.goldOut, 26, weight: 60),
+      mv('m5', 'w2', '2026-11-04', MoveKind.workIn, 75, weight: 59.2, loss: 0.8, wage: 90, note: '3 طوق'),
+    ]) {
+      workshopMovesT[m.id] = m;
+    }
+    ShopOrder o(String id, OrderKind k, String date, String title, OrderStatus st, {String? cust, int? karat, double weight = 0, String problem = '', double deposit = 0, double price = 0, String? due, String? ws}) =>
+        ShopOrder(id: id, kind: k, date: date, title: title, customerId: cust, karat: karat, weight: weight, problem: problem, deposit: deposit, price: price, dueDate: due, status: st, workshopId: ws, createdAt: t, createdBy: 'u-owner');
+    for (final x in [
+      o('o1', OrderKind.custom, '2026-11-02', 'خاتم خطوبة بحجر', OrderStatus.atWorkshop, cust: 'c2', karat: 18, weight: 4, deposit: 150, price: 520, due: '2026-11-09', ws: 'w1'),
+      o('o2', OrderKind.custom, '2026-11-04', 'سنسال باسم "سارة"', OrderStatus.fresh, cust: 'c1', karat: 21, weight: 6, deposit: 200, due: '2026-11-12'),
+      o('o3', OrderKind.custom, '2026-10-28', 'إسوارة مبرومة', OrderStatus.ready, karat: 21, weight: 12, deposit: 500, price: 1420, due: '2026-11-04', ws: 'w2'),
+      o('r1', OrderKind.repair, '2026-11-03', 'طوق', OrderStatus.atWorkshop, cust: 'c1', karat: 21, weight: 8.4, problem: 'القفل مكسور', price: 10, due: '2026-11-06', ws: 'w1'),
+      o('r2', OrderKind.repair, '2026-11-05', 'خاتم', OrderStatus.fresh, cust: 'c2', karat: 18, weight: 3.1, problem: 'تصغير قياس', price: 5, due: '2026-11-07'),
+      o('r3', OrderKind.repair, '2026-10-30', 'حلق', OrderStatus.delivered, karat: 21, weight: 2.2, problem: 'لحام', price: 4, deposit: 4, due: '2026-11-01'),
+    ]) {
+      ordersT[x.id] = x;
+    }
+    // last month's scrap, so the discount is remembered.
+    for (final s in [
+      ScrapPurchase(id: 'k1', date: '2026-11-04', karat: 21, goldPrice: 110, mode: ScrapDiscount.perGram, discount: 4, price: 106, weight: 9.3, total: 985.8, createdAt: at(72), createdBy: 'u-owner'),
+      ScrapPurchase(id: 'k2', date: '2026-11-05', karat: 18, goldPrice: 94.3, mode: ScrapDiscount.percent, discount: 5, price: 89.585, weight: 4.0, total: 358.34, customerId: 'c1', createdAt: at(98), createdBy: 'u-owner'),
+    ]) {
+      scrapT[s.id] = s;
+    }
+    settingsV = settingsV.withPriceAlerts({21: const PriceAlert(above: 109, below: 100)});
+  }
 
   void _seed() {
     final t0 = DateTime.utc(2026, 11, 4, 8);
