@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../models/common.dart';
 import '../watch.dart';
 import 'sync_queue.dart';
 
@@ -7,6 +8,12 @@ import 'sync_queue.dart';
 /// device's shop. Last server answer (`my_features`), persisted under
 /// `features` so it holds offline. Default: nothing open, so every new tool
 /// stays locked and hidden until the server says otherwise.
+///
+/// Plans (v148): [Features.defaultOpen] keys cover things the app always had
+/// (automatic prices, the settings tools). Those stay open UNLESS the last
+/// answer's `known` lists the key and `open` does not — so no answer yet, an
+/// older server without `known`, or the demo keep them open. The answer also
+/// carries the shop's employee limit (`staff`).
 ///
 /// Offline the app keeps working on the last answer; the existing
 /// [WriteLock] (10 days, clock guard) stops data entry when the device has
@@ -22,24 +29,60 @@ class FeatureStore {
   static const _key = 'features';
 
   Set<String> _open = const {};
+  Set<String>? _known;
+  int? _staffLimit, _staffUsed;
   DateTime? _fetchedAt;
   final _hub = ChangeHub();
 
-  /// Keys of the open tools.
+  /// Keys the server listed in `open` (raw answer).
   Set<String> get open => _open;
+
+  /// Every feature key the server has (`known`); null = not told (no
+  /// answer yet, or a server older than v148).
+  Set<String>? get known => _known;
+
+  /// Employee limit of the shop's plan; null = no limit (or not told).
+  int? get staffLimit => _staffLimit;
+
+  /// Active non-owner members the server counted; null = not told.
+  int? get staffUsed => _staffUsed;
 
   /// When the server last answered (device clock); null = never.
   DateTime? get fetchedAt => _fetchedAt;
 
-  bool isOpen(String key) => _open.contains(key);
-  Stream<Set<String>> watch() => _hub.watch(() => _open);
+  bool isOpen(String key) =>
+      _open.contains(key) || (Features.defaultOpen.contains(key) && !(_known?.contains(key) ?? false));
+
+  /// Every key open right now: [open] plus the default-open keys the server
+  /// did not close.
+  Set<String> get effective => {..._open, for (final k in Features.defaultOpen) if (isOpen(k)) k};
+
+  Stream<Set<String>> watch() => _hub.watch(() => effective);
+
+  /// The plan's employee limit and count.
+  Stream<StaffQuota> watchStaff() => _hub.watch(() => StaffQuota(limit: _staffLimit, used: _staffUsed));
+
+  static Set<String> _keys(Object? l) => {...((l as List?) ?? const []).whereType<String>()};
+  static int? _int(Object? v) => v is num ? v.toInt() : null;
+
+  void _readStaff(Object? staff) {
+    if (staff is Map) {
+      _staffLimit = _int(staff['limit']);
+      _staffUsed = _int(staff['used']);
+    } else {
+      _staffLimit = null;
+      _staffUsed = null;
+    }
+  }
 
   Future<void> load() async {
     final raw = await store.read(_key);
     if (raw == null) return;
     try {
       final j = (jsonDecode(raw) as Map).cast<String, Object?>();
-      _open = {...((j['open'] as List?) ?? const []).whereType<String>()};
+      _open = _keys(j['open']);
+      _known = j['known'] is List ? _keys(j['known']) : null;
+      _readStaff(j['staff']);
       _fetchedAt = DateTime.tryParse('${j['fetched_at']}');
       _hub.notify();
     } catch (_) {}
@@ -51,20 +94,58 @@ class FeatureStore {
     _hub.notify();
   }
 
-  /// A `my_features` answer: `{"open": [...], ...}`. Anything unreadable is
-  /// ignored (the last answer stays).
+  /// A `my_features` answer: `{"open": [...], "known": [...], "staff":
+  /// {"limit": n|null, "used": n}, ...}`. Anything unreadable is ignored (the
+  /// last answer stays); `known` / `staff` missing = an older server.
   Future<void> apply(Object? answer, {required DateTime now}) async {
     if (answer is! Map) return;
     final list = answer['open'];
     if (list is! List) return;
-    final next = {...list.whereType<String>()};
-    final changed = next.length != _open.length || !next.containsAll(_open);
-    _open = next;
+    _open = _keys(list);
+    _known = answer['known'] is List ? _keys(answer['known']) : null;
+    _readStaff(answer['staff']);
     _fetchedAt = now;
-    if (changed) _hub.notify();
-    await store.write(_key, jsonEncode({'open': next.toList()..sort(), 'fetched_at': now.toUtc().toIso8601String()}));
+    _hub.notify();
+    await store.write(
+      _key,
+      jsonEncode({
+        'open': _open.toList()..sort(),
+        if (_known != null) 'known': _known!.toList()..sort(),
+        if (answer['staff'] is Map) 'staff': {'limit': _staffLimit, 'used': _staffUsed},
+        'fetched_at': now.toUtc().toIso8601String(),
+      }),
+    );
   }
 }
+
+/// The plan's employee limit (`my_features().staff`).
+class StaffQuota {
+  const StaffQuota({this.limit, this.used});
+
+  /// null = no limit.
+  final int? limit;
+
+  /// Active non-owner members (server count); null = not told.
+  final int? used;
+
+  /// Adding / approving / activating one more employee is over the plan.
+  bool get full => limit != null && (used ?? 0) >= limit!;
+
+  @override
+  bool operator ==(Object other) => other is StaffQuota && other.limit == limit && other.used == used;
+  @override
+  int get hashCode => Object.hash(limit, used);
+}
+
+/// «وصلت لحد الموظفين بخطتك (N). لزيادة العدد كلّم المطوّر.»
+String staffLimitMessage(int? limit) =>
+    limit == null ? 'وصلت لحد الموظفين بخطتك. لزيادة العدد كلّم المطوّر.' : 'وصلت لحد الموظفين بخطتك ($limit). لزيادة العدد كلّم المطوّر.';
+
+/// The server's `staff_limit_reached` (P0001) as the app's refusal.
+DataException staffLimitError(int? limit) => DataException('staff_limit', staffLimitMessage(limit));
+
+/// A server error that is the plan's employee limit.
+bool isStaffLimitMessage(String? message) => message != null && message.contains('staff_limit_reached');
 
 /// Feature keys (public.features). A tool is shown only when its key is open.
 abstract final class Features {
@@ -73,4 +154,14 @@ abstract final class Features {
   static const customOrders = 'custom_orders';
   static const repairs = 'repairs';
   static const priceAlerts = 'price_alerts';
+
+  /// «تحديث الأسعار التلقائي» (v148, default-open).
+  static const autoPrices = 'auto_prices';
+
+  /// «أدوات الإعدادات»: المخزون، المصاريف، إغلاق الصندوق، سجل النشاط
+  /// (v148, default-open).
+  static const settingsTools = 'settings_tools';
+
+  /// Keys open unless the server knows them and keeps them closed.
+  static const defaultOpen = {autoPrices, settingsTools};
 }

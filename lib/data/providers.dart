@@ -238,16 +238,24 @@ final storageServiceProvider = Provider<StorageService?>((ref) => ref.watch(data
 
 // ---- «مفاتيح الأدوات» (v145, REFERENCE §26) ----
 
-/// Keys of the new tools open for this shop (empty = all locked + hidden).
+/// Keys open for this shop (the new tools the server opened, plus the
+/// default-open plan keys it did not close; see [FeatureStore.isOpen]).
 final openFeaturesProvider = StreamProvider<Set<String>>((ref) {
   final f = ref.watch(dataBackendProvider).features;
-  return f == null ? Stream.value(const <String>{}) : f.watch();
+  return f == null ? Stream.value(Features.defaultOpen) : f.watch();
 });
 
-/// One tool open? Unknown yet (loading) → closed, so a locked tool never
-/// flashes on screen.
+/// One key open? Unknown yet (loading) → a new tool is closed, so a locked
+/// tool never flashes on screen; a default-open key ([Features.defaultOpen])
+/// is open.
 final featureOpenProvider = Provider.family<bool, String>((ref, key) {
-  return ref.watch(openFeaturesProvider).value?.contains(key) ?? false;
+  return ref.watch(openFeaturesProvider).value?.contains(key) ?? Features.defaultOpen.contains(key);
+});
+
+/// The plan's employee limit (`my_features().staff`); no limit when unknown.
+final staffQuotaProvider = StreamProvider<StaffQuota>((ref) {
+  final f = ref.watch(dataBackendProvider).features;
+  return f == null ? Stream.value(const StaffQuota()) : f.watchStaff();
 });
 
 // ---- «شو الجديد» ----

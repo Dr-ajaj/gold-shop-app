@@ -107,7 +107,13 @@ class SupabaseBackend {
     await local.whatsNew.load();
     b.engine = SyncEngine(b);
     b.auth = SupabaseAuthService(b);
-    b.prices = LivePricesService(settings: local.settings, snapshots: local.priceSnapshots, clock: local.clock, server: b.serverPrices);
+    b.prices = LivePricesService(
+      settings: local.settings,
+      snapshots: local.priceSnapshots,
+      clock: local.clock,
+      server: b.serverPrices,
+      autoAllowed: () => local.features.isOpen(Features.autoPrices),
+    );
     local.writeHook = (t, k, r) => unawaited(b.engine.enqueue(t, k, r));
     await b.auth.restore();
     return b;
@@ -373,11 +379,20 @@ class SyncEngine implements SyncService {
     _set(_state.copyWith(syncing: true));
     try {
       await b.registerClient();
-      await b.queue.flush(_send, isRejection: (e) => e is sb.PostgrestException && (e.code == '42501' || e.code == '23514' || e.code == '23505'));
+      // v148: a member row over the plan's employee limit is refused with
+      // `staff_limit_reached` (P0001); parked like the other refusals.
+      var staffLimit = false;
+      await b.queue.flush(_send, isRejection: (e) {
+        if (e is! sb.PostgrestException) return false;
+        if (isStaffLimitMessage(e.message)) return staffLimit = true;
+        return e.code == '42501' || e.code == '23514' || e.code == '23505';
+      });
       await pull();
       await b.lock.markVerified();
       _set(SyncState(pending: b.queue.pending, online: true, lastSyncedAt: DateTime.now(),
-          lastError: b.queue.rejected.isEmpty ? null : '${b.queue.rejected.length} عمليات رفضها السيرفر'));
+          lastError: staffLimit
+              ? staffLimitMessage(b.local.features.staffLimit)
+              : b.queue.rejected.isEmpty ? null : '${b.queue.rejected.length} عمليات رفضها السيرفر'));
     } catch (e) {
       // GS426: the server wants a newer build — lock writes here too (kept
       // offline until this build is updated).
@@ -760,6 +775,7 @@ class SupabaseInvitesRepository implements InvitesRepository {
       return await f();
     } on sb.PostgrestException catch (e) {
       if (isUpdateRequired(e)) await b.lock.markUpdateRequired();
+      if (isStaffLimitMessage(e.message)) throw staffLimitError(b.local.features.staffLimit);
       throw switch (e.code) {
         '42501' => DataException.permission,
         '23505' => const DataException('conflict', 'إنت مضاف بمحل من قبل'),

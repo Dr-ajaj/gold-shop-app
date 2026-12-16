@@ -15,6 +15,9 @@ String freshness(DateTime? at, DateTime now, {bool manual = false}) {
   return manual ? '$t · يدوي' : t;
 }
 
+/// The one line of «الأسعار ومصدرها» when the plan has no automatic prices.
+const manualOnlyLine = 'الأسعار بتنكتبها بإيدك كل يوم. التحديث التلقائي بالنسخة الكاملة.';
+
 /// الأسعار ومصدرها.
 class PricesPage extends ConsumerStatefulWidget {
   const PricesPage({super.key});
@@ -45,6 +48,8 @@ class _PricesPageState extends ConsumerState<PricesPage> {
     final now = ref.watch(clockProvider).now();
     // «تنبيه حركة السعر»: only when the shop's tool is open, owner / manager.
     final alertsOn = ref.watch(featureOpenProvider(Features.priceAlerts)) && (ref.watch(currentRoleProvider)?.canEditSettings ?? false);
+    // «تحديث الأسعار التلقائي» (plan): closed → prices are typed by hand.
+    final auto = ref.watch(featureOpenProvider(Features.autoPrices));
     Future<void> save(ShopSettings s) async {
       try {
         await ref.read(settingsRepoProvider).save(s);
@@ -62,6 +67,35 @@ class _PricesPageState extends ConsumerState<PricesPage> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (!auto) ...[
+                ShopCard(
+                  key: const ValueKey('prManualOnly'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(manualOnlyLine, style: TextStyle(fontSize: 13, color: c.label, height: 1.6)),
+                      const SizedBox(height: 12),
+                      PillButton('تعديل يدوي', key: const ValueKey('prManualEdit'), block: true, onPressed: () => _editManually(context, ref, ps)),
+                    ],
+                  ),
+                ),
+                ListCard(
+                  children: [
+                    ListRow(
+                      leading: const IconBox(Icons.sell_outlined, gold: true),
+                      title: 'الذهب',
+                      subtitle: freshness(ps.goldUpdatedAt, now, manual: ps.manualGold),
+                    ),
+                    ListRow(
+                      leading: const IconBox(Icons.payments_outlined, gold: true),
+                      title: 'الصرف',
+                      subtitle: freshness(ps.fxUpdatedAt, now, manual: ps.manualFx),
+                    ),
+                  ],
+                ),
+              ],
+              // Automatic prices (the plan's `auto_prices` open): as before.
+              if (auto) ...[
               ShopCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -118,6 +152,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
               if (ps.fallbackNotice != null)
                 ShopCard(child: Text(ps.fallbackNotice!, key: const ValueKey('fxFallbackPage'), style: TextStyle(color: c.label, fontSize: 13))),
               _HowGroup(open: _howOpen, onToggle: () => setState(() => _howOpen = !_howOpen)),
+              ],
               ShopCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -126,7 +161,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                     if (k21 != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
-                        child: Text('سعر الغرام بالدولار: من الليرة اليوم (عيار 21: ${f2(k21.usdBuy)} / ${f2(k21.usdSell)} \$)', style: TextStyle(fontSize: 13, color: c.label)),
+                        child: Text('سعر الغرام بالدولار: ${auto ? 'من الليرة اليوم ' : ''}(عيار 21: ${f2(k21.usdBuy)} / ${f2(k21.usdSell)} \$)', style: TextStyle(fontSize: 13, color: c.label)),
                       ),
                     Seg<Side>(
                       key: const ValueKey('prPick'),
@@ -176,8 +211,8 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                   ],
                 ),
               ),
-              PillButton('تعديل يدوي', kind: BtnKind.ghost, block: true, onPressed: () => _editManually(context, ref, ps)),
-              if (ps.manualGold || ps.manualFx) ...[
+              if (auto) PillButton('تعديل يدوي', kind: BtnKind.ghost, block: true, onPressed: () => _editManually(context, ref, ps)),
+              if (auto && (ps.manualGold || ps.manualFx)) ...[
                 const SizedBox(height: 10),
                 PillButton('رجوع للأسعار المسحوبة', kind: BtnKind.ghost, block: true, onPressed: () async {
                   try {

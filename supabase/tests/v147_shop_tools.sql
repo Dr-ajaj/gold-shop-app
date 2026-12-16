@@ -31,7 +31,7 @@ end $$;
 \ir ../migrations/20261216000000_v147_shop_tools.sql
 select pg_temp.check((select count(*) = 1 from public.whats_new), 'run twice: one seed row');
 select pg_temp.check((select not show and video_url is null and build = 33 and audience = 'admins' from public.whats_new where version = '1.3.19'), 'seed starts off');
-select pg_temp.check((select bool_and(not released) from public.features), 'no tool released');
+select pg_temp.check((select bool_and(not released) from public.features where key not in ('auto_prices', 'settings_tools')), 'no tool released');
 
 insert into auth.users (id, email, email_confirmed_at) values
  ('00000000-0000-0000-0000-0000000000d1','dr.mohammedajaj@gmail.com', now()),

@@ -11,6 +11,9 @@ import 'package:gold_shop_app/features/sales/widgets/ui.dart';
 import 'package:gold_shop_app/features/support_chat/support_chat_page.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Tap on a settings tool the shop's plan keeps closed (`settings_tools`).
+const settingsToolLockedMessage = 'هالأداة بالنسخة الكاملة';
+
 /// Tool keys (public.features.key on the server).
 abstract final class ToolKeys {
   static const scrap = 'scrap';

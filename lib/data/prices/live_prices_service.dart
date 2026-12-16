@@ -57,6 +57,7 @@ class LivePricesService implements PricesService {
     required this.clock,
     Fetch? fetch,
     this.server,
+    this.autoAllowed,
     this.telegramUrl = 'https://t.me/s/sy2naw',
   }) : _fetch = fetch ?? httpFetch {
     // The newest stored snapshot wins: the last one on start, then any newer
@@ -84,6 +85,10 @@ class LivePricesService implements PricesService {
 
   /// The shop server's fetch; tried first by [refresh]. Null = device only.
   final ServerRefresh? server;
+
+  /// Automatic prices allowed by the shop's plan (`auto_prices`); false →
+  /// [refresh] does nothing and prices are typed by hand. Null = allowed.
+  final bool Function()? autoAllowed;
   final _hub = ChangeHub();
   PricesState _state = const PricesState();
   late final StreamSubscription<Object?> _snapSub;
@@ -107,6 +112,7 @@ class LivePricesService implements PricesService {
 
   @override
   Future<void> refresh() async {
+    if (!(autoAllowed?.call() ?? true)) return;
     _set(_state.copyWith(goldStatus: SourceStatus.loading, fxStatus: SourceStatus.loading));
     ServerPricesResult? r;
     if (server != null) {
