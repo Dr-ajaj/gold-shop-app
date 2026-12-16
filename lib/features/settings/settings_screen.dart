@@ -7,6 +7,7 @@ import 'package:gold_shop_app/features/admin/admin_screen.dart';
 import 'package:gold_shop_app/features/storage/storage_page.dart';
 import 'package:gold_shop_app/features/storage/storage_providers.dart';
 import 'package:gold_shop_app/features/support_chat/support_chat_page.dart';
+import 'package:gold_shop_app/features/tools/locked_tool.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/update_service.dart';
@@ -38,6 +39,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _open = <String, bool>{};
 
   void _push(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+
+  /// A settings tool the shop's plan keeps closed (`settings_tools`).
+  void _locked() => showToast(context, settingsToolLockedMessage);
 
   /// «الدعم الفني» (owner only): allow / stop tech support seeing the numbers.
   Future<void> _toggleSupport(bool visible) async {
@@ -84,6 +88,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final supportVisible = isOwner && (ref.watch(supportNumbersVisibleProvider).value ?? false);
     final canStorage = canSee && ref.watch(canManageStorageProvider);
     final storage = canStorage ? ref.watch(storageStatusProvider).value : null;
+    // Plan switches (v148): the four settings tools and automatic prices.
+    final toolsOpen = ref.watch(featureOpenProvider(Features.settingsTools));
+    final autoPrices = ref.watch(featureOpenProvider(Features.autoPrices));
+    VoidCallback tool(Widget page) => toolsOpen ? () => _push(page) : _locked;
 
     return SafeArea(
       bottom: false,
@@ -118,15 +126,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           final groups = <_Group>[
             _Group('tools', 'أدوات المحل', [
-              _Row(Icons.inventory_2_outlined, 'المخزون', stockSub, () => _push(const StockPage())),
-              _Row(Icons.receipt_long_outlined, 'المصاريف', () => 'هالشهر: ${f2(monthExpenseTotal(monthExp, today.substring(0, 7)))} \$', () => _push(const ExpensesPage())),
-              _Row(Icons.payments_outlined, 'إغلاق الصندوق اليومي', () => 'مبيعات اليوم: ${f2(sales.where((s) => s.date == today && s.counts).fold<double>(0, (a, s) => a + s.receivedUsd))} \$', () => _push(const CashClosePage())),
+              _Row(Icons.inventory_2_outlined, 'المخزون', stockSub, tool(const StockPage()), locked: !toolsOpen),
+              _Row(Icons.receipt_long_outlined, 'المصاريف', () => 'هالشهر: ${f2(monthExpenseTotal(monthExp, today.substring(0, 7)))} \$', tool(const ExpensesPage()), locked: !toolsOpen),
+              _Row(Icons.payments_outlined, 'إغلاق الصندوق اليومي', () => 'مبيعات اليوم: ${f2(sales.where((s) => s.date == today && s.counts).fold<double>(0, (a, s) => a + s.receivedUsd))} \$', tool(const CashClosePage()), locked: !toolsOpen),
             ]),
             _Group('team', 'الأمان والفريق', [
               _Row(Icons.shield_outlined, 'الأمان', lockSub, () => _push(const SecurityPage())),
               _Row(Icons.group_outlined, 'الموظفون', () => '${fCount(members.length)} موظفين', () => _push(const EmployeesPage())),
               if (role?.canSeeActivity ?? false)
-                _Row(Icons.format_list_bulleted, 'سجل النشاط', () => lastLog == null ? '—' : 'آخر نشاط: ${hmOf(lastLog.at)} · ${lastLog.who}', () => _push(const ActivityPage())),
+                _Row(Icons.format_list_bulleted, 'سجل النشاط', () => lastLog == null ? '—' : 'آخر نشاط: ${hmOf(lastLog.at)} · ${lastLog.who}', tool(const ActivityPage()), locked: !toolsOpen),
               if (isOwner)
                 _Row(
                   Icons.support_agent_outlined,
@@ -140,7 +148,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _Row(Icons.chat_bubble_outline, 'راسل الدعم', () => 'رسالة مباشرة للمطوّر', () => _push(const SupportChatPage())),
             ]),
             _Group('app', 'التطبيق', [
-              _Row(Icons.sell_outlined, 'الأسعار ومصدرها', () => 'الذهب: الليرة اليوم · الصرف: الليرة الآن', () => _push(const PricesPage())),
+              _Row(Icons.sell_outlined, 'الأسعار ومصدرها', () => autoPrices ? 'الذهب: الليرة اليوم · الصرف: الليرة الآن' : 'إدخال يدوي', () => _push(const PricesPage())),
               if (free?.supported ?? false)
                 _Row(Icons.schedule, 'النسخة المجانية', () => exp == null ? '—' : freeLeft(exp.expiresAt, now).label, () => _push(const FreeVersionPage())),
               if (canStorage)
@@ -248,7 +256,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 }
 
 class _Row {
-  const _Row(this.icon, this.title, this.sub, this.onTap, {this.badge, this.trailing, this.chevron = true});
+  const _Row(this.icon, this.title, this.sub, this.onTap, {this.badge, this.trailing, this.chevron = true, this.locked = false});
   final IconData icon;
   final String title;
   final String Function() sub;
@@ -256,6 +264,10 @@ class _Row {
   final String? badge;
   final Widget? trailing;
   final bool chevron;
+
+  /// Closed by the shop's plan: small tilted lock on the icon (as the shop
+  /// tools), a tap only says so.
+  final bool locked;
 }
 
 /// Eye switch of «الدعم الفني»: open eye = tech support may see the numbers.
@@ -343,7 +355,7 @@ class _GroupTile extends StatelessWidget {
                       for (final r in group.rows)
                         ListRow(
                           key: ValueKey('row_${r.title}'),
-                          leading: IconBox(r.icon),
+                          leading: LockBadge(locked: r.locked, child: IconBox(r.icon)),
                           title: r.title,
                           subtitle: r.sub(),
                           trailing: r.trailing ?? (r.badge == null ? null : TagPill(r.badge!, kind: TagKind.paid)),

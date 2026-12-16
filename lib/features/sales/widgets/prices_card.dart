@@ -24,6 +24,9 @@ class PricesCard extends ConsumerWidget {
     final karat = ref.watch(selKaratProvider);
     final mode = ref.watch(liraModeProvider);
     final canEdit = ref.watch(currentRoleProvider.select((r) => r?.canEditPrices ?? false));
+    // Plan without automatic prices (`auto_prices` closed): no refresh, the
+    // prices are typed by hand through «تعديل يدوي».
+    final auto = ref.watch(featureOpenProvider(Features.autoPrices));
     final p = ps?.gold[karat];
     final fx = ps?.fx;
     final conv = fx?.pick(ps!.convSide);
@@ -42,9 +45,9 @@ class PricesCard extends ConsumerWidget {
                 label: 'تعديل يدوي',
                 onTap: ps == null ? null : () => openPriceEdit(context, ref, ps),
               ),
-              const SizedBox(width: 8),
+              if (auto) const SizedBox(width: 8),
             ],
-            _RefreshButton(loading: ps?.loading ?? false),
+            if (auto) _RefreshButton(loading: ps?.loading ?? false),
           ],
         ),
         child: Column(

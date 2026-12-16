@@ -7,10 +7,34 @@ import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'package:gold_shop_app/features/tools/locked_tool.dart';
+
 import '../data/update_service.dart';
 import '../settings_providers.dart';
 import '../widgets/kit.dart';
 import 'activity_page.dart';
+
+/// The plan's employee limit (`my_features().staff`) against the members
+/// this device has (the synced list, so a just-added invite or a removal
+/// counts at once); the server's count until the list is loaded.
+StaffQuota staffQuotaOf(WidgetRef ref, {bool listen = true}) {
+  final q = (listen ? ref.watch(staffQuotaProvider) : ref.read(staffQuotaProvider)).value ?? const StaffQuota();
+  if (q.limit == null) return q;
+  final list = (listen ? ref.watch(membersProvider) : ref.read(membersProvider)).value;
+  if (list == null) return q;
+  final devs = listen ? ref.watch(developerEmailsProvider) : ref.read(developerEmailsProvider);
+  final used = list.where((m) => m.active && m.role != Role.owner && !devs.contains(m.email.trim().toLowerCase())).length;
+  return StaffQuota(limit: q.limit, used: used);
+}
+
+/// Shows the limit message and returns true when one more employee is over
+/// the plan (add / approve / invite QR).
+bool staffLimitBlocks(BuildContext context, WidgetRef ref) {
+  final q = staffQuotaOf(ref, listen: false);
+  if (!q.full) return false;
+  showToast(context, staffLimitMessage(q.limit));
+  return true;
+}
 
 /// Pill that opens a role menu.
 class RoleSelect extends StatelessWidget {
@@ -67,6 +91,11 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
   }
 
   Future<void> _invite() async {
+    final q = staffQuotaOf(ref, listen: false);
+    if (q.full) {
+      setState(() => _error = staffLimitMessage(q.limit));
+      return;
+    }
     final em = _email.text.trim().toLowerCase();
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(em)) {
       setState(() => _error = 'الإيميل غير صحيح');
@@ -130,6 +159,7 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
       for (final m in ref.watch(membersProvider).value ?? const <Member>[])
         if (!devs.contains(m.email.trim().toLowerCase()) || (me != null && m.userId == me)) m,
     ]..sort((a, b) => a.role.index.compareTo(b.role.index));
+    final quota = staffQuotaOf(ref);
     return SubPage(
       title: 'الموظفون',
       child: Column(
@@ -171,6 +201,12 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
                 ),
             ],
           ),
+          // Plan (v148): «الموظفين: 1 من 1» only when the plan has a limit.
+          if (quota.limit != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 0, 6, 12),
+              child: Text('الموظفين: ${quota.used ?? 0} من ${quota.limit}', key: const ValueKey('staffQuota'), style: TextStyle(fontSize: 12, color: c.label)),
+            ),
           if (manage) ...[
             const JoinRequestsCard(),
             ShopCard(
@@ -204,11 +240,22 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
                 ],
               ),
             ),
-            PillButton('دعوة موظف (QR)', block: true, onPressed: () => showInviteQr(context, ref)),
+            PillButton('دعوة موظف (QR)', block: true, onPressed: () {
+              if (!staffLimitBlocks(context, ref)) showInviteQr(context, ref);
+            }),
             const SizedBox(height: 10),
           ],
           if (role?.canSeeActivity ?? false)
-            PillButton('سجل النشاط', kind: BtnKind.ghost, block: true, onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ActivityPage()))),
+            PillButton(
+              'سجل النشاط',
+              kind: BtnKind.ghost,
+              block: true,
+              // Plan (`settings_tools` closed): the log stays shut.
+              onPressed: () {
+                if (!ref.read(featureOpenProvider(Features.settingsTools))) return showToast(context, settingsToolLockedMessage);
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ActivityPage()));
+              },
+            ),
         ],
       ),
     );
@@ -315,7 +362,9 @@ class JoinRequestsCard extends ConsumerWidget {
                           )
                         : Text(r.email, textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w500, color: c.value)),
                   ),
-                  PillButton('موافقة', key: ValueKey('jrOk_${r.userId}'), size: BtnSize.xs, onPressed: () => showShopSheet<void>(context, (_) => _ApproveJoinSheet(request: r))),
+                  PillButton('موافقة', key: ValueKey('jrOk_${r.userId}'), size: BtnSize.xs, onPressed: () {
+                    if (!staffLimitBlocks(context, ref)) showShopSheet<void>(context, (_) => _ApproveJoinSheet(request: r));
+                  }),
                   const SizedBox(width: 6),
                   PillButton(
                     'رفض',
@@ -357,6 +406,11 @@ class _ApproveJoinSheetState extends ConsumerState<_ApproveJoinSheet> {
   String? _error;
 
   Future<void> _save() async {
+    final q = staffQuotaOf(ref, listen: false);
+    if (q.full) {
+      setState(() => _error = staffLimitMessage(q.limit));
+      return;
+    }
     setState(() => _busy = true);
     try {
       await ref.read(invitesRepoProvider).approve(widget.request.userId, _role, accessUntil: _until);

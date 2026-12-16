@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 import '../contracts.dart';
+import '../sync/feature_store.dart';
 import '../sync/sync_queue.dart';
 import '../watch.dart';
 
@@ -74,6 +75,7 @@ class SupabaseAdminRepository implements AdminRepository {
     try {
       return await f();
     } on sb.PostgrestException catch (e) {
+      if (isStaffLimitMessage(e.message)) throw staffLimitError(null);
       throw switch (e.code) {
         '42501' => e.message.contains('reserved') ? const DataException('reserved', 'هالإيميل للمطوّر') : DataException.permission,
         '23505' => const DataException('conflict', 'هالإيميل مضاف من قبل'),

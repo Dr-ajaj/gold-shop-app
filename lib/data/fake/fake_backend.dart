@@ -1001,6 +1001,7 @@ class FakePricesService implements PricesService {
 
   @override
   Future<void> refresh() async {
+    if (!b.features.isOpen(Features.autoPrices)) return; // plan: typed by hand
     _set(_state.copyWith(goldStatus: SourceStatus.loading, fxStatus: SourceStatus.loading));
     await Future<void>.delayed(const Duration(milliseconds: 300));
     final now = b.clock.now();
