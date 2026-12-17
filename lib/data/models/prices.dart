@@ -32,7 +32,15 @@ class PriceSnapshot {
     'shop_id': shopId,
     'taken_at': takenAt.toUtc().toIso8601String(),
     'source': source.key,
-    'gold': {for (final e in gold.entries) '${e.key}': {'usd_buy': e.value.usdBuy, 'usd_sell': e.value.usdSell}},
+    'gold': {
+      for (final e in gold.entries)
+        '${e.key}': {
+          'usd_buy': e.value.usdBuy,
+          'usd_sell': e.value.usdSell,
+          if (e.value.sypBuy != null) 'syp_buy': e.value.sypBuy,
+          if (e.value.sypSell != null) 'syp_sell': e.value.sypSell,
+        },
+    },
     'usd_buy': fx?.buy,
     'usd_sell': fx?.sell,
   };
@@ -43,7 +51,14 @@ class PriceSnapshot {
     for (final e in ((r['gold'] as Map?) ?? const {}).entries) {
       final k = int.tryParse('${e.key}');
       final v = (e.value as Map).cast<String, Object?>();
-      if (k != null) g[k] = KaratPrice(usdBuy: numOr0(v['usd_buy']), usdSell: numOr0(v['usd_sell']));
+      if (k != null) {
+        g[k] = KaratPrice(
+          usdBuy: numOr0(v['usd_buy']),
+          usdSell: numOr0(v['usd_sell']),
+          sypBuy: numOrNull(v['syp_buy']),
+          sypSell: numOrNull(v['syp_sell']),
+        );
+      }
     }
     final b = numOrNull(r['usd_buy']), s = numOrNull(r['usd_sell']);
     return PriceSnapshot(

@@ -57,8 +57,8 @@ class PricesCard extends ConsumerWidget {
               onTap: ps == null ? null : () => openKaratPicker(context, ref),
               semanticsLabel: 'اختيار العيار',
               pill: _KPill(label: 'عيار $karat', chevron: true),
-              a: _PriceValue(k: 'شراء / غ', usd: p?.usdBuy, conv: conv, mode: mode),
-              b: _PriceValue(k: 'مبيع / غ', usd: p?.usdSell, conv: conv, mode: mode),
+              a: _PriceValue(k: 'شراء / غ', usd: p?.usdBuy, syp: p?.sypBuy, conv: conv, mode: mode),
+              b: _PriceValue(k: 'مبيع / غ', usd: p?.usdSell, syp: p?.sypSell, conv: conv, mode: mode),
             ),
             _PRow(
               pill: const _KPill(label: 'الدولار', usd: true),
@@ -287,17 +287,19 @@ class _KPill extends StatelessWidget {
 }
 
 /// `.pv` with `priceCell`: «103.00 $» then «≈ 15,939.25 · 1,593,925 قديمة ل.س».
+/// [syp] = the authority's official lira gram (shown as is, no «≈»); else USD × [conv].
 class _PriceValue extends StatelessWidget {
-  const _PriceValue({required this.k, required this.usd, required this.conv, required this.mode, this.size = 19});
+  const _PriceValue({required this.k, required this.usd, required this.conv, required this.mode, this.syp, this.size = 19});
   final String k;
-  final double? usd, conv;
+  final double? usd, conv, syp;
   final LiraMode mode;
   final double size;
 
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
-    final syp = (usd != null && conv != null) ? usd! * conv! : null;
+    final official = this.syp;
+    final syp = official ?? ((usd != null && conv != null) ? usd! * conv! : null);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -310,7 +312,7 @@ class _PriceValue extends StatelessWidget {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: Text(
-              '≈ ${liraNumText(syp, mode)} ل.س',
+              '${official == null ? '≈ ' : ''}${liraNumText(syp, mode)} ل.س',
               textDirection: TextDirection.ltr,
               textAlign: TextAlign.right,
               style: numberStyle(c, size: 11).copyWith(color: c.label.withValues(alpha: .8), height: 1.4),
@@ -382,6 +384,7 @@ Future<void> openKaratPicker(BuildContext context, WidgetRef ref) async {
                               child: _PriceValue(
                                 k: 'شراء',
                                 usd: ps?.gold[k]?.usdBuy,
+                                syp: ps?.gold[k]?.sypBuy,
                                 conv: conv,
                                 mode: mode,
                                 size: 16,
@@ -392,6 +395,7 @@ Future<void> openKaratPicker(BuildContext context, WidgetRef ref) async {
                               child: _PriceValue(
                                 k: 'مبيع',
                                 usd: ps?.gold[k]?.usdSell,
+                                syp: ps?.gold[k]?.sypSell,
                                 conv: conv,
                                 mode: mode,
                                 size: 16,
