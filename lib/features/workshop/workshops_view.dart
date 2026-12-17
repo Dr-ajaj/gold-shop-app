@@ -41,13 +41,13 @@ class _WorkshopsViewState extends ConsumerState<WorkshopsView> {
     final moves = ref.watch(workshopMovesProvider).value ?? const <WorkshopMove>[];
     final bal = balancesOf(moves);
     final gold = bal.values.fold(0, (a, b) => a + b.goldUnits) / 10000;
-    final wage = bal.values.fold(0, (a, b) => a + b.wageCents) / 100;
+    final wages = WorkshopBalance(0, bal.values.fold(0, (a, b) => a + b.wageCents), bal.values.fold(0, (a, b) => a + b.wageGoldUnits));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         StatGrid(tiles: [
           StatTile(label: 'دهب عند الورشات (غ)', value: f4(gold)),
-          StatTile(label: r'أجور مستحقة $', value: f2(wage)),
+          StatTile(label: 'أجور مستحقة', value: wagesText(wages)),
         ]),
         const SizedBox(height: 12),
         Padding(
@@ -136,7 +136,7 @@ class _WorkshopCard extends StatelessWidget {
                 ]),
                 if (w.phone != null) Kv('موبايل', w.phone!),
                 Kv('دهب عندها (غ)', f4(bal.gold)),
-                Kv(r'أجور عليك $', f2(bal.wage)),
+                Kv('أجور عليك', wagesText(bal)),
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: SmallText(bal.settled && last != null ? 'كشف مسكّر · ${last!.date}' : lastMoveLine(last), size: 12),
@@ -150,8 +150,58 @@ class _WorkshopCard extends StatelessWidget {
   }
 }
 
+/// Wages left owed, in the units that have a balance: «0.85 $», «0.8500 غ»,
+/// or both. «0.00 $» when nothing is owed.
+String wagesText(WorkshopBalance b) {
+  final parts = [
+    if (b.wageCents != 0 || b.wageGoldUnits == 0) '\u2066${f2(b.wage)}\u2069 \$',
+    if (b.wageGoldUnits != 0) '\u2066${f4(b.wageGold)}\u2069 غ',
+  ];
+  return parts.join(' · ');
+}
+
+/// Amount in its wage unit: «12.50 $» or «0.8500 غ».
+String wageAmountText(double v, WageUnit u) => u == WageUnit.usd ? '\u2066${f2(v)}\u2069 \$' : '\u2066${f4(v)}\u2069 غ';
+
+/// A rate as typed (0.085), empty when 0.
+String rateText(double v) => v > 0 ? jsNum(v) : '';
+
+/// Input with a «غ / $» unit switch beside it (same look as the sale form's
+/// «أجرة الورشة لكل غرام»).
+class UnitInput extends StatelessWidget {
+  const UnitInput({super.key, required this.controller, required this.unit, required this.onUnit, required this.semanticsLabel, this.hint});
+  final TextEditingController controller;
+  final WageUnit unit;
+  final ValueChanged<WageUnit> onUnit;
+  final String semanticsLabel;
+  final String? hint;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(child: AppInput(controller: controller, numeric: true, hint: hint, semanticsLabel: semanticsLabel)),
+      const SizedBox(width: 8),
+      SizedBox(
+        width: 112,
+        child: SegControl<WageUnit>(
+          options: const [(WageUnit.gold, 'غ'), (WageUnit.usd, '\$')],
+          selected: unit,
+          onChanged: onUnit,
+          margin: EdgeInsets.zero,
+          semanticsLabel: 'وحدة الأجور',
+        ),
+      ),
+    ],
+  );
+}
+
 /// «حركة ورشة»: تسليم دهب / استلام شغل / دفع أجور, with what stays at the
-/// workshop after it.
+/// workshop after it. «استلام شغل» follows Abdulrahman's calculation: the
+/// loss is the received weight × the workshop's loss rate, the workshop gives
+/// back the weight + the loss, and the wage is the rate per gram on the
+/// received weight or on the weight with the loss (chosen on the move), in
+/// dollars or gold, paid at pickup or left owed. The workshop's own rates
+/// fill the fields and can be changed for this move only.
 class MoveFormCard extends ConsumerStatefulWidget {
   const MoveFormCard({super.key, required this.workshops, required this.balances, required this.onClose, this.workshopId});
   final List<Workshop> workshops;
@@ -170,11 +220,14 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
   late String _ws;
   late int _karat;
   final _weight = TextEditingController();
-  final _loss = TextEditingController();
-  final _wage = TextEditingController();
+  final _lossRate = TextEditingController();
+  final _wageRate = TextEditingController();
   final _amount = TextEditingController();
   final _note = TextEditingController();
   final _tick = ValueNotifier(0);
+  WageUnit _unit = WageUnit.usd;
+  WageBasis _basis = WageBasis.received;
+  bool _paidNow = false;
   String _err = '';
   bool _busy = false;
 
@@ -184,24 +237,44 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
     _ws = widget.workshopId ?? widget.workshops.first.id;
     final int? k = ref.read(selKaratProvider);
     _karat = k != null && formKarats.contains(k) ? k : 21;
-    for (final t in [_weight, _loss, _wage, _amount]) {
+    _fillFrom(_ws);
+    for (final t in [_weight, _lossRate, _wageRate, _amount]) {
       t.addListener(() => _tick.value++);
     }
   }
 
   @override
   void dispose() {
-    for (final t in [_weight, _loss, _wage, _amount, _note]) {
+    for (final t in [_weight, _lossRate, _wageRate, _amount, _note]) {
       t.dispose();
     }
     _tick.dispose();
     super.dispose();
   }
 
+  /// The workshop's own rates and choices into the form.
+  void _fillFrom(String id) {
+    final w = widget.workshops.where((x) => x.id == id).firstOrNull;
+    if (w == null) return;
+    _lossRate.text = rateText(w.lossRate);
+    _wageRate.text = rateText(w.wageRate);
+    _unit = w.wageUnit;
+    _basis = w.wageBasis;
+    _paidNow = w.paidAtPickup;
+  }
+
   double _n(TextEditingController t) => parseNum(t.text);
 
   /// Value of an optional field: empty = 0, NaN when not a number.
   double _opt(TextEditingController t) => t.text.trim().isEmpty ? 0 : parseNum(t.text);
+
+  ({double loss, double owed, double wage}) _calc() => workInCalc(
+    weight: _n(_weight),
+    lossRate: _opt(_lossRate),
+    wageRate: _opt(_wageRate),
+    basis: _basis,
+    unit: _unit,
+  );
 
   WorkshopMove? _draft({required String date}) {
     switch (_kind) {
@@ -210,13 +283,28 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
         if (!(w > 0)) return null;
         return WorkshopMove.create(workshopId: _ws, date: date, kind: _kind, karat: _karat, weight: w, note: _note.text.trim());
       case MoveKind.workIn:
-        final w = _n(_weight), l = _opt(_loss), g = _opt(_wage);
-        if (!(w > 0) || !(l >= 0) || !(g >= 0)) return null;
-        return WorkshopMove.create(workshopId: _ws, date: date, kind: _kind, karat: _karat, weight: w, loss: l, wage: g, note: _note.text.trim());
+        final w = _n(_weight), lr = _opt(_lossRate), wr = _opt(_wageRate);
+        final r = _calc();
+        if (!(w > 0) || !r.loss.isFinite || !r.wage.isFinite) return null;
+        return WorkshopMove.create(
+          workshopId: _ws,
+          date: date,
+          kind: _kind,
+          karat: _karat,
+          weight: w,
+          loss: r.loss,
+          wage: r.wage,
+          amount: _paidNow ? r.wage : 0,
+          wageUnit: _unit,
+          lossRate: lr,
+          wageRate: wr,
+          wageBasis: _basis,
+          note: _note.text.trim(),
+        );
       case MoveKind.wagePaid:
         final a = _n(_amount);
         if (!(a > 0)) return null;
-        return WorkshopMove.create(workshopId: _ws, date: date, kind: _kind, amount: a, note: _note.text.trim());
+        return WorkshopMove.create(workshopId: _ws, date: date, kind: _kind, amount: a, wageUnit: _unit, note: _note.text.trim());
     }
   }
 
@@ -226,7 +314,7 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
     if (m == null) {
       setState(() => _err = switch (_kind) {
             MoveKind.goldOut => 'أدخل الوزن',
-            MoveKind.workIn => 'أدخل الوزن المستلم (والهالك والأجرة أرقام)',
+            MoveKind.workIn => 'أدخل الوزن المستلم (ونسبة الهالك والأجرة أرقام)',
             MoveKind.wagePaid => 'أدخل المبلغ',
           });
       return;
@@ -246,6 +334,11 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
     if (!mounted) return;
     showToast(context, 'تم الحفظ ✓');
     widget.onClose();
+  }
+
+  void _redraw(void Function() f) {
+    setState(f);
+    _tick.value++;
   }
 
   @override
@@ -273,7 +366,10 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
                 value: _ws,
                 semanticsLabel: 'الورشة',
                 items: [for (final w in widget.workshops) (w.id, w.name)],
-                onChanged: (v) => setState(() => _ws = v),
+                onChanged: (v) => _redraw(() {
+                  _ws = v;
+                  _fillFrom(v);
+                }),
               ),
             ),
             _kind == MoveKind.wagePaid
@@ -292,33 +388,89 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
           if (_kind == MoveKind.workIn) ...[
             TwoCols(
               Field(label: 'الوزن المستلم (غ)', child: AppInput(controller: _weight, numeric: true, semanticsLabel: 'الوزن المستلم بالغرام')),
-              Field(label: 'الهالك (غ)', child: AppInput(controller: _loss, numeric: true, semanticsLabel: 'الهالك بالغرام')),
+              Field(
+                label: 'نسبة الهالك لكل غرام',
+                child: AppInput(controller: _lossRate, numeric: true, hint: '0.085', semanticsLabel: 'نسبة الهالك لكل غرام'),
+              ),
             ),
-            Field(label: r'أجرة الورشة $', child: AppInput(controller: _wage, numeric: true, semanticsLabel: 'أجرة الورشة بالدولار')),
+            ValueListenableBuilder(
+              valueListenable: _tick,
+              builder: (_, _, _) {
+                final r = _calc();
+                final ok = _n(_weight) > 0 && r.loss.isFinite;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: LiveText(ok ? 'الهالك \u2066${f4(r.loss)}\u2069 غ · المطلوب من الورشة \u2066${f4(r.owed)}\u2069 غ' : ''),
+                );
+              },
+            ),
+            Field(
+              label: _unit == WageUnit.usd ? r'أجرة الورشة لكل غرام ($)' : 'أجرة الورشة لكل غرام (غ دهب)',
+              child: UnitInput(
+                controller: _wageRate,
+                unit: _unit,
+                hint: _unit == WageUnit.usd ? '5' : '0.085',
+                semanticsLabel: 'أجرة الورشة لكل غرام',
+                onUnit: (u) => _redraw(() => _unit = u),
+              ),
+            ),
+            Field(
+              label: 'الأجرة محسوبة على',
+              child: SegControl<WageBasis>(
+                small: true,
+                semanticsLabel: 'الأجرة محسوبة على',
+                options: [for (final b in WageBasis.values) (b, b.label)],
+                selected: _basis,
+                onChanged: (b) => _redraw(() => _basis = b),
+              ),
+            ),
+            Field(
+              label: 'الأجور',
+              child: SegControl<bool>(
+                small: true,
+                semanticsLabel: 'الأجور',
+                options: const [(false, 'بتضل عليّ'), (true, 'انقبضت كاملة')],
+                selected: _paidNow,
+                onChanged: (v) => _redraw(() => _paidNow = v),
+              ),
+            ),
           ],
           if (_kind == MoveKind.goldOut)
             Field(label: 'الوزن (غ)', child: AppInput(controller: _weight, numeric: true, semanticsLabel: 'الوزن بالغرام')),
           if (_kind == MoveKind.wagePaid)
-            Field(label: r'المبلغ $', child: AppInput(controller: _amount, numeric: true, semanticsLabel: 'المبلغ بالدولار')),
+            Field(
+              label: _unit == WageUnit.usd ? r'المبلغ ($)' : 'المبلغ (غ دهب)',
+              child: UnitInput(
+                controller: _amount,
+                unit: _unit,
+                semanticsLabel: 'المبلغ',
+                onUnit: (u) => _redraw(() => _unit = u),
+              ),
+            ),
           Field(label: 'ملاحظة', child: AppInput(controller: _note, semanticsLabel: 'ملاحظة')),
           ValueListenableBuilder(
             valueListenable: _tick,
             builder: (_, _, _) {
               final before = widget.balances[_ws] ?? WorkshopBalance.zero;
               final m = _draft(date: '');
-              final after = m == null ? null : before + m;
+              final after = m == null ? before : before + m;
               if (_kind == MoveKind.wagePaid) {
-                final v = (after ?? before).wage;
-                return ResultBox(child: HeroBox(label: r'بيضل عليك أجور $', child: NetText(v, text: f2(v), suffix: '')));
+                final v = _unit == WageUnit.usd ? after.wage : after.wageGold;
+                return ResultBox(
+                  child: HeroBox(
+                    label: _unit == WageUnit.usd ? r'بيضل عليك أجور $' : 'بيضل عليك أجور (غ)',
+                    child: NetText(v, text: _unit == WageUnit.usd ? f2(v) : f4(v), suffix: ''),
+                  ),
+                );
               }
-              final g = (after ?? before).gold;
+              final g = after.gold;
               return ResultBox(
                 child: HeroBox(
                   label: 'بيضل عند الورشة بعد هالحركة (غ)',
                   footer: _kind == MoveKind.workIn
                       ? Padding(
                           padding: const EdgeInsets.only(top: 4),
-                          child: SmallText('وبيضل عليك أجور: \u2066${f2((after ?? before).wage)}\u2069 \$', size: 12),
+                          child: SmallText('وبيضل عليك أجور: ${wagesText(after)}', size: 12),
                         )
                       : null,
                   child: NetText(g, text: f4(g), suffix: ''),
@@ -337,7 +489,9 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
   }
 }
 
-/// «+ ورشة» / edit: name (required), number and mobile (optional).
+/// «+ ورشة» / edit: name (required), number and mobile (optional), and the
+/// workshop's own calculation: loss rate, wage per gram and its unit, what
+/// the wage is counted on, and whether it takes its wages at pickup.
 Future<void> showWorkshopForm(BuildContext context, WidgetRef ref, {Workshop? editing}) => showAppSheet<void>(
   context,
   title: editing == null ? 'ورشة جديدة' : 'تعديل الورشة',
@@ -355,15 +509,22 @@ class _WorkshopFormState extends ConsumerState<_WorkshopForm> {
   late final _name = TextEditingController(text: widget.editing?.name ?? '');
   late final _number = TextEditingController(text: widget.editing?.number ?? '');
   late final _phone = TextEditingController(text: widget.editing?.phone ?? '');
+  late final _lossRate = TextEditingController(text: rateText(widget.editing?.lossRate ?? 0));
+  late final _wageRate = TextEditingController(text: rateText(widget.editing?.wageRate ?? 0));
+  late WageUnit _unit = widget.editing?.wageUnit ?? WageUnit.usd;
+  late WageBasis _basis = widget.editing?.wageBasis ?? WageBasis.received;
+  late bool _paidNow = widget.editing?.paidAtPickup ?? false;
   String _err = '';
 
   @override
   void dispose() {
-    _name.dispose();
-    _number.dispose();
-    _phone.dispose();
+    for (final t in [_name, _number, _phone, _lossRate, _wageRate]) {
+      t.dispose();
+    }
     super.dispose();
   }
+
+  double _opt(TextEditingController t) => t.text.trim().isEmpty ? 0 : parseNum(t.text);
 
   Future<void> _save() async {
     if (refuseHiddenWrite(context)) return;
@@ -371,10 +532,33 @@ class _WorkshopFormState extends ConsumerState<_WorkshopForm> {
       setState(() => _err = 'اكتب اسم الورشة');
       return;
     }
+    final lr = _opt(_lossRate), wr = _opt(_wageRate);
+    if (!(lr >= 0) || !(wr >= 0)) {
+      setState(() => _err = 'نسبة الهالك والأجرة لازم يكونوا أرقام');
+      return;
+    }
     final old = widget.editing;
     final w = old == null
-        ? Workshop.create(name: _name.text, number: _number.text, phone: _phone.text)
-        : old.copyWith(name: _name.text.trim(), number: () => _number.text, phone: () => _phone.text);
+        ? Workshop.create(
+            name: _name.text,
+            number: _number.text,
+            phone: _phone.text,
+            lossRate: lr,
+            wageRate: wr,
+            wageUnit: _unit,
+            wageBasis: _basis,
+            paidAtPickup: _paidNow,
+          )
+        : old.copyWith(
+            name: _name.text.trim(),
+            number: () => _number.text,
+            phone: () => _phone.text,
+            lossRate: lr,
+            wageRate: wr,
+            wageUnit: _unit,
+            wageBasis: _basis,
+            paidAtPickup: _paidNow,
+          );
     try {
       await ref.read(workshopRepoProvider).saveWorkshop(w);
     } on DataException catch (x) {
@@ -394,6 +578,44 @@ class _WorkshopFormState extends ConsumerState<_WorkshopForm> {
       TwoCols(
         Field(label: 'رقم الورشة (اختياري)', child: AppInput(controller: _number, semanticsLabel: 'رقم الورشة')),
         Field(label: 'موبايل (اختياري)', child: AppInput(controller: _phone, semanticsLabel: 'موبايل الورشة')),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+        child: SmallText('حسبة الورشة (بتنعبى لحالها بكل حركة، وبتتغير للحركة لحالها)', size: 12, bold: true),
+      ),
+      Field(
+        label: 'نسبة الهالك لكل غرام (اختياري)',
+        child: AppInput(key: const ValueKey('wsLossRate'), controller: _lossRate, numeric: true, hint: '0.085', semanticsLabel: 'نسبة الهالك لكل غرام'),
+      ),
+      Field(
+        label: _unit == WageUnit.usd ? r'أجرة الورشة لكل غرام ($) — اختياري' : 'أجرة الورشة لكل غرام (غ دهب) — اختياري',
+        child: UnitInput(
+          controller: _wageRate,
+          unit: _unit,
+          hint: _unit == WageUnit.usd ? '5' : '0.085',
+          semanticsLabel: 'أجرة الورشة لكل غرام',
+          onUnit: (u) => setState(() => _unit = u),
+        ),
+      ),
+      Field(
+        label: 'الأجرة محسوبة على',
+        child: SegControl<WageBasis>(
+          small: true,
+          semanticsLabel: 'الأجرة محسوبة على',
+          options: [for (final b in WageBasis.values) (b, b.label)],
+          selected: _basis,
+          onChanged: (b) => setState(() => _basis = b),
+        ),
+      ),
+      Field(
+        label: 'الأجور وقت الاستلام',
+        child: SegControl<bool>(
+          small: true,
+          semanticsLabel: 'الأجور وقت الاستلام',
+          options: const [(false, 'بتضل عليّ'), (true, 'بتنقبض كاملة')],
+          selected: _paidNow,
+          onChanged: (v) => setState(() => _paidNow = v),
+        ),
       ),
       ErrText(_err),
       TwoCols(

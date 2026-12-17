@@ -186,7 +186,7 @@ class FakeBackend {
     whatsNew.seedForDemo(const [WhatsNewItem(version: '1.3.19', build: 33, titleAr: 'أدوات جديدة: الكسر والورشة والتفصيل والتصليح وتنبيه السعر')]);
     final t = DateTime.utc(2026, 11, 1, 9);
     DateTime at(int h) => t.add(Duration(hours: h));
-    workshopsT['w1'] = Workshop(id: 'w1', name: 'ورشة أبو سمير', number: '1', phone: '0933111222', createdAt: at(0));
+    workshopsT['w1'] = Workshop(id: 'w1', name: 'ورشة أبو سمير', number: '1', phone: '0933111222', lossRate: 0.085, createdAt: at(0));
     workshopsT['w2'] = Workshop(id: 'w2', name: 'ورشة الأمين', number: '2', phone: '0944333444', createdAt: at(1));
     WorkshopMove mv(String id, String w, String date, MoveKind k, int h, {double weight = 0, double loss = 0, double wage = 0, double amount = 0, String note = ''}) =>
         WorkshopMove(id: id, workshopId: w, date: date, kind: k, karat: k == MoveKind.wagePaid ? null : 21, weight: weight, loss: loss, wage: wage, amount: amount, note: note, createdAt: at(h), createdBy: 'u-owner');

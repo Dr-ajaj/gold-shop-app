@@ -119,7 +119,7 @@ class _WorkshopPageState extends ConsumerState<WorkshopPage> {
                 const SizedBox(height: 8),
                 StatGrid(tiles: [
                   StatTile(label: 'دهب عندها (غ)', value: f4(bal.gold)),
-                  StatTile(label: r'أجور عليك $', value: f2(bal.wage)),
+                  StatTile(label: 'أجور عليك', value: wagesText(bal)),
                 ]),
                 const SizedBox(height: 12),
                 TwoCols(
@@ -195,15 +195,18 @@ class _StatementTile extends StatelessWidget {
             MoveKind.goldOut => [Kv('الوزن (غ)', f4(m.weight))],
             MoveKind.workIn => [
               Kv('الوزن المستلم (غ)', f4(m.weight)),
-              if (m.loss != 0) Kv('الهالك (غ)', f4(m.loss)),
-              Kv(r'أجرة الورشة $', f2(m.wage)),
+              if (m.loss != 0)
+                Kv(m.lossRate != null && m.lossRate! > 0 ? 'الهالك (غ) · ${jsNum(m.lossRate!)} لكل غرام' : 'الهالك (غ)', f4(m.loss)),
+              if (m.loss != 0) Kv('المطلوب من الورشة (غ)', f4(m.weight + m.loss)),
+              Kv(m.wageBasis == null ? 'أجرة الورشة' : 'أجرة الورشة · على ${m.wageBasis!.label}', wageAmountText(m.wage, m.wageUnit)),
+              if (m.amount != 0) Kv('انقبضت وقت الاستلام', wageAmountText(m.amount, m.wageUnit)),
             ],
-            MoveKind.wagePaid => [Kv(r'المبلغ $', f2(m.amount))],
+            MoveKind.wagePaid => [Kv('المبلغ', wageAmountText(m.amount, m.wageUnit))],
           },
           if (m.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: SmallText(m.note, size: 12)),
           const Divider(height: 14),
           Kv('بعدها عند الورشة (غ)', f4(line.after.gold)),
-          Kv(r'بعدها أجور عليك $', f2(line.after.wage)),
+          Kv('بعدها أجور عليك', wagesText(line.after)),
           Align(
             alignment: AlignmentDirectional.centerEnd,
             child: Padding(
