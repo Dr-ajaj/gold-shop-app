@@ -22,6 +22,7 @@ import 'package:gold_shop_app/app/router.dart';
 import 'package:gold_shop_app/core/config/shop_config.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/settings/pages/employees_page.dart';
 import 'package:gold_shop_app/features/admin/admin_screen.dart';
 import 'package:gold_shop_app/features/auth/login_screen.dart';
 import 'package:gold_shop_app/data/sync/sync_queue.dart' show MemoryStore;
@@ -723,6 +724,26 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('adminStorage')));
     await _settle(tester);
     await save(tester, 'admin_storage');
+  });
+
+  // v151 «حسابات غير مؤكدة» in the owner's الموظفين page: the card | the confirm sheet.
+  testWidgets('staff confirm', (tester) async {
+    final fake = FakeBackend(signedInAs: Role.owner);
+    fake.admin.unconfirmed.addAll([
+      UnconfirmedUser(id: 'u-new', email: 'khaled.h@gmail.com', createdAt: DateTime.utc(2026, 12, 16)),
+      UnconfirmedUser(id: 'u-added', email: 'rami.sales@gmail.com', createdAt: DateTime.utc(2026, 12, 15)),
+    ]);
+    final id = 'm-rami';
+    fake.membersT[id] = Member(id: id, email: 'rami.sales@gmail.com', role: Role.sales, createdAt: DateTime.utc(2026, 12, 15));
+    await fake.features.apply({'open': [Features.staffConfirm], 'known': [Features.staffConfirm], 'server_time': '2026-12-17T09:00:00Z'}, now: DateTime.utc(2026, 12, 17, 9));
+    await pumpScreen(tester, fake, const EmployeesPage());
+    await tester.ensureVisible(find.byKey(const ValueKey('unconfirmedStaff')));
+    await _settle(tester);
+    final card = await grab(tester);
+    await tester.tap(find.byKey(const ValueKey('ucOk_u-new')));
+    await _settle(tester);
+    final sheet = await grab(tester);
+    await saveSideBySide(tester, 'staff_confirm', [card, sheet]);
   });
 }
 

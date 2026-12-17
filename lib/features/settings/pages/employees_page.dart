@@ -209,6 +209,7 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
             ),
           if (manage) ...[
             const JoinRequestsCard(),
+            const UnconfirmedStaffCard(),
             ShopCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -443,6 +444,120 @@ class _ApproveJoinSheetState extends ConsumerState<_ApproveJoinSheet> {
         AccessUntilPicker(value: _until, today: ref.watch(todayProvider), onChanged: (v) => setState(() => _until = v)),
         ErrorLine(_error),
         PillButton(_busy ? 'عم نحفظ…' : 'موافقة', key: const ValueKey('jrSave'), block: true, onPressed: _busy ? null : _save),
+      ],
+    );
+  }
+}
+
+final unconfirmedStaffProvider = FutureProvider.autoDispose<List<UnconfirmedStaff>>((ref) => ref.watch(invitesRepoProvider).unconfirmed());
+
+/// «حسابات غير مؤكدة» (switch `staff_confirm`): sign-ups that couldn't
+/// confirm their e-mail; the owner confirms one and picks its role. Hidden
+/// while the switch is closed.
+class UnconfirmedStaffCard extends ConsumerWidget {
+  const UnconfirmedStaffCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(featureOpenProvider(Features.staffConfirm))) return const SizedBox.shrink();
+    final c = context.shop;
+    final list = ref.watch(unconfirmedStaffProvider).value ?? const <UnconfirmedStaff>[];
+    return ShopCard(
+      key: const ValueKey('unconfirmedStaff'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const CardTitle('حسابات غير مؤكدة'),
+          if (list.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text('ما في حسابات ناطرة تأكيد', key: const ValueKey('ucEmpty'), style: TextStyle(fontSize: 12, color: c.label)),
+            ),
+          for (final u in list)
+            Padding(
+              key: ValueKey('uc_${u.userId}'),
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(u.email, textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w500, color: c.value)),
+                        Text(u.added ? 'مضاف عندك — ما أكّد إيميله' : 'سجّل وما أكّد إيميله', key: ValueKey('ucNote_${u.userId}'), style: TextStyle(fontSize: 11, color: c.label)),
+                      ],
+                    ),
+                  ),
+                  PillButton('تأكيد', key: ValueKey('ucOk_${u.userId}'), size: BtnSize.xs, onPressed: () {
+                    if (u.added || !staffLimitBlocks(context, ref)) showShopSheet<void>(context, (_) => _ConfirmAccountSheet(account: u));
+                  }),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ConfirmAccountSheet extends ConsumerStatefulWidget {
+  const _ConfirmAccountSheet({required this.account});
+  final UnconfirmedStaff account;
+  @override
+  ConsumerState<_ConfirmAccountSheet> createState() => _ConfirmAccountSheetState();
+}
+
+class _ConfirmAccountSheetState extends ConsumerState<_ConfirmAccountSheet> {
+  late Role _role = ownerGrantableRoles.contains(widget.account.memberRole) ? widget.account.memberRole! : Role.sales;
+  String? _until;
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _save() async {
+    if (!widget.account.added) {
+      final q = staffQuotaOf(ref, listen: false);
+      if (q.full) {
+        setState(() => _error = staffLimitMessage(q.limit));
+        return;
+      }
+    }
+    setState(() => _busy = true);
+    try {
+      await ref.read(invitesRepoProvider).confirmAccount(widget.account.userId, _role, accessUntil: _until);
+      ref.invalidate(unconfirmedStaffProvider);
+      ref.invalidate(joinRequestsProvider);
+      if (!mounted) return;
+      showToast(context, 'تأكّد ✓ — صار فيه يدخل');
+      Navigator.pop(context);
+    } on DataException catch (e) {
+      if (mounted) setState(() => _error = e.messageAr);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SheetTitle('تأكيد حساب موظف'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(widget.account.email, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w500)),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text('أكّد بس إذا بتعرف صاحب هالإيميل — التأكيد من عندك بيغني عن رسالة التفعيل.', key: const ValueKey('ucWarn'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(children: [Text('الصلاحية', style: TextStyle(color: c.label)), const Spacer(), RoleSelect(key: const ValueKey('ucRole'), value: _role, roles: ownerGrantableRoles, onChanged: (r) => setState(() => _role = r))]),
+        ),
+        AccessUntilPicker(value: _until, today: ref.watch(todayProvider), onChanged: (v) => setState(() => _until = v)),
+        ErrorLine(_error),
+        PillButton(_busy ? 'عم نحفظ…' : 'تأكيد', key: const ValueKey('ucSave'), block: true, onPressed: _busy ? null : _save),
       ],
     );
   }

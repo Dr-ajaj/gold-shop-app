@@ -35,7 +35,7 @@ select pg_temp.check(private.feature_open(:'shop', 'auto_prices') and private.fe
 set session_replication_role = replica; update public.shops set staff_limit = 3 where id = :'shop'; set session_replication_role = origin;
 \ir ../migrations/20261217000000_v148_plan_switches.sql
 select pg_temp.check((select staff_limit = 3 from public.shops where id = :'shop'), 'run twice keeps the developer limit');
-select pg_temp.check((select count(*) = 7 from public.features), 'seven switches');
+select pg_temp.check((select count(*) = 7 from public.features where key in ('scrap','workshop','custom_orders','repairs','price_alerts','auto_prices','settings_tools')), 'seven switches');
 set session_replication_role = replica; update public.shops set staff_limit = null where id = :'shop'; set session_replication_role = origin;
 
 insert into auth.users (id, email, email_confirmed_at) values
