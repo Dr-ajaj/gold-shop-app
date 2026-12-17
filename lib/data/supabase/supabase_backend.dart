@@ -823,6 +823,27 @@ class SupabaseInvitesRepository implements InvitesRepository {
   Future<void> reject(String userId) => _call(() => b.client.rpc('owner_reject_request', params: {'p_shop': _shop, 'p_user': userId}));
 
   @override
+  Future<List<UnconfirmedStaff>> unconfirmed() => _call(() async {
+    final r = await b.client.rpc('owner_unconfirmed_accounts', params: {'p_shop': _shop});
+    return [for (final x in (r as List? ?? const [])) UnconfirmedStaff.fromJson((x as Map).cast())];
+  });
+
+  @override
+  Future<void> confirmAccount(String userId, Role role, {String? accessUntil}) async {
+    try {
+      await _call(() async {
+        await b.registerClient();
+        await b.client.rpc('owner_confirm_account', params: {'p_shop': _shop, 'p_user': userId, 'p_role': role.key, 'p_access_until': accessUntil});
+        await b.engine.pull();
+      });
+    } on DataException catch (e) {
+      // P0002 here = the account confirmed itself or joined elsewhere meanwhile.
+      if (e.code == 'invalid_code') throw const DataException('not_found', 'الحساب ما عاد ناطر تأكيد');
+      rethrow;
+    }
+  }
+
+  @override
   Future<String> redeem(String code) => _call(() async {
     final r = await b.client.rpc('redeem_invite', params: {'p_code': code.trim().toUpperCase()});
     await b.auth.recheck();

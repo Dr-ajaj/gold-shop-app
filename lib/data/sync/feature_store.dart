@@ -162,6 +162,10 @@ abstract final class Features {
   /// (v148, default-open).
   static const settingsTools = 'settings_tools';
 
+  /// «تأكيد حسابات الموظفين» (v151): the owner confirms a staff sign-up
+  /// whose e-mail never got confirmed. Closed until the server knows it.
+  static const staffConfirm = 'staff_confirm';
+
   /// Keys open unless the server knows them and keeps them closed.
   static const defaultOpen = {autoPrices, settingsTools};
 }

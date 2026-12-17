@@ -230,6 +230,13 @@ abstract interface class InvitesRepository {
   Future<void> approve(String userId, Role role, {String? accessUntil});
   Future<void> reject(String userId);
 
+  /// Owner («حسابات غير مؤكدة», switch `staff_confirm`): sign-ups that never
+  /// confirmed their e-mail and may join this shop, newest first.
+  Future<List<UnconfirmedStaff>> unconfirmed();
+
+  /// Owner: confirms [userId]'s e-mail and gives it a staff [role] (never owner).
+  Future<void> confirmAccount(String userId, Role role, {String? accessUntil});
+
   /// Signed-in account without access: asks to join the shop of [code].
   /// Returns that shop's name.
   Future<String> redeem(String code);
