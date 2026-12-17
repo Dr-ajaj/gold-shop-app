@@ -188,7 +188,64 @@ class ScrapPurchase {
 
 // ---------------------------------------------------------------- الورشة
 
+/// What the workshop's wages are counted in: dollars or gold grams.
+enum WageUnit {
+  usd('usd', r'$'),
+  gold('gold', 'غ');
+
+  const WageUnit(this.code, this.sign);
+  final String code;
+  final String sign;
+
+  static WageUnit from(Object? v) => v == 'gold' ? gold : usd;
+}
+
+/// Which weight the wage per gram is counted on at «استلام شغل»: the weight
+/// received, or the weight with the loss (الذهب المكسور) added.
+enum WageBasis {
+  received('received', 'الوزن المستلم'),
+  withLoss('with_loss', 'الوزن مع الذهب المكسور');
+
+  const WageBasis(this.code, this.label);
+  final String code;
+  final String label;
+
+  static WageBasis from(Object? v) => v == 'with_loss' ? withLoss : received;
+}
+
+/// Grams rounded to 4 places, the precision of the gold balances.
+double round4(double v) => (v * 10000).round() / 10000;
+
+/// USD rounded to cents.
+double round2(double v) => (v * 100).round() / 100;
+
+/// «استلام شغل» numbers (Abdulrahman's calculation): received 10 g at a loss
+/// rate of 0.085 → loss 0.85 g, and the workshop gives back 10.85 g of the
+/// gold it holds. The wage is [wageRate] per gram of the [basis] weight, in
+/// [unit] (cents for USD, 1/10000 g for gold). NaN parts when an input is not
+/// a number or negative.
+({double loss, double owed, double wage}) workInCalc({
+  required double weight,
+  required double lossRate,
+  required double wageRate,
+  required WageBasis basis,
+  required WageUnit unit,
+}) {
+  if (!(weight >= 0) || !(lossRate >= 0) || !(wageRate >= 0)) {
+    return (loss: double.nan, owed: double.nan, wage: double.nan);
+  }
+  final loss = round4(weight * lossRate);
+  final base = basis == WageBasis.received ? weight : weight + loss;
+  final raw = base * wageRate;
+  return (loss: loss, owed: round4(weight + loss), wage: unit == WageUnit.usd ? round2(raw) : round4(raw));
+}
+
 /// One workshop (ورشة). [number] and [phone] are both optional.
+/// The rates are this workshop's defaults for «استلام شغل» and can be changed
+/// on any single move: [lossRate] grams of loss per gram received (e.g.
+/// 0.085), [wageRate] wage per gram in [wageUnit], counted on [wageBasis].
+/// [paidAtPickup]: the workshop takes its wages in full when the work is
+/// collected, so nothing stays owed.
 class Workshop {
   const Workshop({
     required this.id,
@@ -196,31 +253,76 @@ class Workshop {
     this.number,
     this.phone,
     this.note = '',
+    this.lossRate = 0,
+    this.wageRate = 0,
+    this.wageUnit = WageUnit.usd,
+    this.wageBasis = WageBasis.received,
+    this.paidAtPickup = false,
     this.createdAt,
     this.deletedAt,
   });
 
-  factory Workshop.create({required String name, String? number, String? phone, String note = ''}) =>
-      Workshop(id: newId(), name: name.trim(), number: _blank(number), phone: _blank(phone), note: note);
+  factory Workshop.create({
+    required String name,
+    String? number,
+    String? phone,
+    String note = '',
+    double lossRate = 0,
+    double wageRate = 0,
+    WageUnit wageUnit = WageUnit.usd,
+    WageBasis wageBasis = WageBasis.received,
+    bool paidAtPickup = false,
+  }) => Workshop(
+    id: newId(),
+    name: name.trim(),
+    number: _blank(number),
+    phone: _blank(phone),
+    note: note,
+    lossRate: lossRate,
+    wageRate: wageRate,
+    wageUnit: wageUnit,
+    wageBasis: wageBasis,
+    paidAtPickup: paidAtPickup,
+  );
 
   final String id;
   final String name;
   final String? number;
   final String? phone;
   final String note;
+  final double lossRate;
+  final double wageRate;
+  final WageUnit wageUnit;
+  final WageBasis wageBasis;
+  final bool paidAtPickup;
   final DateTime? createdAt;
   final DateTime? deletedAt;
 
-  Workshop copyWith({String? name, String? Function()? number, String? Function()? phone, DateTime? Function()? deletedAt, DateTime? createdAt}) =>
-      Workshop(
-        id: id,
-        name: name ?? this.name,
-        number: number != null ? _blank(number()) : this.number,
-        phone: phone != null ? _blank(phone()) : this.phone,
-        note: note,
-        createdAt: createdAt ?? this.createdAt,
-        deletedAt: deletedAt != null ? deletedAt() : this.deletedAt,
-      );
+  Workshop copyWith({
+    String? name,
+    String? Function()? number,
+    String? Function()? phone,
+    double? lossRate,
+    double? wageRate,
+    WageUnit? wageUnit,
+    WageBasis? wageBasis,
+    bool? paidAtPickup,
+    DateTime? Function()? deletedAt,
+    DateTime? createdAt,
+  }) => Workshop(
+    id: id,
+    name: name ?? this.name,
+    number: number != null ? _blank(number()) : this.number,
+    phone: phone != null ? _blank(phone()) : this.phone,
+    note: note,
+    lossRate: lossRate ?? this.lossRate,
+    wageRate: wageRate ?? this.wageRate,
+    wageUnit: wageUnit ?? this.wageUnit,
+    wageBasis: wageBasis ?? this.wageBasis,
+    paidAtPickup: paidAtPickup ?? this.paidAtPickup,
+    createdAt: createdAt ?? this.createdAt,
+    deletedAt: deletedAt != null ? deletedAt() : this.deletedAt,
+  );
 
   Map<String, Object?> toRow(String shopId) => {
     'id': id,
@@ -229,6 +331,11 @@ class Workshop {
     'number': number,
     'phone': phone,
     'note': note,
+    'loss_rate': lossRate,
+    'wage_rate': wageRate,
+    'wage_unit': wageUnit.code,
+    'wage_basis': wageBasis.code,
+    'paid_at_pickup': paidAtPickup,
     if (deletedAt != null) 'deleted_at': deletedAt!.toUtc().toIso8601String(),
   };
 
@@ -244,10 +351,27 @@ class Workshop {
     number: _blank(r['number'] as String?),
     phone: _blank(r['phone'] as String?),
     note: (r['note'] as String?) ?? '',
+    lossRate: numOr0(r['loss_rate']),
+    wageRate: numOr0(r['wage_rate']),
+    wageUnit: WageUnit.from(r['wage_unit']),
+    wageBasis: WageBasis.from(r['wage_basis']),
+    paidAtPickup: r['paid_at_pickup'] == true,
     createdAt: dtOrNull(r['created_at']),
     deletedAt: dtOrNull(r['deleted_at']),
   );
   factory Workshop.fromJson(Map<String, Object?> j) => Workshop.fromRow(j);
+}
+
+/// Columns added by v150. A server without them (SQL not pasted yet) refuses
+/// a row that carries them; [workshopRowForOldServer] drops them when that
+/// loses no balance.
+const workshopV150Columns = {'loss_rate', 'wage_rate', 'wage_unit', 'wage_basis', 'paid_at_pickup'};
+
+/// [row] (a `workshops` or `workshop_moves` row) without the v150 columns, or
+/// null when dropping them would change a balance (a wage counted in gold).
+Map<String, Object?>? workshopRowForOldServer(Map<String, Object?> row) {
+  if (row['wage_unit'] == 'gold' && row.containsKey('kind')) return null;
+  return {for (final e in row.entries) if (!workshopV150Columns.contains(e.key)) e.key: e.value};
 }
 
 String? _blank(String? s) => (s == null || s.trim().isEmpty) ? null : s.trim();
@@ -266,9 +390,13 @@ enum MoveKind {
   static MoveKind from(Object? v) => values.firstWhere((k) => k.code == v, orElse: () => goldOut);
 }
 
-/// One workshop move. Weights in grams, money in USD.
+/// One workshop move. Weights in grams; wages and payments in [wageUnit]
+/// (USD, or gold grams).
 /// * goldOut: [weight] given.
-/// * workIn: [weight] received, [loss] (هالك), [wage] owed for the work.
+/// * workIn: [weight] received, [loss] (هالك), [wage] for the work and
+///   [amount] of it paid at pickup (all of it when the workshop takes its
+///   wages in full). [lossRate], [wageRate] and [wageBasis] are kept to show
+///   how the numbers were reached.
 /// * wagePaid: [amount] paid.
 class WorkshopMove {
   const WorkshopMove({
@@ -281,6 +409,10 @@ class WorkshopMove {
     this.loss = 0,
     this.wage = 0,
     this.amount = 0,
+    this.wageUnit = WageUnit.usd,
+    this.lossRate,
+    this.wageRate,
+    this.wageBasis,
     this.note = '',
     this.createdBy,
     this.createdAt,
@@ -296,6 +428,10 @@ class WorkshopMove {
     double loss = 0,
     double wage = 0,
     double amount = 0,
+    WageUnit wageUnit = WageUnit.usd,
+    double? lossRate,
+    double? wageRate,
+    WageBasis? wageBasis,
     String note = '',
   }) => WorkshopMove(
     id: newId(),
@@ -306,7 +442,11 @@ class WorkshopMove {
     weight: kind == MoveKind.wagePaid ? 0 : weight,
     loss: kind == MoveKind.workIn ? loss : 0,
     wage: kind == MoveKind.workIn ? wage : 0,
-    amount: kind == MoveKind.wagePaid ? amount : 0,
+    amount: kind == MoveKind.goldOut ? 0 : amount,
+    wageUnit: kind == MoveKind.goldOut ? WageUnit.usd : wageUnit,
+    lossRate: kind == MoveKind.workIn ? lossRate : null,
+    wageRate: kind == MoveKind.workIn ? wageRate : null,
+    wageBasis: kind == MoveKind.workIn ? wageBasis : null,
     note: note,
   );
 
@@ -319,6 +459,10 @@ class WorkshopMove {
   final double loss;
   final double wage;
   final double amount;
+  final WageUnit wageUnit;
+  final double? lossRate;
+  final double? wageRate;
+  final WageBasis? wageBasis;
   final String note;
   final String? createdBy;
   final DateTime? createdAt;
@@ -331,10 +475,10 @@ class WorkshopMove {
     MoveKind.wagePaid => 0,
   };
 
-  /// USD this move adds to the wages owed to the workshop.
+  /// Wages this move adds to what is owed to the workshop, in [wageUnit].
   double get wageDelta => switch (kind) {
     MoveKind.goldOut => 0,
-    MoveKind.workIn => wage,
+    MoveKind.workIn => wage - amount,
     MoveKind.wagePaid => -amount,
   };
 
@@ -348,6 +492,10 @@ class WorkshopMove {
     loss: loss,
     wage: wage,
     amount: amount,
+    wageUnit: wageUnit,
+    lossRate: lossRate,
+    wageRate: wageRate,
+    wageBasis: wageBasis,
     note: note,
     createdBy: createdBy ?? this.createdBy,
     createdAt: createdAt ?? this.createdAt,
@@ -365,6 +513,10 @@ class WorkshopMove {
     'loss': loss,
     'wage': wage,
     'amount': amount,
+    'wage_unit': wageUnit.code,
+    'loss_rate': lossRate,
+    'wage_rate': wageRate,
+    'wage_basis': wageBasis?.code,
     'note': note,
     if (deletedAt != null) 'deleted_at': deletedAt!.toUtc().toIso8601String(),
   };
@@ -386,6 +538,10 @@ class WorkshopMove {
     loss: numOr0(r['loss']),
     wage: numOr0(r['wage']),
     amount: numOr0(r['amount']),
+    wageUnit: WageUnit.from(r['wage_unit']),
+    lossRate: numOrNull(r['loss_rate']),
+    wageRate: numOrNull(r['wage_rate']),
+    wageBasis: r['wage_basis'] == null ? null : WageBasis.from(r['wage_basis']),
     note: (r['note'] as String?) ?? '',
     createdBy: r['created_by'] as String?,
     createdAt: dtOrNull(r['created_at']),
@@ -399,17 +555,21 @@ class WorkshopMove {
 int _g(double v) => (v * 10000).round();
 int _c(double v) => (v * 100).round();
 
-/// Where a workshop stands: gold it holds (g) and wages owed (USD).
+/// Where a workshop stands: gold it holds (g), wages owed in USD and wages
+/// owed in gold (g).
 class WorkshopBalance {
-  const WorkshopBalance(this.goldUnits, this.wageCents);
+  const WorkshopBalance(this.goldUnits, this.wageCents, [this.wageGoldUnits = 0]);
   final int goldUnits;
   final int wageCents;
+  final int wageGoldUnits;
   double get gold => goldUnits / 10000;
   double get wage => wageCents / 100;
-  bool get settled => goldUnits == 0 && wageCents == 0;
+  double get wageGold => wageGoldUnits / 10000;
+  bool get settled => goldUnits == 0 && wageCents == 0 && wageGoldUnits == 0;
 
-  WorkshopBalance operator +(WorkshopMove m) =>
-      WorkshopBalance(goldUnits + _g(m.goldDelta), wageCents + _c(m.wageDelta));
+  WorkshopBalance operator +(WorkshopMove m) => m.wageUnit == WageUnit.gold
+      ? WorkshopBalance(goldUnits + _g(m.goldDelta), wageCents, wageGoldUnits + _g(m.wageDelta))
+      : WorkshopBalance(goldUnits + _g(m.goldDelta), wageCents + _c(m.wageDelta), wageGoldUnits);
 
   static const zero = WorkshopBalance(0, 0);
 
