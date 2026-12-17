@@ -363,6 +363,32 @@ class FakeInvitesRepository implements InvitesRepository {
     rejectedBy[userId] = b.admin.shopName;
   }
 
+  @override
+  Future<List<UnconfirmedStaff>> unconfirmed() async {
+    b.require((r) => r.canManageMembers);
+    Member? row(String email) => b.membersT.values.where((m) => m.email.toLowerCase() == email.toLowerCase()).firstOrNull;
+    final list = [
+      for (final u in b.admin.unconfirmed)
+        if ((!u.invited || row(u.email) != null) && row(u.email)?.role != Role.owner)
+          UnconfirmedStaff(userId: u.id, email: u.email.toLowerCase(), createdAt: u.createdAt, memberId: row(u.email)?.id, memberRole: row(u.email)?.role),
+    ];
+    return list..sort((x, y) => (y.createdAt ?? DateTime(0)).compareTo(x.createdAt ?? DateTime(0)));
+  }
+
+  @override
+  Future<void> confirmAccount(String userId, Role role, {String? accessUntil}) async {
+    b.require((r) => r.canManageMembers);
+    if (!ownerGrantableRoles.contains(role)) throw DataException.permission;
+    final u = (await unconfirmed()).where((x) => x.userId == userId).firstOrNull;
+    if (u == null) throw const DataException('not_found', 'الحساب ما عاد ناطر تأكيد');
+    b.admin.unconfirmed.removeWhere((x) => x.id == userId);
+    final old = u.memberId == null ? null : b.membersT[u.memberId];
+    final id = old?.id ?? newId();
+    b.membersT[id] = Member(id: id, email: u.email, role: role, userId: userId, displayName: old?.displayName ?? '', createdAt: old?.createdAt ?? b.clock.now(), addedBy: old?.addedBy, accessUntil: accessUntil);
+    b.wrote('members', 'upsert', {'id': id, 'email': u.email, 'role': role.key, 'access_until': accessUntil});
+    b.changed();
+  }
+
   /// A sign-up the owner may still take in (see [requests]).
   JoinRequest? _signup(String userId) {
     final p = b.admin.pending.where((x) => x.id == userId).firstOrNull;

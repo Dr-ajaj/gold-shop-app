@@ -360,6 +360,28 @@ class UnconfirmedUser {
   );
 }
 
+/// Owner side (`owner_unconfirmed_accounts`): an account that signed up but
+/// never confirmed its e-mail, which the owner may confirm and take in.
+class UnconfirmedStaff {
+  const UnconfirmedStaff({required this.userId, required this.email, this.createdAt, this.memberId, this.memberRole});
+  final String userId;
+  final String email;
+  final DateTime? createdAt;
+
+  /// This shop's row for the e-mail when the owner already added it.
+  final String? memberId;
+  final Role? memberRole;
+  bool get added => memberId != null;
+
+  factory UnconfirmedStaff.fromJson(Map<String, Object?> j) => UnconfirmedStaff(
+    userId: j['user_id'] as String,
+    email: (j['email'] as String?) ?? '',
+    createdAt: dtOrNull(j['created_at']),
+    memberId: j['member_id'] as String?,
+    memberRole: j['member_role'] == null ? null : Role.fromKey(j['member_role'] as String),
+  );
+}
+
 /// Result of the `access_status` RPC.
 class AccessStatus {
   const AccessStatus({this.developer = false, this.member, this.shopId, this.license, this.today, this.joinShop, this.joinRejected = false, this.rejected = false, this.lockGraceUntil, this.activeTheme, this.supportNumbersVisible = false});
