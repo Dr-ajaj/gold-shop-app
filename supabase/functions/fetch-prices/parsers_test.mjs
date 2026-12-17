@@ -2,7 +2,7 @@
 // Same cases as packages/gold_core/test/sources_test.dart.
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { parseSpGold, parseSpFx, pickFx, telegramPreviewPosts, FX_POST_TITLE } from "./parsers.ts";
+import { parseSpGold, parseSpFx, pickFx, telegramPreviewPosts, FX_POST_TITLE, parsePma } from "./parsers.ts";
 const fx = (n) => readFileSync(new URL(`../../../packages/gold_core/test/fixtures/${n}`, import.meta.url), "utf8");
 let n = 0; const t = (name, f) => { f(); n++; console.log("ok -", name); };
 
@@ -36,4 +36,27 @@ t("telegram: gold / fuel posts are ignored, USD row is read", () => {
     post("سعر غرام الذهب عيار 21<br/>الدولار الأمريكي: شراء 999 | مبيع 999") + post("أسعار المحروقات: بنزين 1.2");
   assert.deepEqual(pickFx(telegramPreviewPosts(html)), { ok: true, fx: { buy: 150, sell: 151 } });
 });
-console.log(`${n}/6 passed`);
+// Authority (pma.gov.sy) samples, shapes as served on 2026-12-17.
+const pmaRow = (id, item, cur, buy, sale) => ({ item_id: id, item, currency_id: cur, buy, sale, updated_at: "2026-12-17 07:31:09" });
+t("authority prices.json → SYP grams 24/21/18 (USD rows ignored)", () => {
+  const j = { dataset: "prices", count: 8, data: [
+    pmaRow(13, "ذهب عيار 24", 1, "18900.00", "19200.00"), pmaRow(13, "ذهب عيار 24", 5, "119.00", "121.00"),
+    pmaRow(12, "ذهب عيار 21", 1, "16350.00", "16650.00"), pmaRow(12, "ذهب عيار 21", 5, "103.00", "105.00"),
+    pmaRow(11, "ذهب عيار 18", 1, "13950.00", "14250.00"), pmaRow(20, "فضة", 1, "230.00", "240.00"),
+  ] };
+  const r = parsePma(JSON.stringify(j));
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.gold, { 24: { syp_buy: 18900, syp_sell: 19200 }, 21: { syp_buy: 16350, syp_sell: 16650 }, 18: { syp_buy: 13950, syp_sell: 14250 } });
+});
+t("authority bulletin.json → same grams; silver skipped", () => {
+  const it = (id, name, metal, purity, b, s) => ({ id, name, metal, purity, prices: [{ currency_id: 1, buy: b, sale: s }, { currency_id: 5, buy: 1, sale: 2 }] });
+  const j = { currencies: [], items: [it(12, "ذهب عيار 21", "gold", 21, 16350, 16650), it(20, "فضة", "silver", null, 230, 240)] };
+  const r = parsePma(JSON.stringify(j));
+  assert.deepEqual(r, { ok: true, gold: { 21: { syp_buy: 16350, syp_sell: 16650 } }, updatedAt: null });
+});
+t("authority: no 21 / bad file / sell < buy → format error", () => {
+  assert.deepEqual(parsePma("<html>maintenance</html>"), { ok: false, kind: "format" });
+  assert.deepEqual(parsePma(JSON.stringify({ data: [pmaRow(13, "ذهب عيار 24", 1, "18900", "19200")] })), { ok: false, kind: "format" });
+  assert.deepEqual(parsePma(JSON.stringify({ data: [pmaRow(12, "ذهب عيار 21", 1, "16650", "16350")] })), { ok: false, kind: "format" });
+});
+console.log(`${n}/9 passed`);

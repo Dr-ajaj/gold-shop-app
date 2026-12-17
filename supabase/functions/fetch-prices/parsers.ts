@@ -8,7 +8,7 @@ export const SP_FX_URL = "https://sp-today.com/en/currency/us-dollar";
 export const TG_URL = "https://t.me/s/sy2naw";
 export const FX_POST_TITLE = "نشرة أسعار صرف العملات مقابل الليرة السورية";
 
-export type KaratPrice = { usd_buy: number; usd_sell: number };
+export type KaratPrice = { usd_buy: number; usd_sell: number; syp_buy?: number; syp_sell?: number };
 export type Gold = Record<string, KaratPrice>;
 export type Fx = { buy: number; sell: number };
 export type FxParse = { ok: true; fx: Fx } | { ok: false; kind: "format" | "missing" };
@@ -105,4 +105,52 @@ export function telegramPreviewPosts(html: string): string[] {
     );
   }
   return posts.reverse();
+}
+
+// ---- Syrian Precious Metals Authority (pma.gov.sy) — official SYP grams ----
+// Decision 2026-12-17 (د. محمد): the lira gram price of 24/21/18 comes from the
+// authority's own open data instead of USD gram × dollar rate. The dollar and
+// the USD grams keep their sources. 22 and 14 are not published (stay USD × rate).
+export const PMA_URL = "https://pma.gov.sy/open-data/prices.json";
+export const PMA_FALLBACK_URL = "https://pma.gov.sy/prices/bulletin.json";
+export const PMA_KARATS = [24, 21, 18];
+const PMA_SYP = 1; // currency_id of the (new) Syrian lira in the authority's data
+
+export type SypGram = { syp_buy: number; syp_sell: number };
+export type PmaGold = Record<string, SypGram>;
+export type PmaParse = { ok: true; gold: PmaGold; updatedAt: string | null } | { ok: false; kind: "format" };
+
+const karatOf = (name: unknown, purity: unknown): number | null => {
+  if (typeof purity === "number") return purity;
+  const m = typeof name === "string" ? name.match(/عيار\s*(\d{2})/) : null;
+  return m ? parseInt(m[1], 10) : null;
+};
+const okPair = (b: number, s: number) => isFinite(b) && isFinite(s) && b > 0 && s > 0 && s >= b && s < 10_000_000;
+
+/** prices.json ({data:[{item, currency_id, buy, sale, updated_at}]}) or
+ *  bulletin.json ({items:[{name, purity, prices:[{currency_id, buy, sale}]}]}).
+ *  Needs karat 21 in SYP, else a format error (the app then keeps USD × rate). */
+export function parsePma(text: string): PmaParse {
+  let j: any;
+  try { j = JSON.parse(text); } catch (_) { return { ok: false, kind: "format" }; }
+  const out: PmaGold = {};
+  let updatedAt: string | null = null;
+  const put = (k: number | null, buy: unknown, sale: unknown, at: unknown) => {
+    if (k == null || !PMA_KARATS.includes(k) || out[k] !== undefined) return;
+    const b = Number(buy), s = Number(sale);
+    if (!okPair(b, s)) return;
+    out[k] = { syp_buy: b, syp_sell: s };
+    if (k === 21 && typeof at === "string") updatedAt = at;
+  };
+  if (Array.isArray(j?.data)) {
+    for (const r of j.data) if (r?.currency_id === PMA_SYP) put(karatOf(r.item, null), r.buy, r.sale, r.updated_at);
+  } else if (Array.isArray(j?.items)) {
+    for (const it of j.items) {
+      if (it?.metal != null && it.metal !== "gold") continue;
+      const p = Array.isArray(it?.prices) ? it.prices.find((x: any) => x?.currency_id === PMA_SYP) : null;
+      if (p) put(karatOf(it.name, it.purity), p.buy, p.sale, p.updated_at);
+    }
+  }
+  if (out[21] === undefined) return { ok: false, kind: "format" };
+  return { ok: true, gold: out, updatedAt };
 }

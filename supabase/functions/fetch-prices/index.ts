@@ -11,11 +11,15 @@
 // Safety: a price that jumps more than MAX_JUMP from the last stored one is
 // rejected and the old price stays — unless the previous run saw the same new
 // price (within 1%), so a real big move is accepted 15 minutes later.
+// Lira grams (2026-12-17): karats 24/21/18 also get syp_buy/syp_sell from the
+// Syrian Precious Metals Authority (pma.gov.sy), same jump guard; switch
+// `pma_prices` per shop (default on). When the authority can't be read, the
+// last accepted official grams (≤ 36 h) are carried, else the app shows USD × rate.
 import postgres from "npm:postgres@3.4.5";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import {
-  type Fx, type FxParse, type Gold, parseSpFx, parseSpGold, pickFx,
-  SP_FX_URL, SP_GOLD_URL, telegramPreviewPosts, TG_URL,
+  type Fx, type FxParse, type Gold, parsePma, parseSpFx, parseSpGold, pickFx, type PmaGold,
+  PMA_FALLBACK_URL, PMA_KARATS, PMA_URL, SP_FX_URL, SP_GOLD_URL, telegramPreviewPosts, TG_URL,
 } from "./parsers.ts";
 
 const SCHEMA = Deno.env.get("PRICES_SCHEMA") ?? "public";
@@ -35,11 +39,17 @@ const CORS = {
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
+// Why the last read of a URL failed (http status or error name), for the run note.
+const why = new Map<string, string>();
 async function get(url: string): Promise<string | null> {
   try {
-    const r = await fetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(15000) });
+    // The authority's site answers slowly (4-11 s seen); give it more time.
+    const ms = url.startsWith("https://pma.gov.sy/") ? 25000 : 15000;
+    const r = await fetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(ms) });
+    if (!r.ok) why.set(url, "http" + r.status);
     return r.ok ? await r.text() : null;
-  } catch (_) {
+  } catch (e) {
+    why.set(url, String((e as Error)?.message ?? e).slice(0, 60).replace(/[()]/g, ""));
     return null;
   }
 }
@@ -68,23 +78,87 @@ async function fetchFx(src: "site" | "telegram"): Promise<FxParse | null> {
 const jumped = (prev: number | null, next: number) => prev != null && prev > 0 && Math.abs(next - prev) / prev > MAX_JUMP;
 const near = (a: unknown, b: number) => a != null && Math.abs(Number(a) - b) / b <= 0.01;
 
+// ---- authority lira grams -------------------------------------------------
+type PmaStatus = "ok" | "off" | "offline" | "format_changed" | "suspicious";
+
+/** Switch `pma_prices` (public.features, v152). Not there yet = on. */
+async function pmaEnabled(shop: string): Promise<boolean> {
+  if (SCHEMA !== "public") return true;
+  try {
+    const [f] = await sql`select 1 from public.features where key = 'pma_prices'`;
+    if (!f) return true;
+    const [r] = await sql`select private.feature_open(${shop}::uuid, 'pma_prices') as v`;
+    return r?.v === true;
+  } catch (_) {
+    return true; // older shop server without feature switches
+  }
+}
+
+/** One read per run for all shops: open-data file, then the bulletin. */
+let _pma: Promise<{ gold: PmaGold | null; status: PmaStatus; why?: string }> | null = null;
+function pmaFetch() {
+  return (_pma ??= (async () => {
+    let status: PmaStatus = "offline";
+    for (const u of [PMA_URL, PMA_FALLBACK_URL]) {
+      const t = await page(u);
+      if (t == null) continue;
+      const r = parsePma(t);
+      if (r.ok) return { gold: r.gold, status: "ok" as PmaStatus };
+      status = "format_changed";
+    }
+    return { gold: null, status, why: why.get(PMA_URL) ?? why.get(PMA_FALLBACK_URL) };
+  })());
+}
+
+const pmaNote = (st: PmaStatus, v: number | null, w?: string) =>
+  `pma:${st}${v != null ? " " + v : ""}${w ? " (" + w + ")" : ""}`;
+const pmaPrev = (note: unknown) => {
+  const m = typeof note === "string" ? note.match(/^pma:\S+ (\d+(?:\.\d+)?)/) : null;
+  return m ? Number(m[1]) : null;
+};
+
 async function runShop(shop: string) {
   const [lastGold] = await sql`select (gold->'21'->>'usd_sell')::numeric as v from ${T("price_snapshots")}
     where shop_id = ${shop} and source <> 'manual' and gold ? '21' order by taken_at desc limit 1`;
   const [lastFx] = await sql`select usd_sell as v from ${T("price_snapshots")}
     where shop_id = ${shop} and source <> 'manual' and usd_sell is not null order by taken_at desc limit 1`;
   const [pref] = await sql`select value #>> '{}' as v from ${T("shop_settings")} where shop_id = ${shop} and key = 'price_source'`;
-  const [prevRun] = await sql`select gold21, fx_sell from ${T("price_fetch_log")}
+  const [prevRun] = await sql`select gold21, fx_sell, note from ${T("price_fetch_log")}
     where shop_id = ${shop} and gold_status <> 'cached' order by at desc limit 1`;
 
   // Gold
-  let goldStatus: Status;
+  let goldStatus: Status | undefined;
   const gHtml = await page(SP_GOLD_URL);
   const gold: Gold | null = gHtml == null ? null : parseSpGold(gHtml);
   if (gHtml == null) goldStatus = "offline";
   else if (!gold) goldStatus = "format_changed";
   else if (jumped(lastGold?.v != null ? Number(lastGold.v) : null, gold[21].usd_sell) && !near(prevRun?.gold21, gold[21].usd_sell)) goldStatus = "suspicious";
-  else {
+  // Lira grams from the authority, merged into the same gold row.
+  let pmaStatus: PmaStatus = "off", pma21: number | null = null, pmaWhy: string | undefined;
+  if (gold && goldStatus === undefined && (await pmaEnabled(shop))) {
+    const [lastSyp] = await sql`select gold, taken_at > now() - interval '36 hours' as fresh from ${T("price_snapshots")}
+      where shop_id = ${shop} and source <> 'manual' and gold -> '21' ? 'syp_sell' order by taken_at desc limit 1`;
+    const p = await pmaFetch();
+    pmaStatus = p.status;
+    pmaWhy = p.why;
+    let use: PmaGold | null = null;
+    if (p.gold) {
+      pma21 = p.gold[21].syp_sell;
+      const prev = lastSyp ? Number(lastSyp.gold?.["21"]?.syp_sell) : null;
+      if (jumped(prev, pma21) && !near(pmaPrev(prevRun?.note), pma21)) pmaStatus = "suspicious";
+      else use = p.gold;
+    }
+    if (!use && lastSyp?.fresh) {
+      // Keep the last accepted official grams (the authority publishes once a day).
+      use = {};
+      for (const k of PMA_KARATS) {
+        const v = lastSyp.gold?.[String(k)];
+        if (v?.syp_buy != null && v?.syp_sell != null) use[k] = { syp_buy: Number(v.syp_buy), syp_sell: Number(v.syp_sell) };
+      }
+    }
+    if (use) for (const k of PMA_KARATS) if (gold[k] && use[k]) gold[k] = { ...gold[k], ...use[k] };
+  }
+  if (gold && goldStatus === undefined) {
     await sql`insert into ${T("price_snapshots")} (shop_id, source, gold) values (${shop}, 'sp_today', ${sql.json(gold)})`;
     goldStatus = "ok";
   }
@@ -105,12 +179,14 @@ async function runShop(shop: string) {
       fxStatus = "ok";
     }
   }
-  return { goldStatus, fxStatus, fxSource, gold21: gold?.[21] ?? null, fx };
+  return { goldStatus: goldStatus!, fxStatus, fxSource, gold21: gold?.[21] ?? null, fx, pmaStatus, pma21, pmaWhy };
 }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   memo.clear();
+  why.clear();
+  _pma = null;
   const given = req.headers.get("x-cron-secret");
   const isCron = !!given && given === (await cronSecret());
   let shops: string[];
@@ -141,8 +217,9 @@ Deno.serve(async (req) => {
     }
     try {
       const r = await runShop(shop);
-      await sql`insert into ${T("price_fetch_log")} (shop_id, mode, gold_status, fx_status, fx_source, gold21, fx_sell)
-        values (${shop}, ${mode}, ${r.goldStatus}, ${r.fxStatus}, ${r.fxSource}, ${r.gold21?.usd_sell ?? null}, ${r.fx?.sell ?? null})`;
+      await sql`insert into ${T("price_fetch_log")} (shop_id, mode, gold_status, fx_status, fx_source, gold21, fx_sell, note)
+        values (${shop}, ${mode}, ${r.goldStatus}, ${r.fxStatus}, ${r.fxSource}, ${r.gold21?.usd_sell ?? null}, ${r.fx?.sell ?? null},
+          ${pmaNote(r.pmaStatus, r.pma21, r.pmaWhy)})`;
       results[shop] = r;
     } catch (e) {
       await sql`insert into ${T("price_fetch_log")} (shop_id, mode, gold_status, fx_status, note)

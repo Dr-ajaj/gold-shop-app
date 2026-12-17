@@ -198,6 +198,23 @@ void main() {
       expect(p.usdPerGram(18, Side.buy), isNull);
       expect(karats, [24, 22, 21, 18, 14]);
     });
+    test('official authority lira gram wins over USD × rate (24/21/18)', () {
+      const p = GoldPrices(
+        byKarat: {
+          21: KaratPrice(usdBuy: 103, usdSell: 105, sypBuy: 16350, sypSell: 16650),
+          22: KaratPrice(usdBuy: 106, usdSell: 108),
+        },
+        usd: FxRate(buy: 118.5, sell: 119),
+      );
+      expect(p.sypPerGram(21, Side.sell), 16650);
+      expect(p.sypPerGram(21, Side.buy, convSide: Side.buy), 16350);
+      expect(p.sypPerGram(22, Side.sell), 108 * 119);
+      final j = p.byKarat[21]!.toJson();
+      final back = KaratPrice.fromJson(j);
+      expect(back.sypSell, 16650);
+      expect(KaratPrice.fromJson(p.byKarat[22]!.toJson()).sypSell, isNull);
+      expect(p.byKarat[22]!.toJson().containsKey('sypBuy'), isFalse);
+    });
     test('sp-today stub reports format error', () {
       expect(const SpTodayGoldParser().parse({}), isA<GoldFormatError>());
     });

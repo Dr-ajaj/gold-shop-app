@@ -153,4 +153,22 @@ void main() {
       expect(ServerPricesResult.fromResponse('x', 's1'), isNull);
     });
   });
+
+  test('server snapshot row keeps the authority lira gram (syp_buy/syp_sell)', () {
+    final row = {
+      'id': 'x',
+      'taken_at': '2026-12-17T11:30:04Z',
+      'source': 'sp_today',
+      'gold': {
+        '21': {'usd_buy': 103, 'usd_sell': 105, 'syp_buy': 16350, 'syp_sell': 16650},
+        '22': {'usd_buy': 106, 'usd_sell': 108},
+      },
+    };
+    final s = PriceSnapshot.fromRow(row);
+    expect(s.gold[21]!.sypSell, 16650.0);
+    expect(s.gold[22]!.sypSell, isNull);
+    final back = s.toRow('shop')['gold'] as Map;
+    expect((back['21'] as Map)['syp_buy'], 16350.0);
+    expect((back['22'] as Map).containsKey('syp_buy'), isFalse);
+  });
 }
