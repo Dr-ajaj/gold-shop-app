@@ -385,7 +385,9 @@ class SyncEngine implements SyncService {
       await b.queue.flush(_send, isRejection: (e) {
         if (e is! sb.PostgrestException) return false;
         if (isStaffLimitMessage(e.message)) return staffLimit = true;
-        return e.code == '42501' || e.code == '23514' || e.code == '23505';
+        // PGRST204: a column this build sends that the server lacks (its SQL
+        // is not pasted yet). Parked, so the rest of the queue still syncs.
+        return e.code == '42501' || e.code == '23514' || e.code == '23505' || e.code == 'PGRST204';
       });
       await pull();
       await b.lock.markVerified();
@@ -412,7 +414,18 @@ class SyncEngine implements SyncService {
         await db.from('sale_payments').delete().eq('sale_id', s.id).eq('shop_id', shop);
         if (s.payments.isNotEmpty) await db.from('sale_payments').insert(s.paymentRows(shop));
       case 'upsert':
-        await db.from(op.table).upsert(row);
+        try {
+          await db.from(op.table).upsert(row);
+        } on sb.PostgrestException catch (e) {
+          // v150 workshop columns on a server without them (SQL not pasted
+          // yet): send the row without them when no balance changes;
+          // otherwise the op is parked (PGRST204 is a rejection below).
+          final old = e.code == 'PGRST204' && (op.table == 'workshops' || op.table == 'workshop_moves')
+              ? workshopRowForOldServer(row)
+              : null;
+          if (old == null) rethrow;
+          await db.from(op.table).upsert(old);
+        }
       case 'upsert_pk':
         await db.from(op.table).upsert(row, onConflict: 'shop_id,karat');
       case 'delete':

@@ -121,12 +121,14 @@ class FakeWorkshops implements WorkshopRepository {
     b.changed();
   }
 
+  String _money(double v, WageUnit u) => u == WageUnit.usd ? '${f2(v)} \$' : '${f4(v)} غ';
+
   String _sum(WorkshopMove m) {
     final w = b.workshopsT[m.workshopId]?.name ?? '';
     return switch (m.kind) {
       MoveKind.goldOut => 'تسليم دهب لـ$w: ${f2(m.weight)} غ',
-      MoveKind.workIn => 'استلام شغل من $w: ${f2(m.weight)} غ · هالك ${f2(m.loss)} · أجرة ${f2(m.wage)} \$',
-      MoveKind.wagePaid => 'دفع أجور لـ$w: ${f2(m.amount)} \$',
+      MoveKind.workIn => 'استلام شغل من $w: ${f2(m.weight)} غ · هالك ${f4(m.loss)} · أجرة ${_money(m.wage, m.wageUnit)}',
+      MoveKind.wagePaid => 'دفع أجور لـ$w: ${_money(m.amount, m.wageUnit)}',
     };
   }
 
