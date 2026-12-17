@@ -15,12 +15,17 @@
 -- fetch-prices treats a missing switch as on, so this file is only needed to
 -- control it from the hub.
 --
--- Needs v145 (features). Nothing existing is changed or deleted.
+-- Uses v145 (features) when it is there, else does nothing. Nothing existing is changed or deleted.
 -- Safe to run twice. Not applied automatically.
 
 do $$
-declare v_first boolean := not exists (select 1 from public.features where key = 'pma_prices');
+declare v_first boolean;
 begin
+  if to_regclass('public.features') is null then
+    raise notice 'v152: no feature switches on this server yet (v145) — nothing to do; fetch-prices treats pma_prices as on';
+    return;
+  end if;
+  v_first := not exists (select 1 from public.features where key = 'pma_prices');
   insert into public.features (key, title_ar, released, full_plan, sort)
   values ('pma_prices', 'أسعار الليرة من الهيئة', true, true, 65)
   on conflict (key) do nothing;
