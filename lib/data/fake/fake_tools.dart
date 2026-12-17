@@ -127,7 +127,7 @@ class FakeWorkshops implements WorkshopRepository {
     final w = b.workshopsT[m.workshopId]?.name ?? '';
     return switch (m.kind) {
       MoveKind.goldOut => 'تسليم دهب لـ$w: ${f2(m.weight)} غ',
-      MoveKind.workIn => 'استلام شغل من $w: ${f2(m.weight)} غ · هالك ${f4(m.loss)} · أجرة ${_money(m.wage, m.wageUnit)}',
+      MoveKind.workIn => 'استلام شغل من $w: ${f2(m.weight)} غ · ذهب مكسور ${f4(m.loss)} · أجرة ${_money(m.wage, m.wageUnit)}',
       MoveKind.wagePaid => 'دفع أجور لـ$w: ${_money(m.amount, m.wageUnit)}',
     };
   }

@@ -196,7 +196,7 @@ class _StatementTile extends StatelessWidget {
             MoveKind.workIn => [
               Kv('الوزن المستلم (غ)', f4(m.weight)),
               if (m.loss != 0)
-                Kv(m.lossRate != null && m.lossRate! > 0 ? 'الهالك (غ) · ${jsNum(m.lossRate!)} لكل غرام' : 'الهالك (غ)', f4(m.loss)),
+                Kv(m.lossRate != null && m.lossRate! > 0 ? 'الذهب المكسور (غ) · ${jsNum(m.lossRate!)} لكل غرام' : 'الذهب المكسور (غ)', f4(m.loss)),
               if (m.loss != 0) Kv('المطلوب من الورشة (غ)', f4(m.weight + m.loss)),
               Kv(m.wageBasis == null ? 'أجرة الورشة' : 'أجرة الورشة · على ${m.wageBasis!.label}', wageAmountText(m.wage, m.wageUnit)),
               if (m.amount != 0) Kv('انقبضت وقت الاستلام', wageAmountText(m.amount, m.wageUnit)),

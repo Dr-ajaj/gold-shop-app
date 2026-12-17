@@ -181,7 +181,7 @@ class _MoveLook extends StatelessWidget {
             ),
             const TwoCols(
               Field(label: 'الوزن المستلم (غ)', child: ReadOnlyBox('20.40')),
-              Field(label: 'الهالك (غ)', child: ReadOnlyBox('0.35')),
+              Field(label: 'الذهب المكسور (غ)', child: ReadOnlyBox('0.35')),
             ),
             const Field(label: r'أجرة الورشة $', child: ReadOnlyBox('30')),
             ResultBox(child: HeroBox(label: 'بيضل عند الورشة بعد هالحركة (غ)', child: NetText(21.60, text: f4(21.60)))),

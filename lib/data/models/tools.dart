@@ -201,10 +201,10 @@ enum WageUnit {
 }
 
 /// Which weight the wage per gram is counted on at «استلام شغل»: the weight
-/// received, or the weight with the loss (الهالك) added.
+/// received, or the weight with the loss (الذهب المكسور) added.
 enum WageBasis {
   received('received', 'الوزن المستلم'),
-  withLoss('with_loss', 'الوزن مع الهالك');
+  withLoss('with_loss', 'الوزن مع الذهب المكسور');
 
   const WageBasis(this.code, this.label);
   final String code;
