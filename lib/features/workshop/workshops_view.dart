@@ -314,7 +314,7 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
     if (m == null) {
       setState(() => _err = switch (_kind) {
             MoveKind.goldOut => 'أدخل الوزن',
-            MoveKind.workIn => 'أدخل الوزن المستلم (ونسبة الهالك والأجرة أرقام)',
+            MoveKind.workIn => 'أدخل الوزن المستلم (ونسبة الذهب المكسور والأجرة أرقام)',
             MoveKind.wagePaid => 'أدخل المبلغ',
           });
       return;
@@ -389,8 +389,8 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
             TwoCols(
               Field(label: 'الوزن المستلم (غ)', child: AppInput(controller: _weight, numeric: true, semanticsLabel: 'الوزن المستلم بالغرام')),
               Field(
-                label: 'نسبة الهالك لكل غرام',
-                child: AppInput(controller: _lossRate, numeric: true, hint: '0.085', semanticsLabel: 'نسبة الهالك لكل غرام'),
+                label: 'نسبة الذهب المكسور لكل غرام',
+                child: AppInput(controller: _lossRate, numeric: true, hint: '0.085', semanticsLabel: 'نسبة الذهب المكسور لكل غرام'),
               ),
             ),
             ValueListenableBuilder(
@@ -400,7 +400,7 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
                 final ok = _n(_weight) > 0 && r.loss.isFinite;
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: LiveText(ok ? 'الهالك \u2066${f4(r.loss)}\u2069 غ · المطلوب من الورشة \u2066${f4(r.owed)}\u2069 غ' : ''),
+                  child: LiveText(ok ? 'الذهب المكسور \u2066${f4(r.loss)}\u2069 غ · المطلوب من الورشة \u2066${f4(r.owed)}\u2069 غ' : ''),
                 );
               },
             ),
@@ -534,7 +534,7 @@ class _WorkshopFormState extends ConsumerState<_WorkshopForm> {
     }
     final lr = _opt(_lossRate), wr = _opt(_wageRate);
     if (!(lr >= 0) || !(wr >= 0)) {
-      setState(() => _err = 'نسبة الهالك والأجرة لازم يكونوا أرقام');
+      setState(() => _err = 'نسبة الذهب المكسور والأجرة لازم يكونوا أرقام');
       return;
     }
     final old = widget.editing;
@@ -584,8 +584,8 @@ class _WorkshopFormState extends ConsumerState<_WorkshopForm> {
         child: SmallText('حسبة الورشة (بتنعبى لحالها بكل حركة، وبتتغير للحركة لحالها)', size: 12, bold: true),
       ),
       Field(
-        label: 'نسبة الهالك لكل غرام (اختياري)',
-        child: AppInput(key: const ValueKey('wsLossRate'), controller: _lossRate, numeric: true, hint: '0.085', semanticsLabel: 'نسبة الهالك لكل غرام'),
+        label: 'نسبة الذهب المكسور لكل غرام (اختياري)',
+        child: AppInput(key: const ValueKey('wsLossRate'), controller: _lossRate, numeric: true, hint: '0.085', semanticsLabel: 'نسبة الذهب المكسور لكل غرام'),
       ),
       Field(
         label: _unit == WageUnit.usd ? r'أجرة الورشة لكل غرام ($) — اختياري' : 'أجرة الورشة لكل غرام (غ دهب) — اختياري',
