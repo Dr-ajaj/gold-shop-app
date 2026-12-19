@@ -49,6 +49,13 @@ for d in "$site"/*/; do
   if [ -d "$root/shops/$n/screen" ]; then
     rm -rf "$site/$s/tv"; mkdir -p "$site/$s/tv"; cp -R "$root/shops/$n/screen/." "$site/$s/tv/"
   elif [ -d "$work/old/$s/tv" ]; then cp -R "$work/old/$s/tv" "$site/$s/tv"; fi
+  # release videos («شو الجديد», <slug>/whats-new/<version>.mp4): keep every
+  # video already on the site; ones in distribution/<shop>/whats-new/ are added
+  # or replace the old file of the same name (never deleted by a release).
+  if [ -d "$work/old/$s/whats-new" ]; then
+    mkdir -p "$site/$s/whats-new"
+    cp -Rn "$work/old/$s/whats-new/." "$site/$s/whats-new/"
+  fi
 done
 # keep any other folder already on the site that is not a shop (e.g. the
 # developer hub PWA), so a shop release never deletes it.
