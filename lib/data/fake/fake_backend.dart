@@ -273,6 +273,15 @@ class FakeBackend {
     ]) {
       purchasesT[p.id] = p;
     }
+    if (showcase) {
+      // matching buys, so the month's weights and profit look like a real shop
+      for (var day = 2; day <= 30; day += 2) {
+        final w = 16.0 + (day * 7) % 6;
+        final price = 104.0 + (day % 3);
+        final date = _d(isoDate(DateTime.utc(2026, 11, 5).subtract(Duration(days: day))));
+        purchasesT['y$day'] = Purchase(id: 'y$day', date: date, karat: 21, price: price, weight: w, total: price * w, createdAt: _dt(t0.subtract(Duration(days: day))));
+      }
+    }
     customersT['c1'] = Customer(id: 'c1', name: 'أبو خالد', phone: '0933123456', createdAt: _dt(DateTime.utc(2026, 11, 1)));
     customersT['c2'] = Customer(id: 'c2', name: 'أم سامر', phone: '0944765432', createdAt: _dt(DateTime.utc(2026, 11, 1, 0, 1)));
     for (final e in [
