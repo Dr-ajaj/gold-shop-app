@@ -6,6 +6,8 @@ import 'package:share_plus/share_plus.dart';
 
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/data/providers.dart' show authServiceProvider;
+import 'package:gold_shop_app/data/showcase.dart';
 import '../data/update_service.dart';
 import '../widgets/update_sheet.dart';
 import '../settings_providers.dart';
@@ -46,7 +48,9 @@ class _AboutPageState extends ConsumerState<AboutPage> {
     final version = ref.watch(appVersionProvider);
     final paid = ref.watch(freeExpiryProvider).value == null;
     final url = downloadPageUrl(shop.shopId);
-    final ownerName = shop.owner.isNotEmpty ? shop.owner : shop.nameAr;
+    // «حساب العرض»: the real owner's name is not shown to visitors.
+    final showcase = ref.watch(authServiceProvider).current.user?.email == Showcase.email;
+    final ownerName = showcase ? 'نسخة عرض' : (shop.owner.isNotEmpty ? shop.owner : shop.nameAr);
     return SubPage(
       title: 'حول التطبيق',
       child: Column(

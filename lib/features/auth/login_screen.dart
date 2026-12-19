@@ -7,6 +7,7 @@ import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/widgets/widgets.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/data/showcase.dart';
 
 /// Login gate (prototype `#login`): shimmering logo, Google button, e-mail
 /// form, muted Apple note. Nothing else of the app is reachable before this.
@@ -82,6 +83,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           });
         }
       });
+      return;
+    }
+    // «حساب العرض»: sample shop on the device, the server is never asked.
+    if (!ref.read(dataBackendProvider).demo && Showcase.matches(email, _pass.text)) {
+      Showcase.start();
       return;
     }
     _run(() => ref.read(authServiceProvider).signInWithEmail(email, _pass.text));

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
@@ -12,6 +13,7 @@ import 'core/config/env.dart';
 import 'core/config/shop_config.dart';
 import 'core/providers.dart';
 import 'data/fake/fake_backend.dart';
+import 'data/showcase.dart';
 import 'data/providers.dart';
 import 'data/supabase/supabase_backend.dart';
 import 'features/export/home_export_slot.dart';
@@ -46,7 +48,22 @@ Future<void> main() async {
     runApp(const ConfigErrorApp());
     return;
   }
-  runApp(ProviderScope(overrides: overrides, child: const GoldShopApp()));
+  runApp(ShowcaseHost(overrides: overrides));
+}
+
+/// The app, or the showcase sample shop while «حساب العرض» is open (a fresh
+/// [ProviderScope] each time, so nothing of the real session leaks in).
+class ShowcaseHost extends StatelessWidget {
+  const ShowcaseHost({super.key, required this.overrides});
+  final List<Override> overrides;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<DataBackend?>(
+    valueListenable: Showcase.active,
+    builder: (context, demo, _) => demo == null
+        ? ProviderScope(key: const ValueKey('real'), overrides: overrides, child: const GoldShopApp())
+        : ProviderScope(key: ObjectKey(demo), overrides: [...overrides, dataBackendProvider.overrideWithValue(demo)], child: const GoldShopApp()),
+  );
 }
 
 /// Shown when Supabase is not configured (and DEMO is off).
