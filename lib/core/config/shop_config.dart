@@ -106,7 +106,12 @@ class ShopConfig {
     this.googleEnabled = false,
     this.hubUrl = '',
     this.hubKey = '',
+    this.screenThemes = const [],
   });
+
+  /// Themes of the shop's TV price screen (shop.json `screen_themes`, id +
+  /// Arabic name). Empty = the shop has no screen, so no picker is shown.
+  final List<(String, String)> screenThemes;
 
   final String shopId, nameAr, nameEn, owner, taglineAr;
   final int customerNo;
@@ -147,6 +152,10 @@ class ShopConfig {
       googleEnabled: (j['google_enabled'] as bool?) ?? false,
       hubUrl: (j['hub_url'] as String?) ?? '',
       hubKey: (j['hub_key'] as String?) ?? '',
+      screenThemes: [
+        for (final t in (j['screen_themes'] as List?) ?? const [])
+          if (t is Map && t['id'] is String) ('${t['id']}', '${t['name_ar'] ?? t['id']}'),
+      ],
     );
   }
 
