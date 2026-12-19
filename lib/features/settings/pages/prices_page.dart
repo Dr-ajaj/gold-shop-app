@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,6 +45,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
     final c = context.shop;
     final ps = ref.watch(pricesStateProvider).value ?? const PricesState();
     final prefs = ref.watch(shopSettingsProvider).value ?? const ShopSettings();
+    final screenThemes = ref.watch(shopConfigProvider).screenThemes;
     ref.watch(todayProvider); // re-evaluate when the day changes
     final now = ref.watch(clockProvider).now();
     // «تنبيه حركة السعر»: only when the shop's tool is open, owner / manager.
@@ -211,6 +213,26 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                   ],
                 ),
               ),
+              if (screenThemes.isNotEmpty)
+                ShopCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const CardTitle('ثيم شاشة الأسعار'),
+                      Seg<String>(
+                        key: const ValueKey('prScreenTheme'),
+                        small: true,
+                        options: screenThemes,
+                        value: prefs.screenTheme ?? screenThemes.first.$1,
+                        onChanged: (v) => save(prefs.withScreenTheme(v)),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text('الشاشة بالمحل بتتغيّر لحالها خلال دقيقة', style: TextStyle(fontSize: 13, color: c.label)),
+                      ),
+                    ],
+                  ),
+                ),
               if (auto) PillButton('تعديل يدوي', kind: BtnKind.ghost, block: true, onPressed: () => _editManually(context, ref, ps)),
               if (auto && (ps.manualGold || ps.manualFx)) ...[
                 const SizedBox(height: 10),

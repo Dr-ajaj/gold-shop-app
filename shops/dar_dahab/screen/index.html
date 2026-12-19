@@ -10,6 +10,7 @@
    Dar Dahab's own app colours (shops/dar_dahab/shop.json). Picked in the
    Dar Dahab app or the hub (shop_settings.screen_theme), ?theme= for previews. */
 :root{--bg:#1E1613;--card:#2B1F1A;--text:#F0E8DC;--gold:#C9A44A;--muted:#A8978A;--edge:#4A332C;--row:#3a2a24;--sub:#CFC3B5;--tvlink:#7d6d62;--shine:rgba(255,244,214,.9)}
+html.t-dardahab .logo::after{-webkit-mask-image:url(logo_wide_light.png);mask-image:url(logo_wide_light.png)}
 html.t-dardahab{--bg:#F7F3ED;--card:#FCFAF7;--text:#2B1F1A;--gold:#B38F3C;--muted:#6F5E54;--edge:#D6CBBE;--row:#EAE2D7;--sub:#4A332C;--tvlink:#6F5E54;--shine:rgba(255,255,255,.95)}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:100%;height:100%;background:var(--bg);color:var(--text);font-family:'Noto Kufi Arabic','Noto Sans Arabic','Segoe UI',sans-serif;overflow:hidden}
@@ -64,7 +65,8 @@ function tv(src,cfg){const s=document.createElement('script');s.src=src;s.async=
 </script>
 <div class="stage" id="stage"><div class="frame">
   <div class="top">
-    <span class="logo"><img src="logo_wide.png" alt="دار دهب"></span>
+    <span class="logo"><img id="logoImg" src="logo_wide.png" alt="دار دهب"></span>
+    <script>if(LIGHT){document.getElementById('logoImg').src='logo_wide_light.png';}</script>
     <div class="title gold">سعر الذهب العالمي مباشر</div>
     <div><div class="clock" id="clock">--:--</div><div class="date muted" id="date"></div></div>
   </div>

@@ -164,3 +164,9 @@ extension PriceAlertsX on ShopSettings {
     'price_alerts': {for (final e in a.entries) if (!e.value.isEmpty) '${e.key}': e.value.toJson()},
   });
 }
+
+/// «ثيم شاشة الأسعار» (`screen_theme`, read by the TV screen via screen_prices).
+extension ScreenThemeX on ShopSettings {
+  String? get screenTheme => extra['screen_theme'] is String ? extra['screen_theme'] as String : null;
+  ShopSettings withScreenTheme(String id) => copyWith(extra: {...extra, 'screen_theme': id});
+}
