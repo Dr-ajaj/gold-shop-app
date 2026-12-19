@@ -199,10 +199,24 @@ void main() {
     testWidgets('a video that cannot play offers to open it outside', (t) async {
       final (c, _) = _container();
       addTearDown(c.dispose);
-      await t.pumpWidget(_app(c, WhatsNewVideo(url: 'https://x.test/v.mp4', controllerFor: (_) => throw UnsupportedError('no player'))));
+      await t.pumpWidget(
+        _app(c, WhatsNewVideo(url: 'https://x.test/v.mp4', controllerFor: (_) => throw UnsupportedError('no player'), videoExists: (_) async => null)),
+      );
       await _settle(t);
       expect(find.text('ما قدرت شغّل الفيديو هون'), findsOneWidget);
       expect(find.byKey(const ValueKey('whatsNewOpenVideo')), findsOneWidget);
+    });
+
+    testWidgets('no video at the address (404): no open-video button at all', (t) async {
+      final (c, _) = _container();
+      addTearDown(c.dispose);
+      await t.pumpWidget(
+        _app(c, WhatsNewVideo(url: 'https://x.test/v.mp4', controllerFor: (_) => throw UnsupportedError('404'), videoExists: (_) async => false)),
+      );
+      await _settle(t);
+      expect(find.byKey(const ValueKey('whatsNewNoVideo')), findsOneWidget);
+      expect(find.byKey(const ValueKey('whatsNewOpenVideo')), findsNothing);
+      expect(find.text('ما قدرت شغّل الفيديو هون'), findsNothing);
     });
   });
 }

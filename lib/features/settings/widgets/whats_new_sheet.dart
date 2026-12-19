@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
@@ -63,13 +64,18 @@ class WhatsNewSheet extends ConsumerWidget {
 /// at most 60 % of the screen high. Plays once by itself (muted: it has no
 /// sound); a tap pauses / resumes, a replay mark shows at the end. Where the
 /// video cannot play (no network, no player on Windows / Linux) it offers to
-/// open the address outside the app.
+/// open the address outside the app, unless the address has no video at
+/// all (404): then the video part is left out so no dead link is offered.
 class WhatsNewVideo extends StatefulWidget {
-  const WhatsNewVideo({super.key, required this.url, this.controllerFor});
+  const WhatsNewVideo({super.key, required this.url, this.controllerFor, this.videoExists});
   final String url;
 
   /// Makes the controller (tests); default: a network controller.
   final VideoPlayerController Function(Uri url)? controllerFor;
+
+  /// Whether a video is at the address (tests); default: an HTTP HEAD.
+  /// false = surely missing (404 / 410), null = could not tell.
+  final Future<bool?> Function(Uri url)? videoExists;
 
   @override
   State<WhatsNewVideo> createState() => _WhatsNewVideoState();
@@ -78,6 +84,7 @@ class WhatsNewVideo extends StatefulWidget {
 class _WhatsNewVideoState extends State<WhatsNewVideo> {
   VideoPlayerController? _ctl;
   bool _failed = false;
+  bool _missing = false;
 
   @override
   void initState() {
@@ -96,7 +103,25 @@ class _WhatsNewVideoState extends State<WhatsNewVideo> {
       setState(() {});
       await ctl.play();
     } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      final exists = await _exists(Uri.tryParse(widget.url));
+      if (mounted) {
+        setState(() {
+          _failed = true;
+          _missing = exists == false;
+        });
+      }
+    }
+  }
+
+  Future<bool?> _exists(Uri? uri) async {
+    if (uri == null) return false;
+    try {
+      if (widget.videoExists != null) return await widget.videoExists!(uri);
+      final res = await http.head(uri).timeout(const Duration(seconds: 10));
+      if (res.statusCode == 404 || res.statusCode == 410) return false;
+      return res.statusCode < 400 ? true : null;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -124,6 +149,7 @@ class _WhatsNewVideoState extends State<WhatsNewVideo> {
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
+    if (_missing) return const SizedBox.shrink(key: ValueKey('whatsNewNoVideo'));
     if (_failed) {
       return Column(
         key: const ValueKey('whatsNewVideoFailed'),
