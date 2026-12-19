@@ -22,8 +22,11 @@ import 'fake_tools.dart';
 /// * abdulrahman@dardahab.com — owner (عبد الرحمن)
 /// * samer@dardahab.com — sales (سامر)
 /// * layla@dardahab.com — viewer (ليلى)
+/// Login e-mail of the showcase account (`lib/data/showcase.dart`).
+const showcaseEmail = 'demo@dardahab.demo';
+
 class FakeBackend {
-  FakeBackend({AppClock? clock, bool seed = true, Role? signedInAs, bool openTools = false})
+  FakeBackend({AppClock? clock, bool seed = true, Role? signedInAs, bool openTools = false, this.shiftDays = 0, this.showcase = false})
     : clock = clock ?? FixedDayClock(DateTime(2026, 11, 5)) {
     auth = FakeAuthService(this);
     sales = _FakeSales(this);
@@ -38,7 +41,7 @@ class FakeBackend {
     priceSnapshots = _FakeSnapshots(this);
     prices = FakePricesService(this);
     sync = FakeSyncService();
-    freeVersion = FakeFreeVersionService(this.clock);
+    freeVersion = FakeFreeVersionService(this.clock, paid: showcase);
     license = FakeLicenseService(this.clock);
     admin = FakeAdminRepository(this);
     invites = FakeInvitesRepository(this);
@@ -55,6 +58,20 @@ class FakeBackend {
 
   final AppClock clock;
   final hub = ChangeHub();
+
+  /// Moves every seeded date forward by this many days (the showcase account
+  /// keeps the sample data around the real «today»; tests keep 0).
+  final int shiftDays;
+
+  /// «حساب العرض» (REFERENCE): fictional staff names, no «شو الجديد» video.
+  final bool showcase;
+
+  String _d(String iso) => isoDate(DateTime.parse(iso).add(Duration(days: shiftDays)));
+  DateTime _dt(DateTime t) => t.add(Duration(days: shiftDays));
+
+  String get _ownerName => showcase ? 'أبو أحمد' : 'عبد الرحمن';
+  String get _salesName => showcase ? 'رامي' : 'سامر';
+  String get _viewerEmail => showcase ? 'hiba@demo.local' : 'layla@dardahab.com';
 
   late final FakeAuthService auth;
   late final SalesRepository sales;
@@ -183,38 +200,38 @@ class FakeBackend {
   /// Sample data for the tools preview (all five tools open).
   void _seedTools() {
     features.openForDemo({Features.scrap, Features.workshop, Features.customOrders, Features.repairs, Features.priceAlerts});
-    whatsNew.seedForDemo(const [WhatsNewItem(version: '1.3.19', build: 33, titleAr: 'أدوات جديدة: الكسر والورشة والتفصيل والتصليح وتنبيه السعر')]);
-    final t = DateTime.utc(2026, 11, 1, 9);
+    if (!showcase) whatsNew.seedForDemo(const [WhatsNewItem(version: '1.3.19', build: 33, titleAr: 'أدوات جديدة: الكسر والورشة والتفصيل والتصليح وتنبيه السعر')]);
+    final t = _dt(DateTime.utc(2026, 11, 1, 9));
     DateTime at(int h) => t.add(Duration(hours: h));
     workshopsT['w1'] = Workshop(id: 'w1', name: 'ورشة أبو سمير', number: '1', phone: '0933111222', lossRate: 0.085, createdAt: at(0));
     workshopsT['w2'] = Workshop(id: 'w2', name: 'ورشة الأمين', number: '2', phone: '0944333444', createdAt: at(1));
     WorkshopMove mv(String id, String w, String date, MoveKind k, int h, {double weight = 0, double loss = 0, double wage = 0, double amount = 0, String note = ''}) =>
         WorkshopMove(id: id, workshopId: w, date: date, kind: k, karat: k == MoveKind.wagePaid ? null : 21, weight: weight, loss: loss, wage: wage, amount: amount, note: note, createdAt: at(h), createdBy: 'u-owner');
     for (final m in [
-      mv('m1', 'w1', '2026-11-01', MoveKind.goldOut, 2, weight: 120),
-      mv('m2', 'w1', '2026-11-03', MoveKind.workIn, 50, weight: 78.5, loss: 1.5, wage: 160, note: '12 خاتم'),
-      mv('m3', 'w1', '2026-11-04', MoveKind.wagePaid, 74, amount: 100),
-      mv('m4', 'w2', '2026-11-02', MoveKind.goldOut, 26, weight: 60),
-      mv('m5', 'w2', '2026-11-04', MoveKind.workIn, 75, weight: 59.2, loss: 0.8, wage: 90, note: '3 طوق'),
+      mv('m1', 'w1', _d('2026-11-01'), MoveKind.goldOut, 2, weight: 120),
+      mv('m2', 'w1', _d('2026-11-03'), MoveKind.workIn, 50, weight: 78.5, loss: 1.5, wage: 160, note: '12 خاتم'),
+      mv('m3', 'w1', _d('2026-11-04'), MoveKind.wagePaid, 74, amount: 100),
+      mv('m4', 'w2', _d('2026-11-02'), MoveKind.goldOut, 26, weight: 60),
+      mv('m5', 'w2', _d('2026-11-04'), MoveKind.workIn, 75, weight: 59.2, loss: 0.8, wage: 90, note: '3 طوق'),
     ]) {
       workshopMovesT[m.id] = m;
     }
     ShopOrder o(String id, OrderKind k, String date, String title, OrderStatus st, {String? cust, int? karat, double weight = 0, String problem = '', double deposit = 0, double price = 0, String? due, String? ws}) =>
         ShopOrder(id: id, kind: k, date: date, title: title, customerId: cust, karat: karat, weight: weight, problem: problem, deposit: deposit, price: price, dueDate: due, status: st, workshopId: ws, createdAt: t, createdBy: 'u-owner');
     for (final x in [
-      o('o1', OrderKind.custom, '2026-11-02', 'خاتم خطوبة بحجر', OrderStatus.atWorkshop, cust: 'c2', karat: 18, weight: 4, deposit: 150, price: 520, due: '2026-11-09', ws: 'w1'),
-      o('o2', OrderKind.custom, '2026-11-04', 'سنسال باسم "سارة"', OrderStatus.fresh, cust: 'c1', karat: 21, weight: 6, deposit: 200, due: '2026-11-12'),
-      o('o3', OrderKind.custom, '2026-10-28', 'إسوارة مبرومة', OrderStatus.ready, karat: 21, weight: 12, deposit: 500, price: 1420, due: '2026-11-04', ws: 'w2'),
-      o('r1', OrderKind.repair, '2026-11-03', 'طوق', OrderStatus.atWorkshop, cust: 'c1', karat: 21, weight: 8.4, problem: 'القفل مكسور', price: 10, due: '2026-11-06', ws: 'w1'),
-      o('r2', OrderKind.repair, '2026-11-05', 'خاتم', OrderStatus.fresh, cust: 'c2', karat: 18, weight: 3.1, problem: 'تصغير قياس', price: 5, due: '2026-11-07'),
-      o('r3', OrderKind.repair, '2026-10-30', 'حلق', OrderStatus.delivered, karat: 21, weight: 2.2, problem: 'لحام', price: 4, deposit: 4, due: '2026-11-01'),
+      o('o1', OrderKind.custom, _d('2026-11-02'), 'خاتم خطوبة بحجر', OrderStatus.atWorkshop, cust: 'c2', karat: 18, weight: 4, deposit: 150, price: 520, due: _d('2026-11-09'), ws: 'w1'),
+      o('o2', OrderKind.custom, _d('2026-11-04'), 'سنسال باسم "سارة"', OrderStatus.fresh, cust: 'c1', karat: 21, weight: 6, deposit: 200, due: _d('2026-11-12')),
+      o('o3', OrderKind.custom, _d('2026-10-28'), 'إسوارة مبرومة', OrderStatus.ready, karat: 21, weight: 12, deposit: 500, price: 1420, due: _d('2026-11-04'), ws: 'w2'),
+      o('r1', OrderKind.repair, _d('2026-11-03'), 'طوق', OrderStatus.atWorkshop, cust: 'c1', karat: 21, weight: 8.4, problem: 'القفل مكسور', price: 10, due: _d('2026-11-06'), ws: 'w1'),
+      o('r2', OrderKind.repair, _d('2026-11-05'), 'خاتم', OrderStatus.fresh, cust: 'c2', karat: 18, weight: 3.1, problem: 'تصغير قياس', price: 5, due: _d('2026-11-07')),
+      o('r3', OrderKind.repair, _d('2026-10-30'), 'حلق', OrderStatus.delivered, karat: 21, weight: 2.2, problem: 'لحام', price: 4, deposit: 4, due: _d('2026-11-01')),
     ]) {
       ordersT[x.id] = x;
     }
     // last month's scrap, so the discount is remembered.
     for (final s in [
-      ScrapPurchase(id: 'k1', date: '2026-11-04', karat: 21, goldPrice: 110, mode: ScrapDiscount.perGram, discount: 4, price: 106, weight: 9.3, total: 985.8, createdAt: at(72), createdBy: 'u-owner'),
-      ScrapPurchase(id: 'k2', date: '2026-11-05', karat: 18, goldPrice: 94.3, mode: ScrapDiscount.percent, discount: 5, price: 89.585, weight: 4.0, total: 358.34, customerId: 'c1', createdAt: at(98), createdBy: 'u-owner'),
+      ScrapPurchase(id: 'k1', date: _d('2026-11-04'), karat: 21, goldPrice: 110, mode: ScrapDiscount.perGram, discount: 4, price: 106, weight: 9.3, total: 985.8, createdAt: at(72), createdBy: 'u-owner'),
+      ScrapPurchase(id: 'k2', date: _d('2026-11-05'), karat: 18, goldPrice: 94.3, mode: ScrapDiscount.percent, discount: 5, price: 89.585, weight: 4.0, total: 358.34, customerId: 'c1', createdAt: at(98), createdBy: 'u-owner'),
     ]) {
       scrapT[s.id] = s;
     }
@@ -222,7 +239,7 @@ class FakeBackend {
   }
 
   void _seed() {
-    final t0 = DateTime.utc(2026, 11, 4, 8);
+    final t0 = _dt(DateTime.utc(2026, 11, 4, 8));
     PaymentLine cash(double v) => PaymentLine(method: PayMethod.cash, currency: Currency.usd, amount: v);
     Sale s(String id, int dt, String date, double price, double w, double rec, String note, [String? cust, double debt = 0]) =>
         Sale(
@@ -241,48 +258,48 @@ class FakeBackend {
           createdBy: 'u-owner',
         );
     for (final x in [
-      s('s1', 1, '2026-11-04', 110.5, 4.31, 535, ''),
-      s('s2', 2, '2026-11-04', 110.5, 4.31, 535, 'خاتم', 'c2', 100),
-      s('s3', 86400001, '2026-11-05', 110, 5.10, 650, 'طوق', 'c1'),
-      s('s4', 86400002, '2026-11-05', 116.5, 5.20, 650, 'عقد'),
+      s('s1', 1, _d('2026-11-04'), 110.5, 4.31, 535, ''),
+      s('s2', 2, _d('2026-11-04'), 110.5, 4.31, 535, 'خاتم', 'c2', 100),
+      s('s3', 86400001, _d('2026-11-05'), 110, 5.10, 650, 'طوق', 'c1'),
+      s('s4', 86400002, _d('2026-11-05'), 116.5, 5.20, 650, 'عقد'),
     ]) {
       salesT[x.id] = x;
     }
     for (final p in [
-      Purchase(id: 'p1', date: '2026-11-02', karat: 21, price: 109.8, weight: 10, total: 109.8 * 10, createdAt: t0.subtract(const Duration(milliseconds: 200000000))),
-      Purchase(id: 'p2', date: '2026-11-03', karat: 24, price: 125.5, weight: 3, total: 125.5 * 3, createdAt: t0.subtract(const Duration(milliseconds: 100000000))),
-      Purchase(id: 'p3', date: '2026-11-04', karat: 21, price: 110.2, weight: 6.5, total: 110.2 * 6.5, createdAt: t0.add(const Duration(milliseconds: 5))),
+      Purchase(id: 'p1', date: _d('2026-11-02'), karat: 21, price: 109.8, weight: 10, total: 109.8 * 10, createdAt: t0.subtract(const Duration(milliseconds: 200000000))),
+      Purchase(id: 'p2', date: _d('2026-11-03'), karat: 24, price: 125.5, weight: 3, total: 125.5 * 3, createdAt: t0.subtract(const Duration(milliseconds: 100000000))),
+      Purchase(id: 'p3', date: _d('2026-11-04'), karat: 21, price: 110.2, weight: 6.5, total: 110.2 * 6.5, createdAt: t0.add(const Duration(milliseconds: 5))),
     ]) {
       purchasesT[p.id] = p;
     }
-    customersT['c1'] = Customer(id: 'c1', name: 'أبو خالد', phone: '0933123456', createdAt: DateTime.utc(2026, 11, 1));
-    customersT['c2'] = Customer(id: 'c2', name: 'أم سامر', phone: '0944765432', createdAt: DateTime.utc(2026, 11, 1, 0, 1));
+    customersT['c1'] = Customer(id: 'c1', name: 'أبو خالد', phone: '0933123456', createdAt: _dt(DateTime.utc(2026, 11, 1)));
+    customersT['c2'] = Customer(id: 'c2', name: 'أم سامر', phone: '0944765432', createdAt: _dt(DateTime.utc(2026, 11, 1, 0, 1)));
     for (final e in [
-      const Expense(id: 'e1', date: '2026-11-02', category: 'كهرباء', amountUsd: 35, note: 'فاتورة تشرين ١'),
-      const Expense(id: 'e2', date: '2026-11-03', category: 'أخرى', amountUsd: 20, note: 'صيانة الميزان'),
-      const Expense(id: 'e3', date: '2026-11-04', category: 'أخرى', amountUsd: 12, note: 'ضيافة'),
+      Expense(id: 'e1', date: _d('2026-11-02'), category: 'كهرباء', amountUsd: 35, note: 'فاتورة تشرين ١'),
+      Expense(id: 'e2', date: _d('2026-11-03'), category: 'أخرى', amountUsd: 20, note: 'صيانة الميزان'),
+      Expense(id: 'e3', date: _d('2026-11-04'), category: 'أخرى', amountUsd: 12, note: 'ضيافة'),
     ]) {
       expensesT[e.id] = e;
     }
     openingT.addAll({24: 25, 22: 0, 21: 150, 18: 40, 14: 0});
     for (final m in [
-      const Member(id: 'm0', email: 'abdulrahman@dardahab.com', role: Role.owner, userId: 'u-owner', displayName: 'عبد الرحمن'),
-      const Member(id: 'm1', email: 'samer@dardahab.com', role: Role.sales, userId: 'u-samer', displayName: 'سامر'),
-      const Member(id: 'm2', email: 'layla@dardahab.com', role: Role.viewer, userId: 'u-layla', displayName: 'ليلى'),
+      Member(id: 'm0', email: showcase ? showcaseEmail : 'abdulrahman@dardahab.com', role: Role.owner, userId: 'u-owner', displayName: _ownerName),
+      Member(id: 'm1', email: showcase ? 'rami@demo.local' : 'samer@dardahab.com', role: Role.sales, userId: 'u-samer', displayName: _salesName),
+      Member(id: 'm2', email: _viewerEmail, role: Role.viewer, userId: 'u-layla', displayName: showcase ? 'هبة' : 'ليلى'),
     ]) {
       membersT[m.id] = m;
     }
     ActivityEntry a(String when, String who, ActivityAction k, String what) =>
-        ActivityEntry(id: newId(), at: DateTime.parse(when), action: k, who: who, summary: what);
+        ActivityEntry(id: newId(), at: _dt(DateTime.parse(when)), action: k, who: who, summary: what);
     activityT.addAll([
-      a('2026-11-05 13:20', 'عبد الرحمن', ActivityAction.add, 'بيع: عقد · 5.20 غ · 650 \$'),
-      a('2026-11-05 11:05', 'سامر', ActivityAction.add, 'بيع: طوق · 5.10 غ · 650 \$'),
-      a('2026-11-04 17:42', 'عبد الرحمن', ActivityAction.edit, 'بيع: خاتم · ربط بالزبون أم سامر'),
-      a('2026-11-04 16:30', 'سامر', ActivityAction.add, 'بيع: خاتم · 4.31 غ · 535 \$'),
-      a('2026-11-04 12:10', 'سامر', ActivityAction.add, 'بيع: قطعة · 4.31 غ · 535 \$'),
-      a('2026-11-04 09:00', 'عبد الرحمن', ActivityAction.add, 'شراء: 6.50 غ عيار 21 · 110.20 \$/غ'),
-      a('2026-11-03 18:15', 'عبد الرحمن', ActivityAction.delete, 'مصروف: أخرى · 8 \$'),
-      a('2026-11-03 10:02', 'عبد الرحمن', ActivityAction.add, 'موظفة: layla@dardahab.com (مشاهدة التقارير)'),
+      a('2026-11-05 13:20', _ownerName, ActivityAction.add, 'بيع: عقد · 5.20 غ · 650 \$'),
+      a('2026-11-05 11:05', _salesName, ActivityAction.add, 'بيع: طوق · 5.10 غ · 650 \$'),
+      a('2026-11-04 17:42', _ownerName, ActivityAction.edit, 'بيع: خاتم · ربط بالزبون أم سامر'),
+      a('2026-11-04 16:30', _salesName, ActivityAction.add, 'بيع: خاتم · 4.31 غ · 535 \$'),
+      a('2026-11-04 12:10', _salesName, ActivityAction.add, 'بيع: قطعة · 4.31 غ · 535 \$'),
+      a('2026-11-04 09:00', _ownerName, ActivityAction.add, 'شراء: 6.50 غ عيار 21 · 110.20 \$/غ'),
+      a('2026-11-03 18:15', _ownerName, ActivityAction.delete, 'مصروف: أخرى · 8 \$'),
+      a('2026-11-03 10:02', _ownerName, ActivityAction.add, 'موظفة: $_viewerEmail (مشاهدة التقارير)'),
     ]);
     final now = clock.now();
     snapshotsT.add(
@@ -1059,15 +1076,18 @@ class FakeSyncService implements SyncService {
 }
 
 class FakeFreeVersionService implements FreeVersionService {
-  FakeFreeVersionService(this.clock);
+  FakeFreeVersionService(this.clock, {this.paid = false});
   final AppClock clock;
+
+  /// Showcase: a paid copy (no «مجانية · باقي» chip).
+  final bool paid;
   late final DateTime _exp = clock.now().add(const Duration(days: 4, hours: 21, minutes: 12));
 
   @override
   bool get supported => true;
 
   @override
-  Future<FreeExpiry?> expiry() async => FreeExpiry(expiresAt: _exp, now: clock.now());
+  Future<FreeExpiry?> expiry() async => paid ? null : FreeExpiry(expiresAt: _exp, now: clock.now());
 
   @override
   Future<bool> renew() async => true;

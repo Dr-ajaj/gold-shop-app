@@ -1,0 +1,50 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import 'contracts.dart';
+import 'fake/fake_backend.dart';
+import 'providers.dart';
+
+/// «حساب العرض» (REFERENCE §36): a reserved e-mail + password on the login
+/// screen that opens the in-memory sample shop instead of the server.
+///
+/// Nothing is sent to the shop's server (no account, no member row), so the
+/// owner never sees it and the real data is never read or written. Everything
+/// typed during a showcase is forgotten when it signs out or the app closes.
+abstract final class Showcase {
+  static const email = showcaseEmail;
+
+  /// Not a secret: it only opens sample data.
+  static const password = 'Demo@2026';
+
+  /// Seed data is written around this day; it is moved to the real today.
+  static final _seedDay = DateTime.utc(2026, 11, 5);
+
+  /// The showcase backend while one is open; null = the real app.
+  static final active = ValueNotifier<DataBackend?>(null);
+
+  static StreamSubscription<AuthState>? _sub;
+
+  static bool matches(String email, String password) =>
+      email.trim().toLowerCase() == Showcase.email && password == Showcase.password;
+
+  /// Opens the sample shop, signed in as its owner.
+  static void start({DateTime? now}) {
+    final n = now ?? DateTime.now();
+    final shift = DateTime.utc(n.year, n.month, n.day).difference(_seedDay).inDays;
+    final f = FakeBackend(clock: const SystemClock(), shiftDays: shift, showcase: true, openTools: true, signedInAs: Role.owner);
+    _sub?.cancel();
+    _sub = f.auth.watch().listen((s) {
+      if (s.status == AuthStatus.signedOut) stop();
+    });
+    active.value = DataBackend.fake(f);
+  }
+
+  /// Back to the real app (its login screen).
+  static void stop() {
+    _sub?.cancel();
+    _sub = null;
+    active.value = null;
+  }
+}
