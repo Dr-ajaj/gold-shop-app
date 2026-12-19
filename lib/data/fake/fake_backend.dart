@@ -265,6 +265,7 @@ class FakeBackend {
     ]) {
       salesT[x.id] = x;
     }
+    if (showcase) _seedShowcaseSales(s);
     for (final p in [
       Purchase(id: 'p1', date: _d('2026-11-02'), karat: 21, price: 109.8, weight: 10, total: 109.8 * 10, createdAt: t0.subtract(const Duration(milliseconds: 200000000))),
       Purchase(id: 'p2', date: _d('2026-11-03'), karat: 24, price: 125.5, weight: 3, total: 125.5 * 3, createdAt: t0.subtract(const Duration(milliseconds: 100000000))),
@@ -318,6 +319,24 @@ class FakeBackend {
         fx: demoFx,
       ),
     );
+  }
+
+  /// Showcase: about two sales a day over the last month (fixed pattern, so
+  /// the reports look alive; dates follow [shiftDays]).
+  void _seedShowcaseSales(Sale Function(String, int, String, double, double, double, String, [String?, double]) s) {
+    const notes = ['خاتم', 'حلق', 'طوق', 'سنسال', 'إسوارة', 'عقد', 'تعليقة', 'محبس'];
+    final base = DateTime.utc(2026, 11, 5);
+    for (var day = 1; day <= 30; day++) {
+      final date = isoDate(base.subtract(Duration(days: day)));
+      final n = 1 + (day * 7) % 3;
+      for (var k = 0; k < n; k++) {
+        final i = day * 3 + k;
+        final w = 2.0 + ((i * 37) % 90) / 10;
+        final price = 108.0 + (i * 13) % 9;
+        final rec = (w * price).roundToDouble();
+        salesT['x$i'] = s('x$i', -day * 86400000 + k * 3600000, _d(date), price, w, rec, notes[i % notes.length], i % 5 == 0 ? 'c${1 + i % 2}' : null);
+      }
+    }
   }
 
   static const demoGold = {
