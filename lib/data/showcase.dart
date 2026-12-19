@@ -6,7 +6,7 @@ import 'contracts.dart';
 import 'fake/fake_backend.dart';
 import 'providers.dart';
 
-/// «حساب العرض» (REFERENCE §36): a reserved e-mail + password on the login
+/// «حساب العرض» (REFERENCE §37): a reserved e-mail + password on the login
 /// screen that opens the in-memory sample shop instead of the server.
 ///
 /// Nothing is sent to the shop's server (no account, no member row), so the
