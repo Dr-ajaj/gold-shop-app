@@ -118,7 +118,7 @@ function render(d){
     const lv=syp!=null?syp:conv!=null?usd*conv:null, ap=syp!=null?'':'≈ ';
     const l=lv!=null?`${ap}${liraNum(lv,mode)} ل.س`:null;
     if(SWAP&&lv!=null){// big line: one lira number; old-lira (when shown both) moves to the small line with the dollar.
-      const big=`${ap}<bdi>${liraNum(lv,mode==='old'?'old':'new')}</bdi> ل.س`, sm=(mode==='both'?`<bdi>${fmtL(lv*100)}</bdi> قديمة · `:'')+`<bdi>${u}</bdi>`;
+      const big=`${ap}<bdi>${liraNum(lv,mode==='old'?'old':'new')}</bdi> <span style="font-size:.5em;color:#A8978A">ل.س</span>`, sm=(mode==='both'?`<bdi>${fmtL(lv*100)}</bdi> قديمة · `:'')+`<bdi>${u}</bdi>`;
       return `<div class="v"><div class="u" style="white-space:nowrap;direction:rtl">${big}</div><div class="s" style="direction:rtl">${sm}</div></div>`;}
     return `<div class="v"><div class="u">${u}</div>${l?`<div class="s">${l}</div>`:''}</div>`;};
   let h='';
