@@ -76,9 +76,24 @@ DocImageSpec buildInvoiceSpec({
     totalLabel: zatca != null ? 'المجموع شامل الضريبة · Total' : 'المجموع',
     totalValue: '${f2(sale.receivedUsd)} \$',
     footer: 'شكراً لثقتكم بـ ${shop.nameAr}\nThanks For Your Trust In ${shop.nameEn}',
-    qr: zatca == null ? null : zatcaQr(seller: zatca, at: sale.createdAt ?? DateTime.parse(sale.date), total: sale.receivedUsd),
-    qrCaption: zatca == null ? '' : 'رمز الفاتورة الإلكترونية · E-invoice QR (ZATCA)',
+    qrData: zatca != null ? zatcaQr(seller: zatca, at: sale.createdAt ?? DateTime.parse(sale.date), total: sale.receivedUsd) : invoiceQrText(sale: sale, shop: shop, customerName: customerName),
   );
+}
+
+/// The invoice summary encoded in the invoice's QR (plain text, readable
+/// offline by any phone camera).
+String invoiceQrText({required Sale sale, required ShopConfig shop, String? customerName}) {
+  final name = customerName?.trim() ?? '';
+  return [
+    'فاتورة مبيع · ${shop.nameAr}',
+    if (name.isNotEmpty) 'الاسم: $name',
+    'التاريخ: ${sale.date}',
+    'القطعة: ${sale.itemLabel}',
+    'العيار: ${sale.karat}',
+    'الوزن: ${fw(sale.weight)} غ',
+    'سعر الغرام: ${f2(sale.price)} \$',
+    'المجموع: ${f2(sale.receivedUsd)} \$',
+  ].join('\n');
 }
 
 /// Account statement of one customer: his sales (newest first) and what he
