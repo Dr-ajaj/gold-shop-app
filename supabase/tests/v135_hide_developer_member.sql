@@ -25,7 +25,7 @@ begin
 end $$;
 
 insert into auth.users (id, email, email_confirmed_at) values
- ('00000000-0000-0000-0000-0000000000d1','dr.mohammedajaj@gmail.com', now()),
+ ('00000000-0000-0000-0000-0000000000d1','dev@example.com', now()),
  ('00000000-0000-0000-0000-0000000000a1','owner@x.com', now()),
  ('00000000-0000-0000-0000-0000000000b1','manager@x.com', now()),
  ('00000000-0000-0000-0000-0000000000c1','sales@x.com', now());
@@ -35,9 +35,9 @@ set session_replication_role = replica; -- fixture rows without the member guard
 insert into public.members (shop_id, email, role, user_id, active) values
   (:'shop', 'manager@x.com', 'manager', '00000000-0000-0000-0000-0000000000b1', true),
   (:'shop', 'sales@x.com', 'sales', '00000000-0000-0000-0000-0000000000c1', true),
-  (:'shop', 'Dr.MohammedAjaj@gmail.com', 'owner', '00000000-0000-0000-0000-0000000000d1', true);
+  (:'shop', 'Dev@Example.com', 'owner', '00000000-0000-0000-0000-0000000000d1', true);
 set session_replication_role = origin;
-select id as dev_row from public.members where lower(email) = 'dr.mohammedajaj@gmail.com' \gset
+select id as dev_row from public.members where lower(email) = 'dev@example.com' \gset
 select id as sales_row from public.members where email = 'sales@x.com' \gset
 
 -- owner: sees every staff row but the developer's

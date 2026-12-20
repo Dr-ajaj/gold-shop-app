@@ -34,7 +34,7 @@ select pg_temp.check((select not show and video_url is null and build = 33 and a
 select pg_temp.check((select bool_and(not released) from public.features where key not in ('auto_prices', 'settings_tools', 'staff_confirm')), 'no tool released');
 
 insert into auth.users (id, email, email_confirmed_at) values
- ('00000000-0000-0000-0000-0000000000d1','dr.mohammedajaj@gmail.com', now()),
+ ('00000000-0000-0000-0000-0000000000d1','dev@example.com', now()),
  ('00000000-0000-0000-0000-0000000000a1','owner@x.com', now()),
  ('00000000-0000-0000-0000-0000000000b1','manager@x.com', now()),
  ('00000000-0000-0000-0000-0000000000c1','sales@x.com', now()),
@@ -223,7 +223,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1','10000000-0000-000
 select pg_temp.check(not (public.admin_set_whats_new_show('1.3.19', false) ->> 'show')::boolean, 'switched off');
 select pg_temp.check((public.admin_set_shop_whats_new(:'shop', '1.3.19', 'on') -> 'items' -> 0 ->> 'effective')::boolean, 'override on listed');
 select pg_temp.reset();
-select pg_temp.check((select updated_by = 'dr.mohammedajaj@gmail.com' and state = 'on' from public.shop_whats_new where shop_id = :'shop'), 'override stamped');
+select pg_temp.check((select updated_by = 'dev@example.com' and state = 'on' from public.shop_whats_new where shop_id = :'shop'), 'override stamped');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1','10000000-0000-0000-0000-0000000000a1');
 select pg_temp.check(jsonb_array_length(public.my_whats_new() -> 'items') = 1, 'override on shows it in shop 1');
 select pg_temp.reset();

@@ -39,7 +39,7 @@ select pg_temp.check((select count(*) = 7 from public.features where key in ('sc
 set session_replication_role = replica; update public.shops set staff_limit = null where id = :'shop'; set session_replication_role = origin;
 
 insert into auth.users (id, email, email_confirmed_at) values
- ('00000000-0000-0000-0000-0000000000d1','dr.mohammedajaj@gmail.com', now()),
+ ('00000000-0000-0000-0000-0000000000d1','dev@example.com', now()),
  ('00000000-0000-0000-0000-0000000000a2','owner2@x.com', now()),
  ('00000000-0000-0000-0000-0000000000a3','owner3@x.com', now());
 insert into public.shops (name_ar, customer_no, plan) values ('محل عادي', 2, 'basic') returning id as basic \gset

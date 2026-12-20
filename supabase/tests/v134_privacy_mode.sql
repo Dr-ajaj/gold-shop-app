@@ -26,7 +26,7 @@ begin
 end $$;
 
 insert into auth.users (id, email, email_confirmed_at) values
- ('00000000-0000-0000-0000-0000000000d1','dr.mohammedajaj@gmail.com', now()),
+ ('00000000-0000-0000-0000-0000000000d1','dev@example.com', now()),
  ('00000000-0000-0000-0000-0000000000a1','owner@x.com', now()),
  ('00000000-0000-0000-0000-0000000000b1','manager@x.com', now());
 update public.members set email = 'owner@x.com', user_id = '00000000-0000-0000-0000-0000000000a1' where email = 'owner@dardahab.local';
@@ -72,7 +72,7 @@ select pg_temp.reset();
 -- developer holding an OWNER row of the shop: still refused (RPC and direct)
 set session_replication_role = replica;
 insert into public.members (shop_id, email, role, user_id, active) values
-  (:'shop', 'dr.mohammedajaj@gmail.com', 'owner', '00000000-0000-0000-0000-0000000000d1', true);
+  (:'shop', 'dev@example.com', 'owner', '00000000-0000-0000-0000-0000000000d1', true);
 set session_replication_role = origin;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1','10000000-0000-0000-0000-0000000000d1');
 select pg_temp.check(public.access_status() ->> 'support_numbers_visible' = 'true', 'developer member gets his shop value');

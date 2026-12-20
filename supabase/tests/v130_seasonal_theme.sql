@@ -25,7 +25,7 @@ begin
 end $$;
 
 insert into auth.users (id, email, email_confirmed_at) values
- ('00000000-0000-0000-0000-0000000000d1','dr.mohammedajaj@gmail.com', now()),
+ ('00000000-0000-0000-0000-0000000000d1','dev@example.com', now()),
  ('00000000-0000-0000-0000-0000000000a1','owner@x.com', now());
 update public.members set email = 'owner@x.com' where email = 'owner@dardahab.local';
 update public.members set user_id = '00000000-0000-0000-0000-0000000000a1' where email = 'owner@x.com';
