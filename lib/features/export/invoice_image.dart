@@ -70,7 +70,6 @@ DocImageSpec buildInvoiceSpec({
   );
 }
 
-<<<<<<< HEAD
 /// One invoice for several pieces bought together by one customer.
 DocImageSpec buildBasketInvoiceSpec({
   required List<Sale> sales,
@@ -118,8 +117,16 @@ DocImageSpec buildBasketInvoiceSpec({
     totalLabel: 'المجموع',
     totalValue: '${f2(total)} \$',
     footer: 'شكراً لثقتكم بـ ${shop.nameAr}\nThanks For Your Trust In ${shop.nameEn}',
+      qrData: [
+      'فاتورة مبيع · ${shop.nameAr}',
+      if ((customerName ?? '').trim().isNotEmpty) 'الاسم: ${customerName!.trim()}',
+      'التاريخ: ${first.date}',
+      for (var i = 0; i < sales.length; i++) 'القطعة ${i + 1}: ${sales[i].itemLabel} · عيار ${sales[i].karat} · ${fw(sales[i].weight)} غ',
+      'المجموع: ${f2(total)} \$',
+    ].join('\n'),
   );
-=======
+}
+
 /// The invoice summary encoded in the invoice's QR (plain text, readable
 /// offline by any phone camera).
 String invoiceQrText({required Sale sale, required ShopConfig shop, String? customerName}) {
@@ -134,7 +141,6 @@ String invoiceQrText({required Sale sale, required ShopConfig shop, String? cust
     'سعر الغرام: ${f2(sale.price)} \$',
     'المجموع: ${f2(sale.receivedUsd)} \$',
   ].join('\n');
->>>>>>> 60351b50a5d790e248da59098027c07bae533be4
 }
 
 /// Account statement of one customer: his sales (newest first) and what he
