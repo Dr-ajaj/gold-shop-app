@@ -66,8 +66,8 @@ class PricesCard extends ConsumerWidget {
             ),
             _PRow(
               pill: const _KPill(label: 'الدولار', usd: true),
-              a: _FxValue(k: 'شراء ($unit)', v: saudi ? _sarPeg : fx?.buy, mode: mode, sar: saudi),
-              b: _FxValue(k: 'مبيع ($unit)', v: saudi ? _sarPeg : fx?.sell, mode: mode, sar: saudi),
+              a: _FxValue(k: 'شراء ($unit)', v: saudi ? _sarBuy : fx?.buy, mode: mode, sar: saudi),
+              b: _FxValue(k: 'مبيع ($unit)', v: saudi ? _sarSell : fx?.sell, mode: mode, sar: saudi),
             ),
             if (ps != null && !ps.hasPrices) SmallText('ما في أسعار محفوظة بعد', color: c.label),
             if (ps?.fallbackNotice != null) SmallText(ps!.fallbackNotice!, key: const ValueKey('fxFallback'), color: c.label),
@@ -294,6 +294,9 @@ class _KPill extends StatelessWidget {
 /// [syp] = the authority's official lira gram (shown as is, no «≈»); else USD × [conv].
 /// Riyals per dollar (official peg), used by the Saudi sample.
 const _sarPeg = 3.75;
+
+/// Typical exchange-shop spread around the peg (sample values).
+const _sarBuy = 3.74, _sarSell = 3.76;
 
 class _PriceValue extends StatelessWidget {
   const _PriceValue({required this.k, required this.usd, required this.conv, required this.mode, this.syp, this.size = 19, this.sar = false});
