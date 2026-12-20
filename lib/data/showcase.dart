@@ -33,7 +33,7 @@ abstract final class Showcase {
   static void start({DateTime? now}) {
     final n = now ?? DateTime.now();
     final shift = DateTime.utc(n.year, n.month, n.day).difference(_seedDay).inDays;
-    final f = FakeBackend(clock: const SystemClock(), shiftDays: shift, showcase: true, openTools: true, signedInAs: Role.owner);
+    final f = FakeBackend(clock: const SystemClock(), shiftDays: shift, showcase: true, openTools: true, signedInAs: Role.owner, rate: 3.75);
     _sub?.cancel();
     _sub = f.auth.watch().listen((s) {
       if (s.status == AuthStatus.signedOut) stop();

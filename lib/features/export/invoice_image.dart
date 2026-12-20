@@ -17,10 +17,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/shop_config.dart';
 import '../../core/providers.dart';
 import '../../data/data.dart';
+import '../../data/showcase.dart';
 import '../customers/customers_logic.dart';
 import 'doc_image.dart';
 import 'export_models.dart';
 import 'file_delivery.dart';
+import 'zatca_qr.dart';
 
 String _brandLine(ShopConfig shop) => '${shop.nameAr} · ${shop.nameEn.toUpperCase()}';
 
@@ -38,6 +40,7 @@ DocImageSpec buildInvoiceSpec({
   String? customerPhone,
   double remainingUsd = 0,
   ExportOptions options = const ExportOptions(),
+  ZatcaSeller? zatca,
 }) {
   final rate = options.rateOf(sale);
   final lines = sale.lines;
@@ -66,6 +69,8 @@ DocImageSpec buildInvoiceSpec({
     totalLabel: 'المجموع',
     totalValue: '${f2(sale.receivedUsd)} \$',
     footer: 'شكراً لثقتكم بـ ${shop.nameAr}\nThanks For Your Trust In ${shop.nameEn}',
+    qr: zatca == null ? null : zatcaQr(seller: zatca, at: sale.createdAt ?? DateTime.parse(sale.date), total: sale.receivedUsd),
+    qrCaption: zatca == null ? '' : 'فاتورة ضريبية مبسطة · الرقم الضريبي ${zatca.vatNumber} · شامل ضريبة القيمة المضافة 15٪ (${f2(vatOf(sale.receivedUsd))})',
   );
 }
 
@@ -125,8 +130,9 @@ Future<Uint8List> renderInvoicePng({
   double remainingUsd = 0,
   ExportOptions options = const ExportOptions(),
   AssetBundle? bundle,
+  ZatcaSeller? zatca,
 }) => _render(
-  buildInvoiceSpec(sale: sale, shop: shop, customerName: customerName, customerPhone: customerPhone, remainingUsd: remainingUsd, options: options),
+  buildInvoiceSpec(sale: sale, shop: shop, customerName: customerName, customerPhone: customerPhone, remainingUsd: remainingUsd, options: options, zatca: zatca),
   shop,
   bundle: bundle,
 );
@@ -156,6 +162,7 @@ Future<DeliveryResult> shareInvoiceImage({
   FileDelivery delivery = const PlatformFileDelivery(),
   AssetBundle? bundle,
   Rect? sharePositionOrigin,
+  ZatcaSeller? zatca,
 }) async {
   final png = await renderInvoicePng(
     sale: sale,
@@ -165,6 +172,7 @@ Future<DeliveryResult> shareInvoiceImage({
     remainingUsd: remainingUsd,
     options: options,
     bundle: bundle,
+    zatca: zatca,
   );
   return delivery.deliver(
     bytes: png,
@@ -235,6 +243,8 @@ Future<DeliveryResult> shareSaleInvoice(WidgetRef ref, Sale sale, {Rect? sharePo
     options: exportOptionsOf(ref),
     delivery: WhatsAppDirectDelivery(base: ref.read(fileDeliveryProvider), phoneDigits: phone == null ? '' : waPhone(phone)),
     sharePositionOrigin: sharePositionOrigin,
+    // «حساب العرض» is the Saudi sample: its invoice carries the e-invoice QR.
+    zatca: ref.read(authServiceProvider).current.user?.email == Showcase.email ? ZatcaSeller.showcase : null,
   );
 }
 

@@ -43,7 +43,7 @@ class SelDateNotifier extends Notifier<String> {
   /// Prototype `shiftMonth`: current month → today, other months → the 1st.
   void shiftMonth(int d) {
     final p = state.substring(0, 7).split('-').map(int.parse).toList();
-    final dt = DateTime(p[0], p[1] - 1 + d, 1);
+    final dt = DateTime(p[0], p[1] + d, 1);
     final ym = '${dt.year}-${dt.month.toString().padLeft(2, '0')}';
     final today = ref.read(todayProvider);
     state = ym == today.substring(0, 7) ? today : '$ym-01';

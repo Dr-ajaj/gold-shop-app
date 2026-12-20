@@ -26,7 +26,7 @@ import 'fake_tools.dart';
 const showcaseEmail = 'demo@dardahab.demo';
 
 class FakeBackend {
-  FakeBackend({AppClock? clock, bool seed = true, Role? signedInAs, bool openTools = false, this.shiftDays = 0, this.showcase = false})
+  FakeBackend({AppClock? clock, bool seed = true, Role? signedInAs, bool openTools = false, this.shiftDays = 0, this.showcase = false, this.rate = 1})
     : clock = clock ?? FixedDayClock(DateTime(2026, 11, 5)) {
     auth = FakeAuthService(this);
     sales = _FakeSales(this);
@@ -83,6 +83,15 @@ class FakeBackend {
   late final MembersRepository members;
   late final ActivityRepository activity;
   late final SettingsRepository settings;
+  /// Showcase money scale: sample amounts are seeded in this currency
+  /// (units per 1 USD, e.g. 3.75 = Saudi riyal). The calculation is the same.
+  final double rate;
+
+  /// [demoGold] in the showcase currency.
+  Map<int, KaratPrice> get gold => rate == 1 ? demoGold : {for (final e in demoGold.entries) e.key: KaratPrice(usdBuy: _m(e.value.usdBuy), usdSell: _m(e.value.usdSell))};
+
+  double _m(double v) => (v * rate * 100).roundToDouble() / 100;
+
   late final PriceSnapshotsRepository priceSnapshots;
   late final FakePricesService prices;
   late final FakeSyncService sync;
@@ -206,7 +215,7 @@ class FakeBackend {
     workshopsT['w1'] = Workshop(id: 'w1', name: 'ورشة أبو سمير', number: '1', phone: '0933111222', lossRate: 0.085, createdAt: at(0));
     workshopsT['w2'] = Workshop(id: 'w2', name: 'ورشة الأمين', number: '2', phone: '0944333444', createdAt: at(1));
     WorkshopMove mv(String id, String w, String date, MoveKind k, int h, {double weight = 0, double loss = 0, double wage = 0, double amount = 0, String note = ''}) =>
-        WorkshopMove(id: id, workshopId: w, date: date, kind: k, karat: k == MoveKind.wagePaid ? null : 21, weight: weight, loss: loss, wage: wage, amount: amount, note: note, createdAt: at(h), createdBy: 'u-owner');
+        WorkshopMove(id: id, workshopId: w, date: date, kind: k, karat: k == MoveKind.wagePaid ? null : 21, weight: weight, loss: loss, wage: _m(wage), amount: _m(amount), note: note, createdAt: at(h), createdBy: 'u-owner');
     for (final m in [
       mv('m1', 'w1', _d('2026-11-01'), MoveKind.goldOut, 2, weight: 120),
       mv('m2', 'w1', _d('2026-11-03'), MoveKind.workIn, 50, weight: 78.5, loss: 1.5, wage: 160, note: '12 خاتم'),
@@ -217,7 +226,7 @@ class FakeBackend {
       workshopMovesT[m.id] = m;
     }
     ShopOrder o(String id, OrderKind k, String date, String title, OrderStatus st, {String? cust, int? karat, double weight = 0, String problem = '', double deposit = 0, double price = 0, String? due, String? ws}) =>
-        ShopOrder(id: id, kind: k, date: date, title: title, customerId: cust, karat: karat, weight: weight, problem: problem, deposit: deposit, price: price, dueDate: due, status: st, workshopId: ws, createdAt: t, createdBy: 'u-owner');
+        ShopOrder(id: id, kind: k, date: date, title: title, customerId: cust, karat: karat, weight: weight, problem: problem, deposit: _m(deposit), price: _m(price), dueDate: due, status: st, workshopId: ws, createdAt: t, createdBy: 'u-owner');
     for (final x in [
       o('o1', OrderKind.custom, _d('2026-11-02'), 'خاتم خطوبة بحجر', OrderStatus.atWorkshop, cust: 'c2', karat: 18, weight: 4, deposit: 150, price: 520, due: _d('2026-11-09'), ws: 'w1'),
       o('o2', OrderKind.custom, _d('2026-11-04'), 'سنسال باسم "سارة"', OrderStatus.fresh, cust: 'c1', karat: 21, weight: 6, deposit: 200, due: _d('2026-11-12')),
@@ -230,12 +239,12 @@ class FakeBackend {
     }
     // last month's scrap, so the discount is remembered.
     for (final s in [
-      ScrapPurchase(id: 'k1', date: _d('2026-11-04'), karat: 21, goldPrice: 110, mode: ScrapDiscount.perGram, discount: 4, price: 106, weight: 9.3, total: 985.8, createdAt: at(72), createdBy: 'u-owner'),
-      ScrapPurchase(id: 'k2', date: _d('2026-11-05'), karat: 18, goldPrice: 94.3, mode: ScrapDiscount.percent, discount: 5, price: 89.585, weight: 4.0, total: 358.34, customerId: 'c1', createdAt: at(98), createdBy: 'u-owner'),
+      ScrapPurchase(id: 'k1', date: _d('2026-11-04'), karat: 21, goldPrice: _m(110), mode: ScrapDiscount.perGram, discount: _m(4), price: _m(106), weight: 9.3, total: _m(985.8), createdAt: at(72), createdBy: 'u-owner'),
+      ScrapPurchase(id: 'k2', date: _d('2026-11-05'), karat: 18, goldPrice: _m(94.3), mode: ScrapDiscount.percent, discount: 5, price: _m(89.585), weight: 4.0, total: _m(358.34), customerId: 'c1', createdAt: at(98), createdBy: 'u-owner'),
     ]) {
       scrapT[s.id] = s;
     }
-    settingsV = settingsV.withPriceAlerts({21: const PriceAlert(above: 104, below: 98)});
+    settingsV = settingsV.withPriceAlerts({21: PriceAlert(above: _m(104), below: _m(98))});
   }
 
   void _seed() {
@@ -246,13 +255,13 @@ class FakeBackend {
           id: id,
           date: date,
           karat: 21,
-          price: price,
+          price: _m(price),
           weight: w,
-          receivedUsd: rec,
+          receivedUsd: _m(rec),
           note: note,
           customerId: cust,
-          debtUsd: debt,
-          payments: [cash(rec)],
+          debtUsd: _m(debt),
+          payments: [cash(_m(rec))],
           rate: 154.75,
           createdAt: t0.add(Duration(milliseconds: dt)),
           createdBy: 'u-owner',
@@ -267,17 +276,17 @@ class FakeBackend {
     }
     if (showcase) _seedShowcaseSales(s);
     for (final p in [
-      Purchase(id: 'p1', date: _d('2026-11-02'), karat: 21, price: 109.8, weight: 10, total: 109.8 * 10, createdAt: t0.subtract(const Duration(milliseconds: 200000000))),
-      Purchase(id: 'p2', date: _d('2026-11-03'), karat: 24, price: 125.5, weight: 3, total: 125.5 * 3, createdAt: t0.subtract(const Duration(milliseconds: 100000000))),
-      Purchase(id: 'p3', date: _d('2026-11-04'), karat: 21, price: 110.2, weight: 6.5, total: 110.2 * 6.5, createdAt: t0.add(const Duration(milliseconds: 5))),
+      Purchase(id: 'p1', date: _d('2026-11-02'), karat: 21, price: _m(109.8), weight: 10, total: _m(109.8) * 10, createdAt: t0.subtract(const Duration(milliseconds: 200000000))),
+      Purchase(id: 'p2', date: _d('2026-11-03'), karat: 24, price: _m(125.5), weight: 3, total: _m(125.5) * 3, createdAt: t0.subtract(const Duration(milliseconds: 100000000))),
+      Purchase(id: 'p3', date: _d('2026-11-04'), karat: 21, price: _m(110.2), weight: 6.5, total: _m(110.2) * 6.5, createdAt: t0.add(const Duration(milliseconds: 5))),
     ]) {
       purchasesT[p.id] = p;
     }
     if (showcase) {
       // matching buys, so the month's weights and profit look like a real shop
-      for (var day = 2; day <= 30; day += 2) {
-        final w = 16.0 + (day * 7) % 6;
-        final price = 104.0 + (day % 3);
+      for (var day = 1; day <= 60; day++) {
+        final w = 22.0 + (day * 7) % 9;
+        final price = _m(104.0 + (day % 3));
         final date = _d(isoDate(DateTime.utc(2026, 11, 5).subtract(Duration(days: day))));
         purchasesT['y$day'] = Purchase(id: 'y$day', date: date, karat: 21, price: price, weight: w, total: price * w, createdAt: _dt(t0.subtract(Duration(days: day))));
       }
@@ -285,9 +294,9 @@ class FakeBackend {
     customersT['c1'] = Customer(id: 'c1', name: 'أبو خالد', phone: '0933123456', createdAt: _dt(DateTime.utc(2026, 11, 1)));
     customersT['c2'] = Customer(id: 'c2', name: 'أم سامر', phone: '0944765432', createdAt: _dt(DateTime.utc(2026, 11, 1, 0, 1)));
     for (final e in [
-      Expense(id: 'e1', date: _d('2026-11-02'), category: 'كهرباء', amountUsd: 35, note: 'فاتورة تشرين ١'),
-      Expense(id: 'e2', date: _d('2026-11-03'), category: 'أخرى', amountUsd: 20, note: 'صيانة الميزان'),
-      Expense(id: 'e3', date: _d('2026-11-04'), category: 'أخرى', amountUsd: 12, note: 'ضيافة'),
+      Expense(id: 'e1', date: _d('2026-11-02'), category: 'كهرباء', amountUsd: _m(35), note: 'فاتورة تشرين ١'),
+      Expense(id: 'e2', date: _d('2026-11-03'), category: 'أخرى', amountUsd: _m(20), note: 'صيانة الميزان'),
+      Expense(id: 'e3', date: _d('2026-11-04'), category: 'أخرى', amountUsd: _m(12), note: 'ضيافة'),
     ]) {
       expensesT[e.id] = e;
     }
@@ -302,13 +311,13 @@ class FakeBackend {
     ActivityEntry a(String when, String who, ActivityAction k, String what) =>
         ActivityEntry(id: newId(), at: _dt(DateTime.parse(when)), action: k, who: who, summary: what);
     activityT.addAll([
-      a('2026-11-05 13:20', _ownerName, ActivityAction.add, 'بيع: عقد · 5.20 غ · 650 \$'),
-      a('2026-11-05 11:05', _salesName, ActivityAction.add, 'بيع: طوق · 5.10 غ · 650 \$'),
+      a('2026-11-05 13:20', _ownerName, ActivityAction.add, 'بيع: عقد · 5.20 غ · ${f2(_m(650))} \$'),
+      a('2026-11-05 11:05', _salesName, ActivityAction.add, 'بيع: طوق · 5.10 غ · ${f2(_m(650))} \$'),
       a('2026-11-04 17:42', _ownerName, ActivityAction.edit, 'بيع: خاتم · ربط بالزبون أم سامر'),
-      a('2026-11-04 16:30', _salesName, ActivityAction.add, 'بيع: خاتم · 4.31 غ · 535 \$'),
-      a('2026-11-04 12:10', _salesName, ActivityAction.add, 'بيع: قطعة · 4.31 غ · 535 \$'),
-      a('2026-11-04 09:00', _ownerName, ActivityAction.add, 'شراء: 6.50 غ عيار 21 · 110.20 \$/غ'),
-      a('2026-11-03 18:15', _ownerName, ActivityAction.delete, 'مصروف: أخرى · 8 \$'),
+      a('2026-11-04 16:30', _salesName, ActivityAction.add, 'بيع: خاتم · 4.31 غ · ${f2(_m(535))} \$'),
+      a('2026-11-04 12:10', _salesName, ActivityAction.add, 'بيع: قطعة · 4.31 غ · ${f2(_m(535))} \$'),
+      a('2026-11-04 09:00', _ownerName, ActivityAction.add, 'شراء: 6.50 غ عيار 21 · ${f2(_m(110.20))} \$/غ'),
+      a('2026-11-03 18:15', _ownerName, ActivityAction.delete, 'مصروف: أخرى · ${f2(_m(8))} \$'),
       a('2026-11-03 10:02', _ownerName, ActivityAction.add, 'موظفة: $_viewerEmail (مشاهدة التقارير)'),
     ]);
     final now = clock.now();
@@ -317,7 +326,7 @@ class FakeBackend {
         id: newId(),
         takenAt: DateTime(now.year, now.month, now.day, 10),
         source: PriceSourceKind.spToday,
-        gold: demoGold,
+        gold: gold,
       ),
     );
     snapshotsT.add(
@@ -335,11 +344,11 @@ class FakeBackend {
   void _seedShowcaseSales(Sale Function(String, int, String, double, double, double, String, [String?, double]) s) {
     const notes = ['خاتم', 'حلق', 'طوق', 'سنسال', 'إسوارة', 'عقد', 'تعليقة', 'محبس'];
     final base = DateTime.utc(2026, 11, 5);
-    for (var day = 1; day <= 30; day++) {
+    for (var day = 1; day <= 60; day++) {
       final date = isoDate(base.subtract(Duration(days: day)));
-      final n = 1 + (day * 7) % 3;
+      final n = 3 + (day * 7) % 4;
       for (var k = 0; k < n; k++) {
-        final i = day * 3 + k;
+        final i = day * 7 + k;
         final w = 2.0 + ((i * 37) % 90) / 10;
         final price = 108.0 + (i * 13) % 9;
         final rec = (w * price).roundToDouble();
@@ -1018,7 +1027,7 @@ class FakeAuthService implements AuthService {
 class FakePricesService implements PricesService {
   FakePricesService(this.b)
     : _state = PricesState(
-        gold: FakeBackend.demoGold,
+        gold: b.gold,
         fx: FakeBackend.demoFx,
         goldUpdatedAt: DateTime(b.clock.now().year, b.clock.now().month, b.clock.now().day, 10),
         fxUpdatedAt: DateTime(b.clock.now().year, b.clock.now().month, b.clock.now().day, 10, 2),
@@ -1079,7 +1088,7 @@ class FakePricesService implements PricesService {
 
   @override
   Future<void> clearManual() async {
-    _set(_state.copyWith(gold: FakeBackend.demoGold, fx: () => FakeBackend.demoFx, manualGold: false, manualFx: false));
+    _set(_state.copyWith(gold: b.gold, fx: () => FakeBackend.demoFx, manualGold: false, manualFx: false));
   }
 }
 

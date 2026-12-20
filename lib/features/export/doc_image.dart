@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/theme/app_theme.dart' show AppFonts;
 
@@ -28,6 +29,8 @@ class DocImageSpec {
     required this.totalValue,
     required this.footer,
     this.minHeight = 1380,
+    this.qr,
+    this.qrCaption = '',
   });
 
   final String title;
@@ -41,7 +44,13 @@ class DocImageSpec {
 
   /// The invoice is 1080 × 1380; longer documents grow.
   final double minHeight;
+
+  /// Optional QR code under the total (e.g. the Saudi e-invoice code).
+  final String? qr;
+  final String qrCaption;
 }
+
+const _qrSize = 260.0;
 
 /// Colours of the document (same ivory palette as the PDF).
 abstract final class _C {
@@ -123,6 +132,7 @@ Future<Uint8List> renderDocPng(
     needed += 60 + s.$2.fold(0.0, (a, p) => a + p.height) + 20;
   }
   needed += 130 + 110 + 40 + (spec.footer.split('\n').length - 1) * 42;
+  if (spec.qr != null) needed += _qrSize + 90;
   final h = needed < spec.minHeight ? spec.minHeight : needed;
 
   final rec = ui.PictureRecorder();
@@ -213,6 +223,23 @@ Future<Uint8List> renderDocPng(
   txt(spec.totalLabel, _w - _p - 30, y + 68, 32, FontWeight.w700, _C.dark);
   txt(spec.totalValue, _p + 30, y + 72, 46, FontWeight.w700, _C.val, align: 'left');
   y += 130;
+  if (spec.qr != null) {
+    final x = (_w - _qrSize) / 2;
+    rrect(x - 20, y, _qrSize + 40, _qrSize + 40, 22, fill: const Color(0xFFFFFFFF), stroke: _C.line);
+    c.save();
+    c.translate(x, y + 20);
+    QrPainter(
+      data: spec.qr!,
+      version: QrVersions.auto,
+      errorCorrectionLevel: QrErrorCorrectLevel.M,
+      eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: _C.dark),
+      dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: _C.dark),
+    ).paint(c, const Size(_qrSize, _qrSize));
+    c.restore();
+    y += _qrSize + 40;
+    if (spec.qrCaption.isNotEmpty) txt(spec.qrCaption, _w / 2, y + 36, 22, FontWeight.w400, _C.label, align: 'center');
+    y += 50;
+  }
   final footLines = spec.footer.split('\n');
   for (var i = 0; i < footLines.length; i++) {
     txt(footLines[i], _w / 2, y + 50 + i * 42, i == 0 ? 30 : 26, FontWeight.w500, _C.gold, align: 'center');
