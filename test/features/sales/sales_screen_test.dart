@@ -1,4 +1,3 @@
-import 'package:gold_core/gold_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_shop_app/core/config/shop_config.dart';
