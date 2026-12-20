@@ -24,7 +24,7 @@ import 'package:gold_shop_app/features/settings/data/lock_store.dart';
 import 'package:gold_shop_app/features/settings/data/update_service.dart';
 import 'package:gold_shop_app/features/settings/settings_providers.dart';
 
-const _size = Size(390, 1250);
+const _size = Size(390, 1320);
 
 Future<void> _loadFonts() async {
   Future<ByteData> f(String p) async => ByteData.sublistView(await File(p).readAsBytes());

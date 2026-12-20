@@ -7,7 +7,7 @@ const zakatRate = 0.025;
 const zakatKarats = [24, 22, 21, 18];
 
 class ZakatResult {
-  const ZakatResult({required this.pureGrams, required this.zakatPureGrams, required this.reachesNisab, this.valueUsd, this.zakatUsd});
+  const ZakatResult({this.nisab = zakatNisabPureGrams, required this.pureGrams, required this.zakatPureGrams, required this.reachesNisab, this.valueUsd, this.zakatUsd});
 
   /// Total pure (24) grams held.
   final double pureGrams;
@@ -20,19 +20,23 @@ class ZakatResult {
   final double? valueUsd;
   final double? zakatUsd;
 
-  double get missingForNisab => reachesNisab ? 0 : zakatNisabPureGrams - pureGrams;
+  /// Minimum used (default [zakatNisabPureGrams], editable by the user).
+  final double nisab;
+
+  double get missingForNisab => reachesNisab ? 0 : nisab - pureGrams;
 }
 
 /// [gramsByKarat]: weight held per karat. [usdPerPureGram]: price of one 24 gram.
-ZakatResult computeZakat(Map<int, double> gramsByKarat, {double? usdPerPureGram}) {
+ZakatResult computeZakat(Map<int, double> gramsByKarat, {double? usdPerPureGram, double nisab = zakatNisabPureGrams}) {
   var pure = 0.0;
   gramsByKarat.forEach((k, g) {
     if (g.isFinite && g > 0) pure += g * k / 24;
   });
-  final reaches = pure >= zakatNisabPureGrams;
+  final reaches = pure >= nisab;
   final due = reaches ? pure * zakatRate : 0.0;
   final p = usdPerPureGram;
   return ZakatResult(
+    nisab: nisab,
     pureGrams: pure,
     zakatPureGrams: due,
     reachesNisab: reaches,

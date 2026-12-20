@@ -16,6 +16,7 @@ class ZakatPage extends ConsumerStatefulWidget {
 }
 
 class _ZakatPageState extends ConsumerState<ZakatPage> {
+  final _nisab = TextEditingController(text: '${zakatNisabPureGrams.toInt()}');
   final _ctls = {for (final k in zakatKarats) k: TextEditingController()};
   late String _since = ref.read(todayProvider);
   Side _side = Side.buy;
@@ -23,6 +24,7 @@ class _ZakatPageState extends ConsumerState<ZakatPage> {
 
   @override
   void dispose() {
+    _nisab.dispose();
     for (final c in _ctls.values) {
       c.dispose();
     }
@@ -36,7 +38,9 @@ class _ZakatPageState extends ConsumerState<ZakatPage> {
     final usd24 = ps.usdPerGram(24, _side);
     final syp24 = ps.sypPerGram(24, _side);
     final grams = {for (final k in zakatKarats) k: parseNum(_ctls[k]!.text)};
-    final r = computeZakat(grams, usdPerPureGram: usd24);
+    final n = parseNum(_nisab.text);
+    final nisab = n.isFinite && n > 0 ? n : zakatNisabPureGrams;
+    final r = computeZakat(grams, usdPerPureGram: usd24, nisab: nisab);
     final sypRate = (usd24 != null && syp24 != null && usd24 > 0) ? syp24 / usd24 : null;
     final hasInput = r.pureGrams > 0;
     final today = DateTime.parse(ref.watch(todayProvider));
@@ -68,8 +72,9 @@ class _ZakatPageState extends ConsumerState<ZakatPage> {
                     fieldKey: ValueKey('zakat_$k'),
                     onChanged: (_) => setState(() {}),
                   ),
+                LabeledField(label: 'الحد الأدنى لوجوب الزكاة (غرام عيار 24)', controller: _nisab, numeric: true, fieldKey: const ValueKey('zakat_min'), onChanged: (_) => setState(() {})),
                 DateField(label: 'تاريخ امتلاك الذهب', value: _since, onChanged: (d) => setState(() => _since = d), last: today),
-                Text('تجب الزكاة إذا بلغ مجموع الذهب ${zakatNisabPureGrams.toInt()} غراماً أو أكثر بعد تحويله إلى عيار 24.', style: TextStyle(fontSize: 12, color: c.label)),
+                Text('تجب الزكاة إذا بلغ مجموع الذهب ${f2(nisab)} غراماً أو أكثر بعد تحويله إلى عيار 24.', style: TextStyle(fontSize: 12, color: c.label)),
                 const SizedBox(height: 4),
                 Text('وتُدفع بعد مرور سنة هجرية كاملة (354 يوماً) على امتلاكه، بنسبة 2.5% من وزنه.', style: TextStyle(fontSize: 12, color: c.label)),
               ],
@@ -101,7 +106,7 @@ class _ZakatPageState extends ConsumerState<ZakatPage> {
                 if (!hasInput)
                   Text('أدخل الأوزان لحساب الزكاة', style: TextStyle(color: c.label))
                 else if (!r.reachesNisab)
-                  HeroValue(label: 'لا تجب الزكاة', value: '0', caption: 'أقل من ${zakatNisabPureGrams.toInt()} غ عيار 24 · ينقصه ${f2(r.missingForNisab)} غ')
+                  HeroValue(label: 'لا تجب الزكاة', value: '0', caption: 'أقل من ${f2(nisab)} غ عيار 24 · ينقصه ${f2(r.missingForNisab)} غ')
                 else ...[
                   HeroValue(label: 'وزن الزكاة (عيار 24)', value: '${f2(r.zakatPureGrams)} غ'),
                   const SizedBox(height: 8),
