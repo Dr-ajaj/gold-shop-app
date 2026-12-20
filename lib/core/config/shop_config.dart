@@ -107,7 +107,12 @@ class ShopConfig {
     this.hubUrl = '',
     this.hubKey = '',
     this.screenThemes = const [],
+    this.shamcashQrAsset,
   });
+
+  /// The shop's Sham Cash receive-code image (shop.json `shamcash_qr`), shown
+  /// when «شام كاش» is picked as a payment method. Null = not shown.
+  final String? shamcashQrAsset;
 
   /// Themes of the shop's TV price screen (shop.json `screen_themes`, id +
   /// Arabic name). Empty = the shop has no screen, so no picker is shown.
@@ -152,6 +157,7 @@ class ShopConfig {
       googleEnabled: (j['google_enabled'] as bool?) ?? false,
       hubUrl: (j['hub_url'] as String?) ?? '',
       hubKey: (j['hub_key'] as String?) ?? '',
+      shamcashQrAsset: j['shamcash_qr'] is String ? '$dir/${j['shamcash_qr']}' : null,
       screenThemes: [
         for (final t in (j['screen_themes'] as List?) ?? const [])
           if (t is Map && t['id'] is String) ('${t['id']}', '${t['name_ar'] ?? t['id']}'),

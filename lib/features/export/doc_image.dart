@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/theme/app_theme.dart' show AppFonts;
 
@@ -28,7 +29,11 @@ class DocImageSpec {
     required this.totalValue,
     required this.footer,
     this.minHeight = 1380,
+    this.qrData,
   });
+
+  /// Text encoded in a small QR drawn under the footer (null = no QR).
+  final String? qrData;
 
   final String title;
   final String sub;
@@ -55,6 +60,7 @@ abstract final class _C {
   static const gold = Color(0xFFB38F3C);
 }
 
+const double _qrSide = 200, _qrBlock = _qrSide + 70;
 const double _w = 1080, _p = 60, _iw = _w - 2 * _p;
 
 TextPainter _tp(
@@ -123,6 +129,7 @@ Future<Uint8List> renderDocPng(
     needed += 60 + s.$2.fold(0.0, (a, p) => a + p.height) + 20;
   }
   needed += 130 + 110 + 40 + (spec.footer.split('\n').length - 1) * 42;
+  if (spec.qrData != null) needed += _qrBlock;
   final h = needed < spec.minHeight ? spec.minHeight : needed;
 
   final rec = ui.PictureRecorder();
@@ -216,6 +223,21 @@ Future<Uint8List> renderDocPng(
   final footLines = spec.footer.split('\n');
   for (var i = 0; i < footLines.length; i++) {
     txt(footLines[i], _w / 2, y + 50 + i * 42, i == 0 ? 30 : 26, FontWeight.w500, _C.gold, align: 'center');
+  }
+  if (spec.qrData != null) {
+    final qy = y + 50 + (footLines.length - 1) * 42 + 40;
+    final x0 = (_w - _qrSide) / 2;
+    rrect(x0 - 14, qy - 14, _qrSide + 28, _qrSide + 28, 18, fill: const Color(0xFFFFFFFF), stroke: _C.line);
+    c.save();
+    c.translate(x0, qy);
+    QrPainter(
+      data: spec.qrData!,
+      version: QrVersions.auto,
+      errorCorrectionLevel: QrErrorCorrectLevel.M,
+      eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: _C.dark),
+      dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: _C.dark),
+    ).paint(c, const Size(_qrSide, _qrSide));
+    c.restore();
   }
   c.drawLine(
     Offset(_p, h - 40),
