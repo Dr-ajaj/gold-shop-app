@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/customers/customer_picker.dart';
@@ -10,6 +11,7 @@ import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
 import '../sale_form_logic.dart';
 import '../sales_providers.dart';
+import 'shamcash_qr.dart';
 import 'ui.dart';
 
 /// Karat options in the page's order.
@@ -754,7 +756,13 @@ class PayLineRow extends StatelessWidget {
                     value: line.method,
                     dense: true,
                     items: [for (final m in [PayMethod.cash, PayMethod.shamcash, PayMethod.card]) (m, m.labelAr)],
-                    onChanged: (m) => onChanged(line.copyWith(method: m)),
+                    onChanged: (m) {
+                      onChanged(line.copyWith(method: m));
+                      final qr = ProviderScope.containerOf(context, listen: false).read(shopConfigProvider).shamcashQrAsset;
+                      if (m == PayMethod.shamcash && line.method != PayMethod.shamcash && qr != null) {
+                        showShamCashQr(context, qr);
+                      }
+                    },
                     semanticsLabel: 'طريقة الدفع',
                   ),
           ),

@@ -1,0 +1,134 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/data/data.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../domain/zakat_logic.dart';
+import '../widgets/kit.dart';
+
+/// حاسبة زكاة الذهب: أوزان كل عيار ← الصافي، النصاب، والزكاة بالغرام والقيمة.
+/// حساب فقط، ما بتنحفظ أي قيمة ولا بتلمس الحسبة أو المخزون.
+class ZakatPage extends ConsumerStatefulWidget {
+  const ZakatPage({super.key});
+
+  @override
+  ConsumerState<ZakatPage> createState() => _ZakatPageState();
+}
+
+class _ZakatPageState extends ConsumerState<ZakatPage> {
+  final _nisab = TextEditingController(text: '${zakatNisabPureGrams.toInt()}');
+  final _ctls = {for (final k in zakatKarats) k: TextEditingController()};
+  late String _since = ref.read(todayProvider);
+  Side _side = Side.buy;
+  ZakatCurrency _cur = zakatCurrencies.first;
+
+  @override
+  void dispose() {
+    _nisab.dispose();
+    for (final c in _ctls.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    final ps = ref.watch(pricesStateProvider).value ?? const PricesState();
+    final usd24 = ps.usdPerGram(24, _side);
+    final syp24 = ps.sypPerGram(24, _side);
+    final grams = {for (final k in zakatKarats) k: parseNum(_ctls[k]!.text)};
+    final n = parseNum(_nisab.text);
+    final nisab = n.isFinite && n > 0 ? n : zakatNisabPureGrams;
+    final r = computeZakat(grams, usdPerPureGram: usd24, nisab: nisab);
+    final sypRate = (usd24 != null && syp24 != null && usd24 > 0) ? syp24 / usd24 : null;
+    final hasInput = r.pureGrams > 0;
+    final today = DateTime.parse(ref.watch(todayProvider));
+    final daysLeft = zakatDaysLeft(DateTime.parse(_since), today);
+    final due = zakatDueDate(DateTime.parse(_since));
+    final dueText = '${due.year}-${due.month.toString().padLeft(2, '0')}-${due.day.toString().padLeft(2, '0')}';
+    String money(double usd) {
+      if (_cur.code == 'SYP') return sypRate == null ? '—' : liraText(usd * sypRate, LiraMode.newLira);
+      if (_cur.code == 'USD') return '${f2(usd)} \$';
+      return '${f2(usd * _cur.perUsd!)} ${_cur.symbol}';
+    }
+
+    return SubPage(
+      title: 'حاسبة زكاة الذهب',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ShopCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const CardTitle('الذهب المملوك'),
+                for (final k in zakatKarats)
+                  LabeledField(
+                    label: 'الوزن بالغرام · عيار $k',
+                    controller: _ctls[k],
+                    numeric: true,
+                    hint: '0',
+                    fieldKey: ValueKey('zakat_$k'),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                LabeledField(label: 'الحد الأدنى لوجوب الزكاة (غرام عيار 24)', controller: _nisab, numeric: true, fieldKey: const ValueKey('zakat_min'), onChanged: (_) => setState(() {})),
+                DateField(label: 'تاريخ امتلاك الذهب', value: _since, onChanged: (d) => setState(() => _since = d), last: today),
+                Text('تجب الزكاة إذا بلغ مجموع الذهب ${f2(nisab)} غراماً أو أكثر بعد تحويله إلى عيار 24.', style: TextStyle(fontSize: 12, color: c.label)),
+                const SizedBox(height: 4),
+                Text('وتُدفع بعد مرور سنة هجرية كاملة (354 يوماً) على امتلاكه، بنسبة 2.5% من وزنه.', style: TextStyle(fontSize: 12, color: c.label)),
+              ],
+            ),
+          ),
+          ShopCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const CardTitle('النتيجة'),
+                DropdownButtonFormField<ZakatCurrency>(
+                  key: const ValueKey('zakat_currency'),
+                  initialValue: _cur,
+                  decoration: const InputDecoration(labelText: 'عملة النتيجة', floatingLabelBehavior: FloatingLabelBehavior.always),
+                  items: [for (final z in zakatCurrencies) DropdownMenuItem(value: z, child: Text('${z.name} (${z.code})'))],
+                  onChanged: (v) => setState(() => _cur = v ?? _cur),
+                ),
+                if (_cur.perUsd != null && _cur.code != 'USD')
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text('1 \$ = ${_cur.perUsd} ${_cur.symbol} ${_cur.approx ? '(سعر تقريبي، غير مربوط)' : '(سعر الربط الرسمي)'}', style: TextStyle(fontSize: 12, color: c.label)),
+                  ),
+                const SizedBox(height: 10),
+                Seg<Side>(options: const [(Side.buy, 'على سعر الشراء'), (Side.sell, 'على سعر المبيع')], value: _side, onChanged: (v) => setState(() => _side = v)),
+                const SizedBox(height: 10),
+                KvRow('الوزن محوّلاً إلى عيار 24', '${f2(r.pureGrams)} غ'),
+                if (r.valueUsd != null) KvRow('القيمة الإجمالية', money(r.valueUsd!)),
+                const SizedBox(height: 8),
+                if (!hasInput)
+                  Text('أدخل الأوزان لحساب الزكاة', style: TextStyle(color: c.label))
+                else if (!r.reachesNisab)
+                  HeroValue(label: 'لا تجب الزكاة', value: '0', caption: 'أقل من ${f2(nisab)} غ عيار 24 · ينقصه ${f2(r.missingForNisab)} غ')
+                else ...[
+                  HeroValue(label: 'وزن الزكاة (عيار 24)', value: '${f2(r.zakatPureGrams)} غ'),
+                  const SizedBox(height: 8),
+                  if (r.zakatUsd != null) KvRow('قيمة الزكاة', money(r.zakatUsd!), bold: true),
+                  KvRow('موعد الزكاة', dueText),
+                  KvRow('المتبقي', daysLeft > 0 ? '$daysLeft يوماً' : 'حان موعدها', bold: true, valueColor: daysLeft <= 30 ? c.primaryPress : null),
+                ],
+                if (usd24 == null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text('تظهر القيمة عند توفر أسعار اليوم', style: TextStyle(fontSize: 12, color: c.label)),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text('القيمة محسوبة على سعر ${_side == Side.buy ? 'شراء' : 'مبيع'} غرام عيار 24 اليوم: ${money(usd24)}', style: TextStyle(fontSize: 12, color: c.label)),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
