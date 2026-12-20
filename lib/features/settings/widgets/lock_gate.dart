@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -82,7 +83,8 @@ class _LockScreenState extends ConsumerState<LockScreen> {
   @override
   void initState() {
     super.initState();
-    if (_c.config.biometric) WidgetsBinding.instance.addPostFrameCallback((_) => _bio());
+    // On the web the browser only shows Face ID after a tap, so wait for one there.
+    if (_c.config.biometric && !kIsWeb) WidgetsBinding.instance.addPostFrameCallback((_) => _bio());
   }
 
   Future<void> _bio() async {
