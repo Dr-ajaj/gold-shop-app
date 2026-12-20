@@ -1,4 +1,5 @@
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 
 /// Search by name or by phone digits (Arabic digits accepted).
 List<CustomerBalance> filterCustomers(List<CustomerBalance> all, String query) {
@@ -46,9 +47,9 @@ String statementText({
     '*$shopName*',
     'كشف حساب: ${customer.name}',
     '—————————',
-    ...sales.map((s) => '${s.date} · ${s.note.isEmpty ? 'قطعة' : s.note} · ${fw(s.weight)} غ · ${f2(s.receivedUsd)} \$'),
+    ...sales.map((s) => '${s.date} · ${s.note.isEmpty ? 'قطعة' : s.note} · ${fw(s.weight)} غ · ${DispCur.money(s.receivedUsd)}'),
     '—————————',
-    open.isNotEmpty ? 'إجمالي الباقي عليك: ${f2(owed)} \$' : 'ما في عليك شي، شكراً ✦',
+    open.isNotEmpty ? 'إجمالي الباقي عليك: ${DispCur.money(owed)}' : 'ما في عليك شي، شكراً ✦',
     shopName,
   ].join('\n');
 }
@@ -63,9 +64,9 @@ String invoiceText({required String shopName, Customer? customer, required Sale 
     if (customer != null) 'الزبون: ${customer.name}',
     'القطعة: ${sale.note.isEmpty ? 'قطعة' : sale.note} · عيار ${sale.karat}',
     'الوزن: ${fw(sale.weight)} غ (${weightWords(sale.weight)})',
-    'المبلغ: ${f2(sale.receivedUsd + owedUsd)} \$',
-    if (owedUsd > 0) 'المدفوع: ${f2(sale.receivedUsd)} \$',
-    if (owedUsd > 0) 'الباقي عليك: ${f2(owedUsd)} \$',
+    'المبلغ: ${DispCur.money(sale.receivedUsd + owedUsd)}',
+    if (owedUsd > 0) 'المدفوع: ${DispCur.money(sale.receivedUsd)}',
+    if (owedUsd > 0) 'الباقي عليك: ${DispCur.money(owedUsd)}',
     '—————————',
     'شكراً لزيارتكم ✦ $shopName',
   ].join('\n');

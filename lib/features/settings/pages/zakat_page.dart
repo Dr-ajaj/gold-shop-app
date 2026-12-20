@@ -20,7 +20,12 @@ class _ZakatPageState extends ConsumerState<ZakatPage> {
   final _ctls = {for (final k in zakatKarats) k: TextEditingController()};
   late String _since = ref.read(todayProvider);
   Side _side = Side.buy;
-  ZakatCurrency _cur = zakatCurrencies.first;
+  late ZakatCurrency _cur = () {
+    final p = ref.read(shopSettingsProvider).value ?? const ShopSettings();
+    final d = p.displayCurrency;
+    final z = zakatCurrencies.firstWhere((z) => z.code == d.code);
+    return z.perUsd == null ? z : ZakatCurrency(z.code, z.name, z.symbol, p.currencyRate(d), approx: z.approx);
+  }();
 
   @override
   void dispose() {
@@ -87,7 +92,7 @@ class _ZakatPageState extends ConsumerState<ZakatPage> {
                 const CardTitle('النتيجة'),
                 DropdownButtonFormField<ZakatCurrency>(
                   key: const ValueKey('zakat_currency'),
-                  initialValue: _cur,
+                  initialValue: zakatCurrencies.firstWhere((z) => z.code == _cur.code),
                   decoration: const InputDecoration(labelText: 'عملة النتيجة', floatingLabelBehavior: FloatingLabelBehavior.always),
                   items: [for (final z in zakatCurrencies) DropdownMenuItem(value: z, child: Text('${z.name} (${z.code})'))],
                   onChanged: (v) => setState(() => _cur = v ?? _cur),

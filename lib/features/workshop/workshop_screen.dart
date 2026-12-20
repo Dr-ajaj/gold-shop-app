@@ -5,6 +5,7 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
@@ -126,7 +127,7 @@ class WorkshopLook extends StatelessWidget {
       children: [
         StatGrid(tiles: [
           StatTile(label: 'دهب عند الورشات (غ)', value: f4(gold)),
-          StatTile(label: r'أجور مستحقة $', value: f2(wage)),
+          StatTile(label: 'أجور مستحقة ${DispCur.sym}', value: DispCur.amt(wage)),
         ]),
         const SizedBox(height: 12),
         Padding(
@@ -154,7 +155,7 @@ class WorkshopLook extends StatelessWidget {
                 ]),
                 if (w.phone != null) Kv('موبايل', w.phone!),
                 Kv('دهب عندها (غ)', f4(w.gold)),
-                Kv(r'أجور عليك $', f2(w.wage)),
+                Kv('أجور عليك ${DispCur.sym}', DispCur.amt(w.wage)),
                 Padding(padding: const EdgeInsets.only(top: 4), child: SmallText(w.last, size: 12)),
               ],
             ),

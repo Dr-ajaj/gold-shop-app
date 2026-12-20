@@ -180,7 +180,12 @@ enum DisplayCurrency {
   kwd('KWD', 'دينار كويتي', 'د.ك', 0.307),
   qar('QAR', 'ريال قطري', 'ر.ق', 3.64),
   aed('AED', 'درهم إماراتي', 'د.إ', 3.6725),
+  bhd('BHD', 'دينار بحريني', 'د.ب', 0.376),
+  omr('OMR', 'ريال عماني', 'ر.ع', 0.3845),
   jod('JOD', 'دينار أردني', 'د.أ', 0.709);
+
+  /// Fixed (pegged) to the dollar by its central bank; others float and the shop can edit the rate.
+  bool get pegged => this != syp && this != kwd;
 
   const DisplayCurrency(this.code, this.labelAr, this.symbol, this.defaultRate);
   final String code;

@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
@@ -72,7 +73,7 @@ class SaleCard extends ConsumerWidget {
             if (expanded) ...[
             Kv('الوزن', '${fw(s.weight)} غ'),
             SmallText(weightWords(s.weight)),
-            Kv('المستلم', '${f2(s.receivedUsd)} \$'),
+            Kv('المستلم', DispCur.money(s.receivedUsd)),
             SmallText('الدفع: ${paymentsText(s.lines, rate, mode)}'),
             Kv('الربح الإجمالي \$', f2(e.grossUSD)),
             Kv('الربح الإجمالي (غ)', f4(e.grossGrams)),
@@ -203,7 +204,7 @@ class _CustomerLine extends ConsumerWidget {
           if (debt != null)
             debt.isPaid
                 ? Badge2('تم السداد', bg: const Color(0xFFE5EAD9), fg: c.ok)
-                : Badge2('باقي ${f2(debt.remainingUsd)} \$', bg: const Color(0xFFF3E3D6), fg: const Color(0xFF6B2E1F)),
+                : Badge2('باقي ${DispCur.money(debt.remainingUsd)}', bg: const Color(0xFFF3E3D6), fg: const Color(0xFF6B2E1F)),
         ],
       ),
     );

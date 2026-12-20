@@ -4,6 +4,7 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 import 'package:gold_shop_app/data/data.dart';
@@ -100,7 +101,7 @@ class _OrdersViewState extends ConsumerState<OrdersView> {
       children: [
         StatGrid(tiles: [
           StatTile(label: _repair ? 'تصليحات مفتوحة' : 'طلبات مفتوحة', value: fCount(open.length)),
-          StatTile(label: r'باقي عالزبائن $', value: f2(open.fold<double>(0, (a, o) => a + o.remaining))),
+          StatTile(label: 'باقي عالزبائن ${DispCur.sym}', value: DispCur.amt(open.fold<double>(0, (a, o) => a + o.remaining))),
         ]),
         const SizedBox(height: 12),
         if (f == null)
@@ -196,13 +197,13 @@ class OrderCard extends StatelessWidget {
           if (o.weight > 0) Kv(repair ? 'الوزن (غ)' : 'الوزن التقريبي (غ)', f2(o.weight)),
           if (repair && o.problem.isNotEmpty) Kv('المشكلة', o.problem, numeric: false),
           if (repair) ...[
-            if (o.price > 0) Kv(r'الأجرة $', f2(o.price)),
-            if (o.deposit > 0) Kv(r'مدفوع سلف $', f2(o.deposit)),
+            if (o.price > 0) Kv('الأجرة ${DispCur.sym}', DispCur.amt(o.price)),
+            if (o.deposit > 0) Kv('مدفوع سلف ${DispCur.sym}', DispCur.amt(o.deposit)),
           ] else ...[
-            Kv(r'العربون $', f2(o.deposit)),
-            if (o.price > 0) Kv(r'السعر $', f2(o.price)),
+            Kv('العربون ${DispCur.sym}', DispCur.amt(o.deposit)),
+            if (o.price > 0) Kv('السعر ${DispCur.sym}', DispCur.amt(o.price)),
           ],
-          if (o.price > 0) Kv(r'باقي $', f2(o.remaining)),
+          if (o.price > 0) Kv('باقي ${DispCur.sym}', DispCur.amt(o.remaining)),
           if (o.dueDate != null)
             MergeSemantics(
               child: Row(children: [
@@ -469,7 +470,7 @@ class OrdersLook extends StatelessWidget {
       children: [
         StatGrid(tiles: [
           StatTile(label: r ? 'تصليحات مفتوحة' : 'طلبات مفتوحة', value: '2'),
-          StatTile(label: r'باقي عالزبائن $', value: f2(r ? 6 : 350)),
+          StatTile(label: 'باقي عالزبائن ${DispCur.sym}', value: DispCur.amt(r ? 6 : 350)),
         ]),
         const SizedBox(height: 12),
         Padding(
