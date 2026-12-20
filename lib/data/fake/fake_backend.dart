@@ -267,7 +267,8 @@ class FakeBackend {
     }
     if (showcase) _seedShowcaseSales(s);
     // Saudi sample: 22 karat first (most sold there).
-    if (showcase) settingsV = settingsV.copyWith(selKarat: 22);
+    // Saudi sample: amounts shown in riyal (display only, data stays USD).
+    if (showcase) settingsV = settingsV.copyWith(selKarat: 22).withDisplayCurrency(DisplayCurrency.sar);
     for (final p in [
       Purchase(id: 'p1', date: _d('2026-11-02'), karat: 21, price: 109.8, weight: 10, total: 109.8 * 10, createdAt: t0.subtract(const Duration(milliseconds: 200000000))),
       Purchase(id: 'p2', date: _d('2026-11-03'), karat: 24, price: 125.5, weight: 3, total: 125.5 * 3, createdAt: t0.subtract(const Duration(milliseconds: 100000000))),

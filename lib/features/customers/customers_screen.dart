@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
@@ -64,7 +65,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   children: [
                     Expanded(child: StatTile(label: 'عدد الزبائن', value: fCount(all.length))),
                     const SizedBox(width: 10),
-                    Expanded(child: StatTile(label: r'مستحقات غير مسددة $', value: f2(owed), negative: owed > 0)),
+                    Expanded(child: StatTile(label: 'مستحقات غير مسددة ${DispCur.sym}', value: DispCur.amt(owed), negative: owed > 0)),
                   ],
                 ),
                 const SizedBox(height: 16),

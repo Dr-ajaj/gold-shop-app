@@ -1,3 +1,4 @@
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -102,9 +103,9 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
           // «وضع الخصوصية»: ★★★ instead of business numbers for the
           // developer account until the owner allows tech support.
           child: NumberMaskScope(
-            child: LiberationRibbon(
+            child: DisplayCurrencyScope(child: LiberationRibbon(
               child: ForceUpdateGate(child: AppLockGate(child: LicenseGate(child: WriteLockBanner(child: StorageBanner(child: child!))))),
-            ),
+            )),
           ),
         ),
       ),

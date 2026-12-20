@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
@@ -121,7 +122,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    HeroValue(label: r'مجموع مصاريف الشهر $', value: f2(total), caption: r'بتنخصم من الربح الإجمالي $ بتقرير الشهر'),
+                    HeroValue(label: 'مجموع مصاريف الشهر ${DispCur.sym}', value: DispCur.amt(total), caption: 'بتنخصم من الربح الإجمالي بتقرير الشهر'),
                   ],
                 ),
               ),

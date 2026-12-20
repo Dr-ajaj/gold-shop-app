@@ -201,6 +201,25 @@ void main() {
   });
 
   // 2026-12-09: developer removed from the shop's Supabase → read-only.
+  testWidgets('display currency', (tester) async {
+    await pumpApp(tester, _phone);
+    final c = ProviderScope.containerOf(tester.element(find.byType(GoldShopApp)));
+    final p = c.read(shopSettingsProvider).value ?? const ShopSettings();
+    await c.read(settingsRepoProvider).save(p.withDisplayCurrency(DisplayCurrency.sar));
+    await _settle(tester);
+    await goTab(tester, 'الزبائن');
+    await save(tester, 'cur_1_customers_sar');
+    await goTab(tester, 'الإعدادات');
+    await tester.tap(find.byKey(const ValueKey('groupHeader_app')));
+    await _settle(tester);
+    await tester.tap(find.text('الأسعار ومصدرها'));
+    await _settle(tester);
+    final card = find.byKey(const ValueKey('prDisplayCurrency'));
+    await tester.ensureVisible(card);
+    await _settle(tester);
+    await save(tester, 'cur_2_settings_sar');
+  });
+
   testWidgets('multi piece sale', (tester) async {
     tester.view.physicalSize = const Size(390, 1500);
     tester.view.devicePixelRatio = 1;

@@ -213,6 +213,39 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                   ],
                 ),
               ),
+              ShopCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const CardTitle('عملة الواجهة'),
+                    DropdownButtonFormField<DisplayCurrency>(
+                      key: const ValueKey('prDisplayCurrency'),
+                      initialValue: prefs.displayCurrency,
+                      decoration: const InputDecoration(labelText: 'المبالغ تظهر بـ', floatingLabelBehavior: FloatingLabelBehavior.always),
+                      items: [for (final d in DisplayCurrency.values) DropdownMenuItem(value: d, child: Text('${d.labelAr} (${d.code})'))],
+                      onChanged: (v) => v == null ? null : save(prefs.withDisplayCurrency(v)),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(_rateNote(prefs), key: const ValueKey('currencyNote'), style: TextStyle(fontSize: 13, color: c.label)),
+                    ),
+                    if (prefs.displayCurrency == DisplayCurrency.kwd)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: LabeledField(
+                          label: 'سعر الدولار بالدينار الكويتي',
+                          hint: '${prefs.currencyRate(DisplayCurrency.kwd)}',
+                          numeric: true,
+                          fieldKey: const ValueKey('kwdRate'),
+                          onChanged: (t) {
+                            final v = parseNum(t);
+                            if (v > 0) save(prefs.withCurrencyRate(DisplayCurrency.kwd, v));
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
               if (screenThemes.isNotEmpty)
                 ShopCard(
                   child: Column(
@@ -541,4 +574,15 @@ class _PriceAlertsCardState extends State<_PriceAlertsCard> {
       ),
     );
   }
+}
+
+/// One line under «عملة الواجهة»: what the rate is and that the calc is unchanged.
+String _rateNote(ShopSettings p) {
+  final d = p.displayCurrency;
+  const tail = ' · عرض فقط، الحسبة والحفظ بالدولار متل ما هي';
+  return switch (d) {
+    DisplayCurrency.usd => 'الواجهة بالدولار متل اليوم',
+    DisplayCurrency.syp => 'بسعر صرف الدولار اليوم بالتطبيق$tail',
+    _ => '1 \$ = ${p.currencyRate(d)} ${d.symbol} ${d.pegged ? '(سعر الربط الرسمي)' : '(سعر تقريبي، قابل للتعديل)'}$tail',
+  };
 }

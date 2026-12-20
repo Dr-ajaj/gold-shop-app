@@ -2,6 +2,8 @@
 /// بعد مرور حول قمري كامل. كل عيار بيتحوّل لصافي: الوزن × العيار ÷ 24.
 library;
 
+import 'package:gold_shop_app/data/data.dart';
+
 const zakatNisabPureGrams = 85.0;
 const zakatRate = 0.025;
 const zakatKarats = [24, 22, 21, 18];
@@ -68,14 +70,8 @@ class ZakatCurrency {
   final bool approx;
 }
 
-const zakatCurrencies = [
-  ZakatCurrency('USD', 'دولار أمريكي', r'$', 1),
-  ZakatCurrency('SYP', 'ليرة سورية', 'ل.س', null),
-  ZakatCurrency('SAR', 'ريال سعودي', 'ر.س', 3.75),
-  ZakatCurrency('AED', 'درهم إماراتي', 'د.إ', 3.6725),
-  ZakatCurrency('QAR', 'ريال قطري', 'ر.ق', 3.64),
-  ZakatCurrency('KWD', 'دينار كويتي', 'د.ك', 0.307, approx: true),
-  ZakatCurrency('BHD', 'دينار بحريني', 'د.ب', 0.376),
-  ZakatCurrency('OMR', 'ريال عماني', 'ر.ع', 0.3845),
-  ZakatCurrency('JOD', 'دينار أردني', 'د.أ', 0.709),
+/// Same list as the shop's «عملة الواجهة» (one source of names/symbols/rates).
+final zakatCurrencies = [
+  for (final d in DisplayCurrency.values)
+    ZakatCurrency(d.code, d.labelAr, d.symbol, d == DisplayCurrency.syp ? null : d.defaultRate, approx: !d.pegged),
 ];

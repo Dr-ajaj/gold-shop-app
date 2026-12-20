@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gold_shop_app/app/routes.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
@@ -72,9 +73,9 @@ class CustomerDetailScreen extends ConsumerWidget {
           ),
           Row(
             children: [
-              Expanded(child: StatTile(label: 'المشتريات', value: '${fCount(sales.length)} · ${f2(totalRecv)} \$')),
+              Expanded(child: StatTile(label: 'المشتريات', value: '${fCount(sales.length)} · ${DispCur.money(totalRecv)}')),
               const SizedBox(width: 10),
-              Expanded(child: StatTile(label: r'الباقي عليه $', value: f2(owed), negative: owed > 0.005)),
+              Expanded(child: StatTile(label: 'الباقي عليه ${DispCur.sym}', value: DispCur.amt(owed), negative: owed > 0.005)),
             ],
           ),
           const SizedBox(height: 16),
@@ -122,7 +123,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                           if (d.isPaid)
                             const TagPill('مدفوع', kind: TagKind.paid)
                           else ...[
-                            Text('${f2(d.remainingUsd)} \$', style: const TextStyle(fontWeight: FontWeight.w700)),
+                            Text(DispCur.money(d.remainingUsd), style: const TextStyle(fontWeight: FontWeight.w700)),
                             if (role?.canRecordDebtPayments ?? false) ...[
                               const SizedBox(width: 8),
                               PillButton('تم الدفع', key: ValueKey('pay_${d.key}'), size: BtnSize.xs, onPressed: () => showDebtPaymentSheet(context, cust, d)),
@@ -152,7 +153,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                 for (final p in purchases)
                   ListRow(
                     key: ValueKey('cp_${p.id}'),
-                    title: '${fw(p.weight)} غ عيار ${p.karat} · ${f2(p.total)} \$',
+                    title: '${fw(p.weight)} غ عيار ${p.karat} · ${DispCur.money(p.total)}',
                     subtitle: [p.date, if (p.note.isNotEmpty) maskDigits(p.note)].join(' · '),
                     onTap: () => showEditPurchaseRecord(context, p),
                   ),
@@ -211,8 +212,8 @@ class _SaleTile extends StatelessWidget {
           KvRow('التاريخ', sale.date),
           KvRow('الوزن', '${fw(sale.weight)} غ'),
           Text(weightWords(sale.weight), style: TextStyle(fontSize: 12, color: c.label)),
-          KvRow('المستلم', '${f2(sale.receivedUsd)} \$'),
-          KvRow(r'الربح الإجمالي $', f2(e.grossUSD)),
+          KvRow('المستلم', DispCur.money(sale.receivedUsd)),
+          KvRow('الربح الإجمالي ${DispCur.sym}', DispCur.amt(e.grossUSD)),
           KvRow('الربح الإجمالي (غ)', f4(e.grossGrams)),
           const SizedBox(height: 6),
           HeroValue(label: 'صافي الربح (غرام)', value: '${f4(e.net)} غ', negative: e.net < 0, size: 22),

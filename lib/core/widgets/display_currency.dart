@@ -15,6 +15,15 @@ abstract final class DispCur {
 
   static String get sym => cur.symbol;
 
+  /// Number only (no symbol), converted: for tiles whose label carries [sym].
+  static String amt(num? usd) {
+    if (NumMask.on) return NumMask.text;
+    final v = (usd ?? 0).toDouble();
+    if (cur == DisplayCurrency.usd || !(rate > 0)) return f2(v);
+    final x = v * rate;
+    return cur == DisplayCurrency.syp ? fmtL(x) : f2(x);
+  }
+
   /// [usd] shown in the display currency, e.g. `1835.00 $` or `6,881.25 ر.س`.
   static String money(num? usd) {
     if (NumMask.on) return '${NumMask.text} $sym';
