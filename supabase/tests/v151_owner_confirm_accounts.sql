@@ -35,7 +35,7 @@ insert into auth.users (id, email, created_at) values
  ('00000000-0000-0000-0000-0000000000e1','added@x.com', now() - interval '2 hour'),
  ('00000000-0000-0000-0000-0000000000e2','walkin@x.com', now() - interval '1 hour'),
  ('00000000-0000-0000-0000-0000000000e3','other@x.com', now()),
- ('00000000-0000-0000-0000-0000000000e4','dr.mohammedajaj@gmail.com', now()),
+ ('00000000-0000-0000-0000-0000000000e4','dev@example.com', now()),
  ('00000000-0000-0000-0000-0000000000e5','rejected@x.com', now()),
  ('00000000-0000-0000-0000-0000000000e6','newowner@x.com', now()),
  ('00000000-0000-0000-0000-0000000000e7','third@x.com', now());

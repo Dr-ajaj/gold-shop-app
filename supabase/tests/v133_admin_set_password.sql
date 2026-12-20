@@ -25,7 +25,7 @@ begin
 end $$;
 
 insert into auth.users (id, email, email_confirmed_at, encrypted_password) values
- ('00000000-0000-0000-0000-0000000000d1','dr.mohammedajaj@gmail.com', now(), extensions.crypt('devpass', extensions.gen_salt('bf'))),
+ ('00000000-0000-0000-0000-0000000000d1','dev@example.com', now(), extensions.crypt('devpass', extensions.gen_salt('bf'))),
  ('00000000-0000-0000-0000-0000000000a1','owner@x.com', now(), extensions.crypt('oldpass1', extensions.gen_salt('bf')));
 insert into auth.users (id, email, encrypted_password) values
  ('00000000-0000-0000-0000-0000000000e1','Unconfirmed@x.com', extensions.crypt('oldpass2', extensions.gen_salt('bf')));
@@ -61,7 +61,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1','10000000-0000-000
 select pg_temp.check((public.admin_set_password('00000000-0000-0000-0000-0000000000e1', 'pass123') ->> 'confirmed')::boolean = false, 'still unconfirmed');
 select pg_temp.check(public.admin_set_password('00000000-0000-0000-0000-0000000000e1', 'pass456', true) = jsonb_build_object('user_id','00000000-0000-0000-0000-0000000000e1','email','unconfirmed@x.com','confirmed',true), 'confirmed with p_confirm');
 -- the developer may change his own
-select pg_temp.check(public.admin_set_password('00000000-0000-0000-0000-0000000000d1', 'devpass2') ->> 'email' = 'dr.mohammedajaj@gmail.com', 'developer own password');
+select pg_temp.check(public.admin_set_password('00000000-0000-0000-0000-0000000000d1', 'devpass2') ->> 'email' = 'dev@example.com', 'developer own password');
 select pg_temp.reset();
 select pg_temp.check((select encrypted_password = extensions.crypt('pass456', encrypted_password) and email_confirmed_at is not null from auth.users where id = '00000000-0000-0000-0000-0000000000e1'), 'unconfirmed account now confirmed with new password');
 

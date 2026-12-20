@@ -26,7 +26,7 @@ begin
 end $$;
 
 insert into auth.users (id, email, email_confirmed_at) values
- ('00000000-0000-0000-0000-0000000000d1','dr.mohammedajaj@gmail.com', now()),
+ ('00000000-0000-0000-0000-0000000000d1','dev@example.com', now()),
  ('00000000-0000-0000-0000-0000000000a1','owner@x.com', now()),
  ('00000000-0000-0000-0000-0000000000a2','owner2@x.com', now()),
  ('00000000-0000-0000-0000-0000000000b1','sign1@x.com', now() - interval '1 day'),
@@ -64,7 +64,7 @@ select pg_temp.check(exists (select 1 from jsonb_array_elements(:'list'::jsonb) 
 select pg_temp.check(exists (select 1 from jsonb_array_elements(:'list'::jsonb) e
   where e->>'email' = 'coder@x.com' and e->>'source' = 'code'), 'code request listed as code');
 select pg_temp.check(not exists (select 1 from jsonb_array_elements(:'list'::jsonb) e
-  where e->>'email' in ('unconfirmed@x.com', 'dr.mohammedajaj@gmail.com', 'owner@x.com', 'owner2@x.com', 'devrej@x.com')),
+  where e->>'email' in ('unconfirmed@x.com', 'dev@example.com', 'owner@x.com', 'owner2@x.com', 'devrej@x.com')),
   'unconfirmed / developer / members / developer-rejected not listed');
 select pg_temp.check((:'list'::jsonb -> 0 ->> 'requested_at')::timestamptz >= (:'list'::jsonb -> 2 ->> 'requested_at')::timestamptz, 'newest first');
 -- approve / reject refuse accounts that are not candidates

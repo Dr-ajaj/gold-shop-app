@@ -20,7 +20,7 @@ exception when others then
 end $$;
 
 insert into auth.users (id, email, email_confirmed_at) values
- ('00000000-0000-0000-0000-0000000000d1','dr.mohammedajaj@gmail.com', now()),
+ ('00000000-0000-0000-0000-0000000000d1','dev@example.com', now()),
  ('00000000-0000-0000-0000-0000000000a1','owner@x.com', now()),
  ('00000000-0000-0000-0000-0000000000b1','new@x.com', now()),
  ('00000000-0000-0000-0000-0000000000b2','new2@x.com', now());
