@@ -18,6 +18,7 @@ class ZakatPage extends ConsumerStatefulWidget {
 class _ZakatPageState extends ConsumerState<ZakatPage> {
   final _ctls = {for (final k in zakatKarats) k: TextEditingController()};
   late String _since = ref.read(todayProvider);
+  Side _side = Side.buy;
   ZakatCurrency _cur = zakatCurrencies.first;
 
   @override
@@ -32,8 +33,8 @@ class _ZakatPageState extends ConsumerState<ZakatPage> {
   Widget build(BuildContext context) {
     final c = context.shop;
     final ps = ref.watch(pricesStateProvider).value ?? const PricesState();
-    final usd24 = ps.usdPerGram(24, Side.buy);
-    final syp24 = ps.sypPerGram(24, Side.buy);
+    final usd24 = ps.usdPerGram(24, _side);
+    final syp24 = ps.sypPerGram(24, _side);
     final grams = {for (final k in zakatKarats) k: parseNum(_ctls[k]!.text)};
     final r = computeZakat(grams, usdPerPureGram: usd24);
     final sypRate = (usd24 != null && syp24 != null && usd24 > 0) ? syp24 / usd24 : null;
@@ -92,6 +93,8 @@ class _ZakatPageState extends ConsumerState<ZakatPage> {
                     child: Text('1 \$ = ${_cur.perUsd} ${_cur.symbol} ${_cur.approx ? '(سعر تقريبي، غير مربوط)' : '(سعر الربط الرسمي)'}', style: TextStyle(fontSize: 12, color: c.label)),
                   ),
                 const SizedBox(height: 10),
+                Seg<Side>(options: const [(Side.buy, 'على سعر الشراء'), (Side.sell, 'على سعر المبيع')], value: _side, onChanged: (v) => setState(() => _side = v)),
+                const SizedBox(height: 10),
                 KvRow('الذهب الخالص (عيار 24)', '${f2(r.pureGrams)} غ'),
                 if (r.valueUsd != null) KvRow('القيمة الإجمالية', money(r.valueUsd!)),
                 const SizedBox(height: 8),
@@ -114,7 +117,7 @@ class _ZakatPageState extends ConsumerState<ZakatPage> {
                 else
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text('القيمة محسوبة على سعر شراء غرام عيار 24 اليوم: ${money(usd24)}', style: TextStyle(fontSize: 12, color: c.label)),
+                    child: Text('القيمة محسوبة على سعر ${_side == Side.buy ? 'شراء' : 'مبيع'} غرام عيار 24 اليوم: ${money(usd24)}', style: TextStyle(fontSize: 12, color: c.label)),
                   ),
               ],
             ),
