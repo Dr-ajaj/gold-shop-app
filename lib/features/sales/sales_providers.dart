@@ -153,3 +153,14 @@ class SaleFormNotifier extends Notifier<SaleFormRequest?> {
 }
 
 final saleFormProvider = NotifierProvider<SaleFormNotifier, SaleFormRequest?>(SaleFormNotifier.new);
+
+/// Sales of the basket saved last (several pieces, one customer), for the
+/// «فاتورة وحدة للكل / فواتير منفصلة» choice; empty once handled.
+class LastBasketNotifier extends Notifier<List<Sale>> {
+  @override
+  List<Sale> build() => const [];
+  void set(List<Sale> s) => state = s;
+  void clear() => state = const [];
+}
+
+final lastBasketProvider = NotifierProvider<LastBasketNotifier, List<Sale>>(LastBasketNotifier.new);

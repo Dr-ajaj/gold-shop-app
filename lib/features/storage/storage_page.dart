@@ -83,7 +83,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     final ok = await confirmDialog(
       context,
       title: 'تنظيف السجلات القديمة',
-      message: 'رح ينمسح الأقدم من ${_keepLabel(_keepDays)} من سجلات الأسعار والنشاط والدخول.\nالمبيعات والزباين والديون والمخزون ما بتنلمس.',
+      message: 'رح ينمسح الأقدم من ${_keepLabel(_keepDays)} من سجلات الأسعار والنشاط والدخول.\nالمبيعات والزبائن والمستحقات والمخزون ما بتنلمس.',
       confirmLabel: 'نظّف',
       danger: true,
     );
@@ -99,7 +99,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     final first = await confirmDialog(
       context,
       title: 'تصفير كامل',
-      message: 'رح تنمسح كل المبيعات والمشتريات والزباين والديون والمصاريف والمخزون نهائياً.\nالمحل والموظفين والإعدادات بيضلّوا.',
+      message: 'رح تنمسح كل المبيعات والمشتريات والزبائن والمستحقات والمصاريف والمخزون نهائياً.\nالمحل والموظفين والإعدادات بيضلّوا.',
       confirmLabel: 'متابعة',
       danger: true,
     );
@@ -160,7 +160,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
               children: [
                 const CardTitle('تنظيف السجلات القديمة'),
                 Text(
-                  'بيمسح الأقدم من سجلات الأسعار والنشاط والدخول، وبيضل الأجدد. المبيعات والزباين والديون والمخزون ما بتنلمس.',
+                  'بيمسح الأقدم من سجلات الأسعار والنشاط والدخول، وبيضل الأجدد. المبيعات والزبائن والمستحقات والمخزون ما بتنلمس.',
                   style: TextStyle(color: c.label, fontSize: 13),
                 ),
                 const SizedBox(height: 10),

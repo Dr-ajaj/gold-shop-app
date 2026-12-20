@@ -86,7 +86,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
                     DateField(label: 'اليوم', value: _date, onChanged: _setDate, last: DateTime.parse(ref.watch(todayProvider))),
                     Text('${dayNameAr(_date)} · ${fCount(day.length)} عملية · المجموع ${f2(total)} \$', style: TextStyle(fontSize: 13, color: c.primaryPress, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
-                    Text('المفروض لكل طريقة دفع وعملة (من دفعات مبيعات اليوم ودفعات الديون، بعد خصم الباقي للزبون)', style: TextStyle(fontSize: 13, color: c.label)),
+                    Text('المفروض لكل طريقة دفع وعملة (من دفعات مبيعات اليوم ودفعات السداد، بعد خصم الباقي للزبون)', style: TextStyle(fontSize: 13, color: c.label)),
                   ],
                 ),
               ),

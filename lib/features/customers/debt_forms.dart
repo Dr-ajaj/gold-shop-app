@@ -11,7 +11,7 @@ import '../sales/widgets/ui.dart';
 /// Validation of the «+ دين» form: `null` when fine, else the Arabic error.
 String? validateStandaloneDebt(String amountText) {
   final a = parseNum(amountText);
-  if (!(a.isFinite && a > 0)) return 'اكتب مبلغ الدين';
+  if (!(a.isFinite && a > 0)) return 'اكتب مبلغ الدفعة المؤجلة';
   return null;
 }
 
@@ -36,7 +36,7 @@ DebtPayRead readDebtPayment(List<PayLineDraft> drafts, String rateText, double d
 
 /// «+ دين»: a debt not tied to a sale (amount in USD, date, note).
 Future<void> showDebtForm(BuildContext context, Customer customer) =>
-    showAppSheet<void>(context, title: 'دين جديد · ${customer.name}', builder: (_) => _DebtForm(customer: customer));
+    showAppSheet<void>(context, title: 'تسجيل دفعة مؤجلة · ${customer.name}', builder: (_) => _DebtForm(customer: customer));
 
 class _DebtForm extends ConsumerStatefulWidget {
   const _DebtForm({required this.customer});
@@ -76,7 +76,7 @@ class _DebtFormState extends ConsumerState<_DebtForm> {
       );
       if (!mounted) return;
       Navigator.pop(context);
-      showToast(context, 'تم تسجيل الدين ✓');
+      showToast(context, 'تم تسجيل الدفعة ✓');
     } on DataException catch (e) {
       if (mounted) {
         setState(() {
@@ -92,12 +92,12 @@ class _DebtFormState extends ConsumerState<_DebtForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Field(label: r'المبلغ $', child: AppInput(controller: _amount, numeric: true, semanticsLabel: 'مبلغ الدين بالدولار', hint: '0')),
+        Field(label: r'المبلغ $', child: AppInput(controller: _amount, numeric: true, semanticsLabel: 'مبلغ الدفعة المؤجلة بالدولار', hint: '0')),
         Field(
           label: 'التاريخ',
           child: PickerBox(
             text: _date,
-            semanticsLabel: 'تاريخ الدين',
+            semanticsLabel: 'تاريخ الاستحقاق',
             onTap: () async {
               final d = await pickDay(context, _date);
               if (d != null && mounted) setState(() => _date = d);

@@ -170,3 +170,43 @@ extension ScreenThemeX on ShopSettings {
   String? get screenTheme => extra['screen_theme'] is String ? extra['screen_theme'] as String : null;
   ShopSettings withScreenTheme(String id) => copyWith(extra: {...extra, 'screen_theme': id});
 }
+
+/// Interface currency (display only: amounts are stored and calculated in USD
+/// exactly as before). Stored as `display_currency`; default USD = today's look.
+enum DisplayCurrency {
+  usd('USD', 'دولار أمريكي', r'$', 1),
+  syp('SYP', 'ليرة سورية', 'ل.س', 0),
+  sar('SAR', 'ريال سعودي', 'ر.س', 3.75),
+  kwd('KWD', 'دينار كويتي', 'د.ك', 0.307),
+  qar('QAR', 'ريال قطري', 'ر.ق', 3.64),
+  aed('AED', 'درهم إماراتي', 'د.إ', 3.6725),
+  jod('JOD', 'دينار أردني', 'د.أ', 0.709);
+
+  const DisplayCurrency(this.code, this.labelAr, this.symbol, this.defaultRate);
+  final String code;
+  final String labelAr;
+  final String symbol;
+
+  /// Units per 1 USD (SYP uses the app's own day rate, so 0 here).
+  final double defaultRate;
+
+  static DisplayCurrency fromCode(Object? c) =>
+      DisplayCurrency.values.firstWhere((e) => e.code == c, orElse: () => DisplayCurrency.usd);
+}
+
+extension DisplayCurrencyX on ShopSettings {
+  DisplayCurrency get displayCurrency => DisplayCurrency.fromCode(extra['display_currency']);
+  ShopSettings withDisplayCurrency(DisplayCurrency c) => copyWith(extra: {...extra, 'display_currency': c.code});
+
+  /// Units per 1 USD for [c]: the shop's own value (`currency_rates`) or the default.
+  double currencyRate(DisplayCurrency c) {
+    final m = extra['currency_rates'];
+    final v = m is Map ? numOrNull(m[c.code]) : null;
+    return (v != null && v > 0) ? v.toDouble() : c.defaultRate;
+  }
+
+  ShopSettings withCurrencyRate(DisplayCurrency c, double rate) {
+    final m = extra['currency_rates'];
+    return copyWith(extra: {...extra, 'currency_rates': {if (m is Map) ...m.cast<String, Object?>(), c.code: rate}});
+  }
+}

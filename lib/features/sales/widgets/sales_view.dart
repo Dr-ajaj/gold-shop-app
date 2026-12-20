@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
 import '../sales_providers.dart';
+import 'package:gold_shop_app/features/export/invoice_image.dart';
 import 'sale_card.dart';
 import 'sale_form.dart';
 import 'ui.dart';
@@ -89,6 +90,7 @@ class SalesListPane extends ConsumerWidget {
               ),
             ),
           ),
+        const BasketInvoiceBar(),
         if (form != null && inline) SaleFormCard(key: formKey, request: form),
         _SalesList(scrollToTop: scrollToTop, formKey: formKey),
       ],
@@ -278,4 +280,52 @@ class _Empty extends StatelessWidget {
 
 extension on SmallText {
   Widget withCenter() => Center(child: this);
+}
+
+/// After a multi-piece sale: one invoice for all pieces, or one per piece.
+class BasketInvoiceBar extends ConsumerWidget {
+  const BasketInvoiceBar({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sales = ref.watch(lastBasketProvider);
+    if (sales.length < 2) return const SizedBox.shrink();
+    Future<void> run(Future<void> Function() f) async {
+      try {
+        await f();
+      } on Object {
+        if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('تعذّر التصدير')));
+      }
+    }
+
+    return GCard(
+      semanticsLabel: 'فواتير السلة',
+      title: 'تم بيع ${sales.length} قطع',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TwoCols(
+            PillButton(
+              label: 'فاتورة واحدة للكل',
+              kind: BtnKind.wa,
+              onPressed: NumMask.on ? null : () => run(() => shareBasketInvoice(ref, sales)),
+            ),
+            PillButton(
+              label: 'فواتير منفصلة',
+              kind: BtnKind.ghost,
+              onPressed: NumMask.on
+                  ? null
+                  : () => run(() async {
+                        for (final s in sales) {
+                          await shareSaleInvoice(ref, s);
+                        }
+                      }),
+            ),
+          ),
+          const SizedBox(height: 8),
+          PillButton(label: 'تم', kind: BtnKind.ghost, small: true, onPressed: () => ref.read(lastBasketProvider.notifier).clear()),
+        ],
+      ),
+    );
+  }
 }

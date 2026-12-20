@@ -81,4 +81,47 @@ void main() {
     expect(find.text('0.5316 غ'), findsWidgets);
     expect(c.read(scopeSalesProvider).length, 2);
   });
+
+  test('basket split by piece value', () {
+    const a = BasketPiece(karat: 21, price: 100, weight: 3, fee: 0, note: '');
+    const b = BasketPiece(karat: 21, price: 100, weight: 1, fee: 0, note: '');
+    final r = splitBasket([a, b], const [PaymentLine(method: PayMethod.cash, currency: Currency.usd, amount: 400)], 400, 40);
+    expect(r[0].received, 300);
+    expect(r[1].received, 100);
+    expect(r[0].payments.single.amount, 300);
+    expect(r[1].owed, 10);
+  });
+
+  testWidgets('several pieces for one customer in one window', (tester) async {
+    tester.view.physicalSize = const Size(1200, 4000);
+    addTearDown(tester.view.reset);
+    final c = _container();
+    addTearDown(c.dispose);
+    await tester.pumpWidget(_app(c));
+    await tester.pump();
+    c.read(saleFormProvider.notifier).open(const SaleFormRequest.create());
+    await tester.pump(const Duration(milliseconds: 500));
+    final inputs = find.byType(TextField);
+    await tester.enterText(inputs.at(0), '110.5');
+    await tester.enterText(inputs.at(1), '4.31');
+    await tester.pump();
+    final add = find.byKey(const ValueKey('saleAddPiece'));
+    await tester.ensureVisible(add);
+    await tester.pump();
+    await tester.tap(add);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.textContaining('القطعة 1'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(1), '2');
+    await tester.enterText(find.byType(TextField).at(2), '700');
+    await tester.pump();
+    final save = find.text('حفظ').last;
+    await tester.ensureVisible(save);
+    await tester.pump();
+    await tester.tap(save);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(c.read(lastBasketProvider).length, 2);
+    final sum = c.read(lastBasketProvider).fold<double>(0, (a, s) => a + s.receivedUsd);
+    expect(sum, closeTo(700, 1e-9));
+    await tester.pump(const Duration(seconds: 4));
+  });
 }

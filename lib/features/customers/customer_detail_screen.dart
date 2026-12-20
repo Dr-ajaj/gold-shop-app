@@ -93,16 +93,16 @@ class CustomerDetailScreen extends ConsumerWidget {
           ),
           if (role?.canRecordDebtPayments ?? false) ...[
             const SizedBox(height: 10),
-            PillButton('+ دين', key: const ValueKey('cuDebt'), kind: BtnKind.ghost, block: true, onPressed: () => showDebtForm(context, cust)),
+            PillButton('+ تسجيل دفعة', key: const ValueKey('cuDebt'), kind: BtnKind.ghost, block: true, onPressed: () => showDebtForm(context, cust)),
           ],
           const SizedBox(height: 16),
           ShopCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const CardTitle('الديون'),
+                const CardTitle('المستحقات'),
                 if (sortedDebts.isEmpty)
-                  Padding(padding: const EdgeInsets.all(10), child: Center(child: Text('ما عليه ديون', style: TextStyle(color: c.label))))
+                  Padding(padding: const EdgeInsets.all(10), child: Center(child: Text('لا توجد مستحقات', style: TextStyle(color: c.label))))
                 else
                   for (final d in sortedDebts)
                     Container(
@@ -114,7 +114,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(d.note.isEmpty ? (d.isStandalone ? 'دين' : 'باقي ثمن قطعة') : d.note),
+                                Text(d.note.isEmpty ? (d.isStandalone ? 'دفعة مؤجلة' : 'باقي ثمن قطعة') : d.note),
                                 Text(d.date, textDirection: TextDirection.ltr, style: TextStyle(fontSize: 12, color: c.label)),
                               ],
                             ),
@@ -206,7 +206,7 @@ class _SaleTile extends StatelessWidget {
           if (debt != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Align(alignment: AlignmentDirectional.centerStart, child: debt!.isPaid ? const TagPill('الدين مدفوع', kind: TagKind.paid) : TagPill('باقي ${ltr(f2(debt!.remainingUsd))} \$', kind: TagKind.debt)),
+              child: Align(alignment: AlignmentDirectional.centerStart, child: debt!.isPaid ? const TagPill('تم السداد', kind: TagKind.paid) : TagPill('باقي ${ltr(f2(debt!.remainingUsd))} \$', kind: TagKind.debt)),
             ),
           KvRow('التاريخ', sale.date),
           KvRow('الوزن', '${fw(sale.weight)} غ'),

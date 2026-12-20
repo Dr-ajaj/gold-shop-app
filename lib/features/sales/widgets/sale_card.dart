@@ -202,7 +202,7 @@ class _CustomerLine extends ConsumerWidget {
           ),
           if (debt != null)
             debt.isPaid
-                ? Badge2('الدين مدفوع', bg: const Color(0xFFE5EAD9), fg: c.ok)
+                ? Badge2('تم السداد', bg: const Color(0xFFE5EAD9), fg: c.ok)
                 : Badge2('باقي ${f2(debt.remainingUsd)} \$', bg: const Color(0xFFF3E3D6), fg: const Color(0xFF6B2E1F)),
         ],
       ),

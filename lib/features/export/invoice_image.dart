@@ -80,6 +80,63 @@ DocImageSpec buildInvoiceSpec({
   );
 }
 
+/// One invoice for several pieces bought together by one customer.
+DocImageSpec buildBasketInvoiceSpec({
+  required List<Sale> sales,
+  required ShopConfig shop,
+  String? customerName,
+  String? customerPhone,
+  double remainingUsd = 0,
+  ExportOptions options = const ExportOptions(),
+}) {
+  final first = sales.first;
+  final rate = options.rateOf(first);
+  // Payment lines of the basket = the pieces' shares added back together.
+  final merged = <String, PaymentLine>{};
+  for (final s in sales) {
+    for (final l in s.lines) {
+      final k = '${l.method.key}|${l.currency.code}';
+      final o = merged[k];
+      merged[k] = PaymentLine(method: l.method, currency: l.currency, amount: (o?.amount ?? 0) + l.amount);
+    }
+  }
+  final lines = merged.values.toList();
+  final total = sales.fold<double>(0, (a, s) => a + s.receivedUsd);
+  return DocImageSpec(
+    title: 'فاتورة مبيع',
+    sub: _brandLine(shop),
+    rows: [
+      if (customerName != null && customerName.trim().isNotEmpty) ('الاسم', customerName.trim()),
+      if (customerPhone != null && customerPhone.trim().isNotEmpty) ('رقم الهاتف', customerPhone.trim()),
+      ('التاريخ', '${first.date} · ${dayNameAr(first.date)}'),
+      ('عدد القطع', '${sales.length}'),
+      ('الوزن الكلي', '${fw(sales.fold<double>(0, (a, s) => a + s.weight))} غ'),
+    ],
+    sections: [
+      DocSection('القطع', [
+        for (var i = 0; i < sales.length; i++)
+          '${i + 1}. ${sales[i].itemLabel} · عيار ${sales[i].karat} · ${fw(sales[i].weight)} غ · ${f2(sales[i].price)} \$/غ',
+      ]),
+      DocSection('الدفع', [
+        for (var i = 0; i < lines.length; i++)
+          '${lines[i].isChange ? '− ' : (i > 0 ? '+ ' : '')}${paymentLineText(lines[i], rate, options.liraMode)}',
+        if (lines.any((l) => l.currency == Currency.syp)) 'سعر السوق: 1 \$ = ${liraText(rate, options.liraMode)}',
+      ]),
+      if (remainingUsd > 0.000001) DocSection('المبلغ المتبقي على العميل', ['${f2(remainingUsd)} \$']),
+    ],
+    totalLabel: 'المجموع',
+    totalValue: '${f2(total)} \$',
+    footer: 'شكراً لثقتكم بـ ${shop.nameAr}\nThanks For Your Trust In ${shop.nameEn}',
+      qrData: [
+      'فاتورة مبيع · ${shop.nameAr}',
+      if ((customerName ?? '').trim().isNotEmpty) 'الاسم: ${customerName!.trim()}',
+      'التاريخ: ${first.date}',
+      for (var i = 0; i < sales.length; i++) 'القطعة ${i + 1}: ${sales[i].itemLabel} · عيار ${sales[i].karat} · ${fw(sales[i].weight)} غ',
+      'المجموع: ${f2(total)} \$',
+    ].join('\n'),
+  );
+}
+
 /// The invoice summary encoded in the invoice's QR (plain text, readable
 /// offline by any phone camera).
 String invoiceQrText({required Sale sale, required ShopConfig shop, String? customerName}) {
@@ -118,9 +175,9 @@ DocImageSpec buildStatementSpec({
     sections: openDebts.isEmpty
         ? const []
         : [
-            DocSection('ديون غير مدفوعة', [
+            DocSection('مستحقات غير مسددة', [
               for (final d in openDebts)
-                '${d.date} · ${d.note.trim().isEmpty ? 'دين' : d.note.trim()} · ${f2(d.remainingUsd)} \$',
+                '${d.date} · ${d.note.trim().isEmpty ? 'دفعة مؤجلة' : d.note.trim()} · ${f2(d.remainingUsd)} \$',
             ]),
           ],
     totalLabel: 'الباقي عليك',
@@ -155,6 +212,21 @@ Future<Uint8List> renderInvoicePng({
   ZatcaSeller? zatca,
 }) => _render(
   buildInvoiceSpec(sale: sale, shop: shop, customerName: customerName, customerPhone: customerPhone, remainingUsd: remainingUsd, options: options, zatca: zatca),
+  shop,
+  bundle: bundle,
+);
+
+/// PNG of one invoice for several pieces.
+Future<Uint8List> renderBasketInvoicePng({
+  required List<Sale> sales,
+  required ShopConfig shop,
+  String? customerName,
+  String? customerPhone,
+  double remainingUsd = 0,
+  ExportOptions options = const ExportOptions(),
+  AssetBundle? bundle,
+}) => _render(
+  buildBasketInvoiceSpec(sales: sales, shop: shop, customerName: customerName, customerPhone: customerPhone, remainingUsd: remainingUsd, options: options),
   shop,
   bundle: bundle,
 );
@@ -267,6 +339,37 @@ Future<DeliveryResult> shareSaleInvoice(WidgetRef ref, Sale sale, {Rect? sharePo
     sharePositionOrigin: sharePositionOrigin,
     // «حساب العرض» is the Saudi sample: its invoice carries the e-invoice QR.
     zatca: ref.read(authServiceProvider).current.user?.email == Showcase.email ? ZatcaSeller.showcase : null,
+  );
+}
+
+/// Shares one invoice for all [sales] (a basket of one customer).
+Future<DeliveryResult> shareBasketInvoice(WidgetRef ref, List<Sale> sales, {Rect? sharePositionOrigin}) async {
+  if (NumMask.on) throw DataException.permission;
+  if (sales.length == 1) return shareSaleInvoice(ref, sales.first, sharePositionOrigin: sharePositionOrigin);
+  String? name, phone;
+  var remaining = 0.0;
+  final cid = sales.first.customerId;
+  final ids = {for (final s in sales) s.id};
+  if (cid != null) {
+    final repo = ref.read(customersRepoProvider);
+    final cu = await repo.watchCustomer(cid).first;
+    name = cu?.name;
+    phone = cu?.phone;
+    for (final d in await repo.watchDebts(cid).first) {
+      if (ids.contains(d.saleId)) remaining += d.remainingUsd;
+    }
+  }
+  final shop = ref.read(shopConfigProvider);
+  final png = await renderBasketInvoicePng(
+    sales: sales, shop: shop, customerName: name, customerPhone: phone, remainingUsd: remaining, options: exportOptionsOf(ref),
+  );
+  final delivery = WhatsAppDirectDelivery(base: ref.read(fileDeliveryProvider), phoneDigits: phone == null ? '' : waPhone(phone));
+  return delivery.deliver(
+    bytes: png,
+    filename: '${_stem(shop)}_invoice_${sales.first.date}_${sales.length}pcs.png',
+    mime: 'image/png',
+    text: name == null ? null : 'فاتورة: $name · ${sales.length} قطع',
+    sharePositionOrigin: sharePositionOrigin,
   );
 }
 
