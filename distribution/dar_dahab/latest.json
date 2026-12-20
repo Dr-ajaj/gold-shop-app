@@ -2,22 +2,22 @@
   "shop": "dar_dahab",
   "name_ar": "دار دهب",
   "name_en": "Dar Dahab",
-  "version": "1.3.24",
-  "build": 38,
+  "version": "1.3.25",
+  "build": 39,
   "min_build": 14,
-  "required": true,
-  "date": "2026-12-20T10:41:10Z",
+  "required": false,
+  "date": "2026-12-20T19:44:17Z",
   "release_page": "https://dr-ajaj.github.io/dardahab/",
   "page_url": "https://dr-ajaj.github.io/dardahab/",
   "sidestore_source": "https://dr-ajaj.github.io/dardahab/sidestore-source.json",
   "platforms": {
     "android": {
-      "version": "1.3.24",
-      "display_version": "1.3.24",
-      "build": 38,
+      "version": "1.3.25",
+      "display_version": "1.3.25",
+      "build": 39,
       "min_build": 38,
-      "url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.24.apk",
-      "size": 78480419
+      "url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.25.apk",
+      "size": 79389698
     },
     "ios": {
       "version": "1.3.12",
@@ -28,19 +28,19 @@
       "size": 11959922
     },
     "windows": {
-      "version": "1.3.24",
-      "display_version": "1.3.24",
-      "build": 38,
+      "version": "1.3.25",
+      "display_version": "1.3.25",
+      "build": 39,
       "min_build": 38,
-      "url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.24-setup.exe",
-      "installer_url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.24-setup.exe",
-      "zip_url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.24-windows.zip",
-      "size": 15926994
+      "url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.25-setup.exe",
+      "installer_url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.25-setup.exe",
+      "zip_url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.25-windows.zip",
+      "size": 16063684
     },
     "web": {
-      "version": "1.3.24",
-      "display_version": "1.3.24",
-      "build": 38,
+      "version": "1.3.25",
+      "display_version": "1.3.25",
+      "build": 39,
       "min_build": 38,
       "url": "https://dr-ajaj.github.io/dardahab/app/"
     }
