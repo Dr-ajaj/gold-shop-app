@@ -17,6 +17,8 @@ class ZakatPage extends ConsumerStatefulWidget {
 
 class _ZakatPageState extends ConsumerState<ZakatPage> {
   final _ctls = {for (final k in zakatKarats) k: TextEditingController()};
+  late String _since = ref.read(todayProvider);
+  bool _syp = false;
 
   @override
   void dispose() {
@@ -36,6 +38,11 @@ class _ZakatPageState extends ConsumerState<ZakatPage> {
     final r = computeZakat(grams, usdPerPureGram: usd24);
     final sypRate = (usd24 != null && syp24 != null && usd24 > 0) ? syp24 / usd24 : null;
     final hasInput = r.pureGrams > 0;
+    final today = DateTime.parse(ref.watch(todayProvider));
+    final daysLeft = zakatDaysLeft(DateTime.parse(_since), today);
+    final due = zakatDueDate(DateTime.parse(_since));
+    final dueText = '${due.year}-${due.month.toString().padLeft(2, '0')}-${due.day.toString().padLeft(2, '0')}';
+    String money(double usd) => _syp && sypRate != null ? liraText(usd * sypRate, LiraMode.newLira) : '${f2(usd)} \$';
 
     return SubPage(
       title: 'حاسبة زكاة الذهب',
@@ -46,17 +53,20 @@ class _ZakatPageState extends ConsumerState<ZakatPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const CardTitle('أوزان الذهب المملوك'),
+                const CardTitle('الذهب المملوك'),
                 for (final k in zakatKarats)
                   LabeledField(
-                    label: 'عيار $k (غرام)',
+                    label: 'الوزن بالغرام · عيار $k',
                     controller: _ctls[k],
                     numeric: true,
                     hint: '0',
                     fieldKey: ValueKey('zakat_$k'),
                     onChanged: (_) => setState(() {}),
                   ),
-                Text('النصاب ${zakatNisabPureGrams.toInt()} غ ذهب صافي (عيار 24)، والزكاة 2.5% بعد مرور سنة هجرية كاملة.', style: TextStyle(fontSize: 12, color: c.label)),
+                DateField(label: 'تاريخ امتلاك الذهب', value: _since, onChanged: (d) => setState(() => _since = d), last: today),
+                Text('النِّصاب: هو أقل كمية من الذهب تجب فيها الزكاة، وتساوي ${zakatNisabPureGrams.toInt()} غراماً من الذهب الخالص (عيار 24).', style: TextStyle(fontSize: 12, color: c.label)),
+                const SizedBox(height: 4),
+                Text('الحَوْل: مرور سنة هجرية كاملة (354 يوماً) على امتلاك النصاب، ثم تجب الزكاة بنسبة 2.5%.', style: TextStyle(fontSize: 12, color: c.label)),
               ],
             ),
           ),
@@ -65,28 +75,31 @@ class _ZakatPageState extends ConsumerState<ZakatPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const CardTitle('النتيجة'),
-                KvRow('الصافي (عيار 24)', '${f2(r.pureGrams)} غ'),
-                if (r.valueUsd != null) KvRow('القيمة الكلية', '${f2(r.valueUsd!)} \$'),
+                Seg<bool>(options: const [(false, 'بالدولار'), (true, 'بالليرة السورية')], value: _syp, onChanged: (v) => setState(() => _syp = v)),
+                const SizedBox(height: 10),
+                KvRow('الذهب الخالص (عيار 24)', '${f2(r.pureGrams)} غ'),
+                if (r.valueUsd != null) KvRow('القيمة الإجمالية', money(r.valueUsd!)),
                 const SizedBox(height: 8),
                 if (!hasInput)
-                  Text('أدخل الأوزان لتظهر الزكاة', style: TextStyle(color: c.label))
+                  Text('أدخل الأوزان لحساب الزكاة', style: TextStyle(color: c.label))
                 else if (!r.reachesNisab)
-                  HeroValue(label: 'لا زكاة', value: '0', caption: 'لم يبلغ النصاب · ينقصه ${f2(r.missingForNisab)} غ صافي')
+                  HeroValue(label: 'لا تجب الزكاة', value: '0', caption: 'لم يبلغ النصاب · ينقصه ${f2(r.missingForNisab)} غ ذهب خالص')
                 else ...[
                   HeroValue(label: 'الزكاة الواجبة (ذهب عيار 24)', value: '${f2(r.zakatPureGrams)} غ'),
                   const SizedBox(height: 8),
-                  if (r.zakatUsd != null) KvRow('الزكاة بالدولار', '${f2(r.zakatUsd!)} \$', bold: true),
-                  if (r.zakatUsd != null && sypRate != null) KvRow('الزكاة بالليرة', liraText(r.zakatUsd! * sypRate, LiraMode.newLira), bold: true),
+                  if (r.zakatUsd != null) KvRow('مقدار الزكاة', money(r.zakatUsd!), bold: true),
+                  KvRow('موعد الزكاة', dueText),
+                  KvRow('المتبقي', daysLeft > 0 ? '$daysLeft يوماً' : 'حان موعدها', bold: true, valueColor: daysLeft <= 30 ? c.primaryPress : null),
                 ],
                 if (usd24 == null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text('القيمة بتظهر لما تتوفر أسعار اليوم', style: TextStyle(fontSize: 12, color: c.label)),
+                    child: Text('تظهر القيمة عند توفر أسعار اليوم', style: TextStyle(fontSize: 12, color: c.label)),
                   )
                 else
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text('القيمة على سعر شراء غرام 24 اليوم: ${f2(usd24)} \$', style: TextStyle(fontSize: 12, color: c.label)),
+                    child: Text('القيمة محسوبة على سعر شراء غرام عيار 24 اليوم: ${money(usd24)}', style: TextStyle(fontSize: 12, color: c.label)),
                   ),
               ],
             ),

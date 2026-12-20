@@ -24,7 +24,7 @@ import 'package:gold_shop_app/features/settings/data/lock_store.dart';
 import 'package:gold_shop_app/features/settings/data/update_service.dart';
 import 'package:gold_shop_app/features/settings/settings_providers.dart';
 
-const _size = Size(390, 1000);
+const _size = Size(390, 1250);
 
 Future<void> _loadFonts() async {
   Future<ByteData> f(String p) async => ByteData.sublistView(await File(p).readAsBytes());
@@ -129,6 +129,7 @@ void main() {
     await put(24, '20');
     await put(21, '100');
     await put(18, '40');
+    await tester.tap(find.text('بالليرة السورية'));
     await tester.testTextInput.receiveAction(TextInputAction.done);
     FocusManager.instance.primaryFocus?.unfocus();
     await save(tester, 'zakat_calculator');

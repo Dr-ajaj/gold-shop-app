@@ -40,3 +40,13 @@ ZakatResult computeZakat(Map<int, double> gramsByKarat, {double? usdPerPureGram}
     zakatUsd: p == null ? null : due * p,
   );
 }
+
+/// الحول: سنة هجرية = 354 يوماً تقريباً من تاريخ امتلاك النصاب.
+const zakatHawlDays = 354;
+
+/// Due date of the zakat for gold owned since [since].
+DateTime zakatDueDate(DateTime since) => DateTime(since.year, since.month, since.day + zakatHawlDays);
+
+/// Days left until [zakatDueDate] (0 or less = due now).
+int zakatDaysLeft(DateTime since, DateTime today) =>
+    zakatDueDate(since).difference(DateTime(today.year, today.month, today.day)).inDays;

@@ -130,7 +130,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _Row(Icons.inventory_2_outlined, 'المخزون', stockSub, tool(const StockPage()), locked: !toolsOpen),
               _Row(Icons.receipt_long_outlined, 'المصاريف', () => 'هالشهر: ${f2(monthExpenseTotal(monthExp, today.substring(0, 7)))} \$', tool(const ExpensesPage()), locked: !toolsOpen),
               _Row(Icons.payments_outlined, 'إغلاق الصندوق اليومي', () => 'مبيعات اليوم: ${f2(sales.where((s) => s.date == today && s.counts).fold<double>(0, (a, s) => a + s.receivedUsd))} \$', tool(const CashClosePage()), locked: !toolsOpen),
-              _Row(Icons.calculate_outlined, 'حاسبة زكاة الذهب', () => 'النصاب 85 غ صافي · 2.5%', () => _push(const ZakatPage())),
+              _Row(Icons.calculate_outlined, 'حاسبة زكاة الذهب', () => 'النصاب والحول وموعد الزكاة', () => _push(const ZakatPage())),
             ]),
             _Group('team', 'الأمان والفريق', [
               _Row(Icons.shield_outlined, 'الأمان', lockSub, () => _push(const SecurityPage())),

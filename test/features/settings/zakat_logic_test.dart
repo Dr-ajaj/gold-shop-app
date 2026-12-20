@@ -20,4 +20,11 @@ void main() {
   test('exactly the nisab counts', () {
     expect(computeZakat({24: 85}).reachesNisab, isTrue);
   });
+
+  test('hawl: 354 days from the start date', () {
+    final since = DateTime(2026, 1, 1);
+    expect(zakatDueDate(since), DateTime(2026, 12, 21));
+    expect(zakatDaysLeft(since, DateTime(2026, 12, 20)), 1);
+    expect(zakatDaysLeft(since, DateTime(2026, 12, 25)), -4);
+  });
 }
