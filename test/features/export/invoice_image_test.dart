@@ -107,6 +107,14 @@ void main() {
     expect(rec.filename, startsWith('dardahab_invoice_2026-11-04'));
     expect(rec.bytes!.length, greaterThan(20000));
   });
+
+  test('basket invoice: one image for several pieces', () async {
+    final data = await seedData();
+    final sales = data.sales.take(3).toList();
+    final png = await renderBasketInvoicePng(sales: sales, shop: testShop(), customerName: 'أبو خالد', options: testOptions, bundle: _DiskBundle());
+    File('/tmp/out_basket_invoice.png').writeAsBytesSync(png);
+    expect(_pngSize(png).w, 1080);
+  });
 }
 
 /// Reads assets straight from the repository folder.

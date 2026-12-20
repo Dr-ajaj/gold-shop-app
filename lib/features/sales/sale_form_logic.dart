@@ -238,3 +238,40 @@ double feeToGrams(double v, double price, bool usd) {
   if (!(price.isFinite && price > 0)) return double.nan;
   return v / price;
 }
+
+/// One piece of a multi-piece sale (same customer, one window).
+class BasketPiece {
+  const BasketPiece({required this.karat, required this.price, required this.weight, required this.fee, required this.note});
+  final int karat;
+  final double price, weight;
+
+  /// Fee in grams per gram (as saved on a sale).
+  final double fee;
+  final String note;
+
+  /// Value used to split the basket's payments: grams × price incl. the fee.
+  double get value => weight * price * (1 + fee);
+}
+
+/// Splits the basket's payment lines, total received and owed amount over
+/// [pieces] in proportion to each piece's [BasketPiece.value]. Every piece
+/// then saves as an ordinary sale with the unchanged calculation.
+List<({List<PaymentLine> payments, double received, double owed})> splitBasket(
+  List<BasketPiece> pieces,
+  List<PaymentLine> lines,
+  double received,
+  double owed,
+) {
+  final total = pieces.fold<double>(0, (a, p) => a + p.value);
+  return [
+    for (final p in pieces)
+      () {
+        final share = total > 0 ? p.value / total : 1 / pieces.length;
+        return (
+          payments: [for (final l in lines) PaymentLine(method: l.method, currency: l.currency, amount: l.amount * share)],
+          received: received * share,
+          owed: owed * share,
+        );
+      }(),
+  ];
+}

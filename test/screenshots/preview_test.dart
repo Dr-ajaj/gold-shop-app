@@ -238,14 +238,31 @@ void main() {
     await tester.enterText(inputs.at(1), '4.31');
     await tester.enterText(inputs.at(2), '535');
     await tester.pump();
-    final btn = find.text('+ حفظ وإضافة بيع جديد');
-    await tester.ensureVisible(btn);
+    final add = find.byKey(const ValueKey('saleAddPiece'));
+    await tester.ensureVisible(add);
     await _settle(tester);
-    await save(tester, 'multi_1_filled');
-    await tester.tap(btn);
-    await tester.pump(const Duration(milliseconds: 400));
-    await save(tester, 'multi_2_next_piece');
+    await tester.tap(add);
+    await _settle(tester);
+    await tester.enterText(find.byType(TextField).at(1), '2.15');
+    await tester.pump();
+    await tester.tap(add);
+    await _settle(tester);
+    await tester.enterText(find.byType(TextField).at(1), '6.2');
+    await tester.enterText(find.byType(TextField).at(2), '1400');
+    await tester.pump();
+    await tester.ensureVisible(add);
+    await _settle(tester);
+    await save(tester, 'multi_1_basket');
+    final saveBtn = find.text('حفظ').last;
+    await tester.ensureVisible(saveBtn);
+    await tester.tap(saveBtn);
+    await _settle(tester);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+    await _settle(tester);
+    await save(tester, 'multi_2_invoice_choice');
   });
+
 
   testWidgets('dev access lock refusal', (tester) async {
     tester.view.physicalSize = _phone;

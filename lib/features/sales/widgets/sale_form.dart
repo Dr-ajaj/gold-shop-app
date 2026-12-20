@@ -47,6 +47,9 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
   String _err = '';
   bool _busy = false;
 
+  /// Pieces already added to this customer's basket (new sale only).
+  final List<BasketPiece> _pieces = [];
+
   /// Bumped on every edit so only the live parts rebuild.
   final _tick = ValueNotifier<int>(0);
 
@@ -228,9 +231,114 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     _bump();
   }
 
-  /// [another]: save this piece, then keep the window open for the next
-  /// piece of the same customer (same date, karat, rate; empty weight/payments).
-  Future<void> _save({bool another = false}) async {
+  /// Validates the piece now in the fields, adds it to the basket and empties
+  /// weight + name for the next one (karat, price, fee stay).
+  void _addPiece() {
+    final r = validateSale(
+      date: _date,
+      karat: _karat,
+      priceText: _price.text,
+      weightText: _weight.text,
+      feeText: _fee.text,
+      payLines: const [PayLineDraft(amountText: '1')],
+      rateText: '1',
+      defaultRate: 1,
+      note: _note.text,
+      customerId: null,
+      owedText: '',
+      feeUsd: _feeUsd,
+    );
+    if (r.error != null) {
+      setState(() => _err = r.error!);
+      return;
+    }
+    final v = r.values!;
+    setState(() {
+      _err = '';
+      _pieces.add(BasketPiece(karat: v.karat, price: v.price, weight: v.weight, fee: v.fee, note: v.note));
+      _weight.clear();
+      _note.clear();
+    });
+    _bump();
+  }
+
+  /// Saves every basket piece (plus the one in the fields, when filled) as its
+  /// own sale; payments and the owed amount are split by each piece's value.
+  Future<void> _saveBasket() async {
+    if (_busy) return;
+    final ps = ref.read(pricesStateProvider).value ?? const PricesState();
+    final pieces = [..._pieces];
+    if (_weight.text.trim().isNotEmpty) {
+      final r = validateSale(
+        date: _date, karat: _karat, priceText: _price.text, weightText: _weight.text, feeText: _fee.text,
+        payLines: const [PayLineDraft(amountText: '1')], rateText: '1', defaultRate: 1,
+        note: _note.text, customerId: null, owedText: '', feeUsd: _feeUsd,
+      );
+      if (r.error != null) {
+        setState(() => _err = r.error!);
+        return;
+      }
+      final v = r.values!;
+      pieces.add(BasketPiece(karat: v.karat, price: v.price, weight: v.weight, fee: v.fee, note: v.note));
+    }
+    final pay = readPayments(_drafts, _rate.text, _defRate(_date) ?? ps.fx?.sell ?? 1);
+    if (!pay.sum.isFinite) {
+      setState(() => _err = pay.error ?? 'أدخل المبلغ المستلم');
+      return;
+    }
+    final cid = (_customerId == null || _customerId!.isEmpty) ? null : _customerId;
+    final owedRaw = _owed.text.trim();
+    final owed = (cid == null || owedRaw.isEmpty) ? 0.0 : parseNum(owedRaw);
+    if (!(owed.isFinite && owed >= 0)) {
+      setState(() => _err = 'المبلغ المتبقي غير صحيح');
+      return;
+    }
+    final split = splitBasket(pieces, pay.lines, pay.sum, owed);
+    setState(() {
+      _busy = true;
+      _err = '';
+    });
+    final repo = ref.read(salesRepoProvider);
+    final saved = <Sale>[];
+    try {
+      for (var i = 0; i < pieces.length; i++) {
+        final p = pieces[i];
+        final sale = Sale(
+          id: newId(),
+          date: _date,
+          karat: p.karat,
+          price: p.price,
+          weight: p.weight,
+          receivedUsd: split[i].received,
+          fee: p.fee,
+          note: p.note,
+          customerId: cid,
+          debtUsd: split[i].owed,
+          payments: split[i].payments,
+          rate: pay.rate,
+        );
+        await repo.add(sale);
+        saved.add(sale);
+      }
+    } on DataException catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _err = e.messageAr;
+        });
+      }
+      return;
+    }
+    if (!mounted) return;
+    ref.read(selDateProvider.notifier).set(_date);
+    ref.read(saleModeProvider.notifier).set(SaleMode.day);
+    showToast(context, 'تم حفظ ${saved.length} قطع ✓');
+    ref.read(lastBasketProvider.notifier).set(saved);
+    ref.read(saleFormProvider.notifier).close();
+  }
+
+  Future<void> _save() async {
+    if (_pieces.isNotEmpty && _editing == null) return _saveBasket();
     if (refuseHiddenWrite(context)) return;
     if (_busy) return;
     final ps = ref.read(pricesStateProvider).value ?? const PricesState();
@@ -329,19 +437,6 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     if (!mounted) return;
     ref.read(selDateProvider.notifier).set(v.date);
     ref.read(saleModeProvider.notifier).set(SaleMode.day);
-    if (another && old == null) {
-      showToast(context, 'تم حفظ القطعة ✓ أضف القطعة التالية');
-      setState(() {
-        _busy = false;
-        _err = '';
-        _weight.clear();
-        _note.clear();
-        _owed.clear();
-        _setLines(const [PayLineDraft()]);
-      });
-      _bump();
-      return;
-    }
     showToast(context, 'تم الحفظ ✓');
     ref.read(saleFormProvider.notifier).close();
   }
@@ -492,6 +587,22 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
             label: 'اسم / وصف القطعة (اختياري)',
             child: AppInput(controller: _note, semanticsLabel: 'اسم أو وصف القطعة'),
           ),
+          if (_editing == null) ...[
+            for (var i = 0; i < _pieces.length; i++) _PieceRow(index: i + 1, piece: _pieces[i], onRemove: () => setState(() => _pieces.removeAt(i))),
+            PillButton(
+              label: '+ إضافة قطعة أخرى لنفس الزبون',
+              key: const ValueKey('saleAddPiece'),
+              kind: BtnKind.ghost,
+              small: true,
+              onPressed: _busy ? null : _addPiece,
+            ),
+            if (_pieces.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: SmallText('الدفعات والمبلغ المتبقي للسلة كلها، وبتنقسم على القطع حسب قيمة كل قطعة.', size: 12),
+              ),
+            const SizedBox(height: 10),
+          ],
           TwoCols(
             Field(
               label: 'الزبون (اختياري)',
@@ -508,16 +619,22 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
               ),
             ),
           ),
-          ValueListenableBuilder(valueListenable: _tick, builder: (_, _, _) => _Results(preview: _preview(), dayRate: _dayRate())),
-          ErrText(_err),
-          if (_editing == null) ...[
-            PillButton(
-              label: '+ حفظ وإضافة بيع جديد',
-              kind: BtnKind.ghost,
-              onPressed: _busy ? null : () => _save(another: true),
+          if (_pieces.isEmpty)
+            ValueListenableBuilder(valueListenable: _tick, builder: (_, _, _) => _Results(preview: _preview(), dayRate: _dayRate()))
+          else
+            ValueListenableBuilder(
+              valueListenable: _tick,
+              builder: (_, _, _) {
+                final w = parseNum(_weight.text);
+                final n = _pieces.length + (w.isFinite && w > 0 ? 1 : 0);
+                final total = _pieces.fold<double>(0, (a, p) => a + p.weight) + (w.isFinite && w > 0 ? w : 0);
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Kv('مجموع السلة', '$n قطع · ${fw(total)} غ'),
+                );
+              },
             ),
-            const SizedBox(height: 8),
-          ],
+          ErrText(_err),
           TwoCols(
             PillButton(label: 'حفظ', onPressed: _busy ? null : _save),
             PillButton(
@@ -672,6 +789,34 @@ class PayLineRow extends StatelessWidget {
             onTap: onRemove,
             child: Text('×', style: TextStyle(fontSize: 16, color: c.value)),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PieceRow extends StatelessWidget {
+  const _PieceRow({required this.index, required this.piece, required this.onRemove});
+  final int index;
+  final BasketPiece piece;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(12)),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'القطعة $index${piece.note.isEmpty ? '' : ' · ${piece.note}'} · عيار ${piece.karat} · ${fw(piece.weight)} غ · ${f2(piece.price)} \$',
+              style: const TextStyle(fontSize: 13),
+            ),
+          ),
+          IconButton(onPressed: onRemove, icon: const Icon(Icons.close, size: 18), tooltip: 'حذف القطعة'),
         ],
       ),
     );
