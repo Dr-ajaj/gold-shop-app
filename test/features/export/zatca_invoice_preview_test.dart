@@ -30,7 +30,7 @@ void main() {
   test('Saudi showcase invoice with the e-invoice QR', () async {
     await _loadFont('IBM Plex Sans Arabic', ['assets/fonts/IBMPlexSansArabic-Regular.ttf', 'assets/fonts/IBMPlexSansArabic-Medium.ttf', 'assets/fonts/IBMPlexSansArabic-Bold.ttf']);
     await _loadFont('Noto Naskh Arabic', ['assets/fonts/NotoNaskhArabic-Variable.ttf']);
-    final f = FakeBackend(showcase: true, rate: 3.75);
+    final f = FakeBackend(showcase: true);
     final sale = f.salesT['s3']!;
     final png = await renderInvoicePng(sale: sale, shop: testShop(), customerName: 'أبو خالد', options: testOptions, bundle: _DiskBundle(), zatca: ZatcaSeller.showcase);
     File(Platform.environment['OUT'] ?? '/tmp/zatca_invoice.png').writeAsBytesSync(png);
