@@ -4,6 +4,7 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/data/showcase.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/theme/seasonal/snow_cap.dart';
 import 'package:gold_shop_app/data/data.dart';
@@ -28,9 +29,12 @@ class PricesCard extends ConsumerWidget {
     // prices are typed by hand through «تعديل يدوي».
     final auto = ref.watch(featureOpenProvider(Features.autoPrices));
     final p = ps?.gold[karat];
+    // The Saudi sample shows no Syrian lira lines.
+    final saudi = ref.watch(isShowcaseProvider);
     final fx = ps?.fx;
-    final conv = fx?.pick(ps!.convSide);
-    final unit = mode == LiraMode.oldLira ? 'ل.س قديمة' : 'ل.س جديدة';
+    // Saudi sample: the line under the price is in riyal (fixed peg).
+    final conv = saudi ? _sarPeg : fx?.pick(ps!.convSide);
+    final unit = saudi ? 'ر.س' : mode == LiraMode.oldLira ? 'ل.س قديمة' : 'ل.س جديدة';
     return SnowCap(
       seed: 'pricesCard',
       child: GCard(
@@ -57,13 +61,13 @@ class PricesCard extends ConsumerWidget {
               onTap: ps == null ? null : () => openKaratPicker(context, ref),
               semanticsLabel: 'اختيار العيار',
               pill: _KPill(label: 'عيار $karat', chevron: true),
-              a: _PriceValue(k: 'شراء / غ', usd: p?.usdBuy, syp: p?.sypBuy, conv: conv, mode: mode),
-              b: _PriceValue(k: 'مبيع / غ', usd: p?.usdSell, syp: p?.sypSell, conv: conv, mode: mode),
+              a: _PriceValue(k: 'شراء / غ', usd: p?.usdBuy, syp: saudi ? null : p?.sypBuy, conv: conv, mode: mode, sar: saudi),
+              b: _PriceValue(k: 'مبيع / غ', usd: p?.usdSell, syp: saudi ? null : p?.sypSell, conv: conv, mode: mode, sar: saudi),
             ),
             _PRow(
               pill: const _KPill(label: 'الدولار', usd: true),
-              a: _FxValue(k: 'شراء ($unit)', v: fx?.buy, mode: mode),
-              b: _FxValue(k: 'مبيع ($unit)', v: fx?.sell, mode: mode),
+              a: _FxValue(k: 'شراء ($unit)', v: saudi ? _sarBuy : fx?.buy, mode: mode, sar: saudi),
+              b: _FxValue(k: 'مبيع ($unit)', v: saudi ? _sarSell : fx?.sell, mode: mode, sar: saudi),
             ),
             if (ps != null && !ps.hasPrices) SmallText('ما في أسعار محفوظة بعد', color: c.label),
             if (ps?.fallbackNotice != null) SmallText(ps!.fallbackNotice!, key: const ValueKey('fxFallback'), color: c.label),
@@ -288,8 +292,15 @@ class _KPill extends StatelessWidget {
 
 /// `.pv` with `priceCell`: «103.00 $» then «≈ 15,939.25 · 1,593,925 قديمة ل.س».
 /// [syp] = the authority's official lira gram (shown as is, no «≈»); else USD × [conv].
+/// Riyals per dollar (official peg), used by the Saudi sample.
+const _sarPeg = 3.75;
+
+/// Typical exchange-shop spread around the peg (sample values).
+const _sarBuy = 3.74, _sarSell = 3.76;
+
 class _PriceValue extends StatelessWidget {
-  const _PriceValue({required this.k, required this.usd, required this.conv, required this.mode, this.syp, this.size = 19});
+  const _PriceValue({required this.k, required this.usd, required this.conv, required this.mode, this.syp, this.size = 19, this.sar = false});
+  final bool sar;
   final String k;
   final double? usd, conv, syp;
   final LiraMode mode;
@@ -312,7 +323,7 @@ class _PriceValue extends StatelessWidget {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: Text(
-              '${official == null ? '≈ ' : ''}${liraNumText(syp, mode)} ل.س',
+              sar ? '≈ ${f2(syp)} ر.س' : '${official == null ? '≈ ' : ''}${liraNumText(syp, mode)} ل.س',
               textDirection: TextDirection.ltr,
               textAlign: TextAlign.right,
               style: numberStyle(c, size: 11).copyWith(color: c.label.withValues(alpha: .8), height: 1.4),
@@ -324,7 +335,8 @@ class _PriceValue extends StatelessWidget {
 }
 
 class _FxValue extends StatelessWidget {
-  const _FxValue({required this.k, required this.v, required this.mode});
+  const _FxValue({required this.k, required this.v, required this.mode, this.sar = false});
+  final bool sar;
   final String k;
   final double? v;
   final LiraMode mode;
@@ -338,7 +350,7 @@ class _FxValue extends StatelessWidget {
         Text(k, style: TextStyle(fontSize: 11, color: c.label, height: 1.2)),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: v == null ? const NumText('—') : LiraNum(v!, mode: mode, size: 18),
+          child: v == null ? const NumText('—') : sar ? NumText(f2(v!), size: 18) : LiraNum(v!, mode: mode, size: 18),
         ),
       ],
     );

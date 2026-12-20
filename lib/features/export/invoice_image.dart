@@ -17,10 +17,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/shop_config.dart';
 import '../../core/providers.dart';
 import '../../data/data.dart';
+import '../../data/showcase.dart';
 import '../customers/customers_logic.dart';
 import 'doc_image.dart';
 import 'export_models.dart';
 import 'file_delivery.dart';
+import 'zatca_qr.dart';
 
 String _brandLine(ShopConfig shop) => '${shop.nameAr} · ${shop.nameEn.toUpperCase()}';
 
@@ -38,20 +40,28 @@ DocImageSpec buildInvoiceSpec({
   String? customerPhone,
   double remainingUsd = 0,
   ExportOptions options = const ExportOptions(),
+  ZatcaSeller? zatca,
 }) {
   final rate = options.rateOf(sale);
   final lines = sale.lines;
+  // Saudi invoice (ZATCA): Arabic + English labels, VAT number and VAT line.
+  final en = zatca != null;
+  String l(String ar, String e) => en ? '$ar · $e' : ar;
   final rows = <(String, String)>[
-    if (customerName != null && customerName.trim().isNotEmpty) ('الاسم', customerName.trim()),
-    if (customerPhone != null && customerPhone.trim().isNotEmpty) ('رقم الهاتف', customerPhone.trim()),
-    ('التاريخ', '${sale.date} · ${dayNameAr(sale.date)}'),
-    ('القطعة', sale.itemLabel),
-    ('العيار', '${sale.karat}'),
-    ('الوزن', '${fw(sale.weight)} غ'),
-    ('سعر الغرام', '${f2(sale.price)} \$'),
+    if (customerName != null && customerName.trim().isNotEmpty) (l('الاسم', 'Name'), customerName.trim()),
+    if (customerPhone != null && customerPhone.trim().isNotEmpty) (l('رقم الهاتف', 'Phone'), customerPhone.trim()),
+    (l('التاريخ', 'Date'), '${sale.date} · ${dayNameAr(sale.date)}'),
+    (l('القطعة', 'Item'), sale.itemLabel),
+    (l('العيار', 'Karat'), '${sale.karat}'),
+    (l('الوزن', 'Weight'), '${fw(sale.weight)} غ'),
+    (l('سعر الغرام', 'Price/g'), '${f2(sale.price)} \$'),
+    if (zatca != null) ...[
+      (l('الرقم الضريبي', 'VAT No'), zatca.vatNumber),
+      (l('الضريبة 15٪', 'VAT 15%'), '${f2(vatOf(sale.receivedUsd))} \$'),
+    ],
   ];
   return DocImageSpec(
-    title: 'فاتورة مبيع',
+    title: zatca != null ? 'فاتورة ضريبية مبسطة · Simplified Tax Invoice' : 'فاتورة مبيع',
     sub: _brandLine(shop),
     rows: rows,
     sections: [
@@ -63,10 +73,10 @@ DocImageSpec buildInvoiceSpec({
       ]),
       if (remainingUsd > 0.000001) DocSection('الباقي على الزبون', ['${f2(remainingUsd)} \$']),
     ],
-    totalLabel: 'المجموع',
+    totalLabel: zatca != null ? 'المجموع شامل الضريبة · Total' : 'المجموع',
     totalValue: '${f2(sale.receivedUsd)} \$',
     footer: 'شكراً لثقتكم بـ ${shop.nameAr}\nThanks For Your Trust In ${shop.nameEn}',
-    qrData: invoiceQrText(sale: sale, shop: shop, customerName: customerName),
+    qrData: zatca != null ? zatcaQr(seller: zatca, at: sale.createdAt ?? DateTime.parse(sale.date), total: sale.receivedUsd) : invoiceQrText(sale: sale, shop: shop, customerName: customerName),
   );
 }
 
@@ -199,8 +209,9 @@ Future<Uint8List> renderInvoicePng({
   double remainingUsd = 0,
   ExportOptions options = const ExportOptions(),
   AssetBundle? bundle,
+  ZatcaSeller? zatca,
 }) => _render(
-  buildInvoiceSpec(sale: sale, shop: shop, customerName: customerName, customerPhone: customerPhone, remainingUsd: remainingUsd, options: options),
+  buildInvoiceSpec(sale: sale, shop: shop, customerName: customerName, customerPhone: customerPhone, remainingUsd: remainingUsd, options: options, zatca: zatca),
   shop,
   bundle: bundle,
 );
@@ -245,6 +256,7 @@ Future<DeliveryResult> shareInvoiceImage({
   FileDelivery delivery = const PlatformFileDelivery(),
   AssetBundle? bundle,
   Rect? sharePositionOrigin,
+  ZatcaSeller? zatca,
 }) async {
   final png = await renderInvoicePng(
     sale: sale,
@@ -254,6 +266,7 @@ Future<DeliveryResult> shareInvoiceImage({
     remainingUsd: remainingUsd,
     options: options,
     bundle: bundle,
+    zatca: zatca,
   );
   return delivery.deliver(
     bytes: png,
@@ -324,6 +337,8 @@ Future<DeliveryResult> shareSaleInvoice(WidgetRef ref, Sale sale, {Rect? sharePo
     options: exportOptionsOf(ref),
     delivery: WhatsAppDirectDelivery(base: ref.read(fileDeliveryProvider), phoneDigits: phone == null ? '' : waPhone(phone)),
     sharePositionOrigin: sharePositionOrigin,
+    // «حساب العرض» is the Saudi sample: its invoice carries the e-invoice QR.
+    zatca: ref.read(authServiceProvider).current.user?.email == Showcase.email ? ZatcaSeller.showcase : null,
   );
 }
 

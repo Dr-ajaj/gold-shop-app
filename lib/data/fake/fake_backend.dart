@@ -203,8 +203,8 @@ class FakeBackend {
     if (!showcase) whatsNew.seedForDemo(const [WhatsNewItem(version: '1.3.19', build: 33, titleAr: 'أدوات جديدة: الكسر والورشة والتفصيل والتصليح وتنبيه السعر')]);
     final t = _dt(DateTime.utc(2026, 11, 1, 9));
     DateTime at(int h) => t.add(Duration(hours: h));
-    workshopsT['w1'] = Workshop(id: 'w1', name: 'ورشة أبو سمير', number: '1', phone: '0933111222', lossRate: 0.085, createdAt: at(0));
-    workshopsT['w2'] = Workshop(id: 'w2', name: 'ورشة الأمين', number: '2', phone: '0944333444', createdAt: at(1));
+    workshopsT['w1'] = Workshop(id: 'w1', name: showcase ? 'ورشة الرياض' : 'ورشة أبو سمير', number: '1', phone: showcase ? '0501112222' : '0933111222', lossRate: 0.085, createdAt: at(0));
+    workshopsT['w2'] = Workshop(id: 'w2', name: showcase ? 'ورشة جدة' : 'ورشة الأمين', number: '2', phone: showcase ? '0503334444' : '0944333444', createdAt: at(1));
     WorkshopMove mv(String id, String w, String date, MoveKind k, int h, {double weight = 0, double loss = 0, double wage = 0, double amount = 0, String note = ''}) =>
         WorkshopMove(id: id, workshopId: w, date: date, kind: k, karat: k == MoveKind.wagePaid ? null : 21, weight: weight, loss: loss, wage: wage, amount: amount, note: note, createdAt: at(h), createdBy: 'u-owner');
     for (final m in [
@@ -266,6 +266,8 @@ class FakeBackend {
       salesT[x.id] = x;
     }
     if (showcase) _seedShowcaseSales(s);
+    // Saudi sample: 22 karat first (most sold there).
+    if (showcase) settingsV = settingsV.copyWith(selKarat: 22);
     for (final p in [
       Purchase(id: 'p1', date: _d('2026-11-02'), karat: 21, price: 109.8, weight: 10, total: 109.8 * 10, createdAt: t0.subtract(const Duration(milliseconds: 200000000))),
       Purchase(id: 'p2', date: _d('2026-11-03'), karat: 24, price: 125.5, weight: 3, total: 125.5 * 3, createdAt: t0.subtract(const Duration(milliseconds: 100000000))),
@@ -275,15 +277,15 @@ class FakeBackend {
     }
     if (showcase) {
       // matching buys, so the month's weights and profit look like a real shop
-      for (var day = 2; day <= 30; day += 2) {
-        final w = 16.0 + (day * 7) % 6;
+      for (var day = 1; day <= 60; day++) {
+        final w = 22.0 + (day * 7) % 9;
         final price = 104.0 + (day % 3);
         final date = _d(isoDate(DateTime.utc(2026, 11, 5).subtract(Duration(days: day))));
         purchasesT['y$day'] = Purchase(id: 'y$day', date: date, karat: 21, price: price, weight: w, total: price * w, createdAt: _dt(t0.subtract(Duration(days: day))));
       }
     }
-    customersT['c1'] = Customer(id: 'c1', name: 'أبو خالد', phone: '0933123456', createdAt: _dt(DateTime.utc(2026, 11, 1)));
-    customersT['c2'] = Customer(id: 'c2', name: 'أم سامر', phone: '0944765432', createdAt: _dt(DateTime.utc(2026, 11, 1, 0, 1)));
+    customersT['c1'] = Customer(id: 'c1', name: showcase ? 'أبو فهد' : 'أبو خالد', phone: showcase ? '0551234567' : '0933123456', createdAt: _dt(DateTime.utc(2026, 11, 1)));
+    customersT['c2'] = Customer(id: 'c2', name: showcase ? 'أم عبدالله' : 'أم سامر', phone: showcase ? '0559876543' : '0944765432', createdAt: _dt(DateTime.utc(2026, 11, 1, 0, 1)));
     for (final e in [
       Expense(id: 'e1', date: _d('2026-11-02'), category: 'كهرباء', amountUsd: 35, note: 'فاتورة تشرين ١'),
       Expense(id: 'e2', date: _d('2026-11-03'), category: 'أخرى', amountUsd: 20, note: 'صيانة الميزان'),
@@ -304,7 +306,7 @@ class FakeBackend {
     activityT.addAll([
       a('2026-11-05 13:20', _ownerName, ActivityAction.add, 'بيع: عقد · 5.20 غ · 650 \$'),
       a('2026-11-05 11:05', _salesName, ActivityAction.add, 'بيع: طوق · 5.10 غ · 650 \$'),
-      a('2026-11-04 17:42', _ownerName, ActivityAction.edit, 'بيع: خاتم · ربط بالزبون أم سامر'),
+      a('2026-11-04 17:42', _ownerName, ActivityAction.edit, 'بيع: خاتم · ربط بالزبون ${showcase ? 'أم عبدالله' : 'أم سامر'}'),
       a('2026-11-04 16:30', _salesName, ActivityAction.add, 'بيع: خاتم · 4.31 غ · 535 \$'),
       a('2026-11-04 12:10', _salesName, ActivityAction.add, 'بيع: قطعة · 4.31 غ · 535 \$'),
       a('2026-11-04 09:00', _ownerName, ActivityAction.add, 'شراء: 6.50 غ عيار 21 · 110.20 \$/غ'),
@@ -335,11 +337,11 @@ class FakeBackend {
   void _seedShowcaseSales(Sale Function(String, int, String, double, double, double, String, [String?, double]) s) {
     const notes = ['خاتم', 'حلق', 'طوق', 'سنسال', 'إسوارة', 'عقد', 'تعليقة', 'محبس'];
     final base = DateTime.utc(2026, 11, 5);
-    for (var day = 1; day <= 30; day++) {
+    for (var day = 1; day <= 60; day++) {
       final date = isoDate(base.subtract(Duration(days: day)));
-      final n = 1 + (day * 7) % 3;
+      final n = 3 + (day * 7) % 4;
       for (var k = 0; k < n; k++) {
-        final i = day * 3 + k;
+        final i = day * 7 + k;
         final w = 2.0 + ((i * 37) % 90) / 10;
         final price = 108.0 + (i * 13) % 9;
         final rec = (w * price).roundToDouble();

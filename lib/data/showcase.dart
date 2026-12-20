@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'contracts.dart';
 import 'fake/fake_backend.dart';
@@ -48,3 +49,6 @@ abstract final class Showcase {
     active.value = null;
   }
 }
+
+/// True while «حساب العرض» (the Saudi sample) is open: no Syrian lira lines.
+final isShowcaseProvider = Provider<bool>((ref) => ref.watch(authServiceProvider).current.user?.email == Showcase.email);

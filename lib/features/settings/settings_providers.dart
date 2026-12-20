@@ -5,13 +5,14 @@ import 'package:gold_shop_app/data/data.dart';
 
 import 'data/app_lock.dart';
 import 'data/lock_store.dart';
+import 'data/web_lock.dart';
 import 'data/update_service.dart';
 import 'updater_providers.dart';
 
 // ---- app lock (device-local, not part of the data contracts) ----
 
-final lockStoreProvider = Provider<LockStore>((ref) => kIsWeb ? InMemoryLockStore() : FileLockStore());
-final biometricProvider = Provider<BiometricAuth>((ref) => LocalAuthBiometric());
+final lockStoreProvider = Provider<LockStore>((ref) => kIsWeb ? WebLockStore() : FileLockStore());
+final biometricProvider = Provider<BiometricAuth>((ref) => kIsWeb ? WebPasskeyBiometric() : LocalAuthBiometric());
 
 /// App lock controller; the lock gate calls `init()` once at startup.
 final appLockProvider = Provider<AppLockController>((ref) {
