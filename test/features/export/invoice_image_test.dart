@@ -51,7 +51,7 @@ void main() {
     await _loadFont('Noto Naskh Arabic', ['assets/fonts/NotoNaskhArabic-Variable.ttf']);
   });
 
-  test('invoice PNG renders non-empty, 1080 x 1410 (two-line footer)', () async {
+  test('invoice PNG renders non-empty, 1080 x 1680 (two-line footer + QR)', () async {
     final data = await seedData();
     final sale = data.sales.firstWhere((s) => s.id == 's2');
     final png = await renderInvoicePng(
@@ -65,7 +65,7 @@ void main() {
     File('/tmp/out_invoice.png').writeAsBytesSync(png);
     expect(png.length, greaterThan(20000));
     expect(png.sublist(1, 4), 'PNG'.codeUnits);
-    expect(_pngSize(png), (w: 1080, h: 1410));
+    expect(_pngSize(png), (w: 1080, h: 1680));
   });
 
   test('invoice with SYP + change lines and a statement render', () async {
