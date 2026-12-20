@@ -228,7 +228,9 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     _bump();
   }
 
-  Future<void> _save() async {
+  /// [another]: save this piece, then keep the window open for the next
+  /// piece of the same customer (same date, karat, rate; empty weight/payments).
+  Future<void> _save({bool another = false}) async {
     if (refuseHiddenWrite(context)) return;
     if (_busy) return;
     final ps = ref.read(pricesStateProvider).value ?? const PricesState();
@@ -327,6 +329,19 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     if (!mounted) return;
     ref.read(selDateProvider.notifier).set(v.date);
     ref.read(saleModeProvider.notifier).set(SaleMode.day);
+    if (another && old == null) {
+      showToast(context, 'تم حفظ القطعة ✓ أضف القطعة التالية');
+      setState(() {
+        _busy = false;
+        _err = '';
+        _weight.clear();
+        _note.clear();
+        _owed.clear();
+        _setLines(const [PayLineDraft()]);
+      });
+      _bump();
+      return;
+    }
     showToast(context, 'تم الحفظ ✓');
     ref.read(saleFormProvider.notifier).close();
   }
@@ -488,13 +503,21 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
               maintainAnimation: true,
               maintainState: true,
               child: Field(
-                label: 'باقي عليه \$ (دين)',
-                child: AppInput(controller: _owed, numeric: true, hint: '0', semanticsLabel: 'باقي عليه دين بالدولار'),
+                label: 'المبلغ المتبقي \$',
+                child: AppInput(controller: _owed, numeric: true, hint: '0', semanticsLabel: 'المبلغ المتبقي بالدولار'),
               ),
             ),
           ),
           ValueListenableBuilder(valueListenable: _tick, builder: (_, _, _) => _Results(preview: _preview(), dayRate: _dayRate())),
           ErrText(_err),
+          if (_editing == null) ...[
+            PillButton(
+              label: '+ حفظ وإضافة بيع جديد',
+              kind: BtnKind.ghost,
+              onPressed: _busy ? null : () => _save(another: true),
+            ),
+            const SizedBox(height: 8),
+          ],
           TwoCols(
             PillButton(label: 'حفظ', onPressed: _busy ? null : _save),
             PillButton(

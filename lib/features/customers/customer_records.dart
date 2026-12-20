@@ -18,7 +18,7 @@ Future<bool> confirmDeleteCustomer(BuildContext context, WidgetRef ref, Customer
     context,
     title: 'حذف الزبون نهائياً',
     message:
-        'رح ينحذف «${cust.name}» مع كل سجلاته: ${fCount(sales)} عملية بيع، ${fCount(purchases)} عملية شراء، وكل ديونه ودفعاته.\n\nهالعملية ما بتترجع أبداً.',
+        'رح ينحذف «${cust.name}» مع كل سجلاته: ${fCount(sales)} عملية بيع، ${fCount(purchases)} عملية شراء، وكل مستحقاته ودفعاته.\n\nهالعملية ما بتترجع أبداً.',
     confirmLabel: 'احذف نهائياً',
     danger: true,
   );

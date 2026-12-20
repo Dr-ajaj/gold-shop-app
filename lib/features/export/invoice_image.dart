@@ -91,9 +91,9 @@ DocImageSpec buildStatementSpec({
     sections: openDebts.isEmpty
         ? const []
         : [
-            DocSection('ديون غير مدفوعة', [
+            DocSection('مستحقات غير مسددة', [
               for (final d in openDebts)
-                '${d.date} · ${d.note.trim().isEmpty ? 'دين' : d.note.trim()} · ${f2(d.remainingUsd)} \$',
+                '${d.date} · ${d.note.trim().isEmpty ? 'دفعة مؤجلة' : d.note.trim()} · ${f2(d.remainingUsd)} \$',
             ]),
           ],
     totalLabel: 'الباقي عليك',

@@ -64,7 +64,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   children: [
                     Expanded(child: StatTile(label: 'عدد الزبائن', value: fCount(all.length))),
                     const SizedBox(width: 10),
-                    Expanded(child: StatTile(label: r'ديون غير مدفوعة $', value: f2(owed), negative: owed > 0)),
+                    Expanded(child: StatTile(label: r'مستحقات غير مسددة $', value: f2(owed), negative: owed > 0)),
                   ],
                 ),
                 const SizedBox(height: 16),

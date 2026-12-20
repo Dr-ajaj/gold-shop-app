@@ -211,7 +211,7 @@ class SaleFormValues {
   final owedRaw = owedText.trim();
   final owed = owedRaw.isEmpty ? 0.0 : parseNum(owedRaw);
   final cid = (customerId == null || customerId.isEmpty) ? null : customerId;
-  if (e == null && cid != null && !(owed.isFinite && owed >= 0)) e = 'مبلغ الدين غير صحيح';
+  if (e == null && cid != null && !(owed.isFinite && owed >= 0)) e = 'المبلغ المتبقي غير صحيح';
   if (e != null) return (error: e, values: null);
   return (
     error: null,

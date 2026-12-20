@@ -81,4 +81,30 @@ void main() {
     expect(find.text('0.5316 غ'), findsWidgets);
     expect(c.read(scopeSalesProvider).length, 2);
   });
+
+  testWidgets('«حفظ وإضافة بيع جديد» saves the piece and keeps the window open', (tester) async {
+    tester.view.physicalSize = const Size(1200, 4000);
+    addTearDown(tester.view.reset);
+    final c = _container();
+    addTearDown(c.dispose);
+    await tester.pumpWidget(_app(c));
+    await tester.pump();
+    c.read(saleFormProvider.notifier).open(const SaleFormRequest.create());
+    await tester.pump(const Duration(milliseconds: 500));
+    final inputs = find.byType(TextField);
+    await tester.enterText(inputs.at(0), '110.5');
+    await tester.enterText(inputs.at(1), '4.31');
+    await tester.enterText(inputs.at(2), '535');
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.ensureVisible(find.text('+ حفظ وإضافة بيع جديد'));
+    await tester.pump();
+    await tester.tap(find.text('+ حفظ وإضافة بيع جديد'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('تم حفظ القطعة ✓ أضف القطعة التالية'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('بيع جديد'), findsOneWidget); // still open
+    // weight + payment are empty for the next piece; price stays
+    expect(find.text('4.31'), findsNothing);
+    expect(find.text('110.5'), findsOneWidget);
+  });
 }
