@@ -50,3 +50,28 @@ DateTime zakatDueDate(DateTime since) => DateTime(since.year, since.month, since
 /// Days left until [zakatDueDate] (0 or less = due now).
 int zakatDaysLeft(DateTime since, DateTime today) =>
     zakatDueDate(since).difference(DateTime(today.year, today.month, today.day)).inDays;
+
+/// عملة عرض النتيجة. [perUsd]: كم وحدة تساوي دولاراً واحداً (سعر الربط الرسمي).
+/// الليرة السورية تأخذ سعر الصرف من أسعار التطبيق (perUsd = null).
+class ZakatCurrency {
+  const ZakatCurrency(this.code, this.name, this.symbol, this.perUsd, {this.approx = false});
+  final String code;
+  final String name;
+  final String symbol;
+  final double? perUsd;
+
+  /// Not pegged (floats against a basket): the rate is approximate.
+  final bool approx;
+}
+
+const zakatCurrencies = [
+  ZakatCurrency('USD', 'دولار أمريكي', r'$', 1),
+  ZakatCurrency('SYP', 'ليرة سورية', 'ل.س', null),
+  ZakatCurrency('SAR', 'ريال سعودي', 'ر.س', 3.75),
+  ZakatCurrency('AED', 'درهم إماراتي', 'د.إ', 3.6725),
+  ZakatCurrency('QAR', 'ريال قطري', 'ر.ق', 3.64),
+  ZakatCurrency('KWD', 'دينار كويتي', 'د.ك', 0.307, approx: true),
+  ZakatCurrency('BHD', 'دينار بحريني', 'د.ب', 0.376),
+  ZakatCurrency('OMR', 'ريال عماني', 'ر.ع', 0.3845),
+  ZakatCurrency('JOD', 'دينار أردني', 'د.أ', 0.709),
+];

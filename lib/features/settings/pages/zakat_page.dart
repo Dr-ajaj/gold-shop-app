@@ -18,7 +18,7 @@ class ZakatPage extends ConsumerStatefulWidget {
 class _ZakatPageState extends ConsumerState<ZakatPage> {
   final _ctls = {for (final k in zakatKarats) k: TextEditingController()};
   late String _since = ref.read(todayProvider);
-  bool _syp = false;
+  ZakatCurrency _cur = zakatCurrencies.first;
 
   @override
   void dispose() {
@@ -42,7 +42,11 @@ class _ZakatPageState extends ConsumerState<ZakatPage> {
     final daysLeft = zakatDaysLeft(DateTime.parse(_since), today);
     final due = zakatDueDate(DateTime.parse(_since));
     final dueText = '${due.year}-${due.month.toString().padLeft(2, '0')}-${due.day.toString().padLeft(2, '0')}';
-    String money(double usd) => _syp && sypRate != null ? liraText(usd * sypRate, LiraMode.newLira) : '${f2(usd)} \$';
+    String money(double usd) {
+      if (_cur.code == 'SYP') return sypRate == null ? '—' : liraText(usd * sypRate, LiraMode.newLira);
+      if (_cur.code == 'USD') return '${f2(usd)} \$';
+      return '${f2(usd * _cur.perUsd!)} ${_cur.symbol}';
+    }
 
     return SubPage(
       title: 'حاسبة زكاة الذهب',
@@ -75,7 +79,18 @@ class _ZakatPageState extends ConsumerState<ZakatPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const CardTitle('النتيجة'),
-                Seg<bool>(options: const [(false, 'بالدولار'), (true, 'بالليرة السورية')], value: _syp, onChanged: (v) => setState(() => _syp = v)),
+                DropdownButtonFormField<ZakatCurrency>(
+                  key: const ValueKey('zakat_currency'),
+                  initialValue: _cur,
+                  decoration: const InputDecoration(labelText: 'عملة النتيجة', floatingLabelBehavior: FloatingLabelBehavior.always),
+                  items: [for (final z in zakatCurrencies) DropdownMenuItem(value: z, child: Text('${z.name} (${z.code})'))],
+                  onChanged: (v) => setState(() => _cur = v ?? _cur),
+                ),
+                if (_cur.perUsd != null && _cur.code != 'USD')
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text('1 \$ = ${_cur.perUsd} ${_cur.symbol} ${_cur.approx ? '(سعر تقريبي، غير مربوط)' : '(سعر الربط الرسمي)'}', style: TextStyle(fontSize: 12, color: c.label)),
+                  ),
                 const SizedBox(height: 10),
                 KvRow('الذهب الخالص (عيار 24)', '${f2(r.pureGrams)} غ'),
                 if (r.valueUsd != null) KvRow('القيمة الإجمالية', money(r.valueUsd!)),

@@ -129,7 +129,9 @@ void main() {
     await put(24, '20');
     await put(21, '100');
     await put(18, '40');
-    await tester.tap(find.text('بالليرة السورية'));
+    await tester.tap(find.byKey(const ValueKey('zakat_currency')));
+    await _settle(tester);
+    await tester.tap(find.text('ريال سعودي (SAR)').last);
     await tester.testTextInput.receiveAction(TextInputAction.done);
     FocusManager.instance.primaryFocus?.unfocus();
     await save(tester, 'zakat_calculator');
