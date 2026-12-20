@@ -69,9 +69,9 @@ class _ZakatPageState extends ConsumerState<ZakatPage> {
                     onChanged: (_) => setState(() {}),
                   ),
                 DateField(label: 'تاريخ امتلاك الذهب', value: _since, onChanged: (d) => setState(() => _since = d), last: today),
-                Text('النِّصاب: هو أقل كمية من الذهب تجب فيها الزكاة، وتساوي ${zakatNisabPureGrams.toInt()} غراماً من الذهب الخالص (عيار 24).', style: TextStyle(fontSize: 12, color: c.label)),
+                Text('تجب الزكاة إذا بلغ مجموع الذهب ${zakatNisabPureGrams.toInt()} غراماً أو أكثر بعد تحويله إلى عيار 24.', style: TextStyle(fontSize: 12, color: c.label)),
                 const SizedBox(height: 4),
-                Text('الحَوْل: مرور سنة هجرية كاملة (354 يوماً) على امتلاك النصاب، ثم تجب الزكاة بنسبة 2.5%.', style: TextStyle(fontSize: 12, color: c.label)),
+                Text('وتُدفع بعد مرور سنة هجرية كاملة (354 يوماً) على امتلاكه، بنسبة 2.5% من وزنه.', style: TextStyle(fontSize: 12, color: c.label)),
               ],
             ),
           ),
@@ -95,17 +95,17 @@ class _ZakatPageState extends ConsumerState<ZakatPage> {
                 const SizedBox(height: 10),
                 Seg<Side>(options: const [(Side.buy, 'على سعر الشراء'), (Side.sell, 'على سعر المبيع')], value: _side, onChanged: (v) => setState(() => _side = v)),
                 const SizedBox(height: 10),
-                KvRow('الذهب الخالص (عيار 24)', '${f2(r.pureGrams)} غ'),
+                KvRow('الوزن محوّلاً إلى عيار 24', '${f2(r.pureGrams)} غ'),
                 if (r.valueUsd != null) KvRow('القيمة الإجمالية', money(r.valueUsd!)),
                 const SizedBox(height: 8),
                 if (!hasInput)
                   Text('أدخل الأوزان لحساب الزكاة', style: TextStyle(color: c.label))
                 else if (!r.reachesNisab)
-                  HeroValue(label: 'لا تجب الزكاة', value: '0', caption: 'لم يبلغ النصاب · ينقصه ${f2(r.missingForNisab)} غ ذهب خالص')
+                  HeroValue(label: 'لا تجب الزكاة', value: '0', caption: 'أقل من ${zakatNisabPureGrams.toInt()} غ عيار 24 · ينقصه ${f2(r.missingForNisab)} غ')
                 else ...[
-                  HeroValue(label: 'الزكاة الواجبة (ذهب عيار 24)', value: '${f2(r.zakatPureGrams)} غ'),
+                  HeroValue(label: 'وزن الزكاة (عيار 24)', value: '${f2(r.zakatPureGrams)} غ'),
                   const SizedBox(height: 8),
-                  if (r.zakatUsd != null) KvRow('مقدار الزكاة', money(r.zakatUsd!), bold: true),
+                  if (r.zakatUsd != null) KvRow('قيمة الزكاة', money(r.zakatUsd!), bold: true),
                   KvRow('موعد الزكاة', dueText),
                   KvRow('المتبقي', daysLeft > 0 ? '$daysLeft يوماً' : 'حان موعدها', bold: true, valueColor: daysLeft <= 30 ? c.primaryPress : null),
                 ],
