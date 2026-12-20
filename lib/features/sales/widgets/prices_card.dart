@@ -4,6 +4,7 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/data/showcase.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/theme/seasonal/snow_cap.dart';
 import 'package:gold_shop_app/data/data.dart';
@@ -28,7 +29,9 @@ class PricesCard extends ConsumerWidget {
     // prices are typed by hand through «تعديل يدوي».
     final auto = ref.watch(featureOpenProvider(Features.autoPrices));
     final p = ps?.gold[karat];
-    final fx = ps?.fx;
+    // The Saudi sample shows no Syrian lira lines.
+    final saudi = ref.watch(isShowcaseProvider);
+    final fx = saudi ? null : ps?.fx;
     final conv = fx?.pick(ps!.convSide);
     final unit = mode == LiraMode.oldLira ? 'ل.س قديمة' : 'ل.س جديدة';
     return SnowCap(
@@ -57,10 +60,10 @@ class PricesCard extends ConsumerWidget {
               onTap: ps == null ? null : () => openKaratPicker(context, ref),
               semanticsLabel: 'اختيار العيار',
               pill: _KPill(label: 'عيار $karat', chevron: true),
-              a: _PriceValue(k: 'شراء / غ', usd: p?.usdBuy, syp: p?.sypBuy, conv: conv, mode: mode),
-              b: _PriceValue(k: 'مبيع / غ', usd: p?.usdSell, syp: p?.sypSell, conv: conv, mode: mode),
+              a: _PriceValue(k: 'شراء / غ', usd: p?.usdBuy, syp: saudi ? null : p?.sypBuy, conv: conv, mode: mode),
+              b: _PriceValue(k: 'مبيع / غ', usd: p?.usdSell, syp: saudi ? null : p?.sypSell, conv: conv, mode: mode),
             ),
-            _PRow(
+            if (!saudi) _PRow(
               pill: const _KPill(label: 'الدولار', usd: true),
               a: _FxValue(k: 'شراء ($unit)', v: fx?.buy, mode: mode),
               b: _FxValue(k: 'مبيع ($unit)', v: fx?.sell, mode: mode),

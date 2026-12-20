@@ -44,17 +44,24 @@ DocImageSpec buildInvoiceSpec({
 }) {
   final rate = options.rateOf(sale);
   final lines = sale.lines;
+  // Saudi invoice (ZATCA): Arabic + English labels, VAT number and VAT line.
+  final en = zatca != null;
+  String l(String ar, String e) => en ? '$ar · $e' : ar;
   final rows = <(String, String)>[
-    if (customerName != null && customerName.trim().isNotEmpty) ('الاسم', customerName.trim()),
-    if (customerPhone != null && customerPhone.trim().isNotEmpty) ('رقم الهاتف', customerPhone.trim()),
-    ('التاريخ', '${sale.date} · ${dayNameAr(sale.date)}'),
-    ('القطعة', sale.itemLabel),
-    ('العيار', '${sale.karat}'),
-    ('الوزن', '${fw(sale.weight)} غ'),
-    ('سعر الغرام', '${f2(sale.price)} \$'),
+    if (customerName != null && customerName.trim().isNotEmpty) (l('الاسم', 'Name'), customerName.trim()),
+    if (customerPhone != null && customerPhone.trim().isNotEmpty) (l('رقم الهاتف', 'Phone'), customerPhone.trim()),
+    (l('التاريخ', 'Date'), '${sale.date} · ${dayNameAr(sale.date)}'),
+    (l('القطعة', 'Item'), sale.itemLabel),
+    (l('العيار', 'Karat'), '${sale.karat}'),
+    (l('الوزن', 'Weight'), '${fw(sale.weight)} غ'),
+    (l('سعر الغرام', 'Price/g'), '${f2(sale.price)} \$'),
+    if (zatca != null) ...[
+      (l('الرقم الضريبي', 'VAT No'), zatca.vatNumber),
+      (l('الضريبة 15٪', 'VAT 15%'), '${f2(vatOf(sale.receivedUsd))} \$'),
+    ],
   ];
   return DocImageSpec(
-    title: 'فاتورة مبيع',
+    title: zatca != null ? 'فاتورة ضريبية مبسطة · Simplified Tax Invoice' : 'فاتورة مبيع',
     sub: _brandLine(shop),
     rows: rows,
     sections: [
@@ -66,11 +73,11 @@ DocImageSpec buildInvoiceSpec({
       ]),
       if (remainingUsd > 0.000001) DocSection('الباقي على الزبون', ['${f2(remainingUsd)} \$']),
     ],
-    totalLabel: 'المجموع',
+    totalLabel: zatca != null ? 'المجموع شامل الضريبة · Total' : 'المجموع',
     totalValue: '${f2(sale.receivedUsd)} \$',
     footer: 'شكراً لثقتكم بـ ${shop.nameAr}\nThanks For Your Trust In ${shop.nameEn}',
     qr: zatca == null ? null : zatcaQr(seller: zatca, at: sale.createdAt ?? DateTime.parse(sale.date), total: sale.receivedUsd),
-    qrCaption: zatca == null ? '' : 'فاتورة ضريبية مبسطة · الرقم الضريبي ${zatca.vatNumber} · شامل ضريبة القيمة المضافة 15٪ (${f2(vatOf(sale.receivedUsd))})',
+    qrCaption: zatca == null ? '' : 'رمز الفاتورة الإلكترونية · E-invoice QR (ZATCA)',
   );
 }
 
