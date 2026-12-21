@@ -198,25 +198,6 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const CardTitle('عرض الليرة'),
-                    Seg<LiraMode>(
-                      key: const ValueKey('prLira'),
-                      small: true,
-                      options: const [(LiraMode.newLira, 'جديدة'), (LiraMode.oldLira, 'قديمة'), (LiraMode.both, 'الاثنتين')],
-                      value: prefs.liraMode,
-                      onChanged: (v) => save(prefs.copyWith(liraMode: v)),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text('مثال: ${liraText(928.5, prefs.liraMode)}', key: const ValueKey('liraExample'), style: TextStyle(fontSize: 13, color: c.label)),
-                    ),
-                  ],
-                ),
-              ),
-              ShopCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
                     const CardTitle('عملة الواجهة'),
                     DropdownButtonFormField<DisplayCurrency>(
                       key: const ValueKey('prDisplayCurrency'),
@@ -251,7 +232,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const CardTitle('ثيم شاشة الأسعار'),
+                      const CardTitle('ثيم شاشة الأسعار (داخل المتجر)'),
                       Seg<String>(
                         key: const ValueKey('prScreenTheme'),
                         small: true,
@@ -261,7 +242,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                       ),
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
-                        child: Text('الشاشة بالمحل بتتغيّر لحالها خلال دقيقة', style: TextStyle(fontSize: 13, color: c.label)),
+                        child: Text('سوف يتم تعديل الشاشة تلقائياً في غضون دقيقة واحدة', style: TextStyle(fontSize: 13, color: c.label)),
                       ),
                     ],
                   ),

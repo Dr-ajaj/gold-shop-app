@@ -142,7 +142,7 @@ SaleFormPreview previewSale({
     feeNote: feeNote,
     calc: ready ? calc(p, w, r, fee) : null,
     pay: pay,
-    paymentsText: ready ? paymentsText(pay.lines, pay.rate, LiraMode.both, withTotal: true) : '',
+    paymentsText: ready ? paymentsText(pay.lines, pay.rate, LiraMode.newLira, withTotal: true) : '',
     receivedSyp: (ready && dayRate != null) ? r * dayRate : null,
     payError: (!ready && pay.error != null && pay.lines.isNotEmpty) ? pay.error : null,
   );

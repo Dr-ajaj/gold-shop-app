@@ -114,7 +114,6 @@ const group=s=>s.replace(/\B(?=(\d{3})+(?!\d))/g,',');
 const f2=n=>Number(n).toFixed(2);
 function fmtL(n){let v=Math.round(n*100)/100;const neg=v<0;v=Math.abs(v);const [i,d]=String(v).split('.');return (neg?'-':'')+group(i)+(d?'.'+d:'');}
 function liraNum(n,mode){if(mode==='old')return fmtL(n*100);if(mode==='new')return fmtL(n);return `${fmtL(n)} · ${fmtL(n*100)} قديمة`;}
-function modeOf(v){return v==='new'||v==='newLira'?'new':v==='old'||v==='oldLira'?'old':'both';}
 
 // Merge exactly like the app (live_prices_service.dart `current`): manual wins per karat.
 function render(d){
@@ -125,7 +124,7 @@ function render(d){
   const gold=Object.assign({},(d.gold&&d.gold.gold)||{},set.manual_gold||{});
   const fx=set.manual_fx?{buy:set.manual_fx.buy,sell:set.manual_fx.sell}:(d.fx||null);
   const conv=fx?(set.conv_side==='buy'?fx.buy:fx.sell):null;
-  const mode=modeOf(set.lira_mode);
+  const mode='new'; // new lira only, whatever an older app stored in lira_mode
   // Official lira gram from the authority when the server stored it, else ≈ USD × rate.
   // SWAP (tap on the table): lira only (big new lira, small old lira), no dollar; dollar row hidden.
   const cell=(lbl,usd,syp)=>{if(usd==null)return '<div class="v"><div class="u">—</div></div>';

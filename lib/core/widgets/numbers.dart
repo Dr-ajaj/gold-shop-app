@@ -92,8 +92,7 @@ class WeightWithReading extends StatelessWidget {
   );
 }
 
-/// A new-SYP amount shown per the shop's «الليرة» setting:
-/// جديدة → `15,475 ل.س`, قديمة → `1,547,500 ل.س قديمة`, الاثنتين → both lines.
+/// A new-SYP amount, e.g. `15,475 ل.س` (the shop setting is always the new lira).
 class LiraAmount extends ConsumerWidget {
   const LiraAmount(this.newLira, {super.key, this.mode, this.size = 18, this.align = CrossAxisAlignment.end});
 
@@ -106,7 +105,7 @@ class LiraAmount extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final m = mode ?? ref.watch(shopSettingsProvider).value?.liraMode ?? LiraMode.both;
+    final m = mode ?? ref.watch(shopSettingsProvider).value?.liraMode ?? LiraMode.newLira;
     final c = context.shop;
     final newLine = NumText(fmtL(newLira), size: size, unit: 'ل.س');
     final oldLine = NumText(fmtOldL(newLira), size: m == LiraMode.oldLira ? size : size * .7, weight: m == LiraMode.oldLira ? FontWeight.w700 : FontWeight.w500, color: m == LiraMode.oldLira ? null : c.label, unit: 'قديمة');

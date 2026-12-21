@@ -123,7 +123,7 @@ final scopeSalesProvider = Provider<List<Sale>>((ref) {
 });
 
 final liraModeProvider = Provider<LiraMode>(
-  (ref) => ref.watch(shopSettingsProvider.select((s) => s.value?.liraMode ?? LiraMode.both)),
+  (ref) => ref.watch(shopSettingsProvider.select((s) => s.value?.liraMode ?? LiraMode.newLira)),
 );
 
 /// Default rate of a day (prototype `defRate`): the rate stored with that
