@@ -8,9 +8,11 @@ library;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:gold_core/gold_core.dart';
+import 'package:gold_shop_app/data/showcase.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/layout/adaptive.dart';
+import 'package:gold_shop_app/core/layout/close_x.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/providers.dart' show todayProvider;
 import 'package:gold_shop_app/features/sales/widgets/day_picker_dialog.dart';
@@ -832,11 +834,11 @@ Future<bool> askConfirm(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: SizedBox(
           width: 280,
-          child: Column(
+          child: withCloseX(ctx, Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+                padding: EdgeInsets.fromLTRB(18, isShowcase(ctx) ? 44 : 18, 18, 14),
                 child: Column(
                   children: [
                     Text(
@@ -872,13 +874,16 @@ Future<bool> askConfirm(
                 ),
               ),
             ],
-          ),
+          )),
         ),
       );
     },
   );
   return r ?? false;
 }
+
+/// Keeps a long title clear of the ✕ of the sample shop.
+EdgeInsets _sheetTitlePadding(BuildContext context) => EdgeInsets.fromLTRB(isShowcase(context) ? 40 : 0, 0, isShowcase(context) ? 40 : 0, 12);
 
 /// Bottom sheet with grab handle and centred title (`.sheet`); a centred
 /// dialog with the same title and content on desktop.
@@ -894,7 +899,7 @@ Future<T?> showAppSheet<T>(BuildContext context, {required String title, require
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: _sheetTitlePadding(ctx),
               child: Text(
                 title,
                 textAlign: TextAlign.center,
@@ -918,7 +923,7 @@ Future<T?> showAppSheet<T>(BuildContext context, {required String title, require
         final c = ctx.shop;
         return ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .9),
-          child: SingleChildScrollView(
+          child: withCloseX(ctx, SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(16, 8, 16, 18 + MediaQuery.viewInsetsOf(ctx).bottom),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -933,7 +938,7 @@ Future<T?> showAppSheet<T>(BuildContext context, {required String title, require
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
+                  padding: _sheetTitlePadding(ctx),
                   child: Text(
                     title,
                     textAlign: TextAlign.center,
@@ -948,7 +953,7 @@ Future<T?> showAppSheet<T>(BuildContext context, {required String title, require
                 builder(ctx),
               ],
             ),
-          ),
+          )),
         );
       },
     );

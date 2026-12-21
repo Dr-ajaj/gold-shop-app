@@ -7,6 +7,8 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import 'close_x.dart';
+
 /// Window width from which the desktop layout is used.
 const desktopBreakpoint = 1000.0;
 
@@ -30,6 +32,7 @@ Future<T?> showDesktopDialog<T>(
   required WidgetBuilder builder,
   double maxWidth = desktopDialogWidth,
   bool barrierDismissible = true,
+  double closeInset = 12,
 }) => showDialog<T>(
   context: context,
   barrierColor: kSheetBarrier,
@@ -42,7 +45,7 @@ Future<T?> showDesktopDialog<T>(
     clipBehavior: Clip.antiAlias,
     child: ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: MediaQuery.sizeOf(ctx).height * .9),
-      child: builder(ctx),
+      child: withCloseX(ctx, builder(ctx), top: closeInset, end: closeInset),
     ),
   ),
 );

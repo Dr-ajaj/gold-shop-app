@@ -7,6 +7,8 @@ library;
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
+import 'package:gold_shop_app/data/showcase.dart';
+import 'package:gold_shop_app/core/layout/close_x.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Loads the per-day counts (`yyyy-mm-dd` → count) of a month `yyyy-mm`.
@@ -262,7 +264,7 @@ class _DayPickerDialogState extends State<DayPickerDialog> {
             builder: (context, constraints) {
               final fullyPortrait = constraints.maxHeight >= math.min(size.height, _inputPortraitSize.height);
               if (!landscape) {
-                return Column(
+                final body = Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -271,8 +273,9 @@ class _DayPickerDialogState extends State<DayPickerDialog> {
                     if (fullyPortrait || _input) ...[Expanded(child: picker), actions],
                   ],
                 );
+                return withCloseX(context, body);
               }
-              return Row(
+              final body = Row(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -285,6 +288,14 @@ class _DayPickerDialogState extends State<DayPickerDialog> {
                       children: [Expanded(child: picker), actions],
                     ),
                   ),
+                ],
+              );
+              if (!isShowcase(context)) return body;
+              // Wide: over the coloured header, clear of the month arrows.
+              return Stack(
+                children: [
+                  body,
+                  const PositionedDirectional(top: 8, start: 108, child: CloseX()),
                 ],
               );
             },

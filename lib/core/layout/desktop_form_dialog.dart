@@ -33,6 +33,7 @@ class _DesktopFormDialogHostState<T extends Object> extends ConsumerState<Deskto
       context,
       background: context.shop.bg,
       barrierDismissible: false,
+      closeInset: 24,
       builder: (ctx) => Consumer(
         builder: (ctx, ref, _) {
           final req = ref.watch(widget.provider);

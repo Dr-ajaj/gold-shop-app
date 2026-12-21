@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/layout/adaptive.dart';
+import 'package:gold_shop_app/core/layout/close_x.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/theme/seasonal/seasonal_providers.dart';
 import 'package:gold_shop_app/core/widgets/pill_button.dart';
@@ -91,7 +92,7 @@ Future<void> showAccountSheet(BuildContext context) => isDesktopLayout(context)
         context: context,
         showDragHandle: true,
         backgroundColor: context.shop.card,
-        builder: (_) => const _AccountSheet(),
+        builder: (ctx) => withCloseX(ctx, const _AccountSheet(), top: 0),
       );
 
 class _AccountSheet extends ConsumerStatefulWidget {

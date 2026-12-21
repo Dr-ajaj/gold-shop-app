@@ -1,7 +1,9 @@
 import 'package:gold_core/gold_core.dart' show NumMask;
+import 'package:gold_shop_app/data/showcase.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/layout/adaptive.dart';
+import 'package:gold_shop_app/core/layout/close_x.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 
 /// Wraps latin digits/symbols (LRE ... PDF) so they keep left-to-right order inside RTL text.
@@ -505,7 +507,7 @@ Future<T?> showShopSheet<T>(BuildContext context, WidgetBuilder builder) {
     useSafeArea: true,
     backgroundColor: c.bg,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-    builder: (ctx) => Padding(
+    builder: (ctx) => withCloseX(ctx, Padding(
       padding: EdgeInsets.fromLTRB(16, 10, 16, 16 + MediaQuery.viewInsetsOf(ctx).bottom),
       child: SingleChildScrollView(
         child: Column(
@@ -524,7 +526,7 @@ Future<T?> showShopSheet<T>(BuildContext context, WidgetBuilder builder) {
           ],
         ),
       ),
-    ),
+    )),
   );
 }
 
@@ -534,7 +536,8 @@ class SheetTitle extends StatelessWidget {
   final String text;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
+    // Clear of the ✕ of the sample shop.
+    padding: EdgeInsets.fromLTRB(isShowcase(context) ? 40 : 0, 0, isShowcase(context) ? 40 : 0, 12),
     child: Text(
       text,
       textAlign: TextAlign.center,
@@ -627,7 +630,16 @@ Future<bool> confirmDialog(
     builder: (ctx) => AlertDialog(
       backgroundColor: c.card,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      title: Text(title, style: const TextStyle(fontFamily: AppFonts.heading, fontSize: 18)),
+      title: isShowcase(ctx)
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: Text(title, style: const TextStyle(fontFamily: AppFonts.heading, fontSize: 18))),
+                const SizedBox(width: 8),
+                const CloseX(),
+              ],
+            )
+          : Text(title, style: const TextStyle(fontFamily: AppFonts.heading, fontSize: 18)),
       content: Text(message),
       actionsAlignment: MainAxisAlignment.center,
       actions: [
