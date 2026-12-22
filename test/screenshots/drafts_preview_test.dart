@@ -116,15 +116,15 @@ void main() {
     );
     await _settle(tester);
     final customers = (await tester.runAsync(() => c.read(customersRepoProvider).watchCustomers().first))!;
-    final price = f2(c.read(pricesStateProvider).value!.usdPerGram(22, Side.sell)!);
+    final price = LocalCur.input(c.read(pricesStateProvider).value!.usdPerGram(22, Side.sell)!);
     SaleDraft draft(String id, String note, String weight, String? cust, List<PayLineDraft> lines) => SaleDraft(
       id: id, savedAt: DateTime.now(), date: c.read(todayProvider), dateAuto: true, karat: 22, priceText: price, priceAuto: true,
-      weightText: weight, rateText: '154.75', feeText: '', feeUsd: false, note: note, owedText: '', customerId: cust,
-      lines: lines, pieces: const [],
+      weightText: weight, rateText: '', feeText: '', feeUsd: false, note: note, owedText: '', customerId: cust,
+      lines: lines, pieces: const [], unit: LocalCur.value(1),
     );
     c.read(saleDraftsProvider.notifier)
-      ..save(draft('a', 'سلسلة', '7.25', null, const [PayLineDraft()]))
-      ..save(draft('b', 'خاتم', '4.10', customers.first.id, const [PayLineDraft(amountText: '520')]));
+      ..save(draft('a', 'سلسلة', '7.25', null, const [PayLineDraft(currency: Currency.sar)]))
+      ..save(draft('b', 'خاتم', '4.10', customers.first.id, const [PayLineDraft(currency: Currency.sar, amountText: '1950')]));
     await _settle(tester);
     return c;
   }

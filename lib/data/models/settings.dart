@@ -3,25 +3,6 @@ import 'package:gold_core/gold_core.dart';
 import 'common.dart';
 import 'tools.dart';
 
-/// How SYP amounts are shown: جديدة / قديمة / الاثنتين (gold_core [LiraMode]).
-extension LiraModeX on LiraMode {
-  String get key => switch (this) {
-    LiraMode.newLira => 'new',
-    LiraMode.oldLira => 'old',
-    LiraMode.both => 'both',
-  };
-  String get labelAr => switch (this) {
-    LiraMode.newLira => 'جديدة',
-    LiraMode.oldLira => 'قديمة',
-    LiraMode.both => 'الاثنتين',
-  };
-  static LiraMode fromKey(Object? k) => switch (k) {
-    'new' => LiraMode.newLira,
-    'old' => LiraMode.oldLira,
-    _ => LiraMode.both,
-  };
-}
-
 /// Where live prices come from first; the other one is the fallback.
 enum PricesSourcePref {
   site('site', 'الموقع'),
@@ -36,7 +17,6 @@ enum PricesSourcePref {
 /// Shop-wide settings (table `shop_settings`, one row per key).
 class ShopSettings {
   const ShopSettings({
-    this.liraMode = LiraMode.both,
     this.convSide = Side.sell,
     this.pricePick = Side.sell,
     this.selKarat = 21,
@@ -48,7 +28,9 @@ class ShopSettings {
     this.extra = const {},
   });
 
-  final LiraMode liraMode;
+  /// SYP is shown in the new lira only (user, 2026-12-21). Any older stored
+  /// `lira_mode` (old / both) is ignored; amounts were always kept in new lira.
+  LiraMode get liraMode => LiraMode.newLira;
 
   /// FX side used to turn USD grams into SYP (default مبيع).
   final Side convSide;
@@ -76,7 +58,6 @@ class ShopSettings {
   ShopSettings withPricesSource(PricesSourcePref p) => copyWith(extra: {...extra, 'price_source': p.key});
 
   ShopSettings copyWith({
-    LiraMode? liraMode,
     Side? convSide,
     Side? pricePick,
     int? selKarat,
@@ -87,7 +68,6 @@ class ShopSettings {
     FxRate? Function()? manualFx,
     Map<String, Object?>? extra,
   }) => ShopSettings(
-    liraMode: liraMode ?? this.liraMode,
     convSide: convSide ?? this.convSide,
     pricePick: pricePick ?? this.pricePick,
     selKarat: selKarat ?? this.selKarat,
@@ -102,7 +82,7 @@ class ShopSettings {
   /// key → jsonb value, as stored.
   Map<String, Object?> toKv() => {
     ...extra,
-    'lira_mode': liraMode.key,
+    'lira_mode': 'new', // still read by older app versions and the TV screen
     'conv_side': convSide.name,
     'price_pick': pricePick.name,
     'sel_karat': selKarat,
@@ -133,7 +113,6 @@ class ShopSettings {
     }
     final fx = kv['manual_fx'] is Map ? (kv['manual_fx'] as Map).cast<String, Object?>() : null;
     return ShopSettings(
-      liraMode: LiraModeX.fromKey(kv['lira_mode']),
       convSide: side(kv['conv_side']),
       pricePick: side(kv['price_pick']),
       selKarat: (numOrNull(kv['sel_karat']) ?? 21).toInt(),

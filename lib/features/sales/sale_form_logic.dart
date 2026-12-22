@@ -4,6 +4,7 @@
 library;
 
 import 'package:gold_core/gold_core.dart';
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 
 /// One editable payment row of the form.
 class PayLineDraft {
@@ -49,7 +50,8 @@ class PayRead {
   final double sum;
 }
 
-PayRead readPayments(List<PayLineDraft> drafts, String rateText, double defaultRate) {
+/// [perUsd]: units per 1 USD of the currencies that keep their own rate (SAR, EUR).
+PayRead readPayments(List<PayLineDraft> drafts, String rateText, double defaultRate, {Map<Currency, double> perUsd = const {}}) {
   final typedRate = parseNum(rateText);
   final lines = <PaymentLine>[];
   String? err;
@@ -61,7 +63,12 @@ PayRead readPayments(List<PayLineDraft> drafts, String rateText, double defaultR
       err ??= 'مبلغ دفعة غير صحيح';
       continue;
     }
-    lines.add(PaymentLine(method: d.method, currency: d.currency, amount: amt));
+    final own = d.currency.ownRate ? perUsd[d.currency] : null;
+    if (d.currency.ownRate && !(own != null && own.isFinite && own > 0)) {
+      err ??= d.currency == Currency.eur ? 'أدخل سعر صرف اليورو' : 'أدخل سعر صرف الريال';
+      continue;
+    }
+    lines.add(PaymentLine(method: d.method, currency: d.currency, amount: amt, perUsd: own));
   }
   final rateOk = typedRate.isFinite && typedRate > 0;
   if (err == null && lines.any((l) => l.currency == Currency.syp) && !rateOk) err = 'أدخل سعر السوق للّيرة';
@@ -124,25 +131,26 @@ SaleFormPreview previewSale({
   required double defaultRate,
   double? dayRate,
   bool feeUsd = false,
+  Map<Currency, double> perUsd = const {},
 }) {
   final w = parseNum(weightText);
   final p = parseNum(priceText);
-  final pay = readPayments(payLines, rateText, defaultRate);
+  final pay = readPayments(payLines, rateText, defaultRate, perUsd: perUsd);
   final r = pay.sum;
   final wOk = w.isFinite && w > 0;
   final pOk = p.isFinite && p > 0;
   final fv = feeToGrams(parseNum(feeText), p, feeUsd);
   final fee = (fv.isFinite && fv > 0) ? fv : 0.0;
   final perGram = feeUsd && fee > 0 ? '= ${f4(fee)} غ/غ · ' : '= ';
-  final feeNote = (fee > 0 && wOk) ? '$perGram${f4(fee * w)} غ على القطعة${pOk ? ' (≈ ${f2(fee * w * p)} \$)' : ''}' : '';
+  final feeNote = (fee > 0 && wOk) ? '$perGram${f4(fee * w)} غ على القطعة${pOk ? ' (≈ ${LocalCur.money(fee * w * p)})' : ''}' : '';
   final ready = pOk && wOk && r.isFinite;
   return SaleFormPreview(
     weightReading: wOk ? weightWords(w) : '',
-    receivedText: pay.ok ? f2(r) : '',
+    receivedText: pay.ok ? LocalCur.n2(r) : '',
     feeNote: feeNote,
     calc: ready ? calc(p, w, r, fee) : null,
     pay: pay,
-    paymentsText: ready ? paymentsText(pay.lines, pay.rate, LiraMode.both, withTotal: true) : '',
+    paymentsText: ready ? paymentsText(pay.lines, pay.rate, LiraMode.newLira, withTotal: true, money: LocalCur.money) : '',
     receivedSyp: (ready && dayRate != null) ? r * dayRate : null,
     payError: (!ready && pay.error != null && pay.lines.isNotEmpty) ? pay.error : null,
   );
@@ -189,10 +197,11 @@ class SaleFormValues {
   required String? customerId,
   required String owedText,
   bool feeUsd = false,
+  Map<Currency, double> perUsd = const {},
 }) {
   final price = parseNum(priceText);
   final weight = parseNum(weightText);
-  final pay = readPayments(payLines, rateText, defaultRate);
+  final pay = readPayments(payLines, rateText, defaultRate, perUsd: perUsd);
   final received = pay.sum;
   final feeRaw = feeText.trim();
   final fee = feeRaw.isEmpty ? 0.0 : feeToGrams(parseNum(feeRaw), price, feeUsd);
@@ -268,10 +277,33 @@ List<({List<PaymentLine> payments, double received, double owed})> splitBasket(
       () {
         final share = total > 0 ? p.value / total : 1 / pieces.length;
         return (
-          payments: [for (final l in lines) PaymentLine(method: l.method, currency: l.currency, amount: l.amount * share)],
+          payments: [for (final l in lines) l.withAmount(l.amount * share)],
           received: received * share,
           owed: owed * share,
         );
       }(),
   ];
+}
+
+/// What a customer still owes (USD), worked out from the agreed total: used by
+/// the forms where «المتبقي على العميل» is automatic.
+class Settlement {
+  const Settlement({required this.total, required this.paid});
+  final double total, paid;
+
+  /// Differences under one cent are rounding, not money.
+  double _cut(double v) => v < 0.01 ? 0 : v;
+  double get remaining => _cut(total - paid);
+
+  /// Paid above the total: goes back to the customer.
+  double get change => _cut(paid - total);
+}
+
+/// [typedTotal] null = the total was not typed: the pieces' value
+/// (weight × gram price, with the workshop fee), or what was paid when that is
+/// more (the difference is the shop's margin).
+Settlement settle({required double piecesValue, required double paid, double? typedTotal}) {
+  final p = paid.isFinite ? paid : 0.0;
+  final v = piecesValue.isFinite ? piecesValue : 0.0;
+  return Settlement(total: typedTotal ?? (p > v ? p : v), paid: p);
 }

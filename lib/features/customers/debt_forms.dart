@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
@@ -26,11 +27,11 @@ class DebtPayRead {
 }
 
 /// Reads the payment rows against [remainingUsd] (no change line; may not exceed what is left).
-DebtPayRead readDebtPayment(List<PayLineDraft> drafts, String rateText, double defaultRate, double remainingUsd) {
-  final r = readPayments([for (final d in drafts) d.copyWith(method: d.isChange ? PayMethod.cash : d.method)], rateText, defaultRate);
+DebtPayRead readDebtPayment(List<PayLineDraft> drafts, String rateText, double defaultRate, double remainingUsd, {Map<Currency, double> perUsd = const {}}) {
+  final r = readPayments([for (final d in drafts) d.copyWith(method: d.isChange ? PayMethod.cash : d.method)], rateText, defaultRate, perUsd: perUsd);
   if (!r.ok) return DebtPayRead(error: r.error);
   if (r.sum <= 0.000001) return const DebtPayRead(error: 'أدخل المبلغ المدفوع');
-  if (r.sum > remainingUsd + 0.005) return DebtPayRead(error: 'المبلغ أكبر من الباقي (${f2(remainingUsd)} \$)');
+  if (r.sum > remainingUsd + 0.005) return DebtPayRead(error: 'المبلغ أكبر من الباقي (${LocalCur.money(remainingUsd)})');
   return DebtPayRead(lines: r.lines, rate: r.rate, sumUsd: r.sum);
 }
 
@@ -72,7 +73,7 @@ class _DebtFormState extends ConsumerState<_DebtForm> {
     });
     try {
       await ref.read(customersRepoProvider).addDebt(
-        CustomerDebt.create(customerId: widget.customer.id, date: _date, amountUsd: parseNum(_amount.text), note: _note.text.trim()),
+        CustomerDebt.create(customerId: widget.customer.id, date: _date, amountUsd: LocalCur.parse(_amount.text), note: _note.text.trim()),
       );
       if (!mounted) return;
       Navigator.pop(context);
@@ -92,7 +93,7 @@ class _DebtFormState extends ConsumerState<_DebtForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Field(label: r'المبلغ $', child: AppInput(controller: _amount, numeric: true, semanticsLabel: 'مبلغ الدفعة المؤجلة بالدولار', hint: '0')),
+        Field(label: 'المبلغ ${LocalCur.sym}', child: AppInput(controller: _amount, numeric: true, semanticsLabel: 'مبلغ الدفعة المؤجلة ${LocalCur.nameAr}', hint: '0')),
         Field(
           label: 'التاريخ',
           child: PickerBox(
@@ -129,7 +130,10 @@ class _DebtPaymentForm extends ConsumerStatefulWidget {
 
 class _DebtPaymentFormState extends ConsumerState<_DebtPaymentForm> {
   final _rate = TextEditingController();
+  final _eur = TextEditingController(text: jsNum(LocalCur.sarPerEur));
   List<PayLineDraft> _lines = [];
+
+  Map<Currency, double> get _perUsd => {Currency.sar: LocalCur.sarPerUsd, Currency.eur: LocalCur.sarPerUsd / parseNum(_eur.text)};
   final _amounts = <TextEditingController>[];
   final _focus = <FocusNode>[];
   String _err = '';
@@ -142,7 +146,7 @@ class _DebtPaymentFormState extends ConsumerState<_DebtPaymentForm> {
     super.initState();
     final fx = ref.read(pricesStateProvider).value?.fx?.sell;
     _rate.text = fx == null ? '' : jsNum(fx);
-    _setLines([PayLineDraft(amountText: jsNum(_remaining))]);
+    _setLines([PayLineDraft.fromLine(LocalCur.saudi ? LocalCur.cashLine(_remaining) : PaymentLine(method: PayMethod.cash, currency: Currency.usd, amount: _remaining))]);
   }
 
   void _setLines(List<PayLineDraft> l) {
@@ -166,6 +170,7 @@ class _DebtPaymentFormState extends ConsumerState<_DebtPaymentForm> {
   @override
   void dispose() {
     _rate.dispose();
+    _eur.dispose();
     for (final c in _amounts) {
       c.dispose();
     }
@@ -179,7 +184,7 @@ class _DebtPaymentFormState extends ConsumerState<_DebtPaymentForm> {
     if (refuseHiddenWrite(context)) return;
     if (_busy) return;
     final fx = ref.read(pricesStateProvider).value?.fx?.sell ?? 1;
-    final r = readDebtPayment(_drafts, _rate.text, fx, _remaining);
+    final r = readDebtPayment(_drafts, _rate.text, fx, _remaining, perUsd: _perUsd);
     if (!r.ok) {
       setState(() => _err = r.error!);
       return;
@@ -197,7 +202,7 @@ class _DebtPaymentFormState extends ConsumerState<_DebtPaymentForm> {
             amount: l.amount,
             method: l.method,
             currency: l.currency,
-            rate: l.currency == Currency.syp ? r.rate : null,
+            rate: l.currency == Currency.syp ? r.rate : l.perUsd,
             saleId: widget.debt.saleId,
             debtId: widget.debt.debtId,
           ),
@@ -225,7 +230,7 @@ class _DebtPaymentFormState extends ConsumerState<_DebtPaymentForm> {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: Text('الباقي: ${f2(_remaining)} \$', style: TextStyle(fontWeight: FontWeight.w700, color: c.value)),
+          child: Text('الباقي: ${LocalCur.money(_remaining)}', style: TextStyle(fontWeight: FontWeight.w700, color: c.value)),
         ),
         Field(
           label: 'الدفعات',
@@ -249,11 +254,16 @@ class _DebtPaymentFormState extends ConsumerState<_DebtPaymentForm> {
                 ),
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: PillButton(label: '+ دفعة', kind: BtnKind.ghost, small: true, onPressed: () => setState(() => _setLines(_drafts..add(const PayLineDraft())))),
+                child: PillButton(label: '+ دفعة', kind: BtnKind.ghost, small: true, onPressed: () => setState(() => _setLines(_drafts..add(PayLineDraft(currency: LocalCur.payCurrency))))),
               ),
             ],
           ),
         ),
+        if (_lines.any((l) => l.currency == Currency.eur))
+          Field(
+            label: 'سعر صرف اليورو (ر.س / €)',
+            child: AppInput(controller: _eur, numeric: true, semanticsLabel: 'سعر صرف اليورو بالريال'),
+          ),
         if (hasSyp)
           Field(
             label: 'سعر السوق (ل.س جديدة / \$)',

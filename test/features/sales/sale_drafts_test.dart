@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_shop_app/core/config/shop_config.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/showcase.dart';
 import 'package:gold_shop_app/features/sales/sale_drafts.dart';
@@ -219,5 +220,35 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 5));
     }
+  });
+
+  testWidgets('in riyals a draft keeps price, total and payment as typed', (tester) async {
+    LocalCur.showcase = true;
+    DispCur.cur = DisplayCurrency.sar;
+    DispCur.rate = 3.75;
+    addTearDown(() {
+      LocalCur.showcase = false;
+      DispCur.cur = DisplayCurrency.usd;
+      DispCur.rate = 1;
+    });
+    final c = await _pump(tester, _showcase());
+    c.read(saleFormProvider.notifier).open(const SaleFormRequest.create());
+    await tester.pump(const Duration(milliseconds: 500));
+    String text(int i) => tester.widget<TextField>(find.byType(TextField).at(i)).controller!.text;
+    final total = find.descendant(of: find.byKey(const ValueKey('saleTotal')), matching: find.byType(TextField));
+    await tester.enterText(find.byType(TextField).at(0), '400');
+    await tester.enterText(find.byType(TextField).at(1), '4');
+    await tester.enterText(find.byType(TextField).at(2), '1000');
+    await tester.enterText(total, '1700');
+    await _tap(tester, find.byKey(_draftBtn));
+    final d = c.read(saleDraftsProvider).single;
+    expect(d.unit, 3.75);
+    expect(d.goldValue, closeTo(400 * 4 / 3.75, .001));
+    await _tap(tester, find.text('تحويل إلى فاتورة'));
+    expect(text(0), '400');
+    expect(text(2), '1000');
+    expect(tester.widget<TextField>(total).controller!.text, '1700');
+    c.read(saleFormProvider.notifier).close();
+    await tester.pump(const Duration(seconds: 5));
   });
 }

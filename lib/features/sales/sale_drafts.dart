@@ -30,6 +30,10 @@ class SaleDraft {
     required this.customerId,
     required this.lines,
     required this.pieces,
+    this.totalText = '',
+    this.totalAuto = true,
+    this.eurText = '',
+    this.unit = 1,
   });
 
   final String id;
@@ -45,6 +49,14 @@ class SaleDraft {
   final bool priceAuto;
   final String weightText, rateText, feeText;
   final bool feeUsd;
+
+  /// The agreed total (and whether it just follows the pieces) and euro rate.
+  final String totalText;
+  final bool totalAuto;
+  final String eurText;
+
+  /// Display units per USD the money texts were typed in.
+  final double unit;
   final String note, owedText;
   final String? customerId;
   final List<PayLineDraft> lines;
@@ -71,7 +83,7 @@ class SaleDraft {
 
   /// Gold value in USD (grams × price) of everything entered so far.
   double get goldValue {
-    final p = parseNum(priceText);
+    final p = parseNum(priceText) / unit;
     final field = _fieldWeight != null && p.isFinite && p > 0 ? _fieldWeight! * p : 0.0;
     return pieces.fold<double>(0, (a, x) => a + x.weight * x.price) + field;
   }

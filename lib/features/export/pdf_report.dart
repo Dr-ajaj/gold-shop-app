@@ -7,6 +7,7 @@
 /// IBM Plex Sans Arabic fonts.
 library;
 
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'dart:io' show zlib;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -251,9 +252,9 @@ Future<SalesPdf> buildSalesPdf({
   pen.statGrid([
     _Stat('عدد العمليات', '${ledger.count}'),
     _Stat('الوزن الإجمالي (غ)', f2(ledger.weight)),
-    _Stat('المبلغ المستلم', f2(ledger.received)),
-    _Stat('قيمة الدهب', f2(ledger.base)),
-    _Stat('الربح الإجمالي \$', f2(ledger.profit)),
+    _Stat('المبلغ المستلم', LocalCur.n2(ledger.received)),
+    _Stat('قيمة الدهب', LocalCur.n2(ledger.base)),
+    _Stat('الربح الإجمالي ${LocalCur.sym}', LocalCur.n2(ledger.profit)),
     _Stat('صافي الربح (غرام)', f4(ledger.net), highlight: true, negative: ledger.net < 0),
   ], 3, 100, y + 20);
   y += sumH + 30;
@@ -276,13 +277,13 @@ Future<SalesPdf> buildSalesPdf({
     }
     pen.text('عيار ${s.karat}', _l + 24, y + 40, 28, _colors.value, align: _Align.left, weight: _W.bold);
     pen.statGrid([
-      _Stat('سعر الغرام', f2(s.price)),
+      _Stat('سعر الغرام', LocalCur.n2(s.price)),
       _Stat('الوزن (غ)', f2(row.weight2)),
-      _Stat('المبلغ المستلم', f2(s.receivedUsd)),
-      _Stat('قيمة الدهب', f2(c.base)),
-      _Stat('الربح الإجمالي \$', f2(c.grossUSD)),
-      _Stat('سعر بيع الغرام', f4(c.sellPerGram)),
-      _Stat('أجور الغرام \$', f4(c.markupPerGram)),
+      _Stat('المبلغ المستلم', LocalCur.n2(s.receivedUsd)),
+      _Stat('قيمة الدهب', LocalCur.n2(c.base)),
+      _Stat('الربح الإجمالي ${LocalCur.sym}', LocalCur.n2(c.grossUSD)),
+      _Stat('سعر بيع الغرام', LocalCur.n4(c.sellPerGram)),
+      _Stat('أجور الغرام ${LocalCur.sym}', LocalCur.n4(c.markupPerGram)),
       _Stat('صافي الربح (غرام)', f4(c.net), highlight: true, negative: c.net < 0),
     ], 4, 100, y + 66);
     final feeTxt = c.fee > 0 ? 'أجرة الورشة ${_num(c.fee)} غ/غ = ${f4(c.feeGrams)} غ' : '';
@@ -310,9 +311,9 @@ Future<SalesPdf> buildSalesPdf({
   pen.text('المجموع', _r - 24, y + 40, 28, _colors.dark, weight: _W.bold);
   pen.statGrid([
     _Stat('الوزن (غ)', f2(ledger.weight)),
-    _Stat('المبلغ المستلم', f2(ledger.received)),
-    _Stat('قيمة الدهب', f2(ledger.base)),
-    _Stat('الربح الإجمالي \$', f2(ledger.profit)),
+    _Stat('المبلغ المستلم', LocalCur.n2(ledger.received)),
+    _Stat('قيمة الدهب', LocalCur.n2(ledger.base)),
+    _Stat('الربح الإجمالي ${LocalCur.sym}', LocalCur.n2(ledger.profit)),
     _Stat('صافي الربح (غرام)', f4(ledger.net), negative: ledger.net < 0),
   ], 5, 100, y + 55);
   finishPage();
