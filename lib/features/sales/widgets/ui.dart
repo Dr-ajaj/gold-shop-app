@@ -1013,9 +1013,13 @@ class SelectBox<T> extends StatelessWidget {
     this.semanticsLabel,
     this.dense = false,
     this.numeric = false,
+    this.fieldLabel,
   });
   final T value;
   final List<(T, String)> items;
+
+  /// Shorter text for the closed box when the menu's text does not fit it.
+  final String? fieldLabel;
   final ValueChanged<T> onChanged;
   final String? semanticsLabel;
   final bool dense, numeric;
@@ -1047,7 +1051,7 @@ class SelectBox<T> extends StatelessWidget {
           ),
       ],
       child: IgnorePointer(
-        child: PickerBox(text: label, onTap: () {}, numeric: numeric, semanticsLabel: semanticsLabel, dense: dense),
+        child: PickerBox(text: fieldLabel ?? label, onTap: () {}, numeric: numeric, semanticsLabel: semanticsLabel, dense: dense),
       ),
     );
   }

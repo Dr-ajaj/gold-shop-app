@@ -171,7 +171,7 @@ class Sale {
         'method': l.isChange ? 'cash' : l.method.key,
         'currency': l.currency.code,
         'amount': l.amount,
-        'rate': rate,
+        'rate': l.perUsd ?? rate,
         'is_change': l.isChange,
       },
   ];
@@ -180,12 +180,14 @@ class Sale {
     double? rate;
     final lines = <PaymentLine>[];
     for (final p in payRows) {
-      rate ??= numOrNull(p['rate']);
+      final currency = Currency.fromCode(p['currency'] as String);
+      if (!currency.ownRate) rate ??= numOrNull(p['rate']);
       lines.add(
         PaymentLine(
           method: p['is_change'] == true ? PayMethod.change : PayMethod.fromKey(p['method'] as String),
-          currency: Currency.fromCode(p['currency'] as String),
+          currency: currency,
           amount: numOr0(p['amount']),
+          perUsd: currency.ownRate ? numOrNull(p['rate']) : null,
         ),
       );
     }
