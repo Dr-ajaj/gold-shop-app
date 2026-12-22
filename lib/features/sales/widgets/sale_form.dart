@@ -9,6 +9,7 @@ import 'package:gold_shop_app/features/customers/customer_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
+import '../sale_drafts.dart';
 import '../sale_form_logic.dart';
 import '../sales_providers.dart';
 import 'shamcash_qr.dart';
@@ -27,6 +28,10 @@ class SaleFormCard extends ConsumerStatefulWidget {
 
 class _SaleFormCardState extends ConsumerState<SaleFormCard> {
   Sale? get _editing => widget.request.editing;
+  SaleDraft? get _draft => widget.request.draft;
+
+  /// Changing a draft without issuing it: the form only saves the draft.
+  bool get _draftOnly => _draft != null && !widget.request.issue;
 
   late String _date;
   late int _karat;
@@ -45,6 +50,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
   final List<FocusNode> _amountFocus = [];
 
   bool _priceAuto = true;
+  bool _dateAuto = true; // not picked by hand (drafts move it to today)
   String _priceHint = '';
   String _err = '';
   bool _busy = false;
@@ -63,7 +69,10 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     _date = s?.date ?? today;
     _karat = s?.karat ?? ref.read(selKaratProvider);
     _priceAuto = s == null;
-    if (s != null) {
+    final d = _draft;
+    if (d != null) {
+      _loadDraft(d, today);
+    } else if (s != null) {
       _price.text = jsNum(s.price);
       _weight.text = jsNum(s.weight);
       _rate.text = jsNum(s.rate ?? _defRate(s.date) ?? 0);
@@ -86,6 +95,60 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
       // Prefill the debt once the debts stream answers (empty when paid).
       _prefillOwed(s);
     }
+  }
+
+  void _loadDraft(SaleDraft d, String today) {
+    _dateAuto = d.dateAuto;
+    _date = d.dateAuto ? today : d.date;
+    _karat = d.karat;
+    _price.text = d.priceText;
+    _weight.text = d.weightText;
+    _rate.text = d.rateText;
+    _setLines(d.lines);
+    _fee.text = d.feeText;
+    _feeUsd = d.feeUsd;
+    _note.text = d.note;
+    _owed.text = d.owedText;
+    _customerId = d.customerId;
+    _pieces.addAll(d.pieces);
+    _priceAuto = d.priceAuto;
+    _autoPrice(); // today's price, unless it was typed by hand
+    if (!d.priceAuto) _priceHint = 'سعر يدوي';
+  }
+
+  void _saveDraft() {
+    if (_busy) return;
+    final d = SaleDraft(
+      id: _draft?.id ?? newId(),
+      savedAt: DateTime.now(),
+      date: _date,
+      dateAuto: _dateAuto,
+      karat: _karat,
+      priceText: _price.text,
+      priceAuto: _priceAuto,
+      weightText: _weight.text,
+      rateText: _rate.text,
+      feeText: _fee.text,
+      feeUsd: _feeUsd,
+      note: _note.text,
+      owedText: _owed.text,
+      customerId: _customerId,
+      lines: _drafts,
+      pieces: List.of(_pieces),
+    );
+    if (!d.hasContent) {
+      setState(() => _err = 'أدخل وزن القطعة أو وصفها أو اختر العميل لحفظ المسودة');
+      return;
+    }
+    ref.read(saleDraftsProvider.notifier).save(d);
+    showToast(context, 'تم حفظ المسودة ✓');
+    ref.read(saleFormProvider.notifier).close();
+  }
+
+  /// The draft became a real sale: it leaves the drafts list.
+  void _draftIssued() {
+    final d = _draft;
+    if (d != null) ref.read(saleDraftsProvider.notifier).remove(d.id);
   }
 
   Future<void> _prefillOwed(Sale s) async {
@@ -197,6 +260,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     if (d == null || !mounted) return;
     setState(() {
       _date = d;
+      _dateAuto = false;
       _priceAuto = true;
       _autoPrice();
       if (_editing == null) {
@@ -334,7 +398,8 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     if (!mounted) return;
     ref.read(selDateProvider.notifier).set(_date);
     ref.read(saleModeProvider.notifier).set(SaleMode.day);
-    showToast(context, 'تم حفظ ${saved.length} قطع ✓');
+    _draftIssued();
+    showToast(context, _draft == null ? 'تم حفظ ${saved.length} قطع ✓' : 'تم تحويل المسودة إلى فاتورة ✓');
     ref.read(lastBasketProvider.notifier).set(saved);
     ref.read(saleFormProvider.notifier).close();
   }
@@ -392,11 +457,12 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
       _err = '';
     });
     final repo = ref.read(salesRepoProvider);
+    final id = old?.id ?? newId();
     try {
       if (old == null) {
         await repo.add(
           Sale(
-            id: newId(),
+            id: id,
             date: v.date,
             karat: v.karat,
             price: v.price,
@@ -439,7 +505,14 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     if (!mounted) return;
     ref.read(selDateProvider.notifier).set(v.date);
     ref.read(saleModeProvider.notifier).set(SaleMode.day);
-    showToast(context, 'تم الحفظ ✓');
+    if (_draft == null) {
+      showToast(context, 'تم الحفظ ✓');
+    } else {
+      _draftIssued();
+      // Its card opens on the list, with «إرسال الفاتورة» ready.
+      if (ref.read(openSaleCardProvider) != id) ref.read(openSaleCardProvider.notifier).toggle(id);
+      showToast(context, 'تم تحويل المسودة إلى فاتورة ✓');
+    }
     ref.read(saleFormProvider.notifier).close();
   }
 
@@ -454,7 +527,9 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     });
     return GCard(
       semanticsLabel: 'نموذج البيع',
-      title: _editing == null ? 'بيع جديد' : 'تعديل عملية',
+      title: _draft != null
+          ? (_draftOnly ? 'تعديل المسودة' : 'تحويل المسودة إلى فاتورة')
+          : (_editing == null ? 'بيع جديد' : 'تعديل عملية'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -638,13 +713,24 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
             ),
           ErrText(_err),
           TwoCols(
-            PillButton(label: 'حفظ', onPressed: _busy ? null : _save),
+            _draftOnly
+                ? PillButton(label: 'حفظ المسودة', key: const ValueKey('saleSaveDraft'), onPressed: _busy ? null : _saveDraft)
+                : PillButton(label: _draft == null ? 'حفظ' : 'إصدار الفاتورة', onPressed: _busy ? null : _save),
             PillButton(
               label: 'إلغاء',
               kind: BtnKind.ghost,
               onPressed: () => ref.read(saleFormProvider.notifier).close(),
             ),
           ),
+          if (_editing == null && !_draftOnly && ref.watch(draftsEnabledProvider)) ...[
+            const SizedBox(height: 8),
+            PillButton(
+              label: 'حفظ كمسودة',
+              key: const ValueKey('saleSaveDraft'),
+              kind: BtnKind.ghost,
+              onPressed: _busy ? null : _saveDraft,
+            ),
+          ],
         ],
       ),
     );

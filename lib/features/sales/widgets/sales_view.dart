@@ -10,6 +10,7 @@ import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
 import '../sales_providers.dart';
 import 'package:gold_shop_app/features/export/invoice_image.dart';
+import 'drafts_card.dart';
 import 'sale_card.dart';
 import 'sale_form.dart';
 import 'ui.dart';
@@ -92,6 +93,7 @@ class SalesListPane extends ConsumerWidget {
           ),
         const BasketInvoiceBar(),
         if (form != null && inline) SaleFormCard(key: formKey, request: form),
+        DraftsCard(onOpened: () => _reveal(formKey)),
         _SalesList(scrollToTop: scrollToTop, formKey: formKey),
       ],
     );
