@@ -14,7 +14,12 @@ class CashBucket {
   bool get isSyp => currency == Currency.syp;
 
   /// Unit shown beside the counted input.
-  String get unit => isSyp ? 'ل.س جديدة' : r'$';
+  String get unit => switch (currency) {
+    Currency.syp => 'ل.س جديدة',
+    Currency.usd => r'$',
+    Currency.sar => 'ر.س',
+    Currency.eur => '€',
+  };
 
   /// Cash drawers always show; the other methods only when something was paid that way.
   bool get alwaysShown => method == PayMethod.cash;
@@ -30,9 +35,23 @@ const cashBuckets = [
   CashBucket('card_syp', PayMethod.card, Currency.syp, 'بطاقة بنك (ل.س)'),
 ];
 
+/// Drawers of the Saudi showcase: one per method in riyal, plus the foreign
+/// currencies (shown only when something was paid that way).
+final saudiBuckets = [
+  for (final m in _saudiMethods)
+    for (final (cur, name) in const [(Currency.sar, 'ريال'), (Currency.usd, 'دولار'), (Currency.eur, 'يورو')])
+      CashBucket(m == PayMethod.cash && cur == Currency.usd ? 'usd_cash' : '${m.key}_${cur.code.toLowerCase()}', m, cur, '${m.labelAr} ($name)'),
+];
+
+const _saudiMethods = [
+  PayMethod.cash, PayMethod.mada, PayMethod.visa, PayMethod.mastercard, PayMethod.amex, PayMethod.tamara, PayMethod.tabby, //
+];
+
+final _allBuckets = [...cashBuckets, ...saudiBuckets.where((b) => b.key != 'usd_cash')];
+
 String bucketKeyOf(PayMethod method, Currency currency) {
   final m = method == PayMethod.change ? PayMethod.cash : method;
-  return cashBuckets.firstWhere((b) => b.method == m && b.currency == currency).key;
+  return _allBuckets.firstWhere((b) => b.method == m && b.currency == currency).key;
 }
 
 /// Expected amount per bucket from the day's sale payments.
@@ -58,8 +77,14 @@ Map<String, double> expectedByBucket(Iterable<Sale> daySales, [Iterable<DebtPaym
 }
 
 /// Buckets to display for the day.
-List<CashBucket> visibleBuckets(Map<String, double> expected) =>
-    cashBuckets.where((b) => b.alwaysShown || (expected[b.key] ?? 0).abs() > 1e-9).toList();
+List<CashBucket> visibleBuckets(Map<String, double> expected, {bool saudi = false}) {
+  bool used(CashBucket b) => (expected[b.key] ?? 0).abs() > 1e-9;
+  if (!saudi) return cashBuckets.where((b) => b.alwaysShown || used(b)).toList();
+  return [
+    ...saudiBuckets.where((b) => (b.alwaysShown && b.currency == Currency.sar) || used(b)),
+    ...cashBuckets.where((b) => b.key != 'usd_cash' && used(b)),
+  ];
+}
 
 /// counted − expected.
 double cashDiff(double counted, double expected) => counted - expected;
@@ -79,7 +104,7 @@ List<String> closeDifferences({
   required Map<String, double> expected,
 }) {
   final out = <String>[];
-  for (final b in cashBuckets) {
+  for (final b in _allBuckets) {
     final c = counted[b.key];
     if (c == null) continue;
     final d = cashDiff(c, expected[b.key] ?? 0);

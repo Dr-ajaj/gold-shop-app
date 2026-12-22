@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/admin/admin_screen.dart';
 import 'package:gold_shop_app/features/pieces/pieces_page.dart';
+import 'package:gold_shop_app/features/sales/widgets/ui.dart' show showAppSheet;
 import 'package:gold_shop_app/features/storage/storage_page.dart';
 import 'package:gold_shop_app/features/storage/storage_providers.dart';
 import 'package:gold_shop_app/features/support_chat/support_chat_page.dart';
@@ -39,6 +41,35 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _open = <String, bool>{};
+
+  /// «العملة» of the showcase: every amount, typed or shown, follows it.
+  Future<void> _pickCurrency() async {
+    final picked = await showAppSheet<DisplayCurrency>(
+      context,
+      title: 'اختيار العملة',
+      builder: (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final d in DisplayCurrency.values)
+            ListTile(
+              key: ValueKey('currency_${d.code}'),
+              title: Text(d.labelAr, style: TextStyle(fontWeight: d == DispCur.cur ? FontWeight.w700 : FontWeight.w400)),
+              subtitle: Text(d.symbol),
+              trailing: d == DispCur.cur ? const Icon(Icons.check_rounded) : null,
+              onTap: () => Navigator.of(ctx).pop(d),
+            ),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final prefs = ref.read(shopSettingsProvider).value ?? const ShopSettings();
+    try {
+      await ref.read(settingsRepoProvider).save(prefs.withDisplayCurrency(picked));
+      if (mounted) showToast(context, 'تم حفظ العملة ✓');
+    } on DataException catch (e) {
+      if (mounted) showToast(context, e.messageAr);
+    }
+  }
 
   void _push(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
@@ -131,8 +162,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _Row(Icons.inventory_2_outlined, 'المخزون', stockSub, tool(const StockPage()), locked: !toolsOpen),
               if (ref.watch(piecesRepoProvider) != null)
                 _Row(Icons.diamond_outlined, 'المعروضات', () => 'القطع المتوفرة: ${fCount(ref.watch(availablePiecesProvider).value?.length ?? 0)}', () => _push(const PiecesPage())),
-              _Row(Icons.receipt_long_outlined, 'المصاريف', () => 'هالشهر: ${f2(monthExpenseTotal(monthExp, today.substring(0, 7)))} \$', tool(const ExpensesPage()), locked: !toolsOpen),
-              _Row(Icons.payments_outlined, 'إغلاق الصندوق اليومي', () => 'مبيعات اليوم: ${f2(sales.where((s) => s.date == today && s.counts).fold<double>(0, (a, s) => a + s.receivedUsd))} \$', tool(const CashClosePage()), locked: !toolsOpen),
+              _Row(Icons.receipt_long_outlined, 'المصاريف', () => 'هالشهر: ${LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))}', tool(const ExpensesPage()), locked: !toolsOpen),
+              _Row(Icons.payments_outlined, 'إغلاق الصندوق اليومي', () => 'مبيعات اليوم: ${LocalCur.money(sales.where((s) => s.date == today && s.counts).fold<double>(0, (a, s) => a + s.receivedUsd))}', tool(const CashClosePage()), locked: !toolsOpen),
               _Row(Icons.calculate_outlined, 'حاسبة زكاة الذهب', () => 'النصاب والحول وموعد الزكاة', () => _push(const ZakatPage())),
             ]),
             _Group('team', 'الأمان والفريق', [
@@ -153,6 +184,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _Row(Icons.chat_bubble_outline, 'راسل الدعم', () => 'رسالة مباشرة للمطوّر', () => _push(const SupportChatPage())),
             ]),
             _Group('app', 'التطبيق', [
+              if (LocalCur.showcase) _Row(Icons.payments_outlined, 'العملة', () => DispCur.cur.labelAr, _pickCurrency),
               _Row(Icons.sell_outlined, 'الأسعار ومصدرها', () => autoPrices ? 'الذهب: الليرة اليوم · الصرف: الليرة الآن' : 'إدخال يدوي', () => _push(const PricesPage())),
               if (free?.supported ?? false)
                 _Row(Icons.schedule, 'النسخة المجانية', () => exp == null ? '—' : freeLeft(exp.expiresAt, now).label, () => _push(const FreeVersionPage())),

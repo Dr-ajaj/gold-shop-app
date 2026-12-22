@@ -2,6 +2,7 @@
 /// the export card.
 library;
 
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -147,19 +148,19 @@ class _Body extends ConsumerWidget {
                 valueColor: neg(t.net),
                 reading: '${fCount(t.count)} عملية بيع · الوزن ${fw(t.weight)} غ',
               ),
-              StatCard(label: 'الربح الإجمالي \$', value: f2(t.profit), valueColor: neg(t.profit)),
-              StatCard(label: 'المصاريف \$', value: '- ${f2(r.expenses)}', valueColor: c.danger),
+              StatCard(label: 'الربح الإجمالي ${LocalCur.sym}', value: LocalCur.n2(t.profit), valueColor: neg(t.profit)),
+              StatCard(label: 'المصاريف ${LocalCur.sym}', value: '- ${LocalCur.n2(r.expenses)}', valueColor: c.danger),
               StatCard(
-                label: 'الربح بعد خصم المصاريف \$',
-                value: f2(r.profitAfterExpenses),
+                label: 'الربح بعد خصم المصاريف ${LocalCur.sym}',
+                value: LocalCur.n2(r.profitAfterExpenses),
                 valueColor: neg(r.profitAfterExpenses),
-                reading: 'الربح الإجمالي \$ ناقص مصاريف الشهر — للمعلومة، ما بيأثر على صافي الغرامات',
+                reading: 'الربح الإجمالي ${LocalCur.sym} ناقص مصاريف الشهر — للمعلومة، ما بيأثر على صافي الغرامات',
               ),
               StatCard(
                 label: 'الربح الإضافي من فرق التعويض (غرام)',
                 value: sg(cmp.extra),
                 reading:
-                    'مشتريات ${f4(cmp.boughtW)} غ · مبيعات ${f4(cmp.soldW)} غ · متوسط الشراء ${cmp.avg == null ? '—' : f4(cmp.avg)} \$',
+                    'مشتريات ${f4(cmp.boughtW)} غ · مبيعات ${f4(cmp.soldW)} غ · متوسط الشراء ${cmp.avg == null ? '—' : LocalCur.n4(cmp.avg)} ${LocalCur.sym}',
               ),
             ],
           ),

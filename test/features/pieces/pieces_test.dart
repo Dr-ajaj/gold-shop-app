@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_shop_app/core/config/shop_config.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/pieces/piece_logic.dart';
 import 'package:gold_shop_app/features/pieces/pieces_page.dart';
@@ -29,6 +30,7 @@ Future<void> _pump(WidgetTester tester, ProviderContainer c, Widget home) async 
         locale: const Locale('ar'),
         supportedLocales: const [Locale('ar')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        builder: (_, child) => DisplayCurrencyScope(child: child!),
         home: Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: home)),
       ),
     ),
@@ -48,7 +50,7 @@ Finder _in(Key k) => find.descendant(of: find.byKey(k), matching: find.byType(Te
 void main() {
   FakeBackend demo() => FakeBackend(signedInAs: Role.owner, showcase: true);
   final note = _in(const ValueKey('saleNote'));
-  // Form order: price, weight, payment.
+  // Form order: price, weight, payment. The showcase shows riyals (×3.75).
   Finder field(int i) => find.byType(TextField).at(i);
 
   test('real shops get no pieces', () {
@@ -87,16 +89,16 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('suggest_piece4')));
     await tester.pump();
     expect(_text(tester, note), 'خاتم ناعم');
-    expect(_text(tester, field(0)), '105');
+    expect(_text(tester, field(0)), '393.75');
     expect(_text(tester, field(1)), '2.85');
-    expect(_text(tester, field(2)), '324.9'); // 2.85 × (105 + 9)
+    expect(_text(tester, field(2)), '1218.38'); // 2.85 × (105 + 9) \$ in riyals
     expect(find.byKey(const ValueKey('selectedPiece')), findsOneWidget);
 
-    await tester.enterText(field(2), '320');
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
     final sale = f.salesT.values.singleWhere((s) => s.note == 'خاتم ناعم' && s.weight == 2.85);
-    expect(sale.receivedUsd, 320);
+    expect(sale.receivedUsd, closeTo(324.9, .01));
+    expect(sale.debtUsd, 0);
     expect(sale.karat, 21);
     bool shown() => f.pieces.available.any((p) => p.id == 'piece4');
     expect(shown(), isFalse);
@@ -123,9 +125,12 @@ void main() {
     expect(find.byKey(const ValueKey('piece_piece4')), findsNothing, reason: 'already in the basket');
     await tester.tap(find.byKey(const ValueKey('piece_piece5')));
     await tester.pumpAndSettle();
-    expect(_text(tester, field(2)), '780'); // 324.9 + 4.10 × (105 + 6)
+    expect(_text(tester, field(2)), '2925'); // 324.9 + 4.10 × (105 + 6) = 780 \$
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
+    final sold = f.salesT.values.where((s) => s.note == 'خاتم ناعم' || s.note == 'محبس سادة').where((s) => s.weight == 2.85 || s.weight == 4.1);
+    expect(sold.fold<double>(0, (a, s) => a + s.receivedUsd), closeTo(780, .01));
+    expect(sold.fold<double>(0, (a, s) => a + s.debtUsd), 0);
     final left = f.pieces.available.map((p) => p.id);
     expect(left, isNot(contains('piece4')));
     expect(left, isNot(contains('piece5')));
@@ -157,7 +162,8 @@ void main() {
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
     final p = f.pieces.piecesT.values.singleWhere((p) => p.name == 'خاتم تجربة');
-    expect((p.number, p.karat, p.weight, p.makingUsd), (1014, 22, 3, 7));
+    expect((p.number, p.karat, p.weight), (1014, 22, 3));
+    expect(p.makingUsd, closeTo(7 / 3.75, 1e-9)); // typed in riyals
     await tester.tap(find.widgetWithText(TextButton, 'أطقم'));
     await tester.pumpAndSettle();
     expect(find.text('طقم عروس'), findsOneWidget);

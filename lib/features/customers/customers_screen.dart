@@ -83,7 +83,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                           title: b.customer.name,
                           subtitle: b.customer.phone.isEmpty ? null : b.customer.phone,
                           subtitleLtr: true,
-                          trailing: b.balanceUsd > 0.005 ? TagPill('باقي ${ltr(f2(b.balanceUsd))} \$', kind: TagKind.debt) : Text('${fCount(b.salesCount)} عملية', style: TextStyle(fontSize: 12, color: c.label)),
+                          trailing: b.balanceUsd > 0.005 ? TagPill('باقي ${ltr(LocalCur.n2(b.balanceUsd))} ${LocalCur.sym}', kind: TagKind.debt) : Text('${fCount(b.salesCount)} عملية', style: TextStyle(fontSize: 12, color: c.label)),
                           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CustomerDetailScreen(customerId: b.customer.id))),
                         ),
                     ],

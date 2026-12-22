@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
@@ -163,7 +164,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                     if (k21 != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
-                        child: Text('سعر الغرام بالدولار: ${auto ? 'من الليرة اليوم ' : ''}(عيار 21: ${f2(k21.usdBuy)} / ${f2(k21.usdSell)} \$)', style: TextStyle(fontSize: 13, color: c.label)),
+                        child: Text('سعر الغرام ${LocalCur.nameAr}: ${auto ? 'من الليرة اليوم ' : ''}(عيار 21: ${LocalCur.n2(k21.usdBuy)} / ${LocalCur.n2(k21.usdSell)} ${LocalCur.sym})', style: TextStyle(fontSize: 13, color: c.label)),
                       ),
                     Seg<Side>(
                       key: const ValueKey('prPick'),
@@ -190,25 +191,6 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text('اليوم: 1 \$ = ${liraText(rate, prefs.liraMode)}', key: const ValueKey('convToday'), style: TextStyle(fontSize: 13, color: c.label)),
-                    ),
-                  ],
-                ),
-              ),
-              ShopCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const CardTitle('عرض الليرة'),
-                    Seg<LiraMode>(
-                      key: const ValueKey('prLira'),
-                      small: true,
-                      options: const [(LiraMode.newLira, 'جديدة'), (LiraMode.oldLira, 'قديمة'), (LiraMode.both, 'الاثنتين')],
-                      value: prefs.liraMode,
-                      onChanged: (v) => save(prefs.copyWith(liraMode: v)),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text('مثال: ${liraText(928.5, prefs.liraMode)}', key: const ValueKey('liraExample'), style: TextStyle(fontSize: 13, color: c.label)),
                     ),
                   ],
                 ),
@@ -251,7 +233,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const CardTitle('ثيم شاشة الأسعار'),
+                      const CardTitle('ثيم شاشة الأسعار (داخل المتجر)'),
                       Seg<String>(
                         key: const ValueKey('prScreenTheme'),
                         small: true,
@@ -261,7 +243,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                       ),
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
-                        child: Text('الشاشة بالمحل بتتغيّر لحالها خلال دقيقة', style: TextStyle(fontSize: 13, color: c.label)),
+                        child: Text('سوف يتم تعديل الشاشة تلقائياً في غضون دقيقة واحدة', style: TextStyle(fontSize: 13, color: c.label)),
                       ),
                     ],
                   ),
@@ -412,7 +394,7 @@ class _ManualPricesState extends State<_ManualPrices> {
   final _ctl = <String, TextEditingController>{};
   String? _error;
 
-  TextEditingController _c(String k, double v) => _ctl.putIfAbsent(k, () => TextEditingController(text: v == 0 ? '' : v.toString()));
+  TextEditingController _c(String k, double v) => _ctl.putIfAbsent(k, () => TextEditingController(text: v == 0 ? '' : (LocalCur.on && !k.startsWith('u') ? LocalCur.input(v) : v.toString())));
 
   @override
   void dispose() {
@@ -450,9 +432,9 @@ class _ManualPricesState extends State<_ManualPrices> {
           Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 6), child: Text('عيار $k', style: TextStyle(fontWeight: FontWeight.w700, color: c.value))),
           Row(
             children: [
-              Expanded(child: LabeledField(label: r'شراء $', numeric: true, controller: _c('b$k', widget.gold[k]?.usdBuy ?? 0), fieldKey: ValueKey('ep${k}b'))),
+              Expanded(child: LabeledField(label: 'شراء ${LocalCur.sym}', numeric: true, controller: _c('b$k', widget.gold[k]?.usdBuy ?? 0), fieldKey: ValueKey('ep${k}b'))),
               const SizedBox(width: 10),
-              Expanded(child: LabeledField(label: r'مبيع $', numeric: true, controller: _c('s$k', widget.gold[k]?.usdSell ?? 0), fieldKey: ValueKey('ep${k}s'))),
+              Expanded(child: LabeledField(label: 'مبيع ${LocalCur.sym}', numeric: true, controller: _c('s$k', widget.gold[k]?.usdSell ?? 0), fieldKey: ValueKey('ep${k}s'))),
             ],
           ),
         ],
@@ -494,7 +476,7 @@ class _PriceAlertsCardState extends State<_PriceAlertsCard> {
   String? _error;
   bool _saving = false;
 
-  TextEditingController _c(String k, double? v) => _ctl.putIfAbsent(k, () => TextEditingController(text: v == null ? '' : _num(v)));
+  TextEditingController _c(String k, double? v) => _ctl.putIfAbsent(k, () => TextEditingController(text: v == null ? '' : (LocalCur.on ? LocalCur.input(v) : _num(v))));
 
   static String _num(double v) => v == v.truncateToDouble() ? v.toInt().toString() : v.toString();
 
@@ -511,7 +493,7 @@ class _PriceAlertsCardState extends State<_PriceAlertsCard> {
     double? read(String key) {
       final t = _ctl[key]?.text.trim() ?? '';
       if (t.isEmpty) return null;
-      final v = parseNum(t);
+      final v = LocalCur.parse(t);
       return v > 0 ? v : double.nan;
     }
 
@@ -552,18 +534,18 @@ class _PriceAlertsCardState extends State<_PriceAlertsCard> {
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
               child: Text(
-                widget.current[k] == null ? 'عيار $k' : 'عيار $k · الآن \u2066${f2(widget.current[k])}\u2069 \$',
+                widget.current[k] == null ? 'عيار $k' : 'عيار $k · الآن \u2066${LocalCur.n2(widget.current[k])}\u2069 ${LocalCur.sym}',
                 style: TextStyle(fontWeight: FontWeight.w700, color: c.value),
               ),
             ),
             Row(
               children: [
                 Expanded(
-                  child: LabeledField(label: r'نبهني إذا طلع فوق $', numeric: true, controller: _c('u$k', widget.saved[k]?.above), fieldKey: ValueKey('pa${k}u')),
+                  child: LabeledField(label: 'نبهني إذا طلع فوق ${LocalCur.sym}', numeric: true, controller: _c('u$k', widget.saved[k]?.above), fieldKey: ValueKey('pa${k}u')),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: LabeledField(label: r'نبهني إذا نزل تحت $', numeric: true, controller: _c('d$k', widget.saved[k]?.below), fieldKey: ValueKey('pa${k}d')),
+                  child: LabeledField(label: 'نبهني إذا نزل تحت ${LocalCur.sym}', numeric: true, controller: _c('d$k', widget.saved[k]?.below), fieldKey: ValueKey('pa${k}d')),
                 ),
               ],
             ),
@@ -579,7 +561,7 @@ class _PriceAlertsCardState extends State<_PriceAlertsCard> {
 /// One line under «عملة الواجهة»: what the rate is and that the calc is unchanged.
 String _rateNote(ShopSettings p) {
   final d = p.displayCurrency;
-  const tail = ' · عرض فقط، الحسبة والحفظ بالدولار متل ما هي';
+  final tail = LocalCur.showcase ? '' : ' · عرض فقط، الحسبة والحفظ بالدولار متل ما هي';
   return switch (d) {
     DisplayCurrency.usd => 'الواجهة بالدولار متل اليوم',
     DisplayCurrency.syp => 'بسعر صرف الدولار اليوم بالتطبيق$tail',

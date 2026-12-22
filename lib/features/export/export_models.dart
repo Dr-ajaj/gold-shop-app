@@ -49,7 +49,7 @@ int compareSales(Sale a, Sale b) {
 /// Options shared by the exports and the invoice images.
 @immutable
 class ExportOptions {
-  const ExportOptions({this.liraMode = LiraMode.both, this.defaultRate = 0});
+  const ExportOptions({this.liraMode = LiraMode.newLira, this.defaultRate = 0});
 
   /// How SYP amounts are written.
   final LiraMode liraMode;

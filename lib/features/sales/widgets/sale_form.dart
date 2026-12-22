@@ -6,6 +6,7 @@ import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/layout/close_x.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/customers/customer_picker.dart';
 import 'package:gold_shop_app/data/showcase.dart';
@@ -42,8 +43,14 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
   bool _feeUsd = false; // أجرة الورشة: غ (افتراضي) أو دولار
   final _note = TextEditingController();
   final _owed = TextEditingController();
+
+  /// «حساب العرض»: the agreed total and the euro rate; what is left on the
+  /// customer follows from them (see [_settle]).
+  final _total = TextEditingController();
+  final _eur = TextEditingController(text: jsNum(LocalCur.sarPerEur));
+  bool _totalAuto = true;
   String? _customerId;
-  List<PayLineDraft> _lines = const [PayLineDraft()];
+  List<PayLineDraft> _lines = [PayLineDraft(currency: LocalCur.payCurrency)];
 
   /// Controllers of the payment amounts (same length as [_lines]).
   final List<TextEditingController> _amounts = [];
@@ -64,6 +71,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
 
   /// Amount written by [_fillPayment]; replaced only while left untouched.
   String _autoPaid = '';
+  String _autoTotal = '';
 
   /// Bumped on every edit so only the live parts rebuild.
   final _tick = ValueNotifier<int>(0);
@@ -77,24 +85,30 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     _karat = s?.karat ?? ref.read(selKaratProvider);
     _priceAuto = s == null;
     if (s != null) {
-      _price.text = jsNum(s.price);
+      _price.text = LocalCur.input(s.price);
       _weight.text = jsNum(s.weight);
       _rate.text = jsNum(s.rate ?? _defRate(s.date) ?? 0);
-      _setLines(s.lines.map(PayLineDraft.fromLine).toList());
+      // The change line is worked out again from the total.
+      final kept = LocalCur.showcase ? s.lines.where((l) => !l.isChange) : s.lines;
+      _setLines(kept.map(PayLineDraft.fromLine).toList());
+      final eur = s.lines.where((l) => l.currency == Currency.eur).firstOrNull?.perUsd;
+      if (eur != null) _eur.text = jsNum((LocalCur.sarPerUsd / eur * 1000).round() / 1000);
+      _setTotal(s.receivedUsd + s.debtUsd);
       _fee.text = s.fee > 0 ? jsNum(s.fee) : '';
       _note.text = s.note;
       _customerId = s.customerId;
     } else {
       final r = _defRate(_date);
       _rate.text = r == null ? '' : jsNum(r);
-      _setLines(const [PayLineDraft()]);
+      _setLines([PayLineDraft(currency: LocalCur.payCurrency)]);
       _fee.text = _lastFee();
       _customerId = widget.request.customerId;
       _autoPrice();
     }
-    for (final c in [_price, _weight, _rate, _fee, _owed]) {
+    for (final c in [_price, _weight, _rate, _fee, _owed, _eur]) {
       c.addListener(_bump);
     }
+    _syncTotal();
     if (s != null && s.customerId != null && s.debtUsd > 0) {
       // Prefill the debt once the debts stream answers (empty when paid).
       _prefillOwed(s);
@@ -108,14 +122,71 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     } catch (_) {}
     if (!mounted) return;
     final d = debts?.where((x) => x.saleId == s.id).firstOrNull;
-    if (d == null) {
-      _owed.text = jsNum(s.debtUsd);
-    } else if (!d.isPaid) {
-      _owed.text = jsNum(d.amountUsd);
+    final owed = d == null ? s.debtUsd : (d.isPaid ? 0.0 : d.amountUsd);
+    if (LocalCur.showcase) {
+      _setTotal(s.receivedUsd + owed);
+      _bump();
+    } else if (owed > 0) {
+      _owed.text = jsNum(owed);
     }
   }
 
-  void _bump() => _tick.value++;
+  void _bump() {
+    _syncTotal();
+    _tick.value++;
+  }
+
+  // ---- total / paid / remaining («حساب العرض») ----
+
+  /// Units per USD of the currencies typed in the payment lines.
+  Map<Currency, double> get _perUsd => {Currency.sar: LocalCur.sarPerUsd, Currency.eur: LocalCur.sarPerUsd / parseNum(_eur.text)};
+
+  void _setTotal(double usd) {
+    _total.text = LocalCur.input(usd);
+    _totalAuto = false;
+  }
+
+  /// Keeps the total at the pieces' value until it is typed.
+  void _syncTotal() {
+    if (!LocalCur.showcase || !_totalAuto) return;
+    final t = _settle().total;
+    final v = t > 0 ? LocalCur.input(t) : '';
+    if (_total.text != v) _total.text = v;
+  }
+
+  Settlement _settle() {
+    final p = LocalCur.parse(_price.text), w = parseNum(_weight.text);
+    final f = feeToGrams(parseNum(_fee.text), parseNum(_price.text), _feeUsd);
+    var value = _pieces.fold<double>(0, (a, x) => a + x.value);
+    if (p > 0 && w > 0) value += p * w * (1 + (f.isFinite && f > 0 ? f : 0));
+    final paid = readPayments(_drafts, _rate.text, _defRate(_date) ?? 1, perUsd: _perUsd).sum;
+    final typed = _totalAuto ? null : LocalCur.parse(_total.text);
+    return settle(piecesValue: value, paid: paid, typedTotal: typed != null && typed.isFinite ? typed : null);
+  }
+
+  /// The lines to save: the typed ones, plus the change given back.
+  List<PayLineDraft> _finalLines() {
+    final lines = _drafts;
+    if (!LocalCur.showcase) return lines;
+    final back = _settle().change;
+    if (back <= 0) return lines;
+    return lines..add(PayLineDraft.fromLine(LocalCur.cashLine(back, method: PayMethod.change)));
+  }
+
+  /// Remaining amount for the form logic (USD text there, typed text here).
+  String _owedText() {
+    if (!LocalCur.showcase) return _owed.text;
+    final v = _settle().remaining;
+    return v > 0 ? '$v' : '';
+  }
+
+  /// An owed amount needs a customer to be kept on.
+  String? _owedError() => LocalCur.showcase && _settle().remaining > 0 && (_customerId ?? '').isEmpty
+      ? 'اختر العميل لتسجيل المبلغ المتبقي عليه، أو عدّل المبلغ الإجمالي'
+      : null;
+
+  String get _priceUsd => LocalCur.usdText(_price.text);
+  String get _feeText => _feeUsd ? LocalCur.usdText(_fee.text) : _fee.text;
 
   void _setLines(List<PayLineDraft> lines) {
     for (final c in _amounts) {
@@ -139,7 +210,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
 
   @override
   void dispose() {
-    for (final c in [_price, _weight, _rate, _fee, _note, _owed, ..._amounts]) {
+    for (final c in [_price, _weight, _rate, _fee, _note, _owed, _total, _eur, ..._amounts]) {
       c.dispose();
     }
     for (final f in _amountFocus) {
@@ -193,7 +264,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     final pick = ref.read(shopSettingsProvider).value?.pricePick ?? Side.sell;
     final p = ps?.usdPerGram(_karat, pick);
     _price.removeListener(_bump);
-    _price.text = p == null ? '' : jsNum(p);
+    _price.text = p == null ? '' : LocalCur.input(p);
     _price.addListener(_bump);
     _priceHint = '';
     _bump();
@@ -203,6 +274,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     _karat = k;
     _priceAuto = true;
     _autoPrice();
+    if (_picked != null) _fillPayment();
   });
 
   Future<void> _pickDate() async {
@@ -222,7 +294,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
   void _addLine({bool change = false}) {
     if (change && _lines.any((l) => l.isChange)) return;
     final drafts = _drafts
-      ..add(PayLineDraft(method: change ? PayMethod.change : PayMethod.cash));
+      ..add(PayLineDraft(method: change ? PayMethod.change : PayMethod.cash, currency: LocalCur.payCurrency));
     setState(() => _setLines(drafts));
     if (!change) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -260,21 +332,42 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     _fillPayment();
   }
 
-  /// Writes the price of the chosen pieces as the payment, unless the cashier
-  /// typed an amount, split it, or part of the basket has no known price.
+  /// Writes the price of the chosen pieces as the payment (and, in «حساب
+  /// العرض», as the agreed total), unless the cashier typed their own, split
+  /// the payment, or part of the basket has no known price.
   void _fillPayment() {
-    if (_lines.length != 1 || _lines.first.currency != Currency.usd) return;
-    final text = _amounts.first.text.trim();
-    if (text.isNotEmpty && text != _autoPaid) return;
-    final chosen = [..._shown, if (_picked != null || _weight.text.trim().isNotEmpty) _picked];
-    var total = 0.0;
+    if (_shown.every((p) => p == null) && _picked == null && _autoPaid.isEmpty && _autoTotal.isEmpty) return;
+    final w = parseNum(_weight.text);
+    final current = _picked == null || !(w > 0) ? null : _picked!.copyWith(karat: _karat, weight: w);
+    final chosen = [..._shown, if (_picked != null || _weight.text.trim().isNotEmpty) current];
+    double? total = chosen.isEmpty ? null : 0;
     for (final p in chosen) {
       final usd = p == null ? null : ref.read(piecePriceProvider(p));
-      if (usd == null) return;
-      total += usd;
+      if (usd == null) {
+        total = null;
+        break;
+      }
+      total = total! + usd;
     }
-    _autoPaid = chosen.isEmpty ? '' : jsNum((total * 100).round() / 100);
-    _amounts.first.text = _autoPaid;
+    String text(double? units) => total == null || units == null ? '' : jsNum((total * units * 100).round() / 100);
+    if (LocalCur.showcase && (_totalAuto || _total.text == _autoTotal)) {
+      if (total == null) {
+        _totalAuto = true;
+        _autoTotal = '';
+      } else {
+        _setTotal(total);
+        _autoTotal = _total.text;
+      }
+    }
+    if (_lines.length == 1) {
+      final cur = _lines.first.currency;
+      final paid = _amounts.first.text.trim();
+      if (paid.isEmpty || paid == _autoPaid) {
+        _autoPaid = text(cur == Currency.usd ? 1 : _perUsd[cur]);
+        _amounts.first.text = _autoPaid;
+      }
+    }
+    _bump();
   }
 
   /// Takes a sold piece off «المعروضات». The sale is already saved, so a
@@ -294,9 +387,9 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     final r = validateSale(
       date: _date,
       karat: _karat,
-      priceText: _price.text,
+      priceText: _priceUsd,
       weightText: _weight.text,
-      feeText: _fee.text,
+      feeText: _feeText,
       payLines: const [PayLineDraft(amountText: '1')],
       rateText: '1',
       defaultRate: 1,
@@ -330,7 +423,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     final shown = [..._shown];
     if (_weight.text.trim().isNotEmpty) {
       final r = validateSale(
-        date: _date, karat: _karat, priceText: _price.text, weightText: _weight.text, feeText: _fee.text,
+        date: _date, karat: _karat, priceText: _priceUsd, weightText: _weight.text, feeText: _feeText,
         payLines: const [PayLineDraft(amountText: '1')], rateText: '1', defaultRate: 1,
         note: _note.text, customerId: null, owedText: '', feeUsd: _feeUsd,
       );
@@ -342,13 +435,18 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
       pieces.add(BasketPiece(karat: v.karat, price: v.price, weight: v.weight, fee: v.fee, note: v.note));
       shown.add(_picked);
     }
-    final pay = readPayments(_drafts, _rate.text, _defRate(_date) ?? ps.fx?.sell ?? 1);
+    final pay = readPayments(_finalLines(), _rate.text, _defRate(_date) ?? ps.fx?.sell ?? 1, perUsd: _perUsd);
     if (!pay.sum.isFinite) {
       setState(() => _err = pay.error ?? 'أدخل المبلغ المستلم');
       return;
     }
     final cid = (_customerId == null || _customerId!.isEmpty) ? null : _customerId;
-    final owedRaw = _owed.text.trim();
+    final owedErr = _owedError();
+    if (owedErr != null) {
+      setState(() => _err = owedErr);
+      return;
+    }
+    final owedRaw = _owedText().trim();
     final owed = (cid == null || owedRaw.isEmpty) ? 0.0 : parseNum(owedRaw);
     if (!(owed.isFinite && owed >= 0)) {
       setState(() => _err = 'المبلغ المتبقي غير صحيح');
@@ -407,19 +505,21 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     final r = validateSale(
       date: _date,
       karat: _karat,
-      priceText: _price.text,
+      priceText: _priceUsd,
       weightText: _weight.text,
-      feeText: _fee.text,
-      payLines: _drafts,
+      feeText: _feeText,
+      payLines: _finalLines(),
+      perUsd: _perUsd,
       rateText: _rate.text,
       defaultRate: _defRate(_date) ?? ps.fx?.sell ?? 1,
       note: _note.text,
       customerId: _customerId,
-      owedText: _owed.text,
+      owedText: _owedText(),
       feeUsd: _feeUsd,
     );
-    if (r.error != null) {
-      setState(() => _err = r.error!);
+    final err = r.error ?? _owedError();
+    if (err != null) {
+      setState(() => _err = err);
       return;
     }
     final v = r.values!;
@@ -443,7 +543,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     // An already-paid debt stays as it is when the field is left empty.
     var debtUsd = v.owed;
     final old = _editing;
-    if (old != null && v.customerId == old.customerId && _owed.text.trim().isEmpty && old.debtUsd > 0) {
+    if (old != null && v.customerId == old.customerId && _owedText().trim().isEmpty && old.debtUsd > 0) {
       final d = ref.read(customerDebtsProvider(old.customerId!)).value?.where((x) => x.saleId == old.id).firstOrNull;
       if (d != null && d.isPaid) debtUsd = old.debtUsd;
     }
@@ -510,6 +610,10 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     ref.listen(selKaratProvider, (_, k) {
       if (_editing == null) _setKarat(k);
     });
+    ref.listen(displayCurrencyProvider, (_, _) {
+      // Amounts typed in the old currency would be read as the new one.
+      if (LocalCur.showcase) ref.read(saleFormProvider.notifier).close();
+    });
     ref.listen(pricesStateProvider.select((s) => s.value?.gold), (_, _) {
       if (_editing == null && _priceAuto) setState(_autoPrice);
     });
@@ -549,11 +653,11 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
               ),
             ),
             Field(
-              label: 'سعر الغرام \$',
+              label: 'سعر الغرام ${LocalCur.sym}',
               child: AppInput(
                 controller: _price,
                 numeric: true,
-                semanticsLabel: 'سعر الغرام بالدولار',
+                semanticsLabel: 'سعر الغرام ${LocalCur.nameAr}',
                 onChanged: (_) => setState(() {
                   _priceAuto = false;
                   _priceHint = 'سعر يدوي';
@@ -575,7 +679,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
                 return LiveText(w.isFinite && w > 0 ? weightWords(w) : '', key: const ValueKey('saleFormWeightReading'));
               },
             ),
-            child: AppInput(controller: _weight, numeric: true, semanticsLabel: 'وزن القطعة بالغرام'),
+            child: AppInput(controller: _weight, numeric: true, semanticsLabel: 'وزن القطعة بالغرام', onChanged: (_) => _fillPayment()),
           ),
           Field(
             label: 'الدفعات',
@@ -593,7 +697,9 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
                   ),
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: TwoCols(
+                  child: LocalCur.showcase
+                      ? PillButton(label: '+ دفعة', kind: BtnKind.ghost, small: true, onPressed: _addLine)
+                      : TwoCols(
                     PillButton(label: '+ دفعة', kind: BtnKind.ghost, small: true, onPressed: _addLine),
                     PillButton(
                       label: '+ الباقي للزبون',
@@ -606,6 +712,35 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
               ],
             ),
           ),
+          if (LocalCur.showcase) ...[
+            if (_lines.any((l) => l.currency == Currency.eur))
+              Field(
+                label: 'سعر صرف اليورو (ر.س / €)',
+                child: AppInput(key: const ValueKey('saleEurRate'), controller: _eur, numeric: true, semanticsLabel: 'سعر صرف اليورو بالريال'),
+              ),
+            if (_lines.any((l) => l.currency == Currency.syp))
+              Field(
+                label: 'سعر السوق (ل.س جديدة / \$)',
+                child: AppInput(controller: _rate, numeric: true, semanticsLabel: 'سعر السوق ليرة جديدة لكل دولار'),
+              ),
+            TwoCols(
+              Field(
+                label: 'المبلغ الإجمالي ${LocalCur.sym}',
+                child: AppInput(
+                  key: const ValueKey('saleTotal'),
+                  controller: _total,
+                  numeric: true,
+                  semanticsLabel: 'المبلغ الإجمالي ${LocalCur.nameAr}',
+                  onChanged: (t) {
+                    _totalAuto = t.trim().isEmpty;
+                    _tick.value++;
+                  },
+                ),
+              ),
+              Field(label: 'المبلغ المستلم ${LocalCur.sym}', child: _receivedBox()),
+            ),
+            ValueListenableBuilder(valueListenable: _tick, builder: (_, _, _) => _SettleBox(_settle())),
+          ] else
           TwoCols(
             Field(
               label: 'سعر السوق (ل.س جديدة / \$)',
@@ -613,14 +748,11 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
             ),
             Field(
               label: 'المبلغ المستلم \$',
-              child: ValueListenableBuilder(
-                valueListenable: _tick,
-                builder: (_, _, _) => ReadOnlyBox(_preview().receivedText, semanticsLabel: 'المبلغ المستلم بالدولار'),
-              ),
+              child: _receivedBox(),
             ),
           ),
           Field(
-            label: _feeUsd ? 'أجرة الورشة لكل غرام (\$) — اختياري' : 'أجرة الورشة لكل غرام (غ دهب) — اختياري',
+            label: _feeUsd ? 'أجرة الورشة لكل غرام (${LocalCur.sym}) — اختياري' : 'أجرة الورشة لكل غرام (غ دهب) — اختياري',
             below: ValueListenableBuilder(
               valueListenable: _tick,
               builder: (_, _, _) => LiveText(_preview().feeNote),
@@ -639,7 +771,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
                 SizedBox(
                   width: 112,
                   child: SegControl<bool>(
-                    options: const [(false, 'غ'), (true, '\$')],
+                    options: [(false, 'غ'), (true, LocalCur.sym)],
                     selected: _feeUsd,
                     onChanged: _setFeeUsd,
                     margin: EdgeInsets.zero,
@@ -668,6 +800,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
                 _shown.removeAt(i);
               });
               _fillPayment();
+              _bump();
             }),
             PillButton(
               label: '+ إضافة قطعة أخرى لنفس الزبون',
@@ -683,6 +816,12 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
               ),
             const SizedBox(height: 10),
           ],
+          if (LocalCur.showcase)
+            Field(
+              label: 'العميل (اختياري)',
+              child: CustomerPickerField(value: _customerId, onChanged: (v) => setState(() => _customerId = v)),
+            )
+          else
           TwoCols(
             Field(
               label: 'الزبون (اختياري)',
@@ -728,16 +867,22 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     );
   }
 
+  Widget _receivedBox() => ValueListenableBuilder(
+    valueListenable: _tick,
+    builder: (_, _, _) => ReadOnlyBox(_preview().receivedText, semanticsLabel: 'المبلغ المستلم ${LocalCur.nameAr}'),
+  );
+
   SaleFormPreview _preview() {
     final ps = ref.read(pricesStateProvider).value ?? const PricesState();
     return previewSale(
-      priceText: _price.text,
+      priceText: _priceUsd,
       weightText: _weight.text,
-      feeText: _fee.text,
-      payLines: _drafts,
+      feeText: _feeText,
+      payLines: _finalLines(),
+      perUsd: _perUsd,
       rateText: _rate.text,
       defaultRate: _defRate(_date) ?? ps.fx?.sell ?? 1,
-      dayRate: _dayRate(),
+      dayRate: LocalCur.saudi ? null : _dayRate(),
       feeUsd: _feeUsd,
     );
   }
@@ -769,10 +914,10 @@ class _Results extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Kv('قيمة الدهب \$', f2(k.base)),
-          Kv('الربح الإجمالي \$', f2(k.grossUSD)),
-          Kv('سعر بيع الغرام \$ (شامل الأجور)', f4(k.sellPerGram)),
-          Kv('أجور الغرام \$', f4(k.markupPerGram)),
+          Kv('قيمة الدهب ${LocalCur.sym}', LocalCur.n2(k.base)),
+          Kv('الربح الإجمالي ${LocalCur.sym}', LocalCur.n2(k.grossUSD)),
+          Kv('سعر بيع الغرام ${LocalCur.sym} (شامل الأجور)', LocalCur.n4(k.sellPerGram)),
+          Kv('أجور الغرام ${LocalCur.sym}', LocalCur.n4(k.markupPerGram)),
           Kv('الربح الإجمالي (غ)', f4(k.grossGrams)),
           if (preview.hasFee) Kv('أجور الورشة الإجمالية (غ)', '- ${f4(k.feeGrams)}'),
           HeroBox(
@@ -784,7 +929,7 @@ class _Results extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(12)),
             child: Text(
-              paymentsText(preview.pay.lines, preview.pay.rate, mode, withTotal: true),
+              paymentsText(preview.pay.lines, preview.pay.rate, mode, withTotal: true, money: LocalCur.money),
               key: const ValueKey('saleFormPayBreakdown'),
               style: TextStyle(fontSize: 13, color: c.value, height: 1.7),
             ),
@@ -816,9 +961,7 @@ class PayLineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
+    final row = Row(
         children: [
           Expanded(
             flex: 13,
@@ -833,7 +976,9 @@ class PayLineRow extends StatelessWidget {
                 : SelectBox<PayMethod>(
                     value: line.method,
                     dense: true,
-                    items: [for (final m in [PayMethod.cash, PayMethod.shamcash, PayMethod.card]) (m, m.labelAr)],
+                    items: LocalCur.saudi
+                        ? [for (final m in saudiPayMethods) (m, m.labelAr), (_group(line.method) ?? otherPayMethods.first, 'أخرى')]
+                        : [for (final m in [PayMethod.cash, PayMethod.shamcash, PayMethod.card]) (m, m.labelAr)],
                     onChanged: (m) {
                       onChanged(line.copyWith(method: m));
                       final qr = ProviderScope.containerOf(context, listen: false).read(shopConfigProvider).shamcashQrAsset;
@@ -850,7 +995,12 @@ class PayLineRow extends StatelessWidget {
             child: SelectBox<Currency>(
               value: line.currency,
               dense: true,
-              items: const [(Currency.usd, '\$'), (Currency.syp, 'ل.س')],
+              items: LocalCur.saudi
+                  ? const [(Currency.sar, 'ريال سعودي'), (Currency.usd, 'دولار أمريكي'), (Currency.eur, 'يورو أوروبي')]
+                  : const [(Currency.usd, '\$'), (Currency.syp, 'ل.س')],
+              fieldLabel: LocalCur.saudi
+                  ? switch (line.currency) { Currency.sar => 'ريال', Currency.usd => 'دولار', Currency.eur => 'يورو', Currency.syp => 'ل.س' }
+                  : null,
               onChanged: (cur) => onChanged(line.copyWith(currency: cur)),
               semanticsLabel: 'العملة',
             ),
@@ -876,6 +1026,67 @@ class PayLineRow extends StatelessWidget {
             child: Text('×', style: TextStyle(fontSize: 16, color: c.value)),
           ),
         ],
+      );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: _group(line.method) == null || !LocalCur.saudi
+          ? row
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                row,
+                const SizedBox(height: 6),
+                SelectBox<PayMethod>(
+                  value: line.method,
+                  dense: true,
+                  items: [for (final m in otherPayMethods) (m, m.labelAr)],
+                  onChanged: (m) => onChanged(line.copyWith(method: m)),
+                  semanticsLabel: 'طريقة الدفع الأخرى',
+                ),
+              ],
+            ),
+    );
+  }
+
+  /// [m] when it belongs to «أخرى», else null.
+  static PayMethod? _group(PayMethod m) => otherPayMethods.contains(m) ? m : null;
+}
+
+/// Payment methods of the Saudi showcase; [otherPayMethods] sit under «أخرى».
+const saudiPayMethods = [PayMethod.cash, PayMethod.mada, PayMethod.visa, PayMethod.mastercard];
+const otherPayMethods = [PayMethod.amex, PayMethod.tamara, PayMethod.tabby];
+
+/// «المتبقي على العميل», or what goes back to them when they paid more.
+class _SettleBox extends StatelessWidget {
+  const _SettleBox(this.s);
+  final Settlement s;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    final back = s.change > 0;
+    final due = s.remaining > 0;
+    final label = back ? 'المبلغ المُعاد للعميل' : 'المتبقي على العميل';
+    return Container(
+      key: const ValueKey('saleSettle'),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: c.soft,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: c.line, width: .5),
+      ),
+      child: MergeSemantics(
+        child: Row(
+          children: [
+            Expanded(child: Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.value))),
+            Text(
+              LocalCur.money(back ? s.change : s.remaining),
+              textDirection: TextDirection.ltr,
+              style: numberStyle(c, size: 18).copyWith(color: due ? c.danger : c.value),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -898,7 +1109,7 @@ class _PieceRow extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              'القطعة $index${piece.note.isEmpty ? '' : ' · ${piece.note}'} · عيار ${piece.karat} · ${fw(piece.weight)} غ · ${f2(piece.price)} \$',
+              'القطعة $index${piece.note.isEmpty ? '' : ' · ${piece.note}'} · عيار ${piece.karat} · ${fw(piece.weight)} غ · ${LocalCur.money(piece.price)}',
               style: const TextStyle(fontSize: 13),
             ),
           ),

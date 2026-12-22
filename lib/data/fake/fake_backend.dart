@@ -72,6 +72,10 @@ class FakeBackend {
   String _d(String iso) => isoDate(DateTime.parse(iso).add(Duration(days: shiftDays)));
   DateTime _dt(DateTime t) => t.add(Duration(days: shiftDays));
 
+  /// Amounts inside the activity lines (the Saudi sample writes riyals).
+  String _logMoney(double usd) => showcase ? '${f2(usd * 3.75)} ر.س' : '${f2(usd)} \$';
+  String _seedMoney(String usd) => showcase ? _logMoney(double.parse(usd)) : '$usd \$';
+
   String get _ownerName => showcase ? 'أبو أحمد' : 'عبد الرحمن';
   String get _salesName => showcase ? 'رامي' : 'سامر';
   String get _viewerEmail => showcase ? 'hiba@demo.local' : 'layla@dardahab.com';
@@ -244,7 +248,11 @@ class FakeBackend {
 
   void _seed() {
     final t0 = _dt(DateTime.utc(2026, 11, 4, 8));
-    PaymentLine cash(double v) => PaymentLine(method: PayMethod.cash, currency: Currency.usd, amount: v);
+    // Saudi sample: paid in riyal, mostly by mada.
+    const saudi = [PayMethod.mada, PayMethod.cash, PayMethod.mada, PayMethod.visa, PayMethod.mastercard, PayMethod.mada, PayMethod.tamara];
+    PaymentLine paid(double v, int i) => showcase
+        ? PaymentLine(method: saudi[i % saudi.length], currency: Currency.sar, amount: v * 3.75, perUsd: 3.75)
+        : PaymentLine(method: PayMethod.cash, currency: Currency.usd, amount: v);
     Sale s(String id, int dt, String date, double price, double w, double rec, String note, [String? cust, double debt = 0]) =>
         Sale(
           id: id,
@@ -256,7 +264,7 @@ class FakeBackend {
           note: note,
           customerId: cust,
           debtUsd: debt,
-          payments: [cash(rec)],
+          payments: [paid(rec, int.parse(id.substring(1)))],
           rate: 154.75,
           createdAt: t0.add(Duration(milliseconds: dt)),
           createdBy: 'u-owner',
@@ -309,13 +317,13 @@ class FakeBackend {
     ActivityEntry a(String when, String who, ActivityAction k, String what) =>
         ActivityEntry(id: newId(), at: _dt(DateTime.parse(when)), action: k, who: who, summary: what);
     activityT.addAll([
-      a('2026-11-05 13:20', _ownerName, ActivityAction.add, 'بيع: عقد · 5.20 غ · 650 \$'),
-      a('2026-11-05 11:05', _salesName, ActivityAction.add, 'بيع: طوق · 5.10 غ · 650 \$'),
+      a('2026-11-05 13:20', _ownerName, ActivityAction.add, 'بيع: عقد · 5.20 غ · ${_seedMoney('650')}'),
+      a('2026-11-05 11:05', _salesName, ActivityAction.add, 'بيع: طوق · 5.10 غ · ${_seedMoney('650')}'),
       a('2026-11-04 17:42', _ownerName, ActivityAction.edit, 'بيع: خاتم · ربط بالزبون ${showcase ? 'أم عبدالله' : 'أم سامر'}'),
-      a('2026-11-04 16:30', _salesName, ActivityAction.add, 'بيع: خاتم · 4.31 غ · 535 \$'),
-      a('2026-11-04 12:10', _salesName, ActivityAction.add, 'بيع: قطعة · 4.31 غ · 535 \$'),
-      a('2026-11-04 09:00', _ownerName, ActivityAction.add, 'شراء: 6.50 غ عيار 21 · 110.20 \$/غ'),
-      a('2026-11-03 18:15', _ownerName, ActivityAction.delete, 'مصروف: أخرى · 8 \$'),
+      a('2026-11-04 16:30', _salesName, ActivityAction.add, 'بيع: خاتم · 4.31 غ · ${_seedMoney('535')}'),
+      a('2026-11-04 12:10', _salesName, ActivityAction.add, 'بيع: قطعة · 4.31 غ · ${_seedMoney('535')}'),
+      a('2026-11-04 09:00', _ownerName, ActivityAction.add, 'شراء: 6.50 غ عيار 21 · ${_seedMoney('110.20')}/غ'),
+      a('2026-11-03 18:15', _ownerName, ActivityAction.delete, 'مصروف: أخرى · ${_seedMoney('8')}'),
       a('2026-11-03 10:02', _ownerName, ActivityAction.add, 'موظفة: $_viewerEmail (مشاهدة التقارير)'),
     ]);
     final now = clock.now();
@@ -421,7 +429,7 @@ class _FakeSales implements SalesRepository {
     );
     b.salesT[s.id] = s;
     b.wrote('sales', 'sale', s.toJson());
-    b.log(ActivityAction.add, 'sales', s.id, NumMask.raw(() => 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ · ${f2(s.receivedUsd)} \$'));
+    b.log(ActivityAction.add, 'sales', s.id, NumMask.raw(() => 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ · ${b._logMoney(s.receivedUsd)}'));
     b.changed();
     return s;
   }
@@ -433,7 +441,7 @@ class _FakeSales implements SalesRepository {
     final s = sale.copyWith(updatedAt: b.clock.now());
     b.salesT[s.id] = s;
     b.wrote('sales', 'sale', s.toJson());
-    b.log(ActivityAction.edit, 'sales', s.id, NumMask.raw(() => 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ · ${f2(s.receivedUsd)} \$'));
+    b.log(ActivityAction.edit, 'sales', s.id, NumMask.raw(() => 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ · ${b._logMoney(s.receivedUsd)}'));
     b.changed();
     return s;
   }
@@ -482,7 +490,7 @@ class _FakePurchases implements PurchasesRepository {
     );
     b.purchasesT[x.id] = x;
     b.wrote('purchases', 'upsert', x.toRow(''));
-    b.log(ActivityAction.add, 'purchases', x.id, NumMask.raw(() => 'شراء: ${f2(x.weight)} غ عيار ${x.karat} · ${f2(x.price)} \$/غ'));
+    b.log(ActivityAction.add, 'purchases', x.id, NumMask.raw(() => 'شراء: ${f2(x.weight)} غ عيار ${x.karat} · ${b._logMoney(x.price)}/غ'));
     b.changed();
     return x;
   }
@@ -493,7 +501,7 @@ class _FakePurchases implements PurchasesRepository {
     if (!b.purchasesT.containsKey(p.id)) throw DataException.notFound;
     b.purchasesT[p.id] = p;
     b.wrote('purchases', 'upsert', p.toRow(''));
-    b.log(ActivityAction.edit, 'purchases', p.id, NumMask.raw(() => 'شراء: ${f2(p.weight)} غ عيار ${p.karat} · ${f2(p.price)} \$/غ'));
+    b.log(ActivityAction.edit, 'purchases', p.id, NumMask.raw(() => 'شراء: ${f2(p.weight)} غ عيار ${p.karat} · ${b._logMoney(p.price)}/غ'));
     b.changed();
     return p;
   }
@@ -577,7 +585,7 @@ class _FakeCustomers implements CustomersRepository {
     final x = CustomerDebt(id: d.id, customerId: d.customerId, date: d.date, amountUsd: d.amountUsd, note: d.note, createdAt: b.clock.now());
     b.customerDebtsT[x.id] = x;
     b.wrote('customer_debts', 'upsert', x.toRow(''));
-    b.log(ActivityAction.add, 'customer_debts', x.id, 'دين: ${x.amountUsd} \$');
+    b.log(ActivityAction.add, 'customer_debts', x.id, 'دين: ${b.showcase ? b._logMoney(x.amountUsd) : '${x.amountUsd} \$'}');
     b.changed();
     return x;
   }
@@ -686,7 +694,7 @@ class _FakeExpenses implements ExpensesRepository {
     b.require((r) => r.canManageExpenses);
     b.expensesT[e.id] = e;
     b.wrote('expenses', 'upsert', e.toRow(''));
-    b.log(ActivityAction.add, 'expenses', e.id, NumMask.raw(() => 'مصروف: ${e.category} · ${f2(e.amountUsd)} \$'));
+    b.log(ActivityAction.add, 'expenses', e.id, NumMask.raw(() => 'مصروف: ${e.category} · ${b._logMoney(e.amountUsd)}'));
     b.changed();
     return e;
   }
@@ -696,7 +704,7 @@ class _FakeExpenses implements ExpensesRepository {
     b.require((r) => r.canManageExpenses);
     b.expensesT[e.id] = e;
     b.wrote('expenses', 'upsert', e.toRow(''));
-    b.log(ActivityAction.edit, 'expenses', e.id, NumMask.raw(() => 'مصروف: ${e.category} · ${f2(e.amountUsd)} \$'));
+    b.log(ActivityAction.edit, 'expenses', e.id, NumMask.raw(() => 'مصروف: ${e.category} · ${b._logMoney(e.amountUsd)}'));
     b.changed();
     return e;
   }
@@ -706,7 +714,7 @@ class _FakeExpenses implements ExpensesRepository {
     b.require((r) => r.canManageExpenses);
     final e = b.expensesT.remove(id);
     b.wrote('expenses', 'delete', {'id': id});
-    if (e != null) b.log(ActivityAction.delete, 'expenses', id, NumMask.raw(() => 'مصروف: ${e.category} · ${f2(e.amountUsd)} \$'));
+    if (e != null) b.log(ActivityAction.delete, 'expenses', id, NumMask.raw(() => 'مصروف: ${e.category} · ${b._logMoney(e.amountUsd)}'));
     b.changed();
   }
 }
