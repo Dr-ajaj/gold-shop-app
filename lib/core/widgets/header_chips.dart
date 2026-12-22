@@ -85,6 +85,7 @@ Future<void> showAccountSheet(BuildContext context) => isDesktopLayout(context)
     ? showDesktopDialog<void>(
         context,
         background: context.shop.card,
+        closeButton: false,
         builder: (_) => const Padding(padding: EdgeInsets.only(top: 24), child: _AccountSheet()),
       )
     : showModalBottomSheet<void>(

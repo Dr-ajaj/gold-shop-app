@@ -1,7 +1,9 @@
 import 'package:gold_core/gold_core.dart' show NumMask;
+import 'package:gold_shop_app/data/showcase.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/layout/adaptive.dart';
+import 'package:gold_shop_app/core/layout/close_x.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 
 /// Wraps latin digits/symbols (LRE ... PDF) so they keep left-to-right order inside RTL text.
@@ -487,12 +489,13 @@ class SubPage extends StatelessWidget {
 
 /// Opens [builder] in a bottom sheet padded for the keyboard (a centred
 /// dialog on desktop).
-Future<T?> showShopSheet<T>(BuildContext context, WidgetBuilder builder) {
+Future<T?> showShopSheet<T>(BuildContext context, WidgetBuilder builder, {bool closeButton = true}) {
   final c = context.shop;
   if (isDesktopLayout(context)) {
     return showDesktopDialog<T>(
       context,
       background: c.bg,
+      closeButton: closeButton,
       builder: (ctx) => SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [builder(ctx)]),
@@ -505,7 +508,7 @@ Future<T?> showShopSheet<T>(BuildContext context, WidgetBuilder builder) {
     useSafeArea: true,
     backgroundColor: c.bg,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-    builder: (ctx) => Padding(
+    builder: (ctx) => (closeButton ? withCloseX : _plain)(ctx, Padding(
       padding: EdgeInsets.fromLTRB(16, 10, 16, 16 + MediaQuery.viewInsetsOf(ctx).bottom),
       child: SingleChildScrollView(
         child: Column(
@@ -524,9 +527,11 @@ Future<T?> showShopSheet<T>(BuildContext context, WidgetBuilder builder) {
           ],
         ),
       ),
-    ),
+    )),
   );
 }
+
+Widget _plain(BuildContext context, Widget child) => child;
 
 /// Sheet title (`.sheet h3`).
 class SheetTitle extends StatelessWidget {
@@ -534,7 +539,8 @@ class SheetTitle extends StatelessWidget {
   final String text;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
+    // Clear of the ✕ of the sample shop.
+    padding: EdgeInsets.fromLTRB(isShowcase(context) ? 40 : 0, 0, isShowcase(context) ? 40 : 0, 12),
     child: Text(
       text,
       textAlign: TextAlign.center,

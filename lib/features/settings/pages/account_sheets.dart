@@ -43,6 +43,7 @@ Future<void> showAccountMenu(BuildContext context, {String? email}) => showShopS
       AccountCard(email: email),
     ],
   ),
+  closeButton: false,
 );
 
 Future<void> showChangePasswordSheet(BuildContext context) => showShopSheet<void>(context, (_) => const _PasswordForm());

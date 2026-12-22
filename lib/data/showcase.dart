@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'contracts.dart';
@@ -54,3 +55,9 @@ abstract final class Showcase {
 
 /// True while «حساب العرض» (the Saudi sample) is open: no Syrian lira lines.
 final isShowcaseProvider = Provider<bool>((ref) => ref.watch(authServiceProvider).current.user?.email == Showcase.email);
+
+/// [isShowcaseProvider] for plain helpers that only have a [BuildContext]
+/// (dialogs and sheets). False without a [ProviderScope] above (widget tests).
+bool isShowcase(BuildContext context) =>
+    context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() != null &&
+    ProviderScope.containerOf(context, listen: false).read(isShowcaseProvider);

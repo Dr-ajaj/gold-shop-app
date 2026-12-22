@@ -93,7 +93,7 @@ class SecurityPage extends ConsumerWidget {
 }
 
 /// Asks for a new 4-digit PIN twice; returns it, or null when cancelled.
-Future<String?> _askNewPin(BuildContext context) => showShopSheet<String>(context, (_) => const _NewPinSheet());
+Future<String?> _askNewPin(BuildContext context) => showShopSheet<String>(context, (_) => const _NewPinSheet(), closeButton: false);
 
 class _NewPinSheet extends StatefulWidget {
   const _NewPinSheet();

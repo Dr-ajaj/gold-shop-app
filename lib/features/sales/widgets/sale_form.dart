@@ -2,10 +2,13 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/layout/adaptive.dart';
+import 'package:gold_shop_app/core/layout/close_x.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/customers/customer_picker.dart';
+import 'package:gold_shop_app/data/showcase.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
@@ -455,6 +458,9 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     return GCard(
       semanticsLabel: 'نموذج البيع',
       title: _editing == null ? 'بيع جديد' : 'تعديل عملية',
+      trailing: isShowcase(context) && !isDesktopLayout(context)
+          ? CloseX(onPressed: () => ref.read(saleFormProvider.notifier).close())
+          : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

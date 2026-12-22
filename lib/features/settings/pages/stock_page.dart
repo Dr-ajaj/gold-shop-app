@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/data/showcase.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/stock_logic.dart';
@@ -35,11 +36,14 @@ class StockPage extends ConsumerWidget {
               purchases: purchases,
               sales: sales,
               canEdit: canEdit,
+              confirmSave: ref.watch(isShowcaseProvider),
               onSave: (v) async {
                 try {
                   await ref.read(stockRepoProvider).setOpening(k, v);
+                  return true;
                 } on DataException catch (e) {
                   if (context.mounted) showToast(context, e.messageAr);
+                  return false;
                 }
               },
             ),
@@ -50,13 +54,18 @@ class StockPage extends ConsumerWidget {
 }
 
 class _KaratCard extends StatefulWidget {
-  const _KaratCard({super.key, required this.karat, required this.saved, required this.purchases, required this.sales, required this.canEdit, required this.onSave});
+  const _KaratCard({super.key, required this.karat, required this.saved, required this.purchases, required this.sales, required this.canEdit, required this.onSave, this.confirmSave = false});
   final int karat;
   final double saved;
   final List<Purchase> purchases;
   final List<Sale> sales;
   final bool canEdit;
-  final Future<void> Function(double) onSave;
+
+  /// True once stored.
+  final Future<bool> Function(double) onSave;
+
+  /// Sample shop: a «حفظ» button, and a message once the amount is stored.
+  final bool confirmSave;
 
   @override
   State<_KaratCard> createState() => _KaratCardState();
@@ -66,6 +75,7 @@ class _KaratCardState extends State<_KaratCard> {
   late final TextEditingController _ctl = TextEditingController(text: _fmt(widget.saved));
   final _focus = FocusNode();
   double? _draft; // typed value, shown live before it is saved
+  bool _savedNow = false;
 
   @override
   void initState() {
@@ -88,11 +98,19 @@ class _KaratCardState extends State<_KaratCard> {
     final txt = _ctl.text.trim();
     final v = txt.isEmpty ? 0.0 : parseNum(txt);
     if (v.isFinite && v >= 0) {
-      if (v != widget.saved) widget.onSave(v);
+      if (v != widget.saved) _save(v);
     } else {
+      if (widget.confirmSave) showToast(context, 'أدخل وزناً صحيحاً');
       _ctl.text = _fmt(widget.saved);
     }
     setState(() => _draft = null);
+  }
+
+  Future<void> _save(double v) async {
+    final ok = await widget.onSave(v);
+    if (!ok || !mounted || !widget.confirmSave) return;
+    setState(() => _savedNow = true);
+    showToast(context, 'تم حفظ رصيد عيار ${widget.karat} ✓');
   }
 
   @override
@@ -121,9 +139,23 @@ class _KaratCardState extends State<_KaratCard> {
             fieldKey: ValueKey('opening${widget.karat}'),
             onChanged: (t) {
               final v = t.trim().isEmpty ? 0.0 : parseNum(t);
-              setState(() => _draft = (v.isFinite && v >= 0) ? v : null);
+              setState(() {
+                _draft = (v.isFinite && v >= 0) ? v : null;
+                _savedNow = false;
+              });
             },
           ),
+          if (widget.confirmSave && widget.canEdit)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: PillButton(
+                _savedNow ? 'تم الحفظ ✓' : 'حفظ',
+                key: ValueKey('saveOpening${widget.karat}'),
+                size: BtnSize.sm,
+                block: true,
+                onPressed: _draft == null || _draft == widget.saved ? null : _commit,
+              ),
+            ),
           KvRow('+ المشتريات', tx('${f2(line.purchased)} غ', '${f2(line.purchased)} جم')),
           KvRow('− المبيعات', tx('${f2(line.sold)} غ', '${f2(line.sold)} جم')),
           const SizedBox(height: 6),

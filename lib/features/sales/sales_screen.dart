@@ -10,6 +10,7 @@ import 'package:gold_shop_app/features/exchange/exchange_view.dart';
 import 'package:gold_shop_app/features/purchases/purchases_providers.dart';
 import 'package:gold_shop_app/features/purchases/purchases_view.dart';
 import 'package:gold_shop_app/features/tools/price_alert_strip.dart';
+import 'package:gold_shop_app/data/showcase.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'sales_providers.dart';
@@ -111,6 +112,8 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
       selected: showBuy ? MainSegment.buy : (showEx ? MainSegment.exchange : MainSegment.sale),
       onChanged: ref.read(mainSegmentProvider.notifier).set,
     );
+    // Sample shop: the شراء summary sits where the بيع one does.
+    final buySide = showBuy && ref.watch(isShowcaseProvider);
     return ColoredBox(
       color: c.bg,
       child: SafeArea(
@@ -143,6 +146,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                                   const PricesCard(),
                                   seg,
                                   if (!showBuy && !showEx) const SalesSummaryCard(),
+                                  if (buySide) const PurchaseSummaryCard(),
                                 ],
                               ),
                             ),
@@ -153,7 +157,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                               controller: _scroll,
                               padding: const EdgeInsetsDirectional.fromSTEB(10, 16, 24, 28),
                               child: showBuy
-                                  ? PurchasesView(formKey: _buyFormKey)
+                                  ? PurchasesView(formKey: _buyFormKey, showSummary: !buySide)
                                   : showEx
                                   ? const ExchangeView()
                                   : SalesListPane(scrollToTop: _toTop, formKey: _saleFormKey),
