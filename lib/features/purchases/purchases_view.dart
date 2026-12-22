@@ -5,6 +5,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
+import 'package:gold_shop_app/core/layout/close_x.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/theme/seasonal/snow_cap.dart';
 import 'package:gold_shop_app/data/data.dart';
@@ -13,65 +14,29 @@ import 'package:gold_shop_app/features/sales/sales_providers.dart';
 import 'package:gold_shop_app/features/sales/widgets/sale_form.dart' show formKarats;
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
 import 'package:gold_shop_app/features/tools/locked_tool.dart';
+import 'package:gold_shop_app/data/showcase.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
 import 'purchases_providers.dart';
 
 class PurchasesView extends ConsumerWidget {
-  const PurchasesView({super.key, required this.formKey});
+  const PurchasesView({super.key, required this.formKey, this.showSummary = true});
   final GlobalKey formKey;
+
+  /// False when [PurchaseSummaryCard] is shown elsewhere (side column).
+  final bool showSummary;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final form = ref.watch(purchaseFormProvider);
     final ym = ref.watch(buyMonthProvider);
-    final cur = ref.watch(todayProvider.select((d) => d.substring(0, 7)));
-    final sales = ref.watch(monthSalesProvider(ym)).value ?? const <Sale>[];
     final purch = ref.watch(monthPurchasesProvider(ym)).value ?? const <Purchase>[];
-    // «كسر» records sit in the list only: never in the comparison below.
     final scrap = ref.watch(monthScrapProvider(ym)).value ?? const <ScrapPurchase>[];
-    final cmp = monthCompare(sales.where((s) => s.counts).map((s) => s.monthSale), purch.map((p) => p.input), ym);
-    final m = ref.read(buyMonthProvider.notifier);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GCard(
-          semanticsLabel: 'الشهر',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Row(
-                  children: [
-                    NavArrow(glyph: '›', label: 'الشهر السابق', onTap: () => m.set(shiftYm(ym, -1))),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: PickerBox(
-                        text: monthLabel(ym),
-                        numeric: false,
-                        semanticsLabel: 'الشهر',
-                        onTap: () async {
-                          final x = await pickMonth(context, ym, max: cur);
-                          if (x != null) m.set(x);
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    NavArrow(
-                      glyph: '‹',
-                      label: 'الشهر التالي',
-                      enabled: ym.compareTo(cur) < 0,
-                      onTap: () => m.set(shiftYm(ym, 1)),
-                    ),
-                  ],
-                ),
-              ),
-              _CompareSummary(c: cmp),
-            ],
-          ),
-        ),
+        if (showSummary) const PurchaseSummaryCard(),
         if (form == null)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
@@ -90,6 +55,58 @@ class PurchasesView extends ConsumerWidget {
         if (form != null && !isDesktopLayout(context)) PurchaseFormCard(key: formKey, request: form),
         _PurchaseList(list: purch, scrap: scrap, formKey: formKey),
       ],
+    );
+  }
+}
+
+/// Month nav + the sold-vs-bought comparison of that month.
+class PurchaseSummaryCard extends ConsumerWidget {
+  const PurchaseSummaryCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ym = ref.watch(buyMonthProvider);
+    final cur = ref.watch(todayProvider.select((d) => d.substring(0, 7)));
+    final sales = ref.watch(monthSalesProvider(ym)).value ?? const <Sale>[];
+    // «كسر» records sit in the list only: never in the comparison below.
+    final purch = ref.watch(monthPurchasesProvider(ym)).value ?? const <Purchase>[];
+    final cmp = monthCompare(sales.where((s) => s.counts).map((s) => s.monthSale), purch.map((p) => p.input), ym);
+    final m = ref.read(buyMonthProvider.notifier);
+    return GCard(
+      semanticsLabel: 'الشهر',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
+              children: [
+                NavArrow(glyph: '›', label: 'الشهر السابق', onTap: () => m.set(shiftYm(ym, -1))),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: PickerBox(
+                    text: monthLabel(ym),
+                    numeric: false,
+                    semanticsLabel: 'الشهر',
+                    onTap: () async {
+                      final x = await pickMonth(context, ym, max: cur);
+                      if (x != null) m.set(x);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 4),
+                NavArrow(
+                  glyph: '‹',
+                  label: 'الشهر التالي',
+                  enabled: ym.compareTo(cur) < 0,
+                  onTap: () => m.set(shiftYm(ym, 1)),
+                ),
+              ],
+            ),
+          ),
+          _CompareSummary(c: cmp),
+        ],
+      ),
     );
   }
 }
@@ -501,6 +518,9 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
         : _editingScrap != null
         ? 'تعديل شراء كسر'
         : 'شراء جديد',
+    trailing: isShowcase(context) && !isDesktopLayout(context)
+        ? CloseX(onPressed: () => ref.read(purchaseFormProvider.notifier).close())
+        : null,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

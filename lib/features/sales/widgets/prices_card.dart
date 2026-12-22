@@ -358,6 +358,7 @@ class _FxValue extends StatelessWidget {
 Future<void> openKaratPicker(BuildContext context, WidgetRef ref) async {
   final picked = await showAppSheet<int>(
     context,
+    closeButton: false,
     title: 'اختر العيار',
     builder: (ctx) => Consumer(
       builder: (ctx, ref, _) {
