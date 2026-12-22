@@ -171,7 +171,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                 DesktopFormDialogHost<SaleFormRequest>(
                   provider: saleFormProvider,
                   onDismiss: (ref) => ref.read(saleFormProvider.notifier).close(),
-                  builder: (_, r) => SaleFormCard(request: r),
+                  builder: (_, r) => SaleFormCard(key: ObjectKey(r), request: r),
                 ),
                 DesktopFormDialogHost<PurchaseFormRequest>(
                   provider: purchaseFormProvider,

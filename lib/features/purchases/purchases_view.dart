@@ -52,7 +52,9 @@ class PurchasesView extends ConsumerWidget {
               ),
             ),
           ),
-        if (form != null && !isDesktopLayout(context)) PurchaseFormCard(key: formKey, request: form),
+        // Each request gets its own form, as for sales.
+        if (form != null && !isDesktopLayout(context))
+          KeyedSubtree(key: formKey, child: PurchaseFormCard(key: ObjectKey(form), request: form)),
         _PurchaseList(list: purch, scrap: scrap, formKey: formKey),
       ],
     );
