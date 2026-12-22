@@ -142,7 +142,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
             ),
           ),
           const SizedBox(height: 12),
-          if (ref.watch(deviceBackupProvider) != null) ...[
+          if (ref.watch(deviceBackupProvider) != null && !(user?.isDeveloper ?? false)) ...[
             const DeviceBackupCard(),
             const SizedBox(height: 12),
           ],

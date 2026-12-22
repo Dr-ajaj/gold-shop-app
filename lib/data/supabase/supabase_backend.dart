@@ -407,8 +407,10 @@ class SyncEngine implements SyncService {
       await pull();
       await b.lock.markVerified();
       b._pulled = true;
-      // Owner / manager devices only: the copy holds the whole shop.
-      if (b.local.role?.isAdmin ?? false) unawaited(b.deviceBackup?.run() ?? Future.value());
+      // Owner / manager devices only: the copy holds the whole shop. Never by
+      // itself on the developer's device.
+      final me = b.local.auth.current.user;
+      if (me != null && !me.isDeveloper && me.role.isAdmin) unawaited(b.deviceBackup?.run() ?? Future.value());
       _set(SyncState(pending: b.queue.pending, online: true, lastSyncedAt: DateTime.now(),
           lastError: staffLimit
               ? staffLimitMessage(b.local.features.staffLimit)
