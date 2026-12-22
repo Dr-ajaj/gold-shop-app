@@ -8,9 +8,11 @@ library;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:gold_core/gold_core.dart';
+import 'package:gold_shop_app/data/showcase.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/layout/adaptive.dart';
+import 'package:gold_shop_app/core/layout/close_x.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/providers.dart' show todayProvider;
 import 'package:gold_shop_app/features/sales/widgets/day_picker_dialog.dart';
@@ -880,13 +882,25 @@ Future<bool> askConfirm(
   return r ?? false;
 }
 
+Widget _closable(BuildContext context, bool x, Widget child) => x ? withCloseX(context, child) : child;
+
+/// Keeps a long title clear of the ✕ of the sample shop.
+EdgeInsets _sheetTitlePadding(BuildContext context) => EdgeInsets.fromLTRB(isShowcase(context) ? 40 : 0, 0, isShowcase(context) ? 40 : 0, 12);
+
 /// Bottom sheet with grab handle and centred title (`.sheet`); a centred
 /// dialog with the same title and content on desktop.
-Future<T?> showAppSheet<T>(BuildContext context, {required String title, required WidgetBuilder builder}) {
+Future<T?> showAppSheet<T>(
+  BuildContext context, {
+  required String title,
+  required WidgetBuilder builder,
+  // False for short pickers: no ✕ there, a tap outside closes them.
+  bool closeButton = true,
+}) {
   if (isDesktopLayout(context)) {
     return showDesktopDialog<T>(
       context,
       background: context.shop.card,
+      closeButton: closeButton,
       builder: (ctx) => SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
         child: Column(
@@ -894,7 +908,7 @@ Future<T?> showAppSheet<T>(BuildContext context, {required String title, require
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: _sheetTitlePadding(ctx),
               child: Text(
                 title,
                 textAlign: TextAlign.center,
@@ -918,7 +932,7 @@ Future<T?> showAppSheet<T>(BuildContext context, {required String title, require
         final c = ctx.shop;
         return ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .9),
-          child: SingleChildScrollView(
+          child: _closable(ctx, closeButton, SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(16, 8, 16, 18 + MediaQuery.viewInsetsOf(ctx).bottom),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -933,7 +947,7 @@ Future<T?> showAppSheet<T>(BuildContext context, {required String title, require
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
+                  padding: _sheetTitlePadding(ctx),
                   child: Text(
                     title,
                     textAlign: TextAlign.center,
@@ -948,7 +962,7 @@ Future<T?> showAppSheet<T>(BuildContext context, {required String title, require
                 builder(ctx),
               ],
             ),
-          ),
+          )),
         );
       },
     );
@@ -1088,6 +1102,7 @@ String isoDateOf(DateTime d) => '${d.year}-${pad2(d.month)}-${pad2(d.day)}';
 /// Month picker sheet (year arrows + 12 months) → `yyyy-mm`.
 Future<String?> pickMonth(BuildContext context, String ym, {String? max}) => showAppSheet<String>(
   context,
+  closeButton: false,
   title: 'اختر الشهر',
   builder: (ctx) => _MonthPicker(initial: ym, max: max),
 );
