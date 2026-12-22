@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:gold_shop_app/data/showcase.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/layout/adaptive.dart';
@@ -41,8 +42,11 @@ List<AppTab> tabsFor(Role? role) => [
 /// rotating the device switches the layout live. Tabs switch only by tapping
 /// the navigation (no swipe); the slide animation runs on tap.
 class AppShell extends ConsumerWidget {
-  const AppShell({super.key, required this.shell});
+  const AppShell({super.key, required this.shell, this.settingsNav});
   final StatefulNavigationShell shell;
+
+  /// Navigator of the الإعدادات tab (its pages are pushed on it).
+  final GlobalKey<NavigatorState>? settingsNav;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -51,6 +55,11 @@ class AppShell extends ConsumerWidget {
     final selected = tabs.indexWhere((t) => t.branch == shell.currentIndex).clamp(0, tabs.length - 1);
     void go(int i) {
       final b = tabs[i].branch;
+      // Sample shop: «الإعدادات» tapped inside one of its pages goes back to
+      // the settings list.
+      if (b == settingsBranch && b == shell.currentIndex && ref.read(isShowcaseProvider)) {
+        settingsNav?.currentState?.popUntil((r) => r.isFirst);
+      }
       shell.goBranch(b, initialLocation: b == shell.currentIndex);
     }
 

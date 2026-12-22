@@ -616,5 +616,5 @@ Future<String?> showAccessUntilSheet(BuildContext context, {required String? cur
         PillButton('حفظ', key: const ValueKey('accSave'), block: true, onPressed: () => Navigator.pop(ctx, v ?? '')),
       ],
     ),
-  ));
+  ), closeButton: false);
 }
