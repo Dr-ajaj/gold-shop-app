@@ -25,6 +25,7 @@ import '../sync/write_lock.dart';
 import '../watch.dart';
 import 'admin_backend.dart';
 import 'free_version.dart';
+import 'paging.dart';
 
 /// Offline-first Supabase backend.
 ///
@@ -441,7 +442,14 @@ class SyncEngine implements SyncService {
   Future<void> pull() async {
     final db = b.client, shop = b.shopId!, l = b.local;
     final dirty = {for (final o in b.queue.ops) '${o.row['id']}'};
-    Future<List<Map<String, Object?>>> q(String t) async =>
+    // Every row, in pages by id (see [fetchAllRows]).
+    Future<List<Map<String, Object?>>> q(String t) => fetchAllRows((after, limit) async {
+          var f = db.from(t).select().eq('shop_id', shop);
+          if (after != null) f = f.gt('id', after);
+          return [for (final r in await f.order('id', ascending: true).limit(limit)) r.cast<String, Object?>()];
+        });
+    // Keyed by (shop, karat) / (shop, key): no id column, a handful of rows.
+    Future<List<Map<String, Object?>>> few(String t) async =>
         [for (final r in await db.from(t).select().eq('shop_id', shop)) r.cast<String, Object?>()];
 
     final pays = <String, List<Map<String, Object?>>>{};
@@ -463,7 +471,7 @@ class SyncEngine implements SyncService {
       replace(l.closesT, await q('cash_closes'), CashClose.fromRow, (c) => c.id);
       replace(l.debtPaymentsT, await q('debt_payments'), DebtPayment.fromRow, (d) => d.id);
       replace(l.customerDebtsT, await q('customer_debts'), CustomerDebt.fromRow, (d) => d.id);
-      final opening = await q('stock_opening');
+      final opening = await few('stock_opening');
       l.openingT.updateAll((_, _) => 0);
       for (final r in opening) {
         l.openingT[(r['karat'] as num).toInt()] = numOr0(r['grams']);
@@ -483,7 +491,7 @@ class SyncEngine implements SyncService {
     }
     replace(l.customersT, await q('customers'), Customer.fromRow, (c) => c.id);
     replace(l.membersT, await q('members'), Member.fromRow, (m) => m.id);
-    final kv = {for (final r in await q('shop_settings')) r['key'] as String: r['value']};
+    final kv = {for (final r in await few('shop_settings')) r['key'] as String: r['value']};
     if (kv.isNotEmpty && !b.queue.ops.any((o) => o.table == 'shop_settings')) l.settingsV = ShopSettings.fromKv(kv);
     await pullPrices(notify: false);
     l.changed();
