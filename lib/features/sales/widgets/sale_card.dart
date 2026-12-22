@@ -74,8 +74,8 @@ class SaleCard extends ConsumerWidget {
             Kv('الوزن', '${fw(s.weight)} غ'),
             SmallText(weightWords(s.weight)),
             Kv('المستلم', DispCur.money(s.receivedUsd)),
-            SmallText('الدفع: ${paymentsText(s.lines, rate, mode)}'),
-            Kv('الربح الإجمالي \$', f2(e.grossUSD)),
+            SmallText('الدفع: ${paymentsText(s.lines, rate, mode, money: LocalCur.money)}'),
+            Kv('الربح الإجمالي ${LocalCur.sym}', LocalCur.n2(e.grossUSD)),
             Kv('الربح الإجمالي (غ)', f4(e.grossGrams)),
             if (s.fee > 0) ...[
               Kv('أجرة الورشة (غ/غ)', NumMask.or(() => jsNum(s.fee))),

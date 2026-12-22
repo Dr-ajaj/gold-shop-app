@@ -1,6 +1,7 @@
 /// تبديل: valuing the customer's old gold against a new piece from stock.
 library;
 
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
 
 /// USD per gram for [karat] on [side]; a karat missing from the screen is
@@ -79,8 +80,8 @@ ExchangeCalc exchangeCalc({
   final id = newId();
   final d = calc.difference;
   final line = d >= 0
-      ? PaymentLine(method: PayMethod.cash, currency: Currency.usd, amount: d)
-      : PaymentLine(method: PayMethod.change, currency: Currency.usd, amount: -d);
+      ? LocalCur.cashLine(d)
+      : LocalCur.cashLine(-d, method: PayMethod.change);
   final label = note.trim().isEmpty ? 'تبديل' : 'تبديل: ${note.trim()}';
   final sale = Sale(
     id: newId(),

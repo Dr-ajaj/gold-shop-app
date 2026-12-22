@@ -46,7 +46,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
 
   Future<void> _add() async {
     if (refuseHiddenWrite(context)) return;
-    final a = parseNum(_amount.text);
+    final a = LocalCur.parse(_amount.text);
     if (!(a > 0)) {
       setState(() => _error = 'أدخل المبلغ');
       return;
@@ -75,7 +75,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
   }
 
   Future<void> _delete(Expense x) async {
-    final ok = await confirmDialog(context, title: 'حذف المصروف', message: 'حذف ${x.category} (${f2(x.amountUsd)} \$)؟', confirmLabel: 'حذف', danger: true);
+    final ok = await confirmDialog(context, title: 'حذف المصروف', message: 'حذف ${x.category} (${LocalCur.money(x.amountUsd)})؟', confirmLabel: 'حذف', danger: true);
     if (!ok || !mounted) return;
     try {
       await ref.read(expensesRepoProvider).delete(x.id);
@@ -136,7 +136,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(child: LabeledField(label: r'المبلغ $', controller: _amount, numeric: true, fieldKey: const ValueKey('xAmt'))),
+                        Expanded(child: LabeledField(label: 'المبلغ ${LocalCur.sym}', controller: _amount, numeric: true, fieldKey: const ValueKey('xAmt'))),
                         const SizedBox(width: 10),
                         Expanded(child: DateField(label: 'التاريخ', value: _date, onChanged: (v) => setState(() => _date = v))),
                       ],
@@ -213,7 +213,7 @@ class _ExpenseItem extends StatelessWidget {
                   ),
                 ),
               ),
-              TagPill('${ltr(f2(x.amountUsd))} \$'),
+              TagPill('${ltr(LocalCur.n2(x.amountUsd))} ${LocalCur.sym}'),
             ],
           ),
           KvRow(dayNameAr(x.date), x.date),
