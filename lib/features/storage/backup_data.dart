@@ -59,35 +59,35 @@ Future<BackupData> collectBackup(WidgetRef ref, {required String shopName}) asyn
     shopName: shopName,
     takenAt: DateTime.now(),
     tables: [
-      BackupTable('المبيعات', const ['التاريخ', 'العيار', 'الوزن (غ)', 'السعر \$', 'المقبوض \$', 'الدين \$', 'الأجور', 'الزبون', 'ملاحظة', 'الحالة'], [
+      BackupTable('المبيعات', ['التاريخ', 'العيار', tx('الوزن (غ)', 'الوزن (جم)'), 'السعر \$', 'المقبوض \$', tx('الدين \$', 'المستحق \$'), 'الأجور', tx('الزبون', 'العميل'), 'ملاحظة', 'الحالة'], [
         for (final s in sales.toList()..sort((a, b) => byDate(a.date, b.date)))
           [s.date, '${s.karat}', _n(s.weight), _n(s.price), _n(s.receivedUsd), _n(s.debtUsd), _n(s.fee), who(s.customerId), s.note,
            s.deletedAt != null ? 'محذوفة' : (s.returnedAt != null ? 'مرتجعة' : '')],
       ]),
-      BackupTable('المشتريات', const ['التاريخ', 'العيار', 'الوزن (غ)', 'السعر \$', 'الإجمالي \$', 'الزبون', 'ملاحظة'], [
+      BackupTable('المشتريات', ['التاريخ', 'العيار', tx('الوزن (غ)', 'الوزن (جم)'), 'السعر \$', 'الإجمالي \$', tx('الزبون', 'العميل'), 'ملاحظة'], [
         for (final p in purchases.toList()..sort((a, b) => byDate(a.date, b.date)))
           [p.date, '${p.karat}', _n(p.weight), _n(p.price), _n(p.total), who(p.customerId), p.note],
       ]),
-      BackupTable('الزبائن', const ['الاسم', 'الهاتف', 'ملاحظات', 'الدين \$', 'المدفوع \$', 'الرصيد \$', 'عدد المبيعات'], [
+      BackupTable(tx('الزبائن', 'العملاء'), ['الاسم', 'الهاتف', 'ملاحظات', tx('الدين \$', 'المستحق \$'), 'المدفوع \$', 'الرصيد \$', 'عدد المبيعات'], [
         for (final b in balances)
           [b.customer.name, b.customer.phone, b.customer.notes, _n(b.debtUsd), _n(b.paidUsd), _n(b.balanceUsd), '${b.salesCount}'],
       ]),
-      BackupTable('ديون منفصلة', const ['التاريخ', 'الزبون', 'المبلغ \$', 'المدفوع \$', 'الباقي \$', 'ملاحظة'], [
+      BackupTable(tx('ديون منفصلة', 'مستحقات منفصلة'), ['التاريخ', tx('الزبون', 'العميل'), 'المبلغ \$', 'المدفوع \$', 'الباقي \$', 'ملاحظة'], [
         for (final (c, d) in standalone..sort((a, b) => byDate(a.$2.date, b.$2.date)))
           [d.date, c.name, _n(d.amountUsd), _n(d.paidUsd), _n(d.remainingUsd), d.note],
       ]),
-      BackupTable('دفعات الديون', const ['الوقت', 'الزبون', 'المبلغ \$', 'العملة', 'المبلغ بالعملة', 'الطريقة', 'ملاحظة'], [
+      BackupTable(tx('دفعات الديون', 'دفعات المستحقات'), ['الوقت', tx('الزبون', 'العميل'), 'المبلغ \$', 'العملة', 'المبلغ بالعملة', 'الطريقة', 'ملاحظة'], [
         for (final p in payments.toList()..sort((a, b) => a.paidAt.compareTo(b.paidAt)))
           [_d(p.paidAt), who(p.customerId), _n(p.amountUsd), p.currency.code, _n(p.amount), p.method.labelAr, p.note],
       ]),
-      BackupTable('المصاريف', const ['التاريخ', 'البند', 'المبلغ \$', 'ملاحظة'], [
+      BackupTable(tx('المصاريف', 'المصروفات'), const ['التاريخ', 'البند', 'المبلغ \$', 'ملاحظة'], [
         for (final e in expenses.toList()..sort((a, b) => byDate(a.date, b.date))) [e.date, e.category, _n(e.amountUsd), e.note],
       ]),
       BackupTable('إغلاق الصندوق', const ['التاريخ', 'المتوقع', 'المعدود', 'ملاحظة'], [
         for (final c in closes.toList()..sort((a, b) => byDate(a.date, b.date)))
           [c.date, _kv(c.expected), _kv(c.counted), c.note],
       ]),
-      BackupTable('المخزون الافتتاحي', const ['العيار', 'الغرامات'], [
+      BackupTable('المخزون الافتتاحي', ['العيار', tx('الغرامات', 'الجرامات')], [
         for (final e in opening.entries.toList()..sort((a, b) => a.key.compareTo(b.key))) ['${e.key}', _n(e.value)],
       ]),
     ],

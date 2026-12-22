@@ -13,6 +13,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:gold_core/gold_core.dart' show tx;
 import 'package:pdf/pdf.dart';
 // The shaping/bidi pass of the pdf package is not exported publicly.
 // ignore: implementation_imports
@@ -251,11 +252,11 @@ Future<SalesPdf> buildSalesPdf({
   pen.rrect(_l, y, _iw, sumH, 18, stroke: _colors.line);
   pen.statGrid([
     _Stat('عدد العمليات', '${ledger.count}'),
-    _Stat('الوزن الإجمالي (غ)', f2(ledger.weight)),
+    _Stat(tx('الوزن الإجمالي (غ)', 'الوزن الإجمالي (جم)'), f2(ledger.weight)),
     _Stat('المبلغ المستلم', LocalCur.n2(ledger.received)),
-    _Stat('قيمة الدهب', LocalCur.n2(ledger.base)),
+    _Stat(tx('قيمة الدهب', 'قيمة الذهب'), LocalCur.n2(ledger.base)),
     _Stat('الربح الإجمالي ${LocalCur.sym}', LocalCur.n2(ledger.profit)),
-    _Stat('صافي الربح (غرام)', f4(ledger.net), highlight: true, negative: ledger.net < 0),
+    _Stat(tx('صافي الربح (غرام)', 'صافي الربح (جرام)'), f4(ledger.net), highlight: true, negative: ledger.net < 0),
   ], 3, 100, y + 20);
   y += sumH + 30;
 
@@ -277,16 +278,16 @@ Future<SalesPdf> buildSalesPdf({
     }
     pen.text('عيار ${s.karat}', _l + 24, y + 40, 28, _colors.value, align: _Align.left, weight: _W.bold);
     pen.statGrid([
-      _Stat('سعر الغرام', LocalCur.n2(s.price)),
-      _Stat('الوزن (غ)', f2(row.weight2)),
+      _Stat(tx('سعر الغرام', 'سعر الجرام'), LocalCur.n2(s.price)),
+      _Stat(tx('الوزن (غ)', 'الوزن (جم)'), f2(row.weight2)),
       _Stat('المبلغ المستلم', LocalCur.n2(s.receivedUsd)),
-      _Stat('قيمة الدهب', LocalCur.n2(c.base)),
+      _Stat(tx('قيمة الدهب', 'قيمة الذهب'), LocalCur.n2(c.base)),
       _Stat('الربح الإجمالي ${LocalCur.sym}', LocalCur.n2(c.grossUSD)),
-      _Stat('سعر بيع الغرام', LocalCur.n4(c.sellPerGram)),
-      _Stat('أجور الغرام ${LocalCur.sym}', LocalCur.n4(c.markupPerGram)),
-      _Stat('صافي الربح (غرام)', f4(c.net), highlight: true, negative: c.net < 0),
+      _Stat(tx('سعر بيع الغرام', 'سعر بيع الجرام'), LocalCur.n4(c.sellPerGram)),
+      _Stat(tx('أجور الغرام ${LocalCur.sym}', 'أجور الجرام ${LocalCur.sym}'), LocalCur.n4(c.markupPerGram)),
+      _Stat(tx('صافي الربح (غرام)', 'صافي الربح (جرام)'), f4(c.net), highlight: true, negative: c.net < 0),
     ], 4, 100, y + 66);
-    final feeTxt = c.fee > 0 ? 'أجرة الورشة ${_num(c.fee)} غ/غ = ${f4(c.feeGrams)} غ' : '';
+    final feeTxt = c.fee > 0 ? tx('أجرة الورشة ${_num(c.fee)} غ/غ = ${f4(c.feeGrams)} غ', 'أجرة الورشة ${_num(c.fee)} جم/جم = ${f4(c.feeGrams)} جم') : '';
     pen.text(
       pen.fit('القراءة: ${row.reading}', 21, _W.regular, feeTxt.isNotEmpty ? _iw - 470 : _iw - 48),
       _r - 24,
@@ -310,11 +311,11 @@ Future<SalesPdf> buildSalesPdf({
   pen.rrect(_l, y, _iw, 170, 16, stroke: _colors.line);
   pen.text('المجموع', _r - 24, y + 40, 28, _colors.dark, weight: _W.bold);
   pen.statGrid([
-    _Stat('الوزن (غ)', f2(ledger.weight)),
+    _Stat(tx('الوزن (غ)', 'الوزن (جم)'), f2(ledger.weight)),
     _Stat('المبلغ المستلم', LocalCur.n2(ledger.received)),
-    _Stat('قيمة الدهب', LocalCur.n2(ledger.base)),
+    _Stat(tx('قيمة الدهب', 'قيمة الذهب'), LocalCur.n2(ledger.base)),
     _Stat('الربح الإجمالي ${LocalCur.sym}', LocalCur.n2(ledger.profit)),
-    _Stat('صافي الربح (غرام)', f4(ledger.net), negative: ledger.net < 0),
+    _Stat(tx('صافي الربح (غرام)', 'صافي الربح (جرام)'), f4(ledger.net), negative: ledger.net < 0),
   ], 5, 100, y + 55);
   finishPage();
 

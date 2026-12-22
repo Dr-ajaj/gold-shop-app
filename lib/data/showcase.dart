@@ -33,6 +33,7 @@ abstract final class Showcase {
 
   /// Opens the sample shop, signed in as its owner.
   static void start({DateTime? now}) {
+    Terms.saudi = true; // before the seed: its texts use the Saudi words
     final n = now ?? DateTime.now();
     final shift = DateTime.utc(n.year, n.month, n.day).difference(_seedDay).inDays;
     final f = FakeBackend(clock: const SystemClock(), shiftDays: shift, showcase: true, openTools: true, signedInAs: Role.owner);
@@ -47,6 +48,7 @@ abstract final class Showcase {
   static void stop() {
     _sub?.cancel();
     _sub = null;
+    Terms.saudi = false;
     active.value = null;
   }
 }

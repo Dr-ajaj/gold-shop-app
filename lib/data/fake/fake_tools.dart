@@ -9,7 +9,7 @@ import '../sync/feature_store.dart';
 import 'fake_backend.dart';
 
 /// Refusal while the tool is closed for this shop.
-const toolLocked = DataException('tool_locked', 'هالأداة مقفولة لهالمحل');
+const toolLocked = DataException('tool_locked', 'هالأداة مقفولة لهالمحل', 'هذه الأداة غير مفعّلة لهذا المحل');
 
 void _requireTool(FakeBackend b, String key) {
   b.require((r) => r.isAdmin);
@@ -30,7 +30,7 @@ class FakeScrap implements ScrapRepository {
       });
   });
 
-  String _sum(ScrapPurchase s) => 'كسر: ${f2(s.weight)} غ عيار ${s.karat} · ${f2(s.price)} \$/غ';
+  String _sum(ScrapPurchase s) => tx('كسر: ${f2(s.weight)} غ عيار ${s.karat} · ${f2(s.price)} \$/غ', 'كسر: ${f2(s.weight)} جم عيار ${s.karat} · ${f2(s.price)} \$/جم');
 
   @override
   Future<ScrapPurchase> add(ScrapPurchase s) async {
@@ -113,7 +113,7 @@ class FakeWorkshops implements WorkshopRepository {
     final w = b.workshopsT[id];
     if (w == null) throw DataException.notFound;
     final bal = WorkshopBalance.of(b.workshopMovesT.values.where((m) => m.workshopId == id));
-    if (!bal.settled) throw const DataException('not_settled', 'الورشة إلها حساب مفتوح. سكّر الحساب أول');
+    if (!bal.settled) throw DataException('not_settled', tx('الورشة إلها حساب مفتوح. سكّر الحساب أول', 'للورشة حساب مفتوح. أغلق الحساب أولاً'));
     final x = w.copyWith(deletedAt: () => b.clock.now());
     b.workshopsT[id] = x;
     b.wrote('workshops', 'upsert', x.toRow(''));
@@ -121,13 +121,13 @@ class FakeWorkshops implements WorkshopRepository {
     b.changed();
   }
 
-  String _money(double v, WageUnit u) => u == WageUnit.usd ? '${f2(v)} \$' : '${f4(v)} غ';
+  String _money(double v, WageUnit u) => u == WageUnit.usd ? '${f2(v)} \$' : tx('${f4(v)} غ', '${f4(v)} جم');
 
   String _sum(WorkshopMove m) {
     final w = b.workshopsT[m.workshopId]?.name ?? '';
     return switch (m.kind) {
-      MoveKind.goldOut => 'تسليم دهب لـ$w: ${f2(m.weight)} غ',
-      MoveKind.workIn => 'استلام شغل من $w: ${f2(m.weight)} غ · ذهب مكسور ${f4(m.loss)} · أجرة ${_money(m.wage, m.wageUnit)}',
+      MoveKind.goldOut => tx('تسليم دهب لـ$w: ${f2(m.weight)} غ', 'تسليم ذهب لـ$w: ${f2(m.weight)} جم'),
+      MoveKind.workIn => tx('استلام شغل من $w: ${f2(m.weight)} غ · ذهب مكسور ${f4(m.loss)} · أجرة ${_money(m.wage, m.wageUnit)}', 'استلام مشغولات من $w: ${f2(m.weight)} جم · ذهب مكسور ${f4(m.loss)} · أجرة ${_money(m.wage, m.wageUnit)}'),
       MoveKind.wagePaid => 'دفع أجور لـ$w: ${_money(m.amount, m.wageUnit)}',
     };
   }
@@ -181,12 +181,12 @@ class FakeOrders implements OrdersRepository {
   });
 
   String _sum(ShopOrder o) =>
-      '${o.kind == OrderKind.repair ? 'تصليح' : 'تفصيل'}: ${o.title} · ${o.status.label}';
+      '${o.kind == OrderKind.repair ? tx('تصليح', 'إصلاح') : 'تفصيل'}: ${o.title} · ${o.status.label}';
 
   @override
   Future<ShopOrder> save(ShopOrder o) async {
     _requireTool(b, _key(o.kind));
-    if (o.title.trim().isEmpty) throw const DataException('invalid', 'اكتب شو الطلب');
+    if (o.title.trim().isEmpty) throw DataException('invalid', tx('اكتب شو الطلب', 'أدخل تفاصيل الطلب'));
     final old = b.ordersT[o.id];
     final x = old == null
         ? o.copyWith(createdAt: b.clock.now(), createdBy: b.auth.current.user?.id)

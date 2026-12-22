@@ -88,7 +88,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _logout() async {
     final name = ref.read(currentUserProvider)?.displayName ?? '';
-    final ok = await confirmDialog(context, title: 'تسجيل الخروج', message: 'بدك تطلع من حساب $name؟', confirmLabel: 'خروج', danger: true);
+    final ok = await confirmDialog(context, title: 'تسجيل الخروج', message: tx('بدك تطلع من حساب $name؟', 'هل تريد تسجيل الخروج من حساب $name؟'), confirmLabel: 'خروج', danger: true);
     if (ok) await ref.read(authServiceProvider).signOut();
   }
 
@@ -133,13 +133,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           String stockSub() {
             final lines = stockLines(opening: opening, purchases: purchases, sales: sales);
             String g(int k) => f2(lines.firstWhere((l) => l.karat == k).current);
-            return '21: ${g(21)} غ · 24: ${g(24)} غ';
+            return tx('21: ${g(21)} غ · 24: ${g(24)} غ', '21: ${g(21)} جم · 24: ${g(24)} جم');
           }
 
           String lockSub() {
             final cfg = lock.config;
             final o = [if (cfg.face) 'Face ID', if (cfg.finger) 'البصمة', if (cfg.pin) 'PIN'];
-            return o.isEmpty ? 'القفل موقّف' : o.join(' · ');
+            return o.isEmpty ? tx('القفل موقّف', 'القفل متوقف') : o.join(' · ');
           }
 
           final lastLog = activity.isEmpty ? null : (activity.toList()..sort((a, b) => b.at.compareTo(a.at))).first;
@@ -150,7 +150,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   error: (_, _) => 'تعذّر الاتصال',
                   data: (r) => switch (r) {
                     UpdateAvailable(:final info) => 'تحديث متوفر · v${info.version}',
-                    UpToDate(:final version) => 'عندك آخر إصدار · v$version',
+                    UpToDate(:final version) => tx('عندك آخر إصدار · v$version', 'لديك أحدث إصدار · v$version'),
                     UpdateUnknown(:final reasonAr) => reasonAr,
                   },
                 );
@@ -159,16 +159,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           final groups = <_Group>[
             _Group('tools', 'أدوات المحل', [
               _Row(Icons.inventory_2_outlined, 'المخزون', stockSub, tool(const StockPage()), locked: !toolsOpen),
-              _Row(Icons.receipt_long_outlined, 'المصاريف', () => 'هالشهر: ${LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))}', tool(const ExpensesPage()), locked: !toolsOpen),
+              _Row(Icons.receipt_long_outlined, tx('المصاريف', 'المصروفات'), () => tx('هالشهر: ${LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))}', 'هذا الشهر: ${LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))}'), tool(const ExpensesPage()), locked: !toolsOpen),
               _Row(Icons.payments_outlined, 'إغلاق الصندوق اليومي', () => 'مبيعات اليوم: ${LocalCur.money(sales.where((s) => s.date == today && s.counts).fold<double>(0, (a, s) => a + s.receivedUsd))}', tool(const CashClosePage()), locked: !toolsOpen),
-              _Row(Icons.calculate_outlined, 'حاسبة زكاة الذهب', () => 'النصاب والحول وموعد الزكاة', () => _push(const ZakatPage())),
+              _Row(Icons.calculate_outlined, 'حاسبة زكاة الذهب', () => tx('النصاب والحول وموعد الزكاة', 'الحد الأدنى والحول وموعد الزكاة'), () => _push(const ZakatPage())),
             ]),
             _Group('team', 'الأمان والفريق', [
               _Row(Icons.shield_outlined, 'الأمان', lockSub, () => _push(const SecurityPage())),
               _Row(Icons.group_outlined, 'الموظفون', () => '${fCount(members.length)} موظفين', () => _push(const EmployeesPage())),
               if (role?.canSeeActivity ?? false)
                 _Row(Icons.format_list_bulleted, 'سجل النشاط', () => lastLog == null ? '—' : 'آخر نشاط: ${hmOf(lastLog.at)} · ${lastLog.who}', tool(const ActivityPage()), locked: !toolsOpen),
-              if (isOwner)
+              if (isOwner && !Terms.saudi)
                 _Row(
                   Icons.support_agent_outlined,
                   'الدعم الفني',
@@ -178,25 +178,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   chevron: false,
                 ),
               if (isOwner && ref.watch(supportChatProvider) != null)
-                _Row(Icons.chat_bubble_outline, 'راسل الدعم', () => 'رسالة مباشرة للمطوّر', () => _push(const SupportChatPage())),
+                _Row(Icons.chat_bubble_outline, tx('راسل الدعم', 'مراسلة الدعم'), () => tx('رسالة مباشرة للمطوّر', 'رسالة مباشرة إلى المطوّر'), () => _push(const SupportChatPage())),
             ]),
             _Group('app', 'التطبيق', [
               if (LocalCur.showcase) _Row(Icons.payments_outlined, 'العملة', () => DispCur.cur.labelAr, _pickCurrency),
-              _Row(Icons.sell_outlined, 'الأسعار ومصدرها', () => autoPrices ? 'الذهب: الليرة اليوم · الصرف: الليرة الآن' : 'إدخال يدوي', () => _push(const PricesPage())),
+              _Row(Icons.sell_outlined, tx('الأسعار ومصدرها', 'الأسعار'), () => autoPrices ? tx('الذهب: الليرة اليوم · الصرف: الليرة الآن', 'تحديث تلقائي') : 'إدخال يدوي', () => _push(const PricesPage())),
               if (free?.supported ?? false)
                 _Row(Icons.schedule, 'النسخة المجانية', () => exp == null ? '—' : freeLeft(exp.expiresAt, now).label, () => _push(const FreeVersionPage())),
               if (canStorage)
                 _Row(
                   Icons.storage_rounded,
-                  'مساحة السيرفر',
-                  () => storage == null ? 'نسخة احتياطية وتنظيف' : '\u2066${storage.pct.toStringAsFixed(1)}%\u2069 مستعملة',
+                  tx('مساحة السيرفر', 'مساحة الخادم'),
+                  () => storage == null ? 'نسخة احتياطية وتنظيف' : tx('\u2066${storage.pct.toStringAsFixed(1)}%\u2069 مستعملة', '\u2066${storage.pct.toStringAsFixed(1)}%\u2069 مستخدمة'),
                   () => _push(const StoragePage()),
-                  badge: storage == null || storage.level == StorageLevel.ok ? null : 'قربت تمتلي',
+                  badge: storage == null || storage.level == StorageLevel.ok ? null : tx('قربت تمتلي', 'أوشكت على الامتلاء'),
                 ),
-              _Row(Icons.system_update_alt, 'تحديث التطبيق', () => updateSub, () => _push(const UpdatePage()), badge: hasUpdate ? 'تحديث متوفر' : null),
+              if (!Terms.saudi) _Row(Icons.system_update_alt, 'تحديث التطبيق', () => updateSub, () => _push(const UpdatePage()), badge: hasUpdate ? 'تحديث متوفر' : null),
               if (user?.isDeveloper ?? false)
-                _Row(Icons.admin_panel_settings_outlined, 'لوحة المطوّر', () => 'الترخيص والموظفين وسجل الدخول', () => _push(const AdminScreen())),
-              _Row(Icons.info_outline, 'حول التطبيق', () => 'v$version · الزبون #${shop.customerNo}', () => _push(const AboutPage())),
+                _Row(Icons.admin_panel_settings_outlined, 'لوحة المطوّر', () => tx('الترخيص والموظفين وسجل الدخول', 'الترخيص والموظفون وسجل الدخول'), () => _push(const AdminScreen())),
+              _Row(Icons.info_outline, 'حول التطبيق', () => tx('v$version · الزبون #${shop.customerNo}', 'v$version · العميل #${shop.customerNo}'), () => _push(const AboutPage())),
             ]),
           ];
 
@@ -230,7 +230,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ShopCard(
                 child: Padding(
                   padding: const EdgeInsets.all(10),
-                  child: Text('الإعدادات متاحة لحساب المدير بس.\nصلاحيتك: ${role?.labelAr ?? '—'}', key: const ValueKey('noSettings'), textAlign: TextAlign.center, style: TextStyle(color: c.label)),
+                  child: Text(tx('الإعدادات متاحة لحساب المدير بس.\nصلاحيتك: ${role?.labelAr ?? '—'}', 'الإعدادات متاحة لحساب المدير فقط.\nصلاحيتك: ${role?.labelAr ?? '—'}'), key: const ValueKey('noSettings'), textAlign: TextAlign.center, style: TextStyle(color: c.label)),
                 ),
               )
             else

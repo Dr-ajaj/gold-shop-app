@@ -74,7 +74,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                           options: [
                             (MainSegment.sale, 'بيع'),
                             if (canBuy) (MainSegment.buy, 'شراء'),
-                            if (canBuy) (MainSegment.exchange, 'تبديل'),
+                            if (canBuy) (MainSegment.exchange, tx('تبديل', 'استبدال')),
                           ],
                           selected: showBuy ? MainSegment.buy : (showEx ? MainSegment.exchange : MainSegment.sale),
                           onChanged: ref.read(mainSegmentProvider.notifier).set,
@@ -107,7 +107,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
       options: [
         (MainSegment.sale, 'بيع'),
         if (canBuy) (MainSegment.buy, 'شراء'),
-        if (canBuy) (MainSegment.exchange, 'تبديل'),
+        if (canBuy) (MainSegment.exchange, tx('تبديل', 'استبدال')),
       ],
       selected: showBuy ? MainSegment.buy : (showEx ? MainSegment.exchange : MainSegment.sale),
       onChanged: ref.read(mainSegmentProvider.notifier).set,

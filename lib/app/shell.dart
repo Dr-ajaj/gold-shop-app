@@ -23,10 +23,10 @@ const settingsBranch = 3;
 /// Branch of الورشة (a tool: tilted lock while the shop has not opened it).
 const workshopBranch = 4;
 
-const allTabs = [
+List<AppTab> get allTabs => [
   AppTab(0, 'الرئيسية', Icons.home_outlined, Icons.home_rounded),
   AppTab(1, 'التقارير', Icons.bar_chart_outlined, Icons.bar_chart_rounded),
-  AppTab(2, 'الزبائن', Icons.people_outline, Icons.people_rounded),
+  AppTab(2, tx('الزبائن', 'العملاء'), Icons.people_outline, Icons.people_rounded),
   AppTab(4, 'الورشة', Icons.handyman_outlined, Icons.handyman_rounded),
   AppTab(3, 'الإعدادات', Icons.settings_outlined, Icons.settings_rounded),
 ];

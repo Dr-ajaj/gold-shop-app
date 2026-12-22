@@ -20,9 +20,9 @@ double totalOwed(Iterable<CustomerBalance> all) =>
 
 /// `null` when fine, else the Arabic error (name required, phone ≥ 9 digits when given).
 String? validateCustomer(String name, String phone) {
-  if (name.trim().isEmpty) return 'اكتب اسم الزبون';
+  if (name.trim().isEmpty) return tx('اكتب اسم الزبون', 'اكتب اسم العميل');
   final d = normDigits(phone).replaceAll(RegExp(r'\D'), '');
-  if (phone.trim().isNotEmpty && d.length < 9) return 'رقم الموبايل غير صحيح';
+  if (phone.trim().isNotEmpty && d.length < 9) return tx('رقم الموبايل غير صحيح', 'رقم الجوال غير صحيح');
   return null;
 }
 
@@ -47,9 +47,9 @@ String statementText({
     '*$shopName*',
     'كشف حساب: ${customer.name}',
     '—————————',
-    ...sales.map((s) => '${s.date} · ${s.note.isEmpty ? 'قطعة' : s.note} · ${fw(s.weight)} غ · ${DispCur.money(s.receivedUsd)}'),
+    ...sales.map((s) => tx('${s.date} · ${s.note.isEmpty ? 'قطعة' : s.note} · ${fw(s.weight)} غ · ${DispCur.money(s.receivedUsd)}', '${s.date} · ${s.note.isEmpty ? 'قطعة' : s.note} · ${fw(s.weight)} جم · ${DispCur.money(s.receivedUsd)}')),
     '—————————',
-    open.isNotEmpty ? 'إجمالي الباقي عليك: ${DispCur.money(owed)}' : 'ما في عليك شي، شكراً ✦',
+    open.isNotEmpty ? tx('إجمالي الباقي عليك: ${DispCur.money(owed)}', 'إجمالي المتبقي عليك: ${DispCur.money(owed)}') : tx('ما في عليك شي، شكراً ✦', 'لا توجد عليك مستحقات، شكراً ✦'),
     shopName,
   ].join('\n');
 }
@@ -58,15 +58,15 @@ String statementText({
 String invoiceText({required String shopName, Customer? customer, required Sale sale, double owedUsd = 0}) {
   return [
     '*$shopName*',
-    'فاتورة مبيع',
+    tx('فاتورة مبيع', 'فاتورة بيع'),
     '—————————',
     'التاريخ: ${sale.date} (${dayNameAr(sale.date)})',
-    if (customer != null) 'الزبون: ${customer.name}',
+    if (customer != null) tx('الزبون: ${customer.name}', 'العميل: ${customer.name}'),
     'القطعة: ${sale.note.isEmpty ? 'قطعة' : sale.note} · عيار ${sale.karat}',
-    'الوزن: ${fw(sale.weight)} غ (${weightWords(sale.weight)})',
+    tx('الوزن: ${fw(sale.weight)} غ (${weightWords(sale.weight)})', 'الوزن: ${fw(sale.weight)} جم (${weightWords(sale.weight)})'),
     'المبلغ: ${DispCur.money(sale.receivedUsd + owedUsd)}',
     if (owedUsd > 0) 'المدفوع: ${DispCur.money(sale.receivedUsd)}',
-    if (owedUsd > 0) 'الباقي عليك: ${DispCur.money(owedUsd)}',
+    if (owedUsd > 0) tx('الباقي عليك: ${DispCur.money(owedUsd)}', 'المتبقي عليك: ${DispCur.money(owedUsd)}'),
     '—————————',
     'شكراً لزيارتكم ✦ $shopName',
   ].join('\n');

@@ -1,3 +1,4 @@
+import 'package:gold_core/gold_core.dart' show tx;
 import 'records.dart';
 
 /// The signed-in person.
@@ -104,7 +105,7 @@ const pendingApprovalAr = 'حسابك بانتظار الموافقة';
 const blockedMessageAr = 'حسابك موقوف — تواصل مع المطوّر';
 
 /// Shown to members whose access date (set by the owner) has passed.
-const accessExpiredAr = 'انتهت صلاحيتك بالمحل — تواصل مع صاحب المحل';
+String get accessExpiredAr => tx('انتهت صلاحيتك بالمحل — تواصل مع صاحب المحل', 'انتهت صلاحيتك في المحل — تواصل مع صاحب المحل');
 
 /// Full-screen text when the shop license is suspended or expired.
 const licenseStoppedAr = 'الترخيص موقوف — تواصل مع المطوّر';
@@ -115,16 +116,16 @@ class AuthException implements Exception {
   final String detail;
 
   String get messageAr => switch (kind) {
-    AuthErrorKind.unknownEmail => 'هالإيميل مو مسجّل بالمحل — اطلب من صاحب المحل يضيفك',
+    AuthErrorKind.unknownEmail => tx('هالإيميل مو مسجّل بالمحل — اطلب من صاحب المحل يضيفك', 'هذا البريد الإلكتروني غير مسجّل في المحل — اطلب من صاحب المحل إضافتك'),
     AuthErrorKind.pendingApproval => pendingApprovalAr,
     AuthErrorKind.blocked => blockedMessageAr,
     AuthErrorKind.expired => accessExpiredAr,
-    AuthErrorKind.wrongPassword => 'كلمة السر غلط',
-    AuthErrorKind.emailNotConfirmed => 'أكّد إيميلك من الرسالة يلي وصلتك وارجع جرّب',
-    AuthErrorKind.network => 'ما في نت — جرّب كمان شوي',
-    AuthErrorKind.cancelled => 'انلغى تسجيل الدخول',
-    AuthErrorKind.notConfigured => 'الدخول بحساب Google لسا ما تفعّل',
-    AuthErrorKind.other => detail.isNotEmpty ? detail : 'صار خطأ، جرّب مرة تانية',
+    AuthErrorKind.wrongPassword => tx('كلمة السر غلط', 'كلمة المرور غير صحيحة'),
+    AuthErrorKind.emailNotConfirmed => tx('أكّد إيميلك من الرسالة يلي وصلتك وارجع جرّب', 'أكّد بريدك الإلكتروني من الرسالة التي وصلتك ثم حاول مرة أخرى'),
+    AuthErrorKind.network => tx('ما في نت — جرّب كمان شوي', 'لا يوجد اتصال بالإنترنت — حاول بعد قليل'),
+    AuthErrorKind.cancelled => tx('انلغى تسجيل الدخول', 'أُلغي تسجيل الدخول'),
+    AuthErrorKind.notConfigured => tx('الدخول بحساب Google لسا ما تفعّل', 'الدخول بحساب Google غير مفعّل بعد'),
+    AuthErrorKind.other => detail.isNotEmpty ? detail : tx('صار خطأ، جرّب مرة تانية', 'حدث خطأ، حاول مرة أخرى'),
   };
 
   @override
@@ -166,7 +167,7 @@ class SyncState {
   bool get allSynced => pending == 0;
 
   /// «كل شي متزامن» / «N عمليات ناطرة النت».
-  String get labelAr => pending == 0 ? 'كل شي متزامن' : (pending == 1 ? 'عملية وحدة ناطرة النت' : '$pending عمليات ناطرة النت');
+  String get labelAr => pending == 0 ? tx('كل شي متزامن', 'جميع البيانات متزامنة') : (pending == 1 ? tx('عملية وحدة ناطرة النت', 'عملية واحدة بانتظار الاتصال') : tx('$pending عمليات ناطرة النت', '$pending عمليات بانتظار الاتصال'));
 
   SyncState copyWith({int? pending, bool? online, bool? syncing, String? Function()? lastError, DateTime? lastSyncedAt}) =>
       SyncState(

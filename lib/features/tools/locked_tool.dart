@@ -12,7 +12,7 @@ import 'package:gold_shop_app/features/support_chat/support_chat_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Tap on a settings tool the shop's plan keeps closed (`settings_tools`).
-const settingsToolLockedMessage = 'هالأداة بالنسخة الكاملة';
+String get settingsToolLockedMessage => tx('هالأداة بالنسخة الكاملة', 'هذه الأداة متاحة في النسخة الكاملة');
 
 /// Tool keys (public.features.key on the server).
 abstract final class ToolKeys {
@@ -124,7 +124,7 @@ class LockedToolNote extends ConsumerWidget {
           if (support)
             TextButton(
               onPressed: () => _openSupport(context),
-              child: Text('راسل الدعم', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c.primaryPress)),
+              child: Text(tx('راسل الدعم', 'مراسلة الدعم'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c.primaryPress)),
             ),
         ],
       ),
@@ -150,7 +150,7 @@ class LockedToolPage extends ConsumerWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: GCard(
-              semanticsLabel: '$title مقفولة',
+              semanticsLabel: tx('$title مقفولة', '$title غير مفعّلة'),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -166,10 +166,10 @@ class LockedToolPage extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Text('$title مقفولة لهالمحل', textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: c.value)),
+                  Text(tx('$title مقفولة لهالمحل', '$title غير مفعّلة لهذا المحل'), textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: c.value)),
                   const SizedBox(height: 8),
                   Text(
-                    support ? '$about لتفعيلها راسل الدعم.' : '$about لتفعيلها تواصل مع صاحب المحل.',
+                    support ? tx('$about لتفعيلها راسل الدعم.', '$about لتفعيلها تواصل مع الدعم.') : '$about لتفعيلها تواصل مع صاحب المحل.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 14, height: 1.7, color: c.label),
                   ),
@@ -180,7 +180,7 @@ class LockedToolPage extends ConsumerWidget {
                         key: const ValueKey('lockedSupport'),
                         onPressed: () => _openSupport(context),
                         icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                        label: const Text('راسل الدعم'),
+                        label: Text(tx('راسل الدعم', 'مراسلة الدعم')),
                       ),
                     ),
                   ],

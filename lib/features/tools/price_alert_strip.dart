@@ -24,7 +24,7 @@ String _num(double v) => v == v.truncateToDouble() ? v.toInt().toString() : v.to
 
 /// «⬆ عيار 21 صار 110.20 $ فوق حدّك 109».
 String priceHitText(PriceHit h) =>
-    '${h.up ? '⬆' : '⬇'} عيار ${h.karat} صار \u2066${LocalCur.n2(h.price)}\u2069 ${LocalCur.sym} ${h.up ? 'فوق' : 'تحت'} حدّك \u2066${LocalCur.on ? LocalCur.n2(h.limit) : _num(h.limit)}\u2069';
+    '${h.up ? '⬆' : '⬇'} عيار ${h.karat} ${tx('صار', 'أصبح')} \u2066${LocalCur.n2(h.price)}\u2069 ${LocalCur.sym} ${h.up ? tx('فوق', 'أعلى من') : tx('تحت', 'أقل من')} حدّك \u2066${LocalCur.on ? LocalCur.n2(h.limit) : _num(h.limit)}\u2069';
 
 class PriceAlertStrip extends ConsumerWidget {
   const PriceAlertStrip({super.key});

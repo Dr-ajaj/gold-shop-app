@@ -13,6 +13,7 @@ import 'dart:ui' show Rect;
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_core/gold_core.dart' show tx;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -172,7 +173,7 @@ class WhatsAppDirectDelivery implements FileDelivery {
           if (open.exitCode != 0) {
             await Process.run('cmd', ['/c', 'start', '', 'https://wa.me/$phoneDigits']);
           }
-          return DeliveryResult(message: 'انفتح واتساب على الزبون — اضغط Ctrl+V ثم إرسال', path: f.path);
+          return DeliveryResult(message: tx('انفتح واتساب على الزبون — اضغط Ctrl+V ثم إرسال', 'تم فتح محادثة العميل في واتساب — اضغط Ctrl+V ثم إرسال'), path: f.path);
         }
       } on Object {
         // fall back below

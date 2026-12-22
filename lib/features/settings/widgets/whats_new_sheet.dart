@@ -40,7 +40,7 @@ class WhatsNewSheet extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SheetTitle('شو الجديد بـ \u2066${item.version}\u2069'),
+        SheetTitle(tx('شو الجديد بـ \u2066${item.version}\u2069', 'ما الجديد في \u2066${item.version}\u2069')),
         if (item.titleAr.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
@@ -54,7 +54,7 @@ class WhatsNewSheet extends ConsumerWidget {
           ),
         ref.watch(whatsNewPlayerProvider)(offer.videoUrl),
         const SizedBox(height: 18),
-        PillButton('تمام', key: const ValueKey('whatsNewDone'), block: true, onPressed: () => Navigator.of(context).maybePop()),
+        PillButton(tx('تمام', 'حسناً'), key: const ValueKey('whatsNewDone'), block: true, onPressed: () => Navigator.of(context).maybePop()),
       ],
     );
   }
@@ -156,13 +156,13 @@ class _WhatsNewVideoState extends State<WhatsNewVideo> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'ما قدرت شغّل الفيديو هون',
+            tx('ما قدرت شغّل الفيديو هون', 'تعذّر تشغيل الفيديو هنا'),
             textAlign: TextAlign.center,
             style: TextStyle(fontFamily: AppFonts.body, fontSize: 13.5, height: 1.6, color: c.label),
           ),
           const SizedBox(height: 10),
           PillButton(
-            'افتح الفيديو',
+            tx('افتح الفيديو', 'فتح الفيديو'),
             key: const ValueKey('whatsNewOpenVideo'),
             kind: BtnKind.ghost,
             block: true,
@@ -239,7 +239,7 @@ class WhatsNewChip extends ConsumerWidget {
       padding: const EdgeInsetsDirectional.only(end: 8),
       child: Semantics(
         button: true,
-        label: 'شو الجديد',
+        label: tx('شو الجديد', 'ما الجديد'),
         excludeSemantics: true,
         child: Material(
           key: const ValueKey('whatsNewChip'),

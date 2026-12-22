@@ -16,6 +16,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:gold_core/gold_core.dart' show tx;
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -182,7 +183,7 @@ class HttpUpdateDownloader implements UpdateDownloader {
         } else {
           if (res.statusCode != HttpStatus.ok && !append) {
             await res.drain<void>();
-            throw UpdateDownloadException('السيرفر ردّ ${res.statusCode}');
+            throw UpdateDownloadException(tx('السيرفر ردّ ${res.statusCode}', 'استجابة الخادم ${res.statusCode}'));
           }
           if (!append) start = 0;
           final total = expectedSize ?? (res.contentLength >= 0 ? start + res.contentLength : null);
@@ -204,7 +205,7 @@ class HttpUpdateDownloader implements UpdateDownloader {
       final got = part.lengthSync();
       if (expectedSize != null && got != expectedSize) {
         if (got > expectedSize) part.deleteSync();
-        throw const UpdateDownloadException('الملف ما نزل كامل');
+        throw UpdateDownloadException(tx('الملف ما نزل كامل', 'لم يكتمل تنزيل الملف'));
       }
       if (dest.existsSync()) dest.deleteSync();
       return part.renameSync(dest.path);
@@ -292,8 +293,8 @@ class RealUpdatePlatformOps implements UpdatePlatformOps {
 /// User-facing reason of a failed download / install.
 String updateErrorAr(Object e) => switch (e) {
   UpdateDownloadException(:final messageAr) => 'تعذّر تنزيل التحديث: $messageAr',
-  SocketException() || HttpException() || TimeoutException() => 'تعذّر تنزيل التحديث — تأكد من النت وجرّب مرة تانية',
+  SocketException() || HttpException() || TimeoutException() => tx('تعذّر تنزيل التحديث — تأكد من النت وجرّب مرة تانية', 'تعذّر تنزيل التحديث — تأكد من الاتصال بالإنترنت ثم حاول مرة أخرى'),
   FileSystemException() => 'تعذّر حفظ ملف التحديث على الجهاز',
   ProcessException() => 'تعذّر تشغيل المثبّت',
-  _ => 'صار خطأ بالتحديث، جرّب مرة تانية',
+  _ => tx('صار خطأ بالتحديث، جرّب مرة تانية', 'حدث خطأ أثناء التحديث، حاول مرة أخرى'),
 };

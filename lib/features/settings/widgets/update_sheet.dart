@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_core/gold_core.dart' show tx;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/providers.dart';
@@ -109,7 +110,7 @@ class _UpdateFlowPanelState extends ConsumerState<UpdateFlowPanel> with WidgetsB
     final children = <Widget>[
       if (route == UpdateRoute.openPage) ...[
         if (platform == UpdatePlatform.ios)
-          hint('على الآيفون التحديث بيصير من SideStore: افتح صفحة التحديث واتبع الخطوات.', key: const ValueKey('updateIosHint')),
+          hint(tx('على الآيفون التحديث بيصير من SideStore: افتح صفحة التحديث واتبع الخطوات.', 'على الآيفون يتم التحديث من SideStore: افتح صفحة التحديث واتبع الخطوات.'), key: const ValueKey('updateIosHint')),
         PillButton(widget.idleLabel, key: const ValueKey('updateGo'), block: true, onPressed: startIt),
         later(),
       ] else
@@ -117,7 +118,7 @@ class _UpdateFlowPanelState extends ConsumerState<UpdateFlowPanel> with WidgetsB
           UpdateIdle() => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              hint('التحديث بينزل بالخلفية وفيك تكمّل شغلك. بياناتك ما بتتأثر.'),
+              hint(tx('التحديث بينزل بالخلفية وفيك تكمّل شغلك. بياناتك ما بتتأثر.', 'يُنزَّل التحديث في الخلفية ويمكنك متابعة عملك. لن تتأثر بياناتك.')),
               PillButton(widget.idleLabel, key: const ValueKey('updateGo'), block: true, onPressed: startIt),
               later(),
             ],
@@ -129,7 +130,7 @@ class _UpdateFlowPanelState extends ConsumerState<UpdateFlowPanel> with WidgetsB
               Row(
                 children: [
                   Text(
-                    'عم ينزّل التحديث…',
+                    tx('عم ينزّل التحديث…', 'جارٍ تنزيل التحديث…'),
                     style: TextStyle(fontFamily: AppFonts.body, fontSize: 14, color: c.value, fontWeight: FontWeight.w500),
                   ),
                   const Spacer(),
@@ -148,7 +149,7 @@ class _UpdateFlowPanelState extends ConsumerState<UpdateFlowPanel> with WidgetsB
                 style: TextStyle(fontFamily: AppFonts.body, fontSize: 12.5, color: c.label),
               ),
               const SizedBox(height: 12),
-              hint(widget.onLater == null ? 'خليك فاتح البرنامج لحتى يخلص التنزيل.' : 'فيك تسكّر هالنافذة وتكمّل شغلك — منخبرك لما يجهز.'),
+              hint(widget.onLater == null ? tx('خليك فاتح البرنامج لحتى يخلص التنزيل.', 'أبقِ التطبيق مفتوحاً حتى يكتمل التنزيل.') : tx('فيك تسكّر هالنافذة وتكمّل شغلك — منخبرك لما يجهز.', 'يمكنك إغلاق هذه النافذة ومتابعة عملك — سنخبرك عند الجاهزية.')),
               if (widget.onLater != null) PillButton('إخفاء', kind: BtnKind.ghost, block: true, onPressed: widget.onLater),
             ],
           ),
@@ -157,8 +158,8 @@ class _UpdateFlowPanelState extends ConsumerState<UpdateFlowPanel> with WidgetsB
             children: [
               hint(
                 platform == UpdatePlatform.windows
-                    ? 'البرنامج رح يتسكّر ويتثبّت التحديث ويرجع يفتح لحاله. بياناتك ما بتتأثر.'
-                    : 'رح تفتح شاشة التثبيت — اضغط «تثبيت». بياناتك ما بتتأثر.',
+                    ? tx('البرنامج رح يتسكّر ويتثبّت التحديث ويرجع يفتح لحاله. بياناتك ما بتتأثر.', 'سيُغلق التطبيق ويُثبَّت التحديث ثم يُعاد فتحه تلقائياً. لن تتأثر بياناتك.')
+                    : tx('رح تفتح شاشة التثبيت — اضغط «تثبيت». بياناتك ما بتتأثر.', 'ستظهر شاشة التثبيت — اضغط «تثبيت». لن تتأثر بياناتك.'),
               ),
               PillButton(
                 platform == UpdatePlatform.windows ? 'التحديث جاهز — إعادة التشغيل' : 'التحديث جاهز — تثبيت',
@@ -174,8 +175,9 @@ class _UpdateFlowPanelState extends ConsumerState<UpdateFlowPanel> with WidgetsB
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               hint(
-                'لازم تسمح لـ «${ref.watch(shopConfigProvider).nameAr}» بتثبيت التحديثات مرة وحدة:\n'
-                'افتح الإعدادات ← فعّل «السماح من هذا المصدر» ← ارجع لهون.',
+                tx('لازم تسمح لـ «${ref.watch(shopConfigProvider).nameAr}» بتثبيت التحديثات مرة وحدة:\n'
+                'افتح الإعدادات ← فعّل «السماح من هذا المصدر» ← ارجع لهون.', 'يجب السماح لـ «${ref.watch(shopConfigProvider).nameAr}» بتثبيت التحديثات مرة واحدة:\n'
+                'افتح الإعدادات ← فعّل «السماح من هذا المصدر» ← ارجع إلى هنا.'),
                 color: c.value,
               ),
               PillButton('فتح الإعدادات', key: const ValueKey('updateOpenSettings'), block: true, onPressed: ctl.openPermissionSettings),
@@ -225,7 +227,7 @@ class UpdateChip extends ConsumerWidget {
     final flow = ref.watch(appUpdaterProvider);
     final mine = flow.info?.build == info.build;
     final text = switch (flow) {
-      UpdateDownloading(:final fraction) when mine => fraction == null ? 'عم ينزّل…' : 'عم ينزّل \u2066${(fraction * 100).floor()}%\u2069',
+      UpdateDownloading(:final fraction) when mine => fraction == null ? tx('عم ينزّل…', 'جارٍ التنزيل…') : tx('عم ينزّل \u2066${(fraction * 100).floor()}%\u2069', 'جارٍ التنزيل \u2066${(fraction * 100).floor()}%\u2069'),
       UpdateReady() || UpdateInstalling() when mine => 'التحديث جاهز',
       _ => 'تحديث جديد',
     };

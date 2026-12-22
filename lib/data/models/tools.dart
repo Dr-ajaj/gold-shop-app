@@ -4,6 +4,7 @@
 /// the stock or the cash close.
 library;
 
+import 'package:gold_core/gold_core.dart' show tx;
 import 'common.dart';
 
 // ---------------------------------------------------------------- الكسر
@@ -193,9 +194,10 @@ enum WageUnit {
   usd('usd', r'$'),
   gold('gold', 'غ');
 
-  const WageUnit(this.code, this.sign);
+  const WageUnit(this.code, this._sign);
   final String code;
-  final String sign;
+  final String _sign;
+  String get sign => this == gold ? tx('غ', 'جم') : _sign;
 
   static WageUnit from(Object? v) => v == 'gold' ? gold : usd;
 }
@@ -379,13 +381,14 @@ String? _blank(String? s) => (s == null || s.trim().isEmpty) ? null : s.trim();
 /// تسليم دهب (gold out to the workshop), استلام شغل (work back, with loss and
 /// wage), دفع أجور (wages paid).
 enum MoveKind {
-  goldOut('out', 'تسليم دهب'),
-  workIn('in', 'استلام شغل'),
-  wagePaid('pay', 'دفع أجور');
+  goldOut('out', 'تسليم دهب', 'تسليم ذهب'),
+  workIn('in', 'استلام شغل', 'استلام مشغولات'),
+  wagePaid('pay', 'دفع أجور', 'دفع أجور');
 
-  const MoveKind(this.code, this.label);
+  const MoveKind(this.code, this._label, this._saudi);
   final String code;
-  final String label;
+  final String _label, _saudi;
+  String get label => tx(_label, _saudi);
 
   static MoveKind from(Object? v) => values.firstWhere((k) => k.code == v, orElse: () => goldOut);
 }
@@ -609,13 +612,15 @@ enum OrderKind {
 /// جديد ← بالورشة ← جاهز ← تسلّم.
 enum OrderStatus {
   fresh('new', 'جديد'),
-  atWorkshop('workshop', 'بالورشة'),
+  atWorkshop('workshop', 'بالورشة', 'في الورشة'),
   ready('ready', 'جاهز'),
-  delivered('delivered', 'تسلّم');
+  delivered('delivered', 'تسلّم', 'تم التسليم');
 
-  const OrderStatus(this.code, this.label);
+  const OrderStatus(this.code, this._label, [this._saudi]);
   final String code;
-  final String label;
+  final String _label;
+  final String? _saudi;
+  String get label => tx(_label, _saudi ?? _label);
   static OrderStatus from(Object? v) => values.firstWhere((s) => s.code == v, orElse: () => fresh);
 
   /// The step after this one (null when delivered).

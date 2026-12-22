@@ -592,12 +592,12 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
       final ok = await askConfirm(
         context,
         title: 'عملية مكررة؟',
-        message: 'في عملية محفوظة بنفس التاريخ والوزن والمبلغ والسعر${dup.note.isNotEmpty ? ' (${dup.note})' : ''}. بدك تحفظها كمان مرة؟',
-        okText: 'احفظها',
+        message: tx('في عملية محفوظة بنفس التاريخ والوزن والمبلغ والسعر${dup.note.isNotEmpty ? ' (${dup.note})' : ''}. بدك تحفظها كمان مرة؟', 'توجد عملية محفوظة بنفس التاريخ والوزن والمبلغ والسعر${dup.note.isNotEmpty ? ' (${dup.note})' : ''}. هل تريد حفظها مرة أخرى؟'),
+        okText: tx('احفظها', 'حفظ'),
       );
       if (!mounted) return;
       if (!ok) {
-        setState(() => _err = 'ما انحفظت — العملية مكررة');
+        setState(() => _err = tx('ما انحفظت — العملية مكررة', 'لم يتم الحفظ — العملية مكررة'));
         return;
       }
     }
@@ -723,11 +723,11 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
               ),
             ),
             Field(
-              label: 'سعر الغرام ${LocalCur.sym}',
+              label: tx('سعر الغرام ${LocalCur.sym}', 'سعر الجرام ${LocalCur.sym}'),
               child: AppInput(
                 controller: _price,
                 numeric: true,
-                semanticsLabel: 'سعر الغرام ${LocalCur.nameAr}',
+                semanticsLabel: tx('سعر الغرام ${LocalCur.nameAr}', 'سعر الجرام ${LocalCur.nameAr}'),
                 onChanged: (_) => setState(() {
                   _priceAuto = false;
                   _priceHint = 'سعر يدوي';
@@ -741,7 +741,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
               child: Transform.translate(offset: const Offset(0, -4), child: SmallText(_priceHint, size: 12)),
             ),
           Field(
-            label: 'وزن القطعة (غ)',
+            label: tx('وزن القطعة (غ)', 'وزن القطعة (جم)'),
             below: ValueListenableBuilder(
               valueListenable: _tick,
               builder: (_, _, _) {
@@ -749,7 +749,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
                 return LiveText(w.isFinite && w > 0 ? weightWords(w) : '', key: const ValueKey('saleFormWeightReading'));
               },
             ),
-            child: AppInput(controller: _weight, numeric: true, semanticsLabel: 'وزن القطعة بالغرام'),
+            child: AppInput(controller: _weight, numeric: true, semanticsLabel: tx('وزن القطعة بالغرام', 'وزن القطعة بالجرام')),
           ),
           Field(
             label: 'الدفعات',
@@ -822,7 +822,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
             ),
           ),
           Field(
-            label: _feeUsd ? 'أجرة الورشة لكل غرام (${LocalCur.sym}) — اختياري' : 'أجرة الورشة لكل غرام (غ دهب) — اختياري',
+            label: _feeUsd ? tx('أجرة الورشة لكل غرام (${LocalCur.sym}) — اختياري', 'أجرة الورشة لكل جرام (${LocalCur.sym}) — اختياري') : tx('أجرة الورشة لكل غرام (غ دهب) — اختياري', 'أجرة الورشة لكل جرام (جم ذهب) — اختياري'),
             below: ValueListenableBuilder(
               valueListenable: _tick,
               builder: (_, _, _) => LiveText(_preview().feeNote),
@@ -834,14 +834,14 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
                     controller: _fee,
                     numeric: true,
                     hint: _feeUsd ? '5' : '0.085',
-                    semanticsLabel: 'أجرة الورشة لكل غرام',
+                    semanticsLabel: tx('أجرة الورشة لكل غرام', 'أجرة الورشة لكل جرام'),
                   ),
                 ),
                 const SizedBox(width: 8),
                 SizedBox(
                   width: 112,
                   child: SegControl<bool>(
-                    options: [(false, 'غ'), (true, LocalCur.sym)],
+                    options: [(false, tx('غ', 'جم')), (true, LocalCur.sym)],
                     selected: _feeUsd,
                     onChanged: _setFeeUsd,
                     margin: EdgeInsets.zero,
@@ -861,7 +861,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
               _bump();
             }),
             PillButton(
-              label: '+ إضافة قطعة أخرى لنفس الزبون',
+              label: tx('+ إضافة قطعة أخرى لنفس الزبون', '+ إضافة قطعة أخرى للعميل نفسه'),
               key: const ValueKey('saleAddPiece'),
               kind: BtnKind.ghost,
               small: true,
@@ -870,7 +870,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
             if (_pieces.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: SmallText('الدفعات والمبلغ المتبقي للسلة كلها، وبتنقسم على القطع حسب قيمة كل قطعة.', size: 12),
+                child: SmallText(tx('الدفعات والمبلغ المتبقي للسلة كلها، وبتنقسم على القطع حسب قيمة كل قطعة.', 'الدفعات والمبلغ المتبقي للسلة كاملة، ويتم توزيعها على القطع حسب قيمة كل قطعة.'), size: 12),
               ),
             const SizedBox(height: 10),
           ],
@@ -882,7 +882,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
           else
           TwoCols(
             Field(
-              label: 'الزبون (اختياري)',
+              label: tx('الزبون (اختياري)', 'العميل (اختياري)'),
               child: CustomerPickerField(value: _customerId, onChanged: (v) => setState(() => _customerId = v)),
             ),
             Visibility(
@@ -907,7 +907,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
                 final total = _pieces.fold<double>(0, (a, p) => a + p.weight) + (w.isFinite && w > 0 ? w : 0);
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Kv('مجموع السلة', '$n قطع · ${fw(total)} غ'),
+                  child: Kv('مجموع السلة', tx('$n قطع · ${fw(total)} غ', '$n قطع · ${fw(total)} جم')),
                 );
               },
             ),
@@ -983,14 +983,14 @@ class _Results extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Kv('قيمة الدهب ${LocalCur.sym}', LocalCur.n2(k.base)),
+          Kv(tx('قيمة الدهب ${LocalCur.sym}', 'قيمة الذهب ${LocalCur.sym}'), LocalCur.n2(k.base)),
           Kv('الربح الإجمالي ${LocalCur.sym}', LocalCur.n2(k.grossUSD)),
-          Kv('سعر بيع الغرام ${LocalCur.sym} (شامل الأجور)', LocalCur.n4(k.sellPerGram)),
-          Kv('أجور الغرام ${LocalCur.sym}', LocalCur.n4(k.markupPerGram)),
-          Kv('الربح الإجمالي (غ)', f4(k.grossGrams)),
-          if (preview.hasFee) Kv('أجور الورشة الإجمالية (غ)', '- ${f4(k.feeGrams)}'),
+          Kv(tx('سعر بيع الغرام ${LocalCur.sym} (شامل الأجور)', 'سعر بيع الجرام ${LocalCur.sym} (شامل الأجور)'), LocalCur.n4(k.sellPerGram)),
+          Kv(tx('أجور الغرام ${LocalCur.sym}', 'أجور الجرام ${LocalCur.sym}'), LocalCur.n4(k.markupPerGram)),
+          Kv(tx('الربح الإجمالي (غ)', 'الربح الإجمالي (جم)'), f4(k.grossGrams)),
+          if (preview.hasFee) Kv(tx('أجور الورشة الإجمالية (غ)', 'أجور الورشة الإجمالية (جم)'), '- ${f4(k.feeGrams)}'),
           HeroBox(
-            label: 'صافي الربح (غرام)',
+            label: tx('صافي الربح (غرام)', 'صافي الربح (جرام)'),
             child: Semantics(label: 'صافي الربح', child: NetText(k.net, key: const ValueKey('saleFormNet'))),
           ),
           Container(
@@ -1178,7 +1178,7 @@ class _PieceRow extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              'القطعة $index${piece.note.isEmpty ? '' : ' · ${piece.note}'} · عيار ${piece.karat} · ${fw(piece.weight)} غ · ${LocalCur.money(piece.price)}',
+              tx('القطعة $index${piece.note.isEmpty ? '' : ' · ${piece.note}'} · عيار ${piece.karat} · ${fw(piece.weight)} غ · ${LocalCur.money(piece.price)}', 'القطعة $index${piece.note.isEmpty ? '' : ' · ${piece.note}'} · عيار ${piece.karat} · ${fw(piece.weight)} جم · ${LocalCur.money(piece.price)}'),
               style: const TextStyle(fontSize: 13),
             ),
           ),

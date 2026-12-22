@@ -31,7 +31,7 @@ DebtPayRead readDebtPayment(List<PayLineDraft> drafts, String rateText, double d
   final r = readPayments([for (final d in drafts) d.copyWith(method: d.isChange ? PayMethod.cash : d.method)], rateText, defaultRate, perUsd: perUsd);
   if (!r.ok) return DebtPayRead(error: r.error);
   if (r.sum <= 0.000001) return const DebtPayRead(error: 'أدخل المبلغ المدفوع');
-  if (r.sum > remainingUsd + 0.005) return DebtPayRead(error: 'المبلغ أكبر من الباقي (${LocalCur.money(remainingUsd)})');
+  if (r.sum > remainingUsd + 0.005) return DebtPayRead(error: tx('المبلغ أكبر من الباقي (${LocalCur.money(remainingUsd)})', 'المبلغ أكبر من المتبقي (${LocalCur.money(remainingUsd)})'));
   return DebtPayRead(lines: r.lines, rate: r.rate, sumUsd: r.sum);
 }
 
@@ -230,7 +230,7 @@ class _DebtPaymentFormState extends ConsumerState<_DebtPaymentForm> {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: Text('الباقي: ${LocalCur.money(_remaining)}', style: TextStyle(fontWeight: FontWeight.w700, color: c.value)),
+          child: Text(tx('الباقي: ${LocalCur.money(_remaining)}', 'المتبقي: ${LocalCur.money(_remaining)}'), style: TextStyle(fontWeight: FontWeight.w700, color: c.value)),
         ),
         Field(
           label: 'الدفعات',

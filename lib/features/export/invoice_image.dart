@@ -54,15 +54,15 @@ DocImageSpec buildInvoiceSpec({
     (l('التاريخ', 'Date'), '${sale.date} · ${dayNameAr(sale.date)}'),
     (l('القطعة', 'Item'), sale.itemLabel),
     (l('العيار', 'Karat'), '${sale.karat}'),
-    (l('الوزن', 'Weight'), '${fw(sale.weight)} غ'),
-    (l('سعر الغرام', 'Price/g'), LocalCur.money(sale.price)),
+    (l('الوزن', 'Weight'), tx('${fw(sale.weight)} غ', '${fw(sale.weight)} جم')),
+    (l(tx('سعر الغرام', 'سعر الجرام'), 'Price/g'), LocalCur.money(sale.price)),
     if (zatca != null) ...[
       (l('الرقم الضريبي', 'VAT No'), zatca.vatNumber),
       (l('الضريبة 15٪', 'VAT 15%'), LocalCur.money(vatOf(sale.receivedUsd))),
     ],
   ];
   return DocImageSpec(
-    title: zatca != null ? 'فاتورة ضريبية مبسطة · Simplified Tax Invoice' : 'فاتورة مبيع',
+    title: zatca != null ? 'فاتورة ضريبية مبسطة · Simplified Tax Invoice' : tx('فاتورة مبيع', 'فاتورة بيع'),
     sub: _brandLine(shop),
     rows: rows,
     sections: [
@@ -72,7 +72,7 @@ DocImageSpec buildInvoiceSpec({
           '${lines[i].isChange ? '− ' : (i > 0 ? '+ ' : '')}${paymentLineText(lines[i], rate, options.liraMode, money: LocalCur.money)}',
         if (lines.any((l) => l.currency == Currency.syp)) 'سعر السوق: 1 \$ = ${liraText(rate, options.liraMode)}',
       ]),
-      if (remainingUsd > 0.000001) DocSection('الباقي على الزبون', [LocalCur.money(remainingUsd)]),
+      if (remainingUsd > 0.000001) DocSection(tx('الباقي على الزبون', 'المتبقي على العميل'), [LocalCur.money(remainingUsd)]),
     ],
     totalLabel: zatca != null ? 'المجموع شامل الضريبة · Total' : 'المجموع',
     totalValue: LocalCur.money(sale.receivedUsd),
@@ -104,19 +104,19 @@ DocImageSpec buildBasketInvoiceSpec({
   final lines = merged.values.toList();
   final total = sales.fold<double>(0, (a, s) => a + s.receivedUsd);
   return DocImageSpec(
-    title: 'فاتورة مبيع',
+    title: tx('فاتورة مبيع', 'فاتورة بيع'),
     sub: _brandLine(shop),
     rows: [
       if (customerName != null && customerName.trim().isNotEmpty) ('الاسم', customerName.trim()),
       if (customerPhone != null && customerPhone.trim().isNotEmpty) ('رقم الهاتف', customerPhone.trim()),
       ('التاريخ', '${first.date} · ${dayNameAr(first.date)}'),
       ('عدد القطع', '${sales.length}'),
-      ('الوزن الكلي', '${fw(sales.fold<double>(0, (a, s) => a + s.weight))} غ'),
+      (tx('الوزن الكلي', 'الوزن الإجمالي'), tx('${fw(sales.fold<double>(0, (a, s) => a + s.weight))} غ', '${fw(sales.fold<double>(0, (a, s) => a + s.weight))} جم')),
     ],
     sections: [
       DocSection('القطع', [
         for (var i = 0; i < sales.length; i++)
-          '${i + 1}. ${sales[i].itemLabel} · عيار ${sales[i].karat} · ${fw(sales[i].weight)} غ · ${LocalCur.money(sales[i].price)}/غ',
+          tx('${i + 1}. ${sales[i].itemLabel} · عيار ${sales[i].karat} · ${fw(sales[i].weight)} غ · ${LocalCur.money(sales[i].price)}/غ', '${i + 1}. ${sales[i].itemLabel} · عيار ${sales[i].karat} · ${fw(sales[i].weight)} جم · ${LocalCur.money(sales[i].price)}/جم'),
       ]),
       DocSection('الدفع', [
         for (var i = 0; i < lines.length; i++)
@@ -129,10 +129,10 @@ DocImageSpec buildBasketInvoiceSpec({
     totalValue: LocalCur.money(total),
     footer: 'شكراً لثقتكم بـ ${shop.nameAr}\nThanks For Your Trust In ${shop.nameEn}',
       qrData: [
-      'فاتورة مبيع · ${shop.nameAr}',
+      tx('فاتورة مبيع · ${shop.nameAr}', 'فاتورة بيع · ${shop.nameAr}'),
       if ((customerName ?? '').trim().isNotEmpty) 'الاسم: ${customerName!.trim()}',
       'التاريخ: ${first.date}',
-      for (var i = 0; i < sales.length; i++) 'القطعة ${i + 1}: ${sales[i].itemLabel} · عيار ${sales[i].karat} · ${fw(sales[i].weight)} غ',
+      for (var i = 0; i < sales.length; i++) tx('القطعة ${i + 1}: ${sales[i].itemLabel} · عيار ${sales[i].karat} · ${fw(sales[i].weight)} غ', 'القطعة ${i + 1}: ${sales[i].itemLabel} · عيار ${sales[i].karat} · ${fw(sales[i].weight)} جم'),
       'المجموع: ${LocalCur.money(total)}',
     ].join('\n'),
   );
@@ -143,13 +143,13 @@ DocImageSpec buildBasketInvoiceSpec({
 String invoiceQrText({required Sale sale, required ShopConfig shop, String? customerName}) {
   final name = customerName?.trim() ?? '';
   return [
-    'فاتورة مبيع · ${shop.nameAr}',
+    tx('فاتورة مبيع · ${shop.nameAr}', 'فاتورة بيع · ${shop.nameAr}'),
     if (name.isNotEmpty) 'الاسم: $name',
     'التاريخ: ${sale.date}',
     'القطعة: ${sale.itemLabel}',
     'العيار: ${sale.karat}',
-    'الوزن: ${fw(sale.weight)} غ',
-    'سعر الغرام: ${LocalCur.money(sale.price)}',
+    tx('الوزن: ${fw(sale.weight)} غ', 'الوزن: ${fw(sale.weight)} جم'),
+    tx('سعر الغرام: ${LocalCur.money(sale.price)}', 'سعر الجرام: ${LocalCur.money(sale.price)}'),
     'المجموع: ${LocalCur.money(sale.receivedUsd)}',
   ].join('\n');
 }
@@ -168,10 +168,10 @@ DocImageSpec buildStatementSpec({
     title: 'كشف حساب',
     sub: '$customerName · $today',
     rows: sales.isEmpty
-        ? const [('—', 'ما في عمليات')]
+        ? [('—', tx('ما في عمليات', 'لا توجد عمليات'))]
         : [
             for (final s in sales)
-              ('${s.date} · ${s.itemLabel} · ${fw(s.weight)} غ', LocalCur.money(s.receivedUsd)),
+              (tx('${s.date} · ${s.itemLabel} · ${fw(s.weight)} غ', '${s.date} · ${s.itemLabel} · ${fw(s.weight)} جم'), LocalCur.money(s.receivedUsd)),
           ],
     sections: openDebts.isEmpty
         ? const []
@@ -181,9 +181,9 @@ DocImageSpec buildStatementSpec({
                 '${d.date} · ${d.note.trim().isEmpty ? 'دفعة مؤجلة' : d.note.trim()} · ${LocalCur.money(d.remainingUsd)}',
             ]),
           ],
-    totalLabel: 'الباقي عليك',
+    totalLabel: tx('الباقي عليك', 'المتبقي عليك'),
     totalValue: LocalCur.money(owed),
-    footer: owed > 0 ? 'شكراً لتعاملكم معنا ✦' : 'ما في عليك شي، شكراً ✦',
+    footer: owed > 0 ? 'شكراً لتعاملكم معنا ✦' : tx('ما في عليك شي، شكراً ✦', 'لا توجد عليك مستحقات، شكراً ✦'),
     minHeight: 0,
   );
 }
