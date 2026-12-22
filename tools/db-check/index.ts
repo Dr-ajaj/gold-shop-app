@@ -12,7 +12,7 @@ async function sha(s: string) {
 const Q: Record<string, string> = {
   debt_payments_columns: `select string_agg(column_name, ',' order by ordinal_position) v from information_schema.columns where table_schema='public' and table_name='debt_payments'`,
   stamp_sets_created_at: `select position('new.created_at' in pg_get_functiondef('private.stamp'::regproc)) > 0 v`,
-  stamp_triggers: `select string_agg(tgrelid::regclass::text || ':' || tgenabled, ',') v from pg_trigger where tgfoid = 'private.stamp'::regproc`,
+  stamp_triggers: `select string_agg(tgrelid::regclass::text || ':' || tgenabled::text, ',') v from pg_trigger where tgfoid = 'private.stamp'::regproc`,
   has_role_checks_device: `select position('device_blocked' in pg_get_functiondef('private.has_role'::regproc)) > 0 v`,
   debt_payments: `select count(*)::int n, max(paid_at)::date last from public.debt_payments`,
   customer_debts: `select count(*)::int n, max(created_at)::date last from public.customer_debts`,
