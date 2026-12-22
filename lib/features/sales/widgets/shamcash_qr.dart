@@ -1,4 +1,3 @@
-import 'package:gold_shop_app/core/layout/close_x.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Shows the shop's Sham Cash receive code over the screen so the customer
@@ -9,7 +8,7 @@ Future<void> showShamCashQr(BuildContext context, String asset) => showDialog<vo
   builder: (ctx) => Dialog(
     backgroundColor: Colors.transparent,
     insetPadding: const EdgeInsets.all(16),
-    child: withCloseX(ctx, Column(
+    child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Flexible(
@@ -33,6 +32,6 @@ Future<void> showShamCashQr(BuildContext context, String asset) => showDialog<vo
           child: const Text('إغلاق'),
         ),
       ],
-    )),
+    ),
   ),
 );

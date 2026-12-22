@@ -489,12 +489,13 @@ class SubPage extends StatelessWidget {
 
 /// Opens [builder] in a bottom sheet padded for the keyboard (a centred
 /// dialog on desktop).
-Future<T?> showShopSheet<T>(BuildContext context, WidgetBuilder builder) {
+Future<T?> showShopSheet<T>(BuildContext context, WidgetBuilder builder, {bool closeButton = true}) {
   final c = context.shop;
   if (isDesktopLayout(context)) {
     return showDesktopDialog<T>(
       context,
       background: c.bg,
+      closeButton: closeButton,
       builder: (ctx) => SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [builder(ctx)]),
@@ -507,7 +508,7 @@ Future<T?> showShopSheet<T>(BuildContext context, WidgetBuilder builder) {
     useSafeArea: true,
     backgroundColor: c.bg,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-    builder: (ctx) => withCloseX(ctx, Padding(
+    builder: (ctx) => (closeButton ? withCloseX : _plain)(ctx, Padding(
       padding: EdgeInsets.fromLTRB(16, 10, 16, 16 + MediaQuery.viewInsetsOf(ctx).bottom),
       child: SingleChildScrollView(
         child: Column(
@@ -529,6 +530,8 @@ Future<T?> showShopSheet<T>(BuildContext context, WidgetBuilder builder) {
     )),
   );
 }
+
+Widget _plain(BuildContext context, Widget child) => child;
 
 /// Sheet title (`.sheet h3`).
 class SheetTitle extends StatelessWidget {
@@ -630,16 +633,7 @@ Future<bool> confirmDialog(
     builder: (ctx) => AlertDialog(
       backgroundColor: c.card,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      title: isShowcase(ctx)
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: Text(title, style: const TextStyle(fontFamily: AppFonts.heading, fontSize: 18))),
-                const SizedBox(width: 8),
-                const CloseX(),
-              ],
-            )
-          : Text(title, style: const TextStyle(fontFamily: AppFonts.heading, fontSize: 18)),
+      title: Text(title, style: const TextStyle(fontFamily: AppFonts.heading, fontSize: 18)),
       content: Text(message),
       actionsAlignment: MainAxisAlignment.center,
       actions: [

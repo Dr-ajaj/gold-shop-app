@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 
+import '../../data/showcase.dart';
 import 'adaptive.dart';
 
 /// Desktop host of an inline form: while [provider] holds a request, the form
@@ -32,7 +33,8 @@ class _DesktopFormDialogHostState<T extends Object> extends ConsumerState<Deskto
     await showDesktopDialog<void>(
       context,
       background: context.shop.bg,
-      barrierDismissible: false,
+      // Sample shop: a tap outside closes the form too.
+      barrierDismissible: isShowcase(context),
       closeInset: 24,
       builder: (ctx) => Consumer(
         builder: (ctx, ref, _) {

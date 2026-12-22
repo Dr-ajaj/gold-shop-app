@@ -834,11 +834,11 @@ Future<bool> askConfirm(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: SizedBox(
           width: 280,
-          child: withCloseX(ctx, Column(
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: EdgeInsets.fromLTRB(18, isShowcase(ctx) ? 44 : 18, 18, 14),
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
                 child: Column(
                   children: [
                     Text(
@@ -874,7 +874,7 @@ Future<bool> askConfirm(
                 ),
               ),
             ],
-          )),
+          ),
         ),
       );
     },
@@ -882,16 +882,25 @@ Future<bool> askConfirm(
   return r ?? false;
 }
 
+Widget _closable(BuildContext context, bool x, Widget child) => x ? withCloseX(context, child) : child;
+
 /// Keeps a long title clear of the ✕ of the sample shop.
 EdgeInsets _sheetTitlePadding(BuildContext context) => EdgeInsets.fromLTRB(isShowcase(context) ? 40 : 0, 0, isShowcase(context) ? 40 : 0, 12);
 
 /// Bottom sheet with grab handle and centred title (`.sheet`); a centred
 /// dialog with the same title and content on desktop.
-Future<T?> showAppSheet<T>(BuildContext context, {required String title, required WidgetBuilder builder}) {
+Future<T?> showAppSheet<T>(
+  BuildContext context, {
+  required String title,
+  required WidgetBuilder builder,
+  // False for short pickers: no ✕ there, a tap outside closes them.
+  bool closeButton = true,
+}) {
   if (isDesktopLayout(context)) {
     return showDesktopDialog<T>(
       context,
       background: context.shop.card,
+      closeButton: closeButton,
       builder: (ctx) => SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
         child: Column(
@@ -923,7 +932,7 @@ Future<T?> showAppSheet<T>(BuildContext context, {required String title, require
         final c = ctx.shop;
         return ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .9),
-          child: withCloseX(ctx, SingleChildScrollView(
+          child: _closable(ctx, closeButton, SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(16, 8, 16, 18 + MediaQuery.viewInsetsOf(ctx).bottom),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1093,6 +1102,7 @@ String isoDateOf(DateTime d) => '${d.year}-${pad2(d.month)}-${pad2(d.day)}';
 /// Month picker sheet (year arrows + 12 months) → `yyyy-mm`.
 Future<String?> pickMonth(BuildContext context, String ym, {String? max}) => showAppSheet<String>(
   context,
+  closeButton: false,
   title: 'اختر الشهر',
   builder: (ctx) => _MonthPicker(initial: ym, max: max),
 );

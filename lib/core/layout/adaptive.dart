@@ -33,6 +33,7 @@ Future<T?> showDesktopDialog<T>(
   double maxWidth = desktopDialogWidth,
   bool barrierDismissible = true,
   double closeInset = 12,
+  bool closeButton = true,
 }) => showDialog<T>(
   context: context,
   barrierColor: kSheetBarrier,
@@ -45,7 +46,7 @@ Future<T?> showDesktopDialog<T>(
     clipBehavior: Clip.antiAlias,
     child: ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: MediaQuery.sizeOf(ctx).height * .9),
-      child: withCloseX(ctx, builder(ctx), top: closeInset, end: closeInset),
+      child: closeButton ? withCloseX(ctx, builder(ctx), top: closeInset, end: closeInset) : builder(ctx),
     ),
   ),
 );

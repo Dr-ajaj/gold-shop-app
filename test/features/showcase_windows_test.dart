@@ -91,36 +91,38 @@ void main() {
     });
 
     for (final size in [_desktop, _phone]) {
-      testWidgets('$who ${size.width.toInt()}: ✕ on the sale form and the pickers', (t) async {
+      testWidgets('$who ${size.width.toInt()}: ✕ on big windows only', (t) async {
         await open(t, size, showcase: showcase);
-        // Day picker of the summary.
+        // Day picker (small): no ✕, a tap outside closes it.
         final cal = find.byIcon(Icons.calendar_today_outlined).first;
         await t.ensureVisible(cal);
         await t.settle();
         await t.tap(cal);
         await t.settle();
         expect(find.byType(Dialog), findsOneWidget);
-        expect(_x, x);
-        if (showcase) {
-          await t.tap(_x);
-          await t.settle();
-          expect(find.byType(Dialog), findsNothing);
-        } else {
-          return;
-        }
-        // The sale form closes without saving.
+        expect(_x, findsNothing);
+        await t.tapAt(const Offset(8, 8));
+        await t.settle();
+        expect(find.byType(Dialog), findsNothing);
+        // The sale form: ✕ in the sample shop.
         await t.ensureVisible(find.text('+ بيع جديد'));
         await t.settle();
         await t.tap(find.text('+ بيع جديد'));
         await t.settle();
-        expect(find.bySemanticsLabel(RegExp('نموذج البيع')), findsWidgets);
-        expect(_x, findsOneWidget);
-        await t.ensureVisible(_x);
-        await t.settle();
-        await t.tap(_x);
-        await t.settle();
-        expect(_x, findsNothing);
-        expect(find.text('+ بيع جديد'), findsOneWidget);
+        expect(_x, x);
+        if (size == _desktop) {
+          // A tap outside closes the form in the sample shop only.
+          await t.tapAt(const Offset(8, 8));
+          await t.settle();
+          expect(find.byType(Dialog), showcase ? findsNothing : findsOneWidget);
+        } else if (showcase) {
+          await t.ensureVisible(_x);
+          await t.settle();
+          await t.tap(_x);
+          await t.settle();
+          expect(_x, findsNothing);
+          expect(find.text('+ بيع جديد'), findsOneWidget);
+        }
       });
 
       testWidgets('$who ${size.width.toInt()}: الإعدادات tab inside المخزون', (t) async {
@@ -134,7 +136,7 @@ void main() {
       });
     }
 
-    testWidgets('$who: confirm dialog', (t) async {
+    testWidgets('$who: confirm dialog has no ✕, a tap outside cancels', (t) async {
       final f = await open(t, _phone, showcase: showcase);
       await tab(t, 'الإعدادات');
       final out = find.text('تسجيل الخروج');
@@ -143,12 +145,11 @@ void main() {
       await t.tap(out);
       await t.settle();
       expect(find.byType(AlertDialog), findsOneWidget);
-      expect(_x, x);
-      if (!showcase) return;
-      await t.tap(_x);
+      expect(_x, findsNothing);
+      await t.tapAt(const Offset(8, 8));
       await t.settle();
       expect(find.byType(AlertDialog), findsNothing);
-      expect(f.auth.current.status, AuthStatus.signedIn); // ✕ = cancel
+      expect(f.auth.current.status, AuthStatus.signedIn);
     });
 
     testWidgets('$who: saving the opening stock', (t) async {
