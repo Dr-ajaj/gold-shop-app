@@ -4,6 +4,7 @@ import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/admin/admin_screen.dart';
+import 'package:gold_shop_app/features/pieces/pieces_page.dart';
 import 'package:gold_shop_app/features/storage/storage_page.dart';
 import 'package:gold_shop_app/features/storage/storage_providers.dart';
 import 'package:gold_shop_app/features/support_chat/support_chat_page.dart';
@@ -128,6 +129,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           final groups = <_Group>[
             _Group('tools', 'أدوات المحل', [
               _Row(Icons.inventory_2_outlined, 'المخزون', stockSub, tool(const StockPage()), locked: !toolsOpen),
+              if (ref.watch(piecesRepoProvider) != null)
+                _Row(Icons.diamond_outlined, 'المعروضات', () => 'القطع المتوفرة: ${fCount(ref.watch(availablePiecesProvider).value?.length ?? 0)}', () => _push(const PiecesPage())),
               _Row(Icons.receipt_long_outlined, 'المصاريف', () => 'هالشهر: ${f2(monthExpenseTotal(monthExp, today.substring(0, 7)))} \$', tool(const ExpensesPage()), locked: !toolsOpen),
               _Row(Icons.payments_outlined, 'إغلاق الصندوق اليومي', () => 'مبيعات اليوم: ${f2(sales.where((s) => s.date == today && s.counts).fold<double>(0, (a, s) => a + s.receivedUsd))} \$', tool(const CashClosePage()), locked: !toolsOpen),
               _Row(Icons.calculate_outlined, 'حاسبة زكاة الذهب', () => 'النصاب والحول وموعد الزكاة', () => _push(const ZakatPage())),

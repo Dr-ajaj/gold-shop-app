@@ -11,6 +11,7 @@ import '../push/push_service.dart';
 import '../sync/write_lock.dart';
 import '../watch.dart';
 import 'fake_admin.dart';
+import 'fake_pieces.dart';
 import 'fake_tools.dart';
 
 /// In-memory backend seeded with the PDF / prototype demo data
@@ -51,6 +52,8 @@ class FakeBackend {
     scrap = FakeScrap(this);
     workshops = FakeWorkshops(this);
     orders = FakeOrders(this);
+    pieces = FakePieces(this);
+    if (seed && showcase) pieces.seed();
     if (seed) _seed();
     if (seed && openTools) _seedTools();
     if (signedInAs != null) auth.signInAs(signedInAs);
@@ -96,6 +99,7 @@ class FakeBackend {
   late final FakeScrap scrap;
   late final FakeWorkshops workshops;
   late final FakeOrders orders;
+  late final FakePieces pieces;
 
   /// «فعّل الإشعارات» in the demo: only remembers the tap.
   final FakePush push = FakePush();
