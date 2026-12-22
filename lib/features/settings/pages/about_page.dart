@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_core/gold_core.dart' show tx;
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
@@ -74,7 +75,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
               ListRow(title: 'النوع', trailing: Text(paid ? 'نسخة مدفوعة' : 'نسخة مجانية (SideStore)', style: TextStyle(fontSize: 13, color: c.label))),
             ],
           ),
-          PillButton(_checking ? 'عم نتحقق…' : 'تحقق من التحديثات', key: const ValueKey('aboutCheck'), kind: BtnKind.ghost, block: true, onPressed: _checking ? null : _check),
+          PillButton(_checking ? tx('عم نتحقق…', 'جارٍ التحقق…') : 'تحقق من التحديثات', key: const ValueKey('aboutCheck'), kind: BtnKind.ghost, block: true, onPressed: _checking ? null : _check),
           if (_checking) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
           if (_result != null) _CheckResult(result: _result!, version: version),
           ShopCard(
@@ -129,9 +130,9 @@ class _CheckResult extends StatelessWidget {
         UpToDate(:final comingSoon) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(children: [Icon(Icons.check_circle_outline, color: c.ok), const SizedBox(width: 8), Text('عندك آخر إصدار · v$version', key: const ValueKey('aboutUpToDate'))]),
+            Row(children: [Icon(Icons.check_circle_outline, color: c.ok), const SizedBox(width: 8), Text(tx('عندك آخر إصدار · v$version', 'لديك أحدث إصدار · v$version'), key: const ValueKey('aboutUpToDate'))]),
             const SizedBox(height: 10),
-            Text('عم ننضّف ميزات جديدة، بتنزل قريباً:', key: const ValueKey('comingSoonTitle'), style: TextStyle(fontSize: 13, color: c.label)),
+            Text(tx('عم ننضّف ميزات جديدة، بتنزل قريباً:', 'نعمل على ميزات جديدة ستتوفر قريباً:'), key: const ValueKey('comingSoonTitle'), style: TextStyle(fontSize: 13, color: c.label)),
             const SizedBox(height: 4),
             for (final t in comingSoon) Padding(padding: const EdgeInsets.only(top: 2), child: Text('• $t', style: TextStyle(fontSize: 13, color: c.label))),
           ],
@@ -159,7 +160,7 @@ class UpdatePage extends ConsumerWidget {
           ShopCard(
             child: status.when(
               loading: () => const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
-              error: (_, _) => Text('تعذّر الاتصال، جرّب لاحقاً', style: TextStyle(color: c.danger)),
+              error: (_, _) => Text(tx('تعذّر الاتصال، جرّب لاحقاً', 'تعذّر الاتصال، حاول لاحقاً'), style: TextStyle(color: c.danger)),
               data: (r) => switch (r) {
                 UpdateAvailable(:final info) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -185,7 +186,7 @@ class UpdatePage extends ConsumerWidget {
                     ],
                   ],
                 ),
-                UpToDate(:final version) => Row(children: [Icon(Icons.check_circle_outline, color: c.ok), const SizedBox(width: 8), Text('عندك آخر إصدار · v$version', key: const ValueKey('upToDate'))]),
+                UpToDate(:final version) => Row(children: [Icon(Icons.check_circle_outline, color: c.ok), const SizedBox(width: 8), Text(tx('عندك آخر إصدار · v$version', 'لديك أحدث إصدار · v$version'), key: const ValueKey('upToDate'))]),
                 UpdateUnknown(:final reasonAr) => Text(reasonAr, key: const ValueKey('updateUnknown'), style: TextStyle(color: c.label)),
               },
             ),

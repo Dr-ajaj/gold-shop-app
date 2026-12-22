@@ -82,7 +82,7 @@ ExchangeCalc exchangeCalc({
   final line = d >= 0
       ? LocalCur.cashLine(d)
       : LocalCur.cashLine(-d, method: PayMethod.change);
-  final label = note.trim().isEmpty ? 'تبديل' : 'تبديل: ${note.trim()}';
+  final label = note.trim().isEmpty ? tx('تبديل', 'استبدال') : tx('تبديل: ${note.trim()}', 'استبدال: ${note.trim()}');
   final sale = Sale(
     id: newId(),
     date: date,
@@ -102,7 +102,7 @@ ExchangeCalc exchangeCalc({
     weight: oldWeight,
     total: calc.oldValue,
     // Stored text: real digits even while the screen hides numbers.
-    note: NumMask.raw(() => '$label · دهب قديم مقابل ${fw(newWeight)} غ عيار $newKarat'),
+    note: NumMask.raw(() => tx('$label · دهب قديم مقابل ${fw(newWeight)} غ عيار $newKarat', '$label · ذهب قديم مقابل ${fw(newWeight)} جم عيار $newKarat')),
     customerId: customerId,
     exchangeId: id,
   );

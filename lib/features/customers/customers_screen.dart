@@ -45,8 +45,8 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
               children: [
                 Row(
                   children: [
-                    Expanded(child: Text('الزبائن', style: Theme.of(context).textTheme.headlineLarge)),
-                    if (canAdd) PillButton('+ زبون', key: const ValueKey('cAdd'), size: BtnSize.sm, onPressed: () => showCustomerForm(context, ref)),
+                    Expanded(child: Text(tx('الزبائن', 'العملاء'), style: Theme.of(context).textTheme.headlineLarge)),
+                    if (canAdd) PillButton(tx('+ زبون', '+ عميل'), key: const ValueKey('cAdd'), size: BtnSize.sm, onPressed: () => showCustomerForm(context, ref)),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -63,7 +63,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Expanded(child: StatTile(label: 'عدد الزبائن', value: fCount(all.length))),
+                    Expanded(child: StatTile(label: tx('عدد الزبائن', 'عدد العملاء'), value: fCount(all.length))),
                     const SizedBox(width: 10),
                     Expanded(child: StatTile(label: 'مستحقات غير مسددة ${DispCur.sym}', value: DispCur.amt(owed), negative: owed > 0)),
                   ],
@@ -72,7 +72,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                 if (ref.watch(numbersMaskedProvider))
                   const HiddenDataCard()
                 else if (list.isEmpty)
-                  Padding(padding: const EdgeInsets.all(24), child: Center(child: Text('ما في زبائن', style: TextStyle(color: c.label))))
+                  Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(tx('ما في زبائن', 'لا يوجد عملاء'), style: TextStyle(color: c.label))))
                 else
                   ListCard(
                     children: [
@@ -83,7 +83,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                           title: b.customer.name,
                           subtitle: b.customer.phone.isEmpty ? null : b.customer.phone,
                           subtitleLtr: true,
-                          trailing: b.balanceUsd > 0.005 ? TagPill('باقي ${ltr(LocalCur.n2(b.balanceUsd))} ${LocalCur.sym}', kind: TagKind.debt) : Text('${fCount(b.salesCount)} عملية', style: TextStyle(fontSize: 12, color: c.label)),
+                          trailing: b.balanceUsd > 0.005 ? TagPill(tx('باقي ${ltr(LocalCur.n2(b.balanceUsd))} ${LocalCur.sym}', 'المتبقي ${ltr(LocalCur.n2(b.balanceUsd))} ${LocalCur.sym}'), kind: TagKind.debt) : Text('${fCount(b.salesCount)} عملية', style: TextStyle(fontSize: 12, color: c.label)),
                           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CustomerDetailScreen(customerId: b.customer.id))),
                         ),
                     ],

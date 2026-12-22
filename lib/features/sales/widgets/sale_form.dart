@@ -15,6 +15,7 @@ import 'package:gold_shop_app/features/pieces/piece_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
+import '../sale_drafts.dart';
 import '../sale_form_logic.dart';
 import '../sales_providers.dart';
 import 'shamcash_qr.dart';
@@ -33,6 +34,10 @@ class SaleFormCard extends ConsumerStatefulWidget {
 
 class _SaleFormCardState extends ConsumerState<SaleFormCard> {
   Sale? get _editing => widget.request.editing;
+  SaleDraft? get _draft => widget.request.draft;
+
+  /// Changing a draft without issuing it: the form only saves the draft.
+  bool get _draftOnly => _draft != null && !widget.request.issue;
 
   late String _date;
   late int _karat;
@@ -57,6 +62,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
   final List<FocusNode> _amountFocus = [];
 
   bool _priceAuto = true;
+  bool _dateAuto = true; // not picked by hand (drafts move it to today)
   String _priceHint = '';
   String _err = '';
   bool _busy = false;
@@ -76,6 +82,22 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
   /// Bumped on every edit so only the live parts rebuild.
   final _tick = ValueNotifier<int>(0);
 
+  // Showcase: a new sale or an open draft that is closed without saving is
+  // kept as a draft by itself. Captured early: `ref` is gone in [dispose].
+  SaleDraftsNotifier? _autoDrafts;
+  ScaffoldMessengerState? _messenger;
+  bool _saved = false; // saved as a sale or as a draft already
+  String? _opened; // what the form held when it opened
+  /// Display units per USD the money fields are typed in (the form closes when
+  /// the currency changes, so it stays right for its whole life).
+  final double _unit = LocalCur.value(1);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _messenger = ScaffoldMessenger.maybeOf(context);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -84,7 +106,10 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     _date = s?.date ?? today;
     _karat = s?.karat ?? ref.read(selKaratProvider);
     _priceAuto = s == null;
-    if (s != null) {
+    final d = _draft;
+    if (d != null) {
+      _loadDraft(d, today);
+    } else if (s != null) {
       _price.text = LocalCur.input(s.price);
       _weight.text = jsNum(s.weight);
       _rate.text = jsNum(s.rate ?? _defRate(s.date) ?? 0);
@@ -113,6 +138,123 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
       // Prefill the debt once the debts stream answers (empty when paid).
       _prefillOwed(s);
     }
+    if (s == null && ref.read(draftsEnabledProvider)) {
+      _autoDrafts = ref.read(saleDraftsProvider.notifier);
+      _opened = _typed();
+    }
+  }
+
+  void _loadDraft(SaleDraft d, String today) {
+    _dateAuto = d.dateAuto;
+    _date = d.dateAuto ? today : d.date;
+    _karat = d.karat;
+    // Money typed in another display currency is converted to today's.
+    String money(String t) {
+      final v = parseNum(t);
+      return d.unit == _unit || !v.isFinite ? t : LocalCur.input(v / d.unit);
+    }
+
+    _price.text = money(d.priceText);
+    _total.text = money(d.totalText);
+    _totalAuto = d.totalAuto;
+    if (d.eurText.isNotEmpty) _eur.text = d.eurText;
+    _weight.text = d.weightText;
+    _rate.text = d.rateText;
+    _setLines(d.lines);
+    _fee.text = d.feeUsd ? money(d.feeText) : d.feeText;
+    _feeUsd = d.feeUsd;
+    _note.text = d.note;
+    _owed.text = money(d.owedText);
+    _customerId = d.customerId;
+    _pieces.addAll(d.pieces);
+    _shown.addAll([for (var i = 0; i < d.pieces.length; i++) i < d.shown.length ? d.shown[i] : null]);
+    _picked = d.picked;
+    _priceAuto = d.priceAuto;
+    _autoPrice(); // today's price, unless it was typed by hand
+    if (!d.priceAuto) _priceHint = 'سعر يدوي';
+  }
+
+  /// What the user typed or picked (not what the app fills in by itself).
+  String _typed() => [
+    if (!_dateAuto) _date,
+    if (!_priceAuto) _price.text,
+    _weight.text,
+    _fee.text,
+    _note.text,
+    _owed.text,
+    if (!_totalAuto) _total.text,
+    _customerId,
+    for (final l in _drafts) '${l.method.name} ${l.currency.name} ${l.amountText}',
+    for (final p in _pieces) '${p.karat} ${p.weight} ${p.note}',
+  ].join('|');
+
+  SaleDraft _snapshot() => SaleDraft(
+      id: _draft?.id ?? newId(),
+      savedAt: DateTime.now(),
+      date: _date,
+      dateAuto: _dateAuto,
+      karat: _karat,
+      priceText: _price.text,
+      priceAuto: _priceAuto,
+      weightText: _weight.text,
+      rateText: _rate.text,
+      feeText: _fee.text,
+      feeUsd: _feeUsd,
+      note: _note.text,
+      owedText: _owed.text,
+      totalText: _total.text,
+      totalAuto: _totalAuto,
+      eurText: _eur.text,
+      unit: _unit,
+      customerId: _customerId,
+      lines: _drafts,
+      pieces: List.of(_pieces),
+      shown: List.of(_shown),
+      picked: _picked,
+    );
+
+  /// Called from [dispose], so the list is changed right after this frame.
+  void _autoSave() {
+    final drafts = _autoDrafts;
+    if (drafts == null || _saved || _typed() == _opened) return;
+    final d = _snapshot();
+    if (!d.hasContent) return;
+    final messenger = _messenger;
+    Future.microtask(() {
+      if (!drafts.alive) return; // the showcase itself was closed
+      drafts.save(d);
+      if (messenger != null && messenger.mounted) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('تم حفظ المسودة تلقائيًا ✓', textAlign: TextAlign.center),
+              duration: Duration(milliseconds: 2200),
+              shape: StadiumBorder(),
+            ),
+          );
+      }
+    });
+  }
+
+  void _saveDraft() {
+    if (_busy) return;
+    final d = _snapshot();
+    if (!d.hasContent) {
+      setState(() => _err = 'أدخل وزن القطعة أو وصفها أو اختر العميل لحفظ المسودة');
+      return;
+    }
+    _saved = true;
+    ref.read(saleDraftsProvider.notifier).save(d);
+    showToast(context, 'تم حفظ المسودة ✓');
+    ref.read(saleFormProvider.notifier).close();
+  }
+
+  /// The draft became a real sale: it leaves the drafts list.
+  void _draftIssued() {
+    _saved = true;
+    final d = _draft;
+    if (d != null) ref.read(saleDraftsProvider.notifier).remove(d.id);
   }
 
   Future<void> _prefillOwed(Sale s) async {
@@ -210,6 +352,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
 
   @override
   void dispose() {
+    _autoSave(); // before the fields are thrown away
     for (final c in [_price, _weight, _rate, _fee, _note, _owed, _total, _eur, ..._amounts]) {
       c.dispose();
     }
@@ -282,6 +425,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     if (d == null || !mounted) return;
     setState(() {
       _date = d;
+      _dateAuto = false;
       _priceAuto = true;
       _autoPrice();
       if (_editing == null) {
@@ -492,7 +636,8 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     if (!mounted) return;
     ref.read(selDateProvider.notifier).set(_date);
     ref.read(saleModeProvider.notifier).set(SaleMode.day);
-    showToast(context, 'تم حفظ ${saved.length} قطع ✓');
+    _draftIssued();
+    showToast(context, _draft == null ? 'تم حفظ ${saved.length} قطع ✓' : 'تم تحويل المسودة إلى فاتورة ✓');
     ref.read(lastBasketProvider.notifier).set(saved);
     ref.read(saleFormProvider.notifier).close();
   }
@@ -531,12 +676,12 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
       final ok = await askConfirm(
         context,
         title: 'عملية مكررة؟',
-        message: 'في عملية محفوظة بنفس التاريخ والوزن والمبلغ والسعر${dup.note.isNotEmpty ? ' (${dup.note})' : ''}. بدك تحفظها كمان مرة؟',
-        okText: 'احفظها',
+        message: tx('في عملية محفوظة بنفس التاريخ والوزن والمبلغ والسعر${dup.note.isNotEmpty ? ' (${dup.note})' : ''}. بدك تحفظها كمان مرة؟', 'توجد عملية محفوظة بنفس التاريخ والوزن والمبلغ والسعر${dup.note.isNotEmpty ? ' (${dup.note})' : ''}. هل تريد حفظها مرة أخرى؟'),
+        okText: tx('احفظها', 'حفظ'),
       );
       if (!mounted) return;
       if (!ok) {
-        setState(() => _err = 'ما انحفظت — العملية مكررة');
+        setState(() => _err = tx('ما انحفظت — العملية مكررة', 'لم يتم الحفظ — العملية مكررة'));
         return;
       }
     }
@@ -552,11 +697,12 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
       _err = '';
     });
     final repo = ref.read(salesRepoProvider);
+    final id = old?.id ?? newId();
     try {
       if (old == null) {
         final sale = await repo.add(
           Sale(
-            id: newId(),
+            id: id,
             date: v.date,
             karat: v.karat,
             price: v.price,
@@ -600,7 +746,14 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     if (!mounted) return;
     ref.read(selDateProvider.notifier).set(v.date);
     ref.read(saleModeProvider.notifier).set(SaleMode.day);
-    showToast(context, 'تم الحفظ ✓');
+    _draftIssued();
+    if (_draft == null) {
+      showToast(context, 'تم الحفظ ✓');
+    } else {
+      // Its card opens on the list, with «إرسال الفاتورة» ready.
+      if (ref.read(openSaleCardProvider) != id) ref.read(openSaleCardProvider.notifier).toggle(id);
+      showToast(context, 'تم تحويل المسودة إلى فاتورة ✓');
+    }
     ref.read(saleFormProvider.notifier).close();
   }
 
@@ -619,7 +772,9 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     });
     return GCard(
       semanticsLabel: 'نموذج البيع',
-      title: _editing == null ? 'بيع جديد' : 'تعديل عملية',
+      title: _draft != null
+          ? (_draftOnly ? 'تعديل المسودة' : 'تحويل المسودة إلى فاتورة')
+          : (_editing == null ? 'بيع جديد' : 'تعديل عملية'),
       trailing: isShowcase(context) && !isDesktopLayout(context)
           ? CloseX(onPressed: () => ref.read(saleFormProvider.notifier).close())
           : null,
@@ -653,11 +808,11 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
               ),
             ),
             Field(
-              label: 'سعر الغرام ${LocalCur.sym}',
+              label: tx('سعر الغرام ${LocalCur.sym}', 'سعر الجرام ${LocalCur.sym}'),
               child: AppInput(
                 controller: _price,
                 numeric: true,
-                semanticsLabel: 'سعر الغرام ${LocalCur.nameAr}',
+                semanticsLabel: tx('سعر الغرام ${LocalCur.nameAr}', 'سعر الجرام ${LocalCur.nameAr}'),
                 onChanged: (_) => setState(() {
                   _priceAuto = false;
                   _priceHint = 'سعر يدوي';
@@ -671,7 +826,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
               child: Transform.translate(offset: const Offset(0, -4), child: SmallText(_priceHint, size: 12)),
             ),
           Field(
-            label: 'وزن القطعة (غ)',
+            label: tx('وزن القطعة (غ)', 'وزن القطعة (جم)'),
             below: ValueListenableBuilder(
               valueListenable: _tick,
               builder: (_, _, _) {
@@ -679,7 +834,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
                 return LiveText(w.isFinite && w > 0 ? weightWords(w) : '', key: const ValueKey('saleFormWeightReading'));
               },
             ),
-            child: AppInput(controller: _weight, numeric: true, semanticsLabel: 'وزن القطعة بالغرام', onChanged: (_) => _fillPayment()),
+            child: AppInput(controller: _weight, numeric: true, semanticsLabel: tx('وزن القطعة بالغرام', 'وزن القطعة بالجرام'), onChanged: (_) => _fillPayment()),
           ),
           Field(
             label: 'الدفعات',
@@ -752,7 +907,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
             ),
           ),
           Field(
-            label: _feeUsd ? 'أجرة الورشة لكل غرام (${LocalCur.sym}) — اختياري' : 'أجرة الورشة لكل غرام (غ دهب) — اختياري',
+            label: _feeUsd ? tx('أجرة الورشة لكل غرام (${LocalCur.sym}) — اختياري', 'أجرة الورشة لكل جرام (${LocalCur.sym}) — اختياري') : tx('أجرة الورشة لكل غرام (غ دهب) — اختياري', 'أجرة الورشة لكل جرام (جم ذهب) — اختياري'),
             below: ValueListenableBuilder(
               valueListenable: _tick,
               builder: (_, _, _) => LiveText(_preview().feeNote),
@@ -764,14 +919,14 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
                     controller: _fee,
                     numeric: true,
                     hint: _feeUsd ? '5' : '0.085',
-                    semanticsLabel: 'أجرة الورشة لكل غرام',
+                    semanticsLabel: tx('أجرة الورشة لكل غرام', 'أجرة الورشة لكل جرام'),
                   ),
                 ),
                 const SizedBox(width: 8),
                 SizedBox(
                   width: 112,
                   child: SegControl<bool>(
-                    options: [(false, 'غ'), (true, LocalCur.sym)],
+                    options: [(false, tx('غ', 'جم')), (true, LocalCur.sym)],
                     selected: _feeUsd,
                     onChanged: _setFeeUsd,
                     margin: EdgeInsets.zero,
@@ -803,7 +958,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
               _bump();
             }),
             PillButton(
-              label: '+ إضافة قطعة أخرى لنفس الزبون',
+              label: tx('+ إضافة قطعة أخرى لنفس الزبون', '+ إضافة قطعة أخرى للعميل نفسه'),
               key: const ValueKey('saleAddPiece'),
               kind: BtnKind.ghost,
               small: true,
@@ -812,7 +967,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
             if (_pieces.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: SmallText('الدفعات والمبلغ المتبقي للسلة كلها، وبتنقسم على القطع حسب قيمة كل قطعة.', size: 12),
+                child: SmallText(tx('الدفعات والمبلغ المتبقي للسلة كلها، وبتنقسم على القطع حسب قيمة كل قطعة.', 'الدفعات والمبلغ المتبقي للسلة كاملة، ويتم توزيعها على القطع حسب قيمة كل قطعة.'), size: 12),
               ),
             const SizedBox(height: 10),
           ],
@@ -824,7 +979,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
           else
           TwoCols(
             Field(
-              label: 'الزبون (اختياري)',
+              label: tx('الزبون (اختياري)', 'العميل (اختياري)'),
               child: CustomerPickerField(value: _customerId, onChanged: (v) => setState(() => _customerId = v)),
             ),
             Visibility(
@@ -849,19 +1004,30 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
                 final total = _pieces.fold<double>(0, (a, p) => a + p.weight) + (w.isFinite && w > 0 ? w : 0);
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Kv('مجموع السلة', '$n قطع · ${fw(total)} غ'),
+                  child: Kv('مجموع السلة', tx('$n قطع · ${fw(total)} غ', '$n قطع · ${fw(total)} جم')),
                 );
               },
             ),
           ErrText(_err),
           TwoCols(
-            PillButton(label: 'حفظ', onPressed: _busy ? null : _save),
+            _draftOnly
+                ? PillButton(label: 'حفظ المسودة', key: const ValueKey('saleSaveDraft'), onPressed: _busy ? null : _saveDraft)
+                : PillButton(label: _draft == null ? 'حفظ' : 'إصدار الفاتورة', onPressed: _busy ? null : _save),
             PillButton(
               label: 'إلغاء',
               kind: BtnKind.ghost,
               onPressed: () => ref.read(saleFormProvider.notifier).close(),
             ),
           ),
+          if (_editing == null && !_draftOnly && ref.watch(draftsEnabledProvider)) ...[
+            const SizedBox(height: 8),
+            PillButton(
+              label: 'حفظ كمسودة',
+              key: const ValueKey('saleSaveDraft'),
+              kind: BtnKind.ghost,
+              onPressed: _busy ? null : _saveDraft,
+            ),
+          ],
         ],
       ),
     );
@@ -914,14 +1080,14 @@ class _Results extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Kv('قيمة الدهب ${LocalCur.sym}', LocalCur.n2(k.base)),
+          Kv(tx('قيمة الدهب ${LocalCur.sym}', 'قيمة الذهب ${LocalCur.sym}'), LocalCur.n2(k.base)),
           Kv('الربح الإجمالي ${LocalCur.sym}', LocalCur.n2(k.grossUSD)),
-          Kv('سعر بيع الغرام ${LocalCur.sym} (شامل الأجور)', LocalCur.n4(k.sellPerGram)),
-          Kv('أجور الغرام ${LocalCur.sym}', LocalCur.n4(k.markupPerGram)),
-          Kv('الربح الإجمالي (غ)', f4(k.grossGrams)),
-          if (preview.hasFee) Kv('أجور الورشة الإجمالية (غ)', '- ${f4(k.feeGrams)}'),
+          Kv(tx('سعر بيع الغرام ${LocalCur.sym} (شامل الأجور)', 'سعر بيع الجرام ${LocalCur.sym} (شامل الأجور)'), LocalCur.n4(k.sellPerGram)),
+          Kv(tx('أجور الغرام ${LocalCur.sym}', 'أجور الجرام ${LocalCur.sym}'), LocalCur.n4(k.markupPerGram)),
+          Kv(tx('الربح الإجمالي (غ)', 'الربح الإجمالي (جم)'), f4(k.grossGrams)),
+          if (preview.hasFee) Kv(tx('أجور الورشة الإجمالية (غ)', 'أجور الورشة الإجمالية (جم)'), '- ${f4(k.feeGrams)}'),
           HeroBox(
-            label: 'صافي الربح (غرام)',
+            label: tx('صافي الربح (غرام)', 'صافي الربح (جرام)'),
             child: Semantics(label: 'صافي الربح', child: NetText(k.net, key: const ValueKey('saleFormNet'))),
           ),
           Container(
@@ -1109,7 +1275,7 @@ class _PieceRow extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              'القطعة $index${piece.note.isEmpty ? '' : ' · ${piece.note}'} · عيار ${piece.karat} · ${fw(piece.weight)} غ · ${LocalCur.money(piece.price)}',
+              tx('القطعة $index${piece.note.isEmpty ? '' : ' · ${piece.note}'} · عيار ${piece.karat} · ${fw(piece.weight)} غ · ${LocalCur.money(piece.price)}', 'القطعة $index${piece.note.isEmpty ? '' : ' · ${piece.note}'} · عيار ${piece.karat} · ${fw(piece.weight)} جم · ${LocalCur.money(piece.price)}'),
               style: const TextStyle(fontSize: 13),
             ),
           ),

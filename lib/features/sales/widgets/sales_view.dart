@@ -11,6 +11,7 @@ import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
 import '../sales_providers.dart';
 import 'package:gold_shop_app/features/export/invoice_image.dart';
+import 'drafts_card.dart';
 import 'sale_card.dart';
 import 'sale_form.dart';
 import 'ui.dart';
@@ -92,7 +93,11 @@ class SalesListPane extends ConsumerWidget {
             ),
           ),
         const BasketInvoiceBar(),
-        if (form != null && inline) SaleFormCard(key: formKey, request: form),
+        // Each request gets its own form: «تعديل» while another one is open
+        // must not keep that one's fields.
+        if (form != null && inline)
+          KeyedSubtree(key: formKey, child: SaleFormCard(key: ObjectKey(form), request: form)),
+        DraftsCard(onOpened: () => _reveal(formKey)),
         _SalesList(scrollToTop: scrollToTop, formKey: formKey),
       ],
     );
@@ -174,17 +179,17 @@ class _Summary extends ConsumerWidget {
         StatTile(
           wide: true,
           hero: true,
-          label: 'صافي الربح (غرام)',
+          label: tx('صافي الربح (غرام)', 'صافي الربح (جرام)'),
           child: NetText(t.net, key: const ValueKey('summaryNet')),
         ),
         StatTile(label: 'عدد العمليات', value: fCount(t.count)),
-        StatTile(label: 'الوزن الكلي (غ)', value: fw(t.weight)),
+        StatTile(label: tx('الوزن الكلي (غ)', 'الوزن الإجمالي (جم)'), value: fw(t.weight)),
         StatTile(wide: true, child: SmallText(weightWords(t.weight), color: Theme.of(context).colorScheme.onSurface)),
         StatTile(label: 'المستلم ${LocalCur.sym}', value: LocalCur.n2(t.received)),
-        StatTile(label: 'قيمة الدهب ${LocalCur.sym}', value: LocalCur.n2(t.base)),
+        StatTile(label: tx('قيمة الدهب ${LocalCur.sym}', 'قيمة الذهب ${LocalCur.sym}'), value: LocalCur.n2(t.base)),
         StatTile(label: 'الربح الإجمالي ${LocalCur.sym}', value: LocalCur.n2(t.profit)),
-        StatTile(label: 'الربح الإجمالي (غ)', value: f4(t.grossGrams)),
-        StatTile(wide: true, label: 'أجور الورشة الإجمالية (غ)', value: f4(t.feeGrams)),
+        StatTile(label: tx('الربح الإجمالي (غ)', 'الربح الإجمالي (جم)'), value: f4(t.grossGrams)),
+        StatTile(wide: true, label: tx('أجور الورشة الإجمالية (غ)', 'أجور الورشة الإجمالية (جم)'), value: f4(t.feeGrams)),
       ],
     );
   }

@@ -54,12 +54,12 @@ class _WorkshopScreenState extends ConsumerState<WorkshopScreen> {
                 const SizedBox(height: 12),
                 // Nothing opened for the shop: the workshop's faded look, as before.
                 if (!anyOpen) ...[
-                  const LockedToolNote('الورشة مقفولة لهالمحل. هاد شكلها بس، والأرقام أمثلة.'),
-                  const LockedLook(message: 'الورشة مقفولة لهالمحل', child: WorkshopLook()),
+                  LockedToolNote(tx('الورشة مقفولة لهالمحل. هاد شكلها بس، والأرقام أمثلة.', 'الورشة غير مفعّلة لهذا المحل. هذا عرض توضيحي فقط، والأرقام أمثلة.')),
+                  LockedLook(message: tx('الورشة مقفولة لهالمحل', 'الورشة غير مفعّلة لهذا المحل'), child: WorkshopLook()),
                 ] else ...[
                   SegControl<_Seg>(
                     semanticsLabel: 'أقسام الورشة',
-                    options: const [(_Seg.workshops, 'الورشات'), (_Seg.custom, 'التفصيل'), (_Seg.repairs, 'التصليح')],
+                    options: [(_Seg.workshops, tx('الورشات', 'الورش')), (_Seg.custom, 'التفصيل'), (_Seg.repairs, tx('التصليح', 'الإصلاح'))],
                     selected: _lockedTap ?? seg,
                     locked: {for (final s in _Seg.values) if (!open[s]!) s},
                     onLockedTap: (s) => setState(() => _lockedTap = s),
@@ -84,17 +84,17 @@ class _WorkshopScreenState extends ConsumerState<WorkshopScreen> {
   }
 
   List<Widget> _locked(_Seg s) => switch (s) {
-    _Seg.workshops => const [
-      LockedToolNote('الورشات مقفولة لهالمحل. هاد شكلها بس، والأرقام أمثلة.'),
-      LockedLook(message: 'الورشات مقفولة لهالمحل', child: WorkshopLook()),
+    _Seg.workshops => [
+      LockedToolNote(tx('الورشات مقفولة لهالمحل. هاد شكلها بس، والأرقام أمثلة.', 'الورش غير مفعّلة لهذا المحل. هذا عرض توضيحي فقط، والأرقام أمثلة.')),
+      LockedLook(message: tx('الورشات مقفولة لهالمحل', 'الورش غير مفعّلة لهذا المحل'), child: WorkshopLook()),
     ],
-    _Seg.custom => const [
-      LockedToolNote('التفصيل مقفول لهالمحل. هاد شكلو بس، والأرقام أمثلة.'),
-      LockedLook(message: 'التفصيل مقفول لهالمحل', child: OrdersLook(kind: OrderKind.custom)),
+    _Seg.custom => [
+      LockedToolNote(tx('التفصيل مقفول لهالمحل. هاد شكلو بس، والأرقام أمثلة.', 'التفصيل غير مفعّل لهذا المحل. هذا عرض توضيحي فقط، والأرقام أمثلة.')),
+      LockedLook(message: tx('التفصيل مقفول لهالمحل', 'التفصيل غير مفعّل لهذا المحل'), child: OrdersLook(kind: OrderKind.custom)),
     ],
-    _Seg.repairs => const [
-      LockedToolNote('التصليح مقفول لهالمحل. هاد شكلو بس، والأرقام أمثلة.'),
-      LockedLook(message: 'التصليح مقفول لهالمحل', child: OrdersLook(kind: OrderKind.repair)),
+    _Seg.repairs => [
+      LockedToolNote(tx('التصليح مقفول لهالمحل. هاد شكلو بس، والأرقام أمثلة.', 'الإصلاح غير مفعّل لهذا المحل. هذا عرض توضيحي فقط، والأرقام أمثلة.')),
+      LockedLook(message: tx('التصليح مقفول لهالمحل', 'الإصلاح غير مفعّل لهذا المحل'), child: OrdersLook(kind: OrderKind.repair)),
     ],
   };
 }
@@ -107,10 +107,10 @@ class _Ws {
   final String last;
 }
 
-const _examples = [
-  _Ws('ورشة النور', '17', '0933 000 111', 42.35, 61.50, 'استلام شغل · 2026-11-04'),
-  _Ws('ورشة الأمانة', '08', null, 12.10, 18.00, 'تسليم دهب · 2026-11-02'),
-  _Ws('معلم سامر', null, '0944 000 222', 0, 0, 'كشف مسكّر · 2026-10-28'),
+List<_Ws> get _examples => [
+  _Ws('ورشة النور', '17', '0933 000 111', 42.35, 61.50, tx('استلام شغل · 2026-11-04', 'استلام مشغولات · 2026-11-04')),
+  _Ws('ورشة الأمانة', '08', null, 12.10, 18.00, tx('تسليم دهب · 2026-11-02', 'تسليم ذهب · 2026-11-02')),
+  _Ws('معلم سامر', null, '0944 000 222', 0, 0, tx('كشف مسكّر · 2026-10-28', 'كشف مُغلق · 2026-10-28')),
 ];
 
 /// The workshop tool's look with example numbers (approved preview 2026-12-14):
@@ -126,7 +126,7 @@ class WorkshopLook extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         StatGrid(tiles: [
-          StatTile(label: 'دهب عند الورشات (غ)', value: f4(gold)),
+          StatTile(label: tx('دهب عند الورشات (غ)', 'الذهب لدى الورش (جم)'), value: f4(gold)),
           StatTile(label: 'أجور مستحقة ${DispCur.sym}', value: DispCur.amt(wage)),
         ]),
         const SizedBox(height: 12),
@@ -153,9 +153,9 @@ class WorkshopLook extends StatelessWidget {
                   Expanded(child: Text(w.name, style: TextStyle(fontWeight: FontWeight.w700, color: c.text))),
                   if (w.number != null) Badge2('رقم الورشة ${w.number}'),
                 ]),
-                if (w.phone != null) Kv('موبايل', w.phone!),
-                Kv('دهب عندها (غ)', f4(w.gold)),
-                Kv('أجور عليك ${DispCur.sym}', DispCur.amt(w.wage)),
+                if (w.phone != null) Kv(tx('موبايل', 'جوال'), w.phone!),
+                Kv(tx('دهب عندها (غ)', 'الذهب لدى الورشة (جم)'), f4(w.gold)),
+                Kv(tx('أجور عليك ${DispCur.sym}', 'أجور مستحقة عليك ${DispCur.sym}'), DispCur.amt(w.wage)),
                 Padding(padding: const EdgeInsets.only(top: 4), child: SmallText(w.last, size: 12)),
               ],
             ),
@@ -175,17 +175,17 @@ class _MoveLook extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SegControl<int>(small: true, options: const [(0, 'تسليم دهب'), (1, 'استلام شغل'), (2, 'دفع أجور')], selected: 1, onChanged: (_) {}),
+            SegControl<int>(small: true, options: [(0, tx('تسليم دهب', 'تسليم ذهب')), (1, tx('استلام شغل', 'استلام مشغولات')), (2, 'دفع أجور')], selected: 1, onChanged: (_) {}),
             TwoCols(
               Field(label: 'الورشة', child: SelectBox<int>(value: 0, items: const [(0, 'ورشة النور'), (1, 'ورشة الأمانة')], onChanged: (_) {})),
               Field(label: 'العيار', child: SelectBox<int>(value: 21, numeric: true, items: const [(18, '18'), (21, '21'), (24, '24')], onChanged: (_) {})),
             ),
-            const TwoCols(
-              Field(label: 'الوزن المستلم (غ)', child: ReadOnlyBox('20.40')),
-              Field(label: 'الذهب المكسور (غ)', child: ReadOnlyBox('0.35')),
+            TwoCols(
+              Field(label: tx('الوزن المستلم (غ)', 'الوزن المستلم (جم)'), child: ReadOnlyBox('20.40')),
+              Field(label: tx('الذهب المكسور (غ)', 'الذهب المكسور (جم)'), child: ReadOnlyBox('0.35')),
             ),
             const Field(label: r'أجرة الورشة $', child: ReadOnlyBox('30')),
-            ResultBox(child: HeroBox(label: 'بيضل عند الورشة بعد هالحركة (غ)', child: NetText(21.60, text: f4(21.60)))),
+            ResultBox(child: HeroBox(label: tx('بيضل عند الورشة بعد هالحركة (غ)', 'المتبقي لدى الورشة بعد هذه الحركة (جم)'), child: NetText(21.60, text: f4(21.60)))),
             const SizedBox(height: 12),
             TwoCols(PillButton(label: 'حفظ', onPressed: () {}), PillButton(label: 'إلغاء', kind: BtnKind.ghost, onPressed: () {})),
           ],

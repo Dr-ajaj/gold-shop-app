@@ -59,7 +59,7 @@ class PieceCard extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(piece.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.text)),
-                  Text('عيار ${piece.karat} · ${f2(piece.weight)} غ', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.label)),
+                  Text('عيار ${piece.karat} · ${f2(piece.weight)} جم', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.label)),
                   const SizedBox(height: 2),
                   Text(price == null ? '—' : DispCur.money(price), maxLines: 1, overflow: TextOverflow.ellipsis, style: numberStyle(c, size: 14)),
                   Text('رقم ${piece.number}', style: TextStyle(fontSize: 11, color: c.label)),

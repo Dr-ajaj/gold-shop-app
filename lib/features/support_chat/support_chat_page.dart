@@ -38,7 +38,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage> {
   Future<void> _load() async {
     final svc = ref.read(supportChatProvider);
     if (svc == null) {
-      setState(() => _error = 'الميزة مو متوفرة بهالنسخة');
+      setState(() => _error = tx('الميزة مو متوفرة بهالنسخة', 'الميزة غير متوفرة في هذه النسخة'));
       return;
     }
     try {
@@ -53,7 +53,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage> {
     final body = _text.text.trim();
     if (body.isEmpty || _busy) return;
     if (body.length > supportMaxLength) {
-      showToast(context, 'الرسالة طويلة كتير (الحد ${fCount(supportMaxLength)} حرف)');
+      showToast(context, tx('الرسالة طويلة كتير (الحد ${fCount(supportMaxLength)} حرف)', 'الرسالة طويلة جداً (الحد ${fCount(supportMaxLength)} حرف)'));
       return;
     }
     setState(() => _busy = true);
@@ -73,12 +73,12 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage> {
     final c = context.shop;
     final msgs = _msgs;
     return SubPage(
-      title: 'راسل الدعم',
+      title: tx('راسل الدعم', 'مراسلة الدعم'),
       actions: [IconButton(key: const ValueKey('supReload'), onPressed: _busy ? null : _load, icon: Icon(Icons.refresh, color: c.primaryPress))],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('اكتب مشكلتك أو طلبك، والمطوّر بيرد عليك هون. الرسائل بتوصل بس وقت يكون في نت.',
+          Text(tx('اكتب مشكلتك أو طلبك، والمطوّر بيرد عليك هون. الرسائل بتوصل بس وقت يكون في نت.', 'اكتب مشكلتك أو طلبك، وسيرد عليك المطوّر هنا. تصل الرسائل عند توفر الاتصال بالإنترنت فقط.'),
               style: TextStyle(color: c.label, fontSize: 13)),
           const SizedBox(height: 12),
           if (_error != null)
@@ -86,7 +86,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage> {
           else if (msgs == null)
             const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
           else if (msgs.isEmpty)
-            ShopCard(child: Text('ما في رسائل لسّا.', style: TextStyle(color: c.label)))
+            ShopCard(child: Text(tx('ما في رسائل لسّا.', 'لا توجد رسائل بعد.'), style: TextStyle(color: c.label)))
           else
             for (final m in msgs) _Bubble(m),
           const SizedBox(height: 12),

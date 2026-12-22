@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:gold_core/gold_core.dart' show tx;
 
 /// GitHub Pages root of the distribution site (`distribution/` is published
 /// as the root of the organisation site).
@@ -190,7 +191,7 @@ class UpdateChecker {
       final minBuild = minBuildOf(platformMin: mine['min_build'], topMin: j['min_build'], build: build);
       final url = (mine['installer_url'] ?? mine['url']) as String?;
       final size = buildOf(mine['size']);
-      if (version == '0.0.0') return const UpdateUnknown('ما في إصدار منشور بعد');
+      if (version == '0.0.0') return UpdateUnknown(tx('ما في إصدار منشور بعد', 'لا يوجد إصدار منشور بعد'));
       if (!isNewerRelease(remoteBuild: build, currentBuild: currentBuild, remoteVersion: version, currentVersion: currentVersion)) {
         return UpToDate(currentVersion, comingSoon: parseComingSoon(j['coming_soon']));
       }
@@ -207,7 +208,7 @@ class UpdateChecker {
         ),
       );
     } on Object {
-      return const UpdateUnknown('تعذّر الاتصال، جرّب لاحقاً');
+      return UpdateUnknown(tx('تعذّر الاتصال، جرّب لاحقاً', 'تعذّر الاتصال، حاول لاحقاً'));
     }
   }
 }

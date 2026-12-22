@@ -142,25 +142,25 @@ class _Body extends ConsumerWidget {
             wide: const {0, 3, 4},
             children: [
               StatCard(
-                label: 'صافي الربح (غرام)',
+                label: tx('صافي الربح (غرام)', 'صافي الربح (جرام)'),
                 value: f4(t.net),
-                unit: 'غ',
+                unit: tx('غ', 'جم'),
                 valueColor: neg(t.net),
-                reading: '${fCount(t.count)} عملية بيع · الوزن ${fw(t.weight)} غ',
+                reading: tx('${fCount(t.count)} عملية بيع · الوزن ${fw(t.weight)} غ', '${fCount(t.count)} عملية بيع · الوزن ${fw(t.weight)} جم'),
               ),
               StatCard(label: 'الربح الإجمالي ${LocalCur.sym}', value: LocalCur.n2(t.profit), valueColor: neg(t.profit)),
-              StatCard(label: 'المصاريف ${LocalCur.sym}', value: '- ${LocalCur.n2(r.expenses)}', valueColor: c.danger),
+              StatCard(label: tx('المصاريف ${LocalCur.sym}', 'المصروفات ${LocalCur.sym}'), value: '- ${LocalCur.n2(r.expenses)}', valueColor: c.danger),
               StatCard(
-                label: 'الربح بعد خصم المصاريف ${LocalCur.sym}',
+                label: tx('الربح بعد خصم المصاريف ${LocalCur.sym}', 'الربح بعد خصم المصروفات ${LocalCur.sym}'),
                 value: LocalCur.n2(r.profitAfterExpenses),
                 valueColor: neg(r.profitAfterExpenses),
-                reading: 'الربح الإجمالي ${LocalCur.sym} ناقص مصاريف الشهر — للمعلومة، ما بيأثر على صافي الغرامات',
+                reading: tx('الربح الإجمالي ${LocalCur.sym} ناقص مصاريف الشهر — للمعلومة، ما بيأثر على صافي الغرامات', 'الربح الإجمالي ${LocalCur.sym} ناقص مصروفات الشهر — للاطلاع فقط، ولا يؤثر في صافي الجرامات'),
               ),
               StatCard(
-                label: 'الربح الإضافي من فرق التعويض (غرام)',
+                label: tx('الربح الإضافي من فرق التعويض (غرام)', 'الربح الإضافي من فرق التعويض (جرام)'),
                 value: sg(cmp.extra),
                 reading:
-                    'مشتريات ${f4(cmp.boughtW)} غ · مبيعات ${f4(cmp.soldW)} غ · متوسط الشراء ${cmp.avg == null ? '—' : LocalCur.n4(cmp.avg)} ${LocalCur.sym}',
+                    tx('مشتريات ${f4(cmp.boughtW)} غ · مبيعات ${f4(cmp.soldW)} غ · متوسط الشراء ${cmp.avg == null ? '—' : LocalCur.n4(cmp.avg)} ${LocalCur.sym}', 'مشتريات ${f4(cmp.boughtW)} جم · مبيعات ${f4(cmp.soldW)} جم · متوسط الشراء ${cmp.avg == null ? '—' : LocalCur.n4(cmp.avg)} ${LocalCur.sym}'),
               ),
             ],
           ),
@@ -168,11 +168,11 @@ class _Body extends ConsumerWidget {
       ),
     );
     final chart = _Card(
-      title: 'صافي الربح الشهري (غرام)',
+      title: tx('صافي الربح الشهري (غرام)', 'صافي الربح الشهري (جرام)'),
       child: Column(
         children: [
           MonthChart(months: months, selected: ym, onSelect: go),
-          Padding(padding: const EdgeInsets.only(top: 4), child: Text('اضغط على أي شهر لتشوف تفاصيله', style: TextStyle(fontSize: 13, color: c.label))),
+          Padding(padding: const EdgeInsets.only(top: 4), child: Text(tx('اضغط على أي شهر لتشوف تفاصيله', 'اضغط على أي شهر لعرض تفاصيله'), style: TextStyle(fontSize: 13, color: c.label))),
         ],
       ),
     );
@@ -182,11 +182,11 @@ class _Body extends ConsumerWidget {
       child: hidden
           ? const HiddenDataCard(plain: true)
           : r.karats.isEmpty
-          ? Center(child: Text('ما في مبيعات بهالشهر', style: TextStyle(color: c.label)))
+          ? Center(child: Text(tx('ما في مبيعات بهالشهر', 'لا توجد مبيعات في هذا الشهر'), style: TextStyle(color: c.label)))
           : Column(
               children: [
                 for (final k in r.karats)
-                  rank('عيار ${k.karat}', '${fCount(k.totals.count)} عملية · صافي ${f4(k.totals.net)} غ', k.totals.weight / mw, '${fw(k.totals.weight)} غ'),
+                  rank('عيار ${k.karat}', tx('${fCount(k.totals.count)} عملية · صافي ${f4(k.totals.net)} غ', '${fCount(k.totals.count)} عملية · صافي ${f4(k.totals.net)} جم'), k.totals.weight / mw, tx('${fw(k.totals.weight)} غ', '${fw(k.totals.weight)} جم')),
               ],
             ),
     );
@@ -195,10 +195,10 @@ class _Body extends ConsumerWidget {
       child: hidden
           ? const HiddenDataCard(plain: true)
           : r.items.isEmpty
-          ? Center(child: Text('ما في مبيعات بهالشهر', style: TextStyle(color: c.label)))
+          ? Center(child: Text(tx('ما في مبيعات بهالشهر', 'لا توجد مبيعات في هذا الشهر'), style: TextStyle(color: c.label)))
           : Column(
               children: [
-                for (final i in r.items) rank(i.name, '${fCount(i.totals.count)} ×', i.totals.net.abs() / mi, '${f4(i.totals.net)} غ'),
+                for (final i in r.items) rank(i.name, '${fCount(i.totals.count)} ×', i.totals.net.abs() / mi, tx('${f4(i.totals.net)} غ', '${f4(i.totals.net)} جم')),
               ],
             ),
     );

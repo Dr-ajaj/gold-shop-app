@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_core/gold_core.dart' show tx;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/providers.dart';
@@ -124,7 +125,7 @@ class UpdateRequiredPage extends ConsumerWidget {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'في إصدار جديد من التطبيق، ولازم تحدّث لتكمل الشغل.',
+                      tx('في إصدار جديد من التطبيق، ولازم تحدّث لتكمل الشغل.', 'يتوفر إصدار جديد من التطبيق، ويجب التحديث لمتابعة العمل.'),
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 14, color: c.label, height: 1.5),
                     ),

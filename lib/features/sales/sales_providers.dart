@@ -5,6 +5,8 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/data/data.dart';
 
+import 'sale_drafts.dart';
+
 /// بيع / شراء segment.
 enum MainSegment { sale, buy, exchange }
 
@@ -137,12 +139,17 @@ double? defaultRateFor(String date, List<Sale> sameMonthSales, PricesState price
 
 /// What the sale form is doing: closed, new sale, or editing [editing].
 class SaleFormRequest {
-  const SaleFormRequest.create({this.customerId}) : editing = null;
-  const SaleFormRequest.edit(Sale this.editing) : customerId = null;
+  const SaleFormRequest.create({this.customerId}) : editing = null, draft = null, issue = false;
+  const SaleFormRequest.edit(Sale this.editing) : customerId = null, draft = null, issue = false;
+
+  /// Reopens a saved draft: to change it, or ([issue]) to turn it into an invoice.
+  const SaleFormRequest.draft(SaleDraft this.draft, {this.issue = false}) : editing = null, customerId = null;
   final Sale? editing;
 
   /// Pre-selected customer for a new sale.
   final String? customerId;
+  final SaleDraft? draft;
+  final bool issue;
 }
 
 class SaleFormNotifier extends Notifier<SaleFormRequest?> {

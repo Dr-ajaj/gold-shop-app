@@ -62,9 +62,9 @@ class _CustomerFormState extends State<_CustomerForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SheetTitle(widget.customer == null ? 'زبون جديد' : 'تعديل زبون'),
+        SheetTitle(widget.customer == null ? tx('زبون جديد', 'عميل جديد') : tx('تعديل زبون', 'تعديل عميل')),
         LabeledField(label: 'الاسم', controller: _name, autofocus: true, fieldKey: const ValueKey('cuName')),
-        LabeledField(label: 'رقم الموبايل (واتساب)', controller: _phone, numeric: true, keyboardType: TextInputType.phone, hint: '09xx xxx xxx', fieldKey: const ValueKey('cuPhone')),
+        LabeledField(label: tx('رقم الموبايل (واتساب)', 'رقم الجوال (واتساب)'), controller: _phone, numeric: true, keyboardType: TextInputType.phone, hint: '09xx xxx xxx', fieldKey: const ValueKey('cuPhone')),
         ErrorLine(_error),
         Row(
           children: [

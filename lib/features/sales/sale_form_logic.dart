@@ -141,8 +141,8 @@ SaleFormPreview previewSale({
   final pOk = p.isFinite && p > 0;
   final fv = feeToGrams(parseNum(feeText), p, feeUsd);
   final fee = (fv.isFinite && fv > 0) ? fv : 0.0;
-  final perGram = feeUsd && fee > 0 ? '= ${f4(fee)} غ/غ · ' : '= ';
-  final feeNote = (fee > 0 && wOk) ? '$perGram${f4(fee * w)} غ على القطعة${pOk ? ' (≈ ${LocalCur.money(fee * w * p)})' : ''}' : '';
+  final perGram = feeUsd && fee > 0 ? tx('= ${f4(fee)} غ/غ · ', '= ${f4(fee)} جم/جم · ') : '= ';
+  final feeNote = (fee > 0 && wOk) ? tx('$perGram${f4(fee * w)} غ على القطعة${pOk ? ' (≈ ${LocalCur.money(fee * w * p)})' : ''}', '$perGram${f4(fee * w)} جم على القطعة${pOk ? ' (≈ ${LocalCur.money(fee * w * p)})' : ''}') : '';
   final ready = pOk && wOk && r.isFinite;
   return SaleFormPreview(
     weightReading: wOk ? weightWords(w) : '',
@@ -209,7 +209,7 @@ class SaleFormValues {
   if (date.isEmpty) {
     e = 'اختر التاريخ';
   } else if (!(price > 0)) {
-    e = 'أدخل سعر الغرام';
+    e = tx('أدخل سعر الغرام', 'أدخل سعر الجرام');
   } else if (!(weight > 0)) {
     e = 'أدخل وزن القطعة';
   } else if (!received.isFinite) {

@@ -134,7 +134,7 @@ class _PieceLines extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(piece.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w700, color: c.text)),
-        Text('عيار ${piece.karat} · ${f2(piece.weight)} غ', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, height: 1.35, color: c.label)),
+        Text('عيار ${piece.karat} · ${f2(piece.weight)} جم', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, height: 1.35, color: c.label)),
         Text(price == null ? '—' : DispCur.money(price), maxLines: 1, overflow: TextOverflow.ellipsis, style: numberStyle(c, size: 13).copyWith(height: 1.35)),
       ],
     );

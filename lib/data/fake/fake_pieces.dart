@@ -57,7 +57,7 @@ class FakePieces implements PiecesRepository {
       ('سلسلة رفيعة', PieceCategory.chains, 21, 5.25, 6.5),
       ('تعليقة قلب', PieceCategory.pendants, 18, 2.10, 14),
       ('طقم عروس', PieceCategory.sets, 21, 46.80, 9.5),
-      ('سبيكة 10 غرامات', PieceCategory.bars, 24, 10, 1.6),
+      ('سبيكة 10 جرامات', PieceCategory.bars, 24, 10, 1.6),
     ];
     for (final (i, (name, cat, karat, weight, making)) in rows.indexed) {
       final id = 'piece${i + 1}';

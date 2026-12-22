@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_core/gold_core.dart' show tx;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/theme/app_theme.dart';
@@ -27,7 +28,7 @@ class SecurityPage extends ConsumerWidget {
             final ok = await lock.setBiometric(k, on);
             if (!context.mounted) return;
             if (!ok) {
-              showToast(context, 'ما تم التحقق، ما انفعّل القفل');
+              showToast(context, tx('ما تم التحقق، ما انفعّل القفل', 'لم يتم التحقق، ولم يُفعّل القفل'));
             } else {
               showToast(context, on ? 'تم التشغيل ✓' : 'تم الإيقاف');
             }
@@ -78,10 +79,10 @@ class SecurityPage extends ConsumerWidget {
                   ),
                 ],
               ),
-              PillButton('جرّب شاشة القفل الآن', block: true, onPressed: cfg.any ? lock.lockNow : null),
+              PillButton(tx('جرّب شاشة القفل الآن', 'تجربة شاشة القفل الآن'), block: true, onPressed: cfg.any ? lock.lockNow : null),
               Padding(
                 padding: const EdgeInsets.only(top: 10),
-                child: Text('بينقفل لحاله كل ما ترجع للتطبيق بعد ما يكون بالخلفية أكتر من ${lock.relockAfter.inSeconds} ثانية.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
+                child: Text(tx('بينقفل لحاله كل ما ترجع للتطبيق بعد ما يكون بالخلفية أكتر من ${lock.relockAfter.inSeconds} ثانية.', 'يُقفل التطبيق تلقائياً عند العودة إليه بعد بقائه في الخلفية أكثر من ${lock.relockAfter.inSeconds} ثانية.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
               ),
             ],
           );
@@ -117,7 +118,7 @@ class _NewPinSheetState extends State<_NewPinSheet> {
       setState(() {
         _first = null;
         _err++;
-        _msg = 'الرمزين مو متطابقين، ابدأ من جديد';
+        _msg = tx('الرمزين مو متطابقين، ابدأ من جديد', 'الرمزان غير متطابقين، ابدأ من جديد');
       });
     }
   }

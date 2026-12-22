@@ -3,12 +3,18 @@ library;
 
 import 'js_num.dart';
 import 'num_mask.dart';
+import 'terms.dart';
 
 const daysAr = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-const monthsAr = [
+const _monthsShop = [
   'كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', //
   'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول',
 ];
+const _monthsSaudi = [
+  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', //
+  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+];
+List<String> get monthsAr => Terms.saudi ? _monthsSaudi : _monthsShop;
 
 const _ones = [
   '',
@@ -94,26 +100,39 @@ String weightWords(num? g) {
   if (gi > 0) {
     String s;
     if (gi == 1) {
-      s = 'غرام واحد';
+      s = tx('غرام واحد', 'جرام واحد');
     } else if (gi == 2) {
-      s = 'غرامان';
+      s = tx('غرامان', 'جرامان');
     } else if (gi <= 10) {
-      s = '${numWords(gi)} غرامات';
+      s = '${numWords(gi)} ${tx('غرامات', 'جرامات')}';
     } else if (gi % 100 == 0) {
-      s = '${numWords(gi)} غرام';
+      s = '${numWords(gi)} ${tx('غرام', 'جرام')}';
     } else {
-      s = '${numWords(gi)} غراماً';
+      s = '${numWords(gi)} ${tx('غراماً', 'جراماً')}';
     }
     out.add(s);
   }
   if (ce > 0) {
-    out.add(ce == 1
-        ? 'سانتي واحد'
-        : ce == 2
-            ? 'سانتيان'
-            : '${numWords(ce)} سانتي');
+    out.add(Terms.saudi
+        ? _milligrams(ce * 10)
+        : ce == 1
+            ? 'سانتي واحد'
+            : ce == 2
+                ? 'سانتيان'
+                : '${numWords(ce)} سانتي');
   }
   return out.join(' و');
+}
+
+/// 10..990 milligrams (one «سانتي» = 10 milligrams): «ثلاثمئة وعشرة مليغرامات».
+String _milligrams(int mg) {
+  final r = mg % 100;
+  final unit = r == 0
+      ? 'مليغرام'
+      : r <= 10
+          ? 'مليغرامات'
+          : 'مليغراماً';
+  return '${mg == 200 ? 'مئتا' : numWords(mg)} $unit';
 }
 
 /// Arabic day name of an ISO `yyyy-mm-dd` date.

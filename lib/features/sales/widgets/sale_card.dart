@@ -65,24 +65,24 @@ class SaleCard extends ConsumerWidget {
                   Badge2('مرتجع', key: const ValueKey('returnedTag'), bg: const Color(0xFFF3E3D6), fg: const Color(0xFF6B2E1F)),
                   const SizedBox(width: 6),
                 ],
-                if (s.exchangeId != null) ...[const Badge2('تبديل'), const SizedBox(width: 6)],
+                if (s.exchangeId != null) ...[Badge2(tx('تبديل', 'استبدال')), const SizedBox(width: 6)],
                 Badge2('عيار ${s.karat}'),
               ],
             ),
             if (s.customerId != null) _CustomerLine(sale: s),
             if (expanded) ...[
-            Kv('الوزن', '${fw(s.weight)} غ'),
+            Kv('الوزن', tx('${fw(s.weight)} غ', '${fw(s.weight)} جم')),
             SmallText(weightWords(s.weight)),
             Kv('المستلم', DispCur.money(s.receivedUsd)),
             SmallText('الدفع: ${paymentsText(s.lines, rate, mode, money: LocalCur.money)}'),
             Kv('الربح الإجمالي ${LocalCur.sym}', LocalCur.n2(e.grossUSD)),
-            Kv('الربح الإجمالي (غ)', f4(e.grossGrams)),
+            Kv(tx('الربح الإجمالي (غ)', 'الربح الإجمالي (جم)'), f4(e.grossGrams)),
             if (s.fee > 0) ...[
-              Kv('أجرة الورشة (غ/غ)', NumMask.or(() => jsNum(s.fee))),
-              Kv('أجور الورشة الإجمالية (غ)', '- ${f4(e.feeGrams)}'),
+              Kv(tx('أجرة الورشة (غ/غ)', 'أجرة الورشة (جم/جم)'), NumMask.or(() => jsNum(s.fee))),
+              Kv(tx('أجور الورشة الإجمالية (غ)', 'أجور الورشة الإجمالية (جم)'), '- ${f4(e.feeGrams)}'),
             ],
             ],
-            HeroBox(label: 'صافي الربح (غرام)', child: NetText(e.net)),
+            HeroBox(label: tx('صافي الربح (غرام)', 'صافي الربح (جرام)'), child: NetText(e.net)),
             if (expanded) ...[
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -162,13 +162,13 @@ Future<void> _returnSale(BuildContext context, WidgetRef ref, Sale sale) async {
   final ok = await askConfirm(
     context,
     title: 'مرتجع',
-    message: 'رجّع «$name» (${fw(sale.weight)} غ عيار ${sale.karat}) للمخزون؟\nالعملية بتضل بالسجل معلّمة «مرتجع» وما بتنحسب بالمجاميع والتقارير.',
+    message: tx('رجّع «$name» (${fw(sale.weight)} غ عيار ${sale.karat}) للمخزون؟\nالعملية بتضل بالسجل معلّمة «مرتجع» وما بتنحسب بالمجاميع والتقارير.', 'هل تريد إرجاع «$name» (${fw(sale.weight)} جم عيار ${sale.karat}) إلى المخزون؟\nتبقى العملية في السجل بعلامة «مرتجع» ولا تُحتسب في المجاميع والتقارير.'),
     okText: 'تأكيد المرتجع',
   );
   if (!ok) return;
   try {
     await ref.read(salesRepoProvider).update(sale.copyWith(returnedAt: () => ref.read(clockProvider).now()));
-    if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('رجعت القطعة للمخزون ✓')));
+    if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(tx('رجعت القطعة للمخزون ✓', 'تمت إعادة القطعة إلى المخزون ✓'))));
   } on DataException catch (e) {
     if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(e.messageAr)));
   }
@@ -196,7 +196,7 @@ class _CustomerLine extends ConsumerWidget {
         children: [
           Text.rich(
             TextSpan(
-              text: 'الزبون: ',
+              text: tx('الزبون: ', 'العميل: '),
               children: [TextSpan(text: cust.name, style: const TextStyle(fontWeight: FontWeight.w700))],
             ),
             style: TextStyle(fontSize: 13, color: c.label),
@@ -204,7 +204,7 @@ class _CustomerLine extends ConsumerWidget {
           if (debt != null)
             debt.isPaid
                 ? Badge2('تم السداد', bg: const Color(0xFFE5EAD9), fg: c.ok)
-                : Badge2('باقي ${DispCur.money(debt.remainingUsd)}', bg: const Color(0xFFF3E3D6), fg: const Color(0xFF6B2E1F)),
+                : Badge2(tx('باقي ${DispCur.money(debt.remainingUsd)}', 'المتبقي ${DispCur.money(debt.remainingUsd)}'), bg: const Color(0xFFF3E3D6), fg: const Color(0xFF6B2E1F)),
         ],
       ),
     );
@@ -232,7 +232,7 @@ class DayRow extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: Semantics(
           button: true,
-          label: '${dayNameAr(date)} $date · ${fCount(t.count)} عملية · الصافي ${f4(t.net)} غ',
+          label: tx('${dayNameAr(date)} $date · ${fCount(t.count)} عملية · الصافي ${f4(t.net)} غ', '${dayNameAr(date)} $date · ${fCount(t.count)} عملية · الصافي ${f4(t.net)} جم'),
           excludeSemantics: true,
           child: InkWell(
             onTap: onTap,
@@ -255,9 +255,9 @@ class DayRow extends StatelessWidget {
                       children: [
                         const TextSpan(text: 'الوزن '),
                         _ltr(fw(t.weight)),
-                        const TextSpan(text: ' غ · الصافي '),
+                        TextSpan(text: tx(' غ · الصافي ', ' جم · الصافي ')),
                         _ltr(f4(t.net)),
-                        const TextSpan(text: ' غ'),
+                        TextSpan(text: tx(' غ', ' جم')),
                       ],
                     ),
                     style: TextStyle(fontSize: 13, color: c.label),

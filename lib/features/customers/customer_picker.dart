@@ -46,7 +46,7 @@ class CustomerPickerField extends ConsumerWidget {
   final ValueChanged<String?> onChanged;
 
   Future<void> _open(BuildContext context, WidgetRef ref) async {
-    final pick = await showAppSheet<_Pick>(context, title: 'الزبون', builder: (_) => _PickerSheet(selected: value));
+    final pick = await showAppSheet<_Pick>(context, title: tx('الزبون', 'العميل'), builder: (_) => _PickerSheet(selected: value));
     if (!context.mounted) return;
     switch (pick) {
       case _Chosen(:final id):
@@ -68,7 +68,7 @@ class CustomerPickerField extends ConsumerWidget {
       key: const ValueKey('customerPicker'),
       text: name ?? '— بدون —',
       numeric: false,
-      semanticsLabel: 'الزبون',
+      semanticsLabel: tx('الزبون', 'العميل'),
       onTap: () => _open(context, ref),
     );
   }
@@ -107,14 +107,14 @@ class _PickerSheetState extends ConsumerState<_PickerSheet> {
           key: const ValueKey('customerSearch'),
           controller: _q,
           hint: 'ابحث بالاسم أو الرقم',
-          semanticsLabel: 'بحث عن زبون',
+          semanticsLabel: tx('بحث عن زبون', 'بحث عن عميل'),
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 8),
         if (canAdd)
           _Row(
             key: const ValueKey('customerAddNew'),
-            text: typedNew ? '+ إضافة "$q"' : '+ زبون جديد',
+            text: typedNew ? '+ إضافة "$q"' : tx('+ زبون جديد', '+ عميل جديد'),
             accent: true,
             onTap: () => Navigator.of(context).pop(_AddNew(typedNew ? q : '')),
           ),
@@ -129,7 +129,7 @@ class _PickerSheetState extends ConsumerState<_PickerSheet> {
         if (q.isNotEmpty && hits.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Text('ما في زبون بهالاسم', textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 14)),
+            child: Text(tx('ما في زبون بهالاسم', 'لا يوجد عميل بهذا الاسم'), textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 14)),
           ),
       ],
     );

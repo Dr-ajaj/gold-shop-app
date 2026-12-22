@@ -36,20 +36,20 @@ class CustomerDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.shop;
     // Hidden from the developer: no name, no statement, no history.
-    if (ref.watch(numbersMaskedProvider)) return const SubPage(title: 'الزبون', backLabel: 'الزبائن', child: HiddenDataCard());
+    if (ref.watch(numbersMaskedProvider)) return SubPage(title: tx('الزبون', 'العميل'), backLabel: tx('الزبائن', 'العملاء'), child: HiddenDataCard());
     final cust = ref.watch(customerProvider(customerId)).value;
     final sales = ref.watch(customerSalesProvider(customerId)).value ?? const <Sale>[];
     final debts = ref.watch(customerDebtsProvider(customerId)).value ?? const <Debt>[];
     final role = ref.watch(currentRoleProvider);
     final canPurch = role?.canManagePurchases ?? false;
     final purchases = canPurch ? ref.watch(customerPurchasesProvider(customerId)).value ?? const <Purchase>[] : const <Purchase>[];
-    if (cust == null) return const SubPage(title: '', backLabel: 'الزبائن', child: SizedBox());
+    if (cust == null) return SubPage(title: '', backLabel: tx('الزبائن', 'العملاء'), child: SizedBox());
     final owed = debts.fold<double>(0, (a, d) => a + d.remainingUsd);
     final totalRecv = sales.where((s) => s.counts).fold<double>(0, (a, s) => a + s.receivedUsd);
     final sortedDebts = [...debts]..sort((a, b) => (a.isPaid ? 1 : 0) - (b.isPaid ? 1 : 0));
     return SubPage(
       title: cust.name,
-      backLabel: 'الزبائن',
+      backLabel: tx('الزبائن', 'العملاء'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -75,7 +75,7 @@ class CustomerDetailScreen extends ConsumerWidget {
             children: [
               Expanded(child: StatTile(label: 'المشتريات', value: '${fCount(sales.length)} · ${DispCur.money(totalRecv)}')),
               const SizedBox(width: 10),
-              Expanded(child: StatTile(label: 'الباقي عليه ${DispCur.sym}', value: DispCur.amt(owed), negative: owed > 0.005)),
+              Expanded(child: StatTile(label: tx('الباقي عليه ${DispCur.sym}', 'المتبقي عليه ${DispCur.sym}'), value: DispCur.amt(owed), negative: owed > 0.005)),
             ],
           ),
           const SizedBox(height: 16),
@@ -84,7 +84,7 @@ class CustomerDetailScreen extends ConsumerWidget {
               Expanded(child: PillButton('كشف حساب', key: const ValueKey('cuState'), kind: BtnKind.wa, onPressed: NumMask.on ? null : () => _share(context, () => shareCustomerStatement(ref, cust)))),
               const SizedBox(width: 10),
               if (role?.canAddSales ?? false)
-                Expanded(child: PillButton('+ بيع لهالزبون', key: const ValueKey('cuSale'), onPressed: () {
+                Expanded(child: PillButton(tx('+ بيع لهالزبون', '+ بيع جديد'), key: const ValueKey('cuSale'), onPressed: () {
                   ref.read(mainSegmentProvider.notifier).set(MainSegment.sale);
                   ref.read(saleFormProvider.notifier).open(SaleFormRequest.create(customerId: cust.id));
                   Navigator.of(context).popUntil((r) => r.isFirst);
@@ -115,7 +115,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(d.note.isEmpty ? (d.isStandalone ? 'دفعة مؤجلة' : 'باقي ثمن قطعة') : d.note),
+                                Text(d.note.isEmpty ? (d.isStandalone ? 'دفعة مؤجلة' : tx('باقي ثمن قطعة', 'المتبقي من ثمن قطعة')) : d.note),
                                 Text(d.date, textDirection: TextDirection.ltr, style: TextStyle(fontSize: 12, color: c.label)),
                               ],
                             ),
@@ -137,7 +137,7 @@ class CustomerDetailScreen extends ConsumerWidget {
           ),
           Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 8), child: Text('سجل المشتريات', style: TextStyle(fontWeight: FontWeight.w700, color: c.label))),
           if (sales.isEmpty)
-            Padding(padding: const EdgeInsets.all(16), child: Center(child: Text('ما في عمليات لهالزبون', style: TextStyle(color: c.label))))
+            Padding(padding: const EdgeInsets.all(16), child: Center(child: Text(tx('ما في عمليات لهالزبون', 'لا توجد عمليات لهذا العميل'), style: TextStyle(color: c.label))))
           else
             for (final s in sales)
               _SaleTile(
@@ -147,13 +147,13 @@ class CustomerDetailScreen extends ConsumerWidget {
                 onEdit: (role?.canEditSales ?? false) ? () => showEditSaleRecord(context, s) : null,
               ),
           if (purchases.isNotEmpty) ...[
-            Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 8), child: Text('دهب اشتريناه منه', style: TextStyle(fontWeight: FontWeight.w700, color: c.label))),
+            Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 8), child: Text(tx('دهب اشتريناه منه', 'مشتريات من العميل'), style: TextStyle(fontWeight: FontWeight.w700, color: c.label))),
             ListCard(
               children: [
                 for (final p in purchases)
                   ListRow(
                     key: ValueKey('cp_${p.id}'),
-                    title: '${fw(p.weight)} غ عيار ${p.karat} · ${DispCur.money(p.total)}',
+                    title: tx('${fw(p.weight)} غ عيار ${p.karat} · ${DispCur.money(p.total)}', '${fw(p.weight)} جم عيار ${p.karat} · ${DispCur.money(p.total)}'),
                     subtitle: [p.date, if (p.note.isNotEmpty) maskDigits(p.note)].join(' · '),
                     onTap: () => showEditPurchaseRecord(context, p),
                   ),
@@ -163,14 +163,14 @@ class CustomerDetailScreen extends ConsumerWidget {
           if (role?.canEditCustomers ?? false) ...[
             const SizedBox(height: 8),
             PillButton(
-              'حذف الزبون نهائياً',
+              tx('حذف الزبون نهائياً', 'حذف العميل نهائياً'),
               key: const ValueKey('cuDelete'),
               kind: BtnKind.danger,
               block: true,
               onPressed: () async {
                 final allPurch = ref.read(customerPurchasesProvider(customerId)).value?.length ?? purchases.length;
                 if (await confirmDeleteCustomer(context, ref, cust, sales: sales.length, purchases: allPurch) && context.mounted) {
-                  showToast(context, 'انحذف الزبون مع كل سجلاته');
+                  showToast(context, tx('انحذف الزبون مع كل سجلاته', 'تم حذف العميل وجميع سجلاته'));
                   Navigator.of(context).maybePop();
                 }
               },
@@ -207,16 +207,16 @@ class _SaleTile extends StatelessWidget {
           if (debt != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Align(alignment: AlignmentDirectional.centerStart, child: debt!.isPaid ? const TagPill('تم السداد', kind: TagKind.paid) : TagPill('باقي ${ltr(LocalCur.n2(debt!.remainingUsd))} ${LocalCur.sym}', kind: TagKind.debt)),
+              child: Align(alignment: AlignmentDirectional.centerStart, child: debt!.isPaid ? const TagPill('تم السداد', kind: TagKind.paid) : TagPill(tx('باقي ${ltr(LocalCur.n2(debt!.remainingUsd))} ${LocalCur.sym}', 'المتبقي ${ltr(LocalCur.n2(debt!.remainingUsd))} ${LocalCur.sym}'), kind: TagKind.debt)),
             ),
           KvRow('التاريخ', sale.date),
-          KvRow('الوزن', '${fw(sale.weight)} غ'),
+          KvRow('الوزن', tx('${fw(sale.weight)} غ', '${fw(sale.weight)} جم')),
           Text(weightWords(sale.weight), style: TextStyle(fontSize: 12, color: c.label)),
           KvRow('المستلم', DispCur.money(sale.receivedUsd)),
           KvRow('الربح الإجمالي ${DispCur.sym}', DispCur.amt(e.grossUSD)),
-          KvRow('الربح الإجمالي (غ)', f4(e.grossGrams)),
+          KvRow(tx('الربح الإجمالي (غ)', 'الربح الإجمالي (جم)'), f4(e.grossGrams)),
           const SizedBox(height: 6),
-          HeroValue(label: 'صافي الربح (غرام)', value: '${f4(e.net)} غ', negative: e.net < 0, size: 22),
+          HeroValue(label: tx('صافي الربح (غرام)', 'صافي الربح (جرام)'), value: tx('${f4(e.net)} غ', '${f4(e.net)} جم'), negative: e.net < 0, size: 22),
           const SizedBox(height: 10),
           Row(
             children: [

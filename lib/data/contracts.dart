@@ -320,7 +320,7 @@ abstract interface class LicenseService {
 const adminMinPasswordLength = 6;
 
 /// `admin_set_password` refused a short password.
-const weakPasswordError = DataException('weak_password', 'كلمة السر لازم تكون 6 أحرف على الأقل');
+const weakPasswordError = DataException('weak_password', 'كلمة السر لازم تكون 6 أحرف على الأقل', 'يجب ألا تقل كلمة المرور عن 6 أحرف');
 
 /// Developer-only control (security-definer RPCs; RLS rejects everyone else).
 /// Online only; failures throw [DataException].

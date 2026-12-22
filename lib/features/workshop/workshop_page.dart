@@ -61,7 +61,7 @@ class _WorkshopPageState extends ConsumerState<WorkshopPage> {
   bool _form = false;
 
   Future<void> _deleteWorkshop(Workshop w) async {
-    final ok = await askConfirm(context, title: 'حذف الورشة', message: 'بدك تحذف «${w.name}»؟', okText: 'حذف', danger: true);
+    final ok = await askConfirm(context, title: 'حذف الورشة', message: tx('بدك تحذف «${w.name}»؟', 'هل تريد حذف «${w.name}»؟'), okText: 'حذف', danger: true);
     if (!ok || !mounted || refuseHiddenWrite(context)) return;
     try {
       await ref.read(workshopRepoProvider).deleteWorkshop(w.id);
@@ -78,7 +78,7 @@ class _WorkshopPageState extends ConsumerState<WorkshopPage> {
     final ok = await askConfirm(
       context,
       title: 'حذف الحركة',
-      message: 'بدك تحذف «${m.kind.label}» تاريخ ${m.date}؟ الرصيد بيرجع يتحسب بدونها.',
+      message: tx('بدك تحذف «${m.kind.label}» تاريخ ${m.date}؟ الرصيد بيرجع يتحسب بدونها.', 'هل تريد حذف «${m.kind.label}» تاريخ ${m.date}؟ سيُعاد احتساب الرصيد بدونها.'),
       okText: 'حذف',
       danger: true,
     );
@@ -115,11 +115,11 @@ class _WorkshopPageState extends ConsumerState<WorkshopPage> {
                   Expanded(child: Text(w.name, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: c.text))),
                   if (w.number != null) Badge2('رقم الورشة ${w.number}'),
                 ]),
-                if (w.phone != null) Kv('موبايل', w.phone!),
+                if (w.phone != null) Kv(tx('موبايل', 'جوال'), w.phone!),
                 const SizedBox(height: 8),
                 StatGrid(tiles: [
-                  StatTile(label: 'دهب عندها (غ)', value: f4(bal.gold)),
-                  StatTile(label: 'أجور عليك', value: wagesText(bal)),
+                  StatTile(label: tx('دهب عندها (غ)', 'الذهب لدى الورشة (جم)'), value: f4(bal.gold)),
+                  StatTile(label: tx('أجور عليك', 'أجور مستحقة عليك'), value: wagesText(bal)),
                 ]),
                 const SizedBox(height: 12),
                 TwoCols(
@@ -159,9 +159,9 @@ class _WorkshopPageState extends ConsumerState<WorkshopPage> {
             child: SmallText('كشف الحساب · من الأقدم للأحدث', size: 12, bold: true),
           ),
           if (lines.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
-              child: Center(child: SmallText('ما في حركات لهالورشة', size: 16)),
+              child: Center(child: SmallText(tx('ما في حركات لهالورشة', 'لا توجد حركات لهذه الورشة'), size: 16)),
             ),
           for (final l in lines) _StatementTile(line: l, onDelete: () => _deleteMove(l.move)),
         ],
@@ -192,21 +192,21 @@ class _StatementTile extends StatelessWidget {
             Badge2(m.karat == null ? m.date : '${m.date} · عيار ${m.karat}'),
           ]),
           ...switch (m.kind) {
-            MoveKind.goldOut => [Kv('الوزن (غ)', f4(m.weight))],
+            MoveKind.goldOut => [Kv(tx('الوزن (غ)', 'الوزن (جم)'), f4(m.weight))],
             MoveKind.workIn => [
-              Kv('الوزن المستلم (غ)', f4(m.weight)),
+              Kv(tx('الوزن المستلم (غ)', 'الوزن المستلم (جم)'), f4(m.weight)),
               if (m.loss != 0)
-                Kv(m.lossRate != null && m.lossRate! > 0 ? 'الذهب المكسور (غ) · ${jsNum(m.lossRate!)} لكل غرام' : 'الذهب المكسور (غ)', f4(m.loss)),
-              if (m.loss != 0) Kv('المطلوب من الورشة (غ)', f4(m.weight + m.loss)),
+                Kv(m.lossRate != null && m.lossRate! > 0 ? tx('الذهب المكسور (غ) · ${jsNum(m.lossRate!)} لكل غرام', 'الذهب المكسور (جم) · ${jsNum(m.lossRate!)} لكل جرام') : tx('الذهب المكسور (غ)', 'الذهب المكسور (جم)'), f4(m.loss)),
+              if (m.loss != 0) Kv(tx('المطلوب من الورشة (غ)', 'المطلوب من الورشة (جم)'), f4(m.weight + m.loss)),
               Kv(m.wageBasis == null ? 'أجرة الورشة' : 'أجرة الورشة · على ${m.wageBasis!.label}', wageAmountText(m.wage, m.wageUnit)),
-              if (m.amount != 0) Kv('انقبضت وقت الاستلام', wageAmountText(m.amount, m.wageUnit)),
+              if (m.amount != 0) Kv(tx('انقبضت وقت الاستلام', 'دُفعت عند الاستلام'), wageAmountText(m.amount, m.wageUnit)),
             ],
             MoveKind.wagePaid => [Kv('المبلغ', wageAmountText(m.amount, m.wageUnit))],
           },
           if (m.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: SmallText(m.note, size: 12)),
           const Divider(height: 14),
-          Kv('بعدها عند الورشة (غ)', f4(line.after.gold)),
-          Kv('بعدها أجور عليك', wagesText(line.after)),
+          Kv(tx('بعدها عند الورشة (غ)', 'الرصيد بعدها لدى الورشة (جم)'), f4(line.after.gold)),
+          Kv(tx('بعدها أجور عليك', 'الأجور المستحقة عليك بعدها'), wagesText(line.after)),
           Align(
             alignment: AlignmentDirectional.centerEnd,
             child: Padding(

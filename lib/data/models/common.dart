@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:gold_core/gold_core.dart' show tx;
+
 /// Client-side UUID v4 (rows are created offline, so ids are made here).
 String newId() {
   final r = Random.secure();
@@ -71,14 +73,18 @@ DateTime? dtOrNull(Object? v) => v == null ? null : DateTime.tryParse('$v');
 
 /// Thrown by repositories; [messageAr] is shown to the user.
 class DataException implements Exception {
-  const DataException(this.code, this.messageAr);
+  const DataException(this.code, this._message, [this._saudi]);
 
   /// e.g. `permission`, `not_found`, `validation`, `conflict`.
   final String code;
-  final String messageAr;
+  final String _message;
 
-  static const permission = DataException('permission', 'ما عندك صلاحية لهالعملية');
-  static const notFound = DataException('not_found', 'العنصر مو موجود');
+  /// Saudi wording of a constant message (`Terms.saudi`).
+  final String? _saudi;
+  String get messageAr => tx(_message, _saudi ?? _message);
+
+  static const permission = DataException('permission', 'ما عندك صلاحية لهالعملية', 'ليست لديك صلاحية لهذه العملية');
+  static const notFound = DataException('not_found', 'العنصر مو موجود', 'العنصر غير موجود');
 
   @override
   String toString() => 'DataException($code: $messageAr)';

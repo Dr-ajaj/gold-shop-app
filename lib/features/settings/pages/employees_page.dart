@@ -98,7 +98,7 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
     }
     final em = _email.text.trim().toLowerCase();
     if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(em)) {
-      setState(() => _error = 'الإيميل غير صحيح');
+      setState(() => _error = tx('الإيميل غير صحيح', 'البريد الإلكتروني غير صحيح'));
       return;
     }
     try {
@@ -109,7 +109,7 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
         _error = null;
         _until = null;
       });
-      showToast(context, 'انبعتت الدعوة ✓');
+      showToast(context, tx('انبعتت الدعوة ✓', 'تم إرسال الدعوة ✓'));
     } on DataException catch (e) {
       if (mounted) setState(() => _error = e.messageAr);
     }
@@ -137,7 +137,7 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
   }
 
   Future<void> _remove(Member u) async {
-    final ok = await confirmDialog(context, title: 'إزالة موظف', message: 'إزالة ${u.email}؟ ما عاد يقدر يدخل على المحل.', confirmLabel: 'إزالة', danger: true);
+    final ok = await confirmDialog(context, title: 'إزالة موظف', message: tx('إزالة ${u.email}؟ ما عاد يقدر يدخل على المحل.', 'إزالة ${u.email}؟ لن يتمكن بعدها من الدخول إلى حساب المحل.'), confirmLabel: 'إزالة', danger: true);
     if (!ok) return;
     try {
       await ref.read(membersRepoProvider).remove(u.id);
@@ -205,7 +205,7 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
           if (quota.limit != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(6, 0, 6, 12),
-              child: Text('الموظفين: ${quota.used ?? 0} من ${quota.limit}', key: const ValueKey('staffQuota'), style: TextStyle(fontSize: 12, color: c.label)),
+              child: Text(tx('الموظفين: ${quota.used ?? 0} من ${quota.limit}', 'الموظفون: ${quota.used ?? 0} من ${quota.limit}'), key: const ValueKey('staffQuota'), style: TextStyle(fontSize: 12, color: c.label)),
             ),
           if (manage) ...[
             const JoinRequestsCard(),
@@ -215,7 +215,7 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const CardTitle('إضافة موظف'),
-                  LabeledField(label: 'إيميل الموظف', controller: _email, numeric: true, keyboardType: TextInputType.emailAddress, hint: 'name@example.com', fieldKey: const ValueKey('emEmail')),
+                  LabeledField(label: tx('إيميل الموظف', 'البريد الإلكتروني للموظف'), controller: _email, numeric: true, keyboardType: TextInputType.emailAddress, hint: 'name@example.com', fieldKey: const ValueKey('emEmail')),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Row(
@@ -234,7 +234,7 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
                   ),
                   ErrorLine(_error),
                   PillButton('إرسال دعوة', block: true, onPressed: _invite),
-                  Padding(
+                  if (!Terms.saudi) Padding(
                     padding: const EdgeInsets.only(top: 10),
                     child: Text('الموظف بيدخل بنفس الإيميل (Google أو إيميل وكلمة سر) وبيشوف بس اللي بتسمحلو فيه.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
                   ),
@@ -284,7 +284,7 @@ Future<void> showInviteQr(BuildContext context, WidgetRef ref) async {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SheetTitle('دعوة موظف'),
-        Text('خلّي الموظف يصوّر الرمز بكاميرا الموبايل', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: c.label)),
+        Text(tx('خلّي الموظف يصوّر الرمز بكاميرا الموبايل', 'اطلب من الموظف مسح الرمز بكاميرا الجوال'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: c.label)),
         const SizedBox(height: 10),
         Center(
           child: Container(
@@ -319,7 +319,7 @@ Future<void> showInviteQr(BuildContext context, WidgetRef ref) async {
         PillButton('إغلاق', kind: BtnKind.ghost, block: true, onPressed: () => Navigator.pop(ctx)),
         Padding(
           padding: const EdgeInsets.only(top: 10),
-          child: Text('الرمز لمرة وحدة ولمدة 7 أيام. الموظف بينزّل التطبيق، بيعمل حساب، وبيكتب الرمز — وبعدها بتوافق عليه من «طلبات الانضمام».', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
+          child: Text(tx('الرمز لمرة وحدة ولمدة 7 أيام. الموظف بينزّل التطبيق، بيعمل حساب، وبيكتب الرمز — وبعدها بتوافق عليه من «طلبات الانضمام».', 'الرمز صالح لاستخدام واحد ولمدة 7 أيام. يحمّل الموظف التطبيق وينشئ حساباً ثم يُدخل الرمز، وبعدها توافق عليه من «طلبات الانضمام».'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
         ),
       ],
     );
@@ -358,7 +358,7 @@ class JoinRequestsCard extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Text(r.email, textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w500, color: c.value)),
-                              Text('سجّل بالبرنامج', key: ValueKey('jrSignup_${r.userId}'), style: TextStyle(fontSize: 11, color: c.label)),
+                              Text(tx('سجّل بالبرنامج', 'سجّل في التطبيق'), key: ValueKey('jrSignup_${r.userId}'), style: TextStyle(fontSize: 11, color: c.label)),
                             ],
                           )
                         : Text(r.email, textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w500, color: c.value)),
@@ -378,7 +378,7 @@ class JoinRequestsCard extends ConsumerWidget {
                       try {
                         await ref.read(invitesRepoProvider).reject(r.userId);
                         ref.invalidate(joinRequestsProvider);
-                        if (context.mounted) showToast(context, 'انرفض');
+                        if (context.mounted) showToast(context, tx('انرفض', 'تم الرفض'));
                       } on DataException catch (e) {
                         if (context.mounted) showToast(context, e.messageAr);
                       }
@@ -417,7 +417,7 @@ class _ApproveJoinSheetState extends ConsumerState<_ApproveJoinSheet> {
       await ref.read(invitesRepoProvider).approve(widget.request.userId, _role, accessUntil: _until);
       ref.invalidate(joinRequestsProvider);
       if (!mounted) return;
-      showToast(context, 'انقبل ✓ — صار فيه يدخل');
+      showToast(context, tx('انقبل ✓ — صار فيه يدخل', 'تم القبول ✓ — يمكنه الدخول الآن'));
       Navigator.pop(context);
     } on DataException catch (e) {
       if (mounted) setState(() => _error = e.messageAr);
@@ -443,7 +443,7 @@ class _ApproveJoinSheetState extends ConsumerState<_ApproveJoinSheet> {
         ),
         AccessUntilPicker(value: _until, today: ref.watch(todayProvider), onChanged: (v) => setState(() => _until = v)),
         ErrorLine(_error),
-        PillButton(_busy ? 'عم نحفظ…' : 'موافقة', key: const ValueKey('jrSave'), block: true, onPressed: _busy ? null : _save),
+        PillButton(_busy ? tx('عم نحفظ…', 'جارٍ الحفظ…') : 'موافقة', key: const ValueKey('jrSave'), block: true, onPressed: _busy ? null : _save),
       ],
     );
   }
@@ -471,7 +471,7 @@ class UnconfirmedStaffCard extends ConsumerWidget {
           if (list.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Text('ما في حسابات ناطرة تأكيد', key: const ValueKey('ucEmpty'), style: TextStyle(fontSize: 12, color: c.label)),
+              child: Text(tx('ما في حسابات ناطرة تأكيد', 'لا توجد حسابات بانتظار التأكيد'), key: const ValueKey('ucEmpty'), style: TextStyle(fontSize: 12, color: c.label)),
             ),
           for (final u in list)
             Padding(
@@ -484,7 +484,7 @@ class UnconfirmedStaffCard extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(u.email, textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w500, color: c.value)),
-                        Text(u.added ? 'مضاف عندك — ما أكّد إيميله' : 'سجّل وما أكّد إيميله', key: ValueKey('ucNote_${u.userId}'), style: TextStyle(fontSize: 11, color: c.label)),
+                        Text(u.added ? tx('مضاف عندك — ما أكّد إيميله', 'مضاف لديك — لم يؤكد بريده الإلكتروني') : tx('سجّل وما أكّد إيميله', 'مسجّل — لم يؤكد بريده الإلكتروني'), key: ValueKey('ucNote_${u.userId}'), style: TextStyle(fontSize: 11, color: c.label)),
                       ],
                     ),
                   ),
@@ -527,7 +527,7 @@ class _ConfirmAccountSheetState extends ConsumerState<_ConfirmAccountSheet> {
       ref.invalidate(unconfirmedStaffProvider);
       ref.invalidate(joinRequestsProvider);
       if (!mounted) return;
-      showToast(context, 'تأكّد ✓ — صار فيه يدخل');
+      showToast(context, tx('تأكّد ✓ — صار فيه يدخل', 'تم التأكيد ✓ — يمكنه الدخول الآن'));
       Navigator.pop(context);
     } on DataException catch (e) {
       if (mounted) setState(() => _error = e.messageAr);
@@ -549,7 +549,7 @@ class _ConfirmAccountSheetState extends ConsumerState<_ConfirmAccountSheet> {
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Text('أكّد بس إذا بتعرف صاحب هالإيميل — التأكيد من عندك بيغني عن رسالة التفعيل.', key: const ValueKey('ucWarn'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
+          child: Text(tx('أكّد بس إذا بتعرف صاحب هالإيميل — التأكيد من عندك بيغني عن رسالة التفعيل.', 'أكّد الحساب فقط إذا كنت تعرف صاحب هذا البريد — تأكيدك يُغني عن رسالة التفعيل.'), key: const ValueKey('ucWarn'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
@@ -557,7 +557,7 @@ class _ConfirmAccountSheetState extends ConsumerState<_ConfirmAccountSheet> {
         ),
         AccessUntilPicker(value: _until, today: ref.watch(todayProvider), onChanged: (v) => setState(() => _until = v)),
         ErrorLine(_error),
-        PillButton(_busy ? 'عم نحفظ…' : 'تأكيد', key: const ValueKey('ucSave'), block: true, onPressed: _busy ? null : _save),
+        PillButton(_busy ? tx('عم نحفظ…', 'جارٍ الحفظ…') : 'تأكيد', key: const ValueKey('ucSave'), block: true, onPressed: _busy ? null : _save),
       ],
     );
   }
@@ -565,7 +565,7 @@ class _ConfirmAccountSheetState extends ConsumerState<_ConfirmAccountSheet> {
 
 /// «صلاحية لحد 2026-12-31» / «انتهت صلاحيته (2026-11-28)».
 String accessUntilLabel(Member m, String today) =>
-    m.expiredOn(today) ? 'انتهت صلاحيته (${m.accessUntil})' : 'صلاحية لحد ${m.accessUntil}';
+    m.expiredOn(today) ? 'انتهت صلاحيته (${m.accessUntil})' : tx('صلاحية لحد ${m.accessUntil}', 'الصلاحية حتى ${m.accessUntil}');
 
 /// «مدة الصلاحية: مفتوحة / لتاريخ معيّن» with a date when limited.
 class AccessUntilPicker extends StatelessWidget {
@@ -588,7 +588,7 @@ class AccessUntilPicker extends StatelessWidget {
         ),
         Seg<bool>(
           key: const ValueKey('accKind'),
-          options: const [(false, 'مفتوحة'), (true, 'لتاريخ معيّن')],
+          options: [(false, 'مفتوحة'), (true, tx('لتاريخ معيّن', 'حتى تاريخ محدد'))],
           value: value != null,
           onChanged: (limited) => onChanged(limited ? (value ?? today) : null),
         ),

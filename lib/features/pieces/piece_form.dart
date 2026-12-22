@@ -190,17 +190,17 @@ class _PieceFormState extends ConsumerState<_PieceForm> {
         ),
         TwoCols(
           Field(
-            label: 'الوزن (غ)',
-            child: AppInput(key: const ValueKey('pieceWeight'), controller: _weight, numeric: true, semanticsLabel: 'وزن القطعة بالغرام', onChanged: (_) => setState(() {})),
+            label: 'الوزن (جم)',
+            child: AppInput(key: const ValueKey('pieceWeight'), controller: _weight, numeric: true, semanticsLabel: 'وزن القطعة بالجرام', onChanged: (_) => setState(() {})),
           ),
           Field(
-            label: 'المصنعية لكل غرام (${DispCur.sym})',
-            child: AppInput(key: const ValueKey('pieceMaking'), controller: _making, numeric: true, hint: '0', semanticsLabel: 'المصنعية لكل غرام', onChanged: (_) => setState(() {})),
+            label: 'المصنعية لكل جرام (${DispCur.sym})',
+            child: AppInput(key: const ValueKey('pieceMaking'), controller: _making, numeric: true, hint: '0', semanticsLabel: 'المصنعية لكل جرام', onChanged: (_) => setState(() {})),
           ),
         ),
         Kv('السعر الآن', price == null ? '—' : DispCur.money(price)),
         const SizedBox(height: 4),
-        SmallText('يُحسب السعر تلقائيًا: الوزن × (سعر الغرام الحالي + المصنعية).', size: 12),
+        SmallText('يُحسب السعر تلقائيًا: الوزن × (سعر الجرام الحالي + المصنعية).', size: 12),
         ErrText(_err),
         const SizedBox(height: 8),
         TwoCols(

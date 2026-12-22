@@ -150,7 +150,7 @@ void main() {
   testWidgets('pieces page adds, filters and edits', (tester) async {
     final f = demo();
     await _pump(tester, _container(f), const PiecesPage());
-    expect(find.text('عدد القطع: 13 · مجموع الوزن: 128.70 غ'), findsOneWidget);
+    expect(find.text('عدد القطع: 13 · مجموع الوزن: 128.70 جم'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('pieceAdd')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('حفظ'));

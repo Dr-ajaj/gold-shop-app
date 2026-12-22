@@ -48,7 +48,7 @@ class _PiecesPageState extends ConsumerState<PiecesPage> {
           CategoryChips(pieces: all, value: _category, onChanged: (k) => setState(() => _category = k)),
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 10, 4, 10),
-            child: SmallText('عدد القطع: ${hits.length} · مجموع الوزن: ${f2(grams)} غ'),
+            child: SmallText('عدد القطع: ${hits.length} · مجموع الوزن: ${f2(grams)} جم'),
           ),
           if (hits.isEmpty)
             Padding(
