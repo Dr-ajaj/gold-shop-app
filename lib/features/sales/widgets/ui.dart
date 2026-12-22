@@ -971,7 +971,7 @@ Future<T?> showAppSheet<T>(
 /// Dual SYP number (`liraNum`): "16,248.75 · 1,624,875 قديمة" with the old
 /// part small, or one of them depending on [mode].
 class LiraNum extends StatelessWidget {
-  const LiraNum(this.amount, {super.key, this.mode = LiraMode.both, this.size = 18, this.suffix = ''});
+  const LiraNum(this.amount, {super.key, this.mode = LiraMode.newLira, this.size = 18, this.suffix = ''});
   final double amount;
   final LiraMode mode;
   final double size;
