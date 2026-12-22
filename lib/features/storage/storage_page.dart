@@ -16,6 +16,7 @@ import '../settings/domain/dates.dart';
 import '../settings/widgets/kit.dart';
 import 'backup_data.dart';
 import 'backup_files.dart';
+import 'device_backup_card.dart';
 import 'storage_providers.dart';
 
 /// Builds the full backup and hands the ZIP to the user. Never throws;
@@ -141,6 +142,10 @@ class _StoragePageState extends ConsumerState<StoragePage> {
             ),
           ),
           const SizedBox(height: 12),
+          if (ref.watch(deviceBackupProvider) != null) ...[
+            const DeviceBackupCard(),
+            const SizedBox(height: 12),
+          ],
           ShopCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

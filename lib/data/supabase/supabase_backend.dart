@@ -1,3 +1,5 @@
+import '../backup/backup_vault.dart';
+import '../backup/device_backup.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
@@ -58,6 +60,12 @@ class SupabaseBackend {
   /// «الدعم الفني» of the shop (from `access_status`, kept offline).
   late final SupportAccessStore support;
 
+  /// Daily encrypted copy on this device (null = no place to keep it).
+  DeviceBackup? deviceBackup;
+
+  /// Set once a full pull succeeded (the copy never holds a half-loaded shop).
+  bool _pulled = false;
+
   /// Dotted app version, sent with every sign-in record.
   final String appVersion;
 
@@ -81,12 +89,16 @@ class SupabaseBackend {
     String hubUrl = '',
     String hubKey = '',
     String hubShopId = '',
+    BackupVault? backupVault,
   }) async {
     final local = FakeBackend(clock: const SystemClock(), seed: false);
     final q = SyncQueue(store);
     await q.load();
     final b = SupabaseBackend._(client, store, local, q, appVersion, appBuild);
     await b._loadCache();
+    if (backupVault != null) {
+      b.deviceBackup = DeviceBackup(vault: backupVault, shopId: hubShopId, snapshot: () => b.shopId != null && b._pulled ? b.snapshotJson() : null);
+    }
     b.license = SupabaseLicenseService(store: store, clock: local.clock, recheck: () => b.auth.recheck(), onChange: local.license.set);
     await b.license.load();
     final withHub = hubUrl.isNotEmpty && hubKey.isNotEmpty && hubShopId.isNotEmpty;
@@ -150,6 +162,7 @@ class SupabaseBackend {
     storage: SupabaseStorageService(this),
     supportChat: SupabaseSupportChat(this),
     push: webPushSupported() ? SupabasePush(this) : null,
+    deviceBackup: deviceBackup,
     developerEmails: local.developerEmails,
   );
 
@@ -259,9 +272,11 @@ class SupabaseBackend {
     _saveT = Timer(const Duration(milliseconds: 400), saveCache);
   }
 
-  Future<void> saveCache() => store.write(
-    'cache',
-    jsonEncode({
+  Future<void> saveCache() => store.write('cache', jsonEncode(snapshotJson()));
+
+  /// Everything the shop holds on this device: the offline cache, and the
+  /// content of the daily encrypted copy.
+  Map<String, Object?> snapshotJson() => {
       'shop_id': shopId,
       'sales': [for (final s in local.salesT.values) s.toJson()],
       'purchases': [for (final p in local.purchasesT.values) p.toJson()],
@@ -278,8 +293,7 @@ class SupabaseBackend {
       'shop_orders': [for (final o in local.ordersT.values) o.toJson()],
       'workshop_moves': [for (final m in local.workshopMovesT.values) m.toJson()],
       'settings': local.settingsV.toKv(),
-    }),
-  );
+  };
 
   Future<void> _loadCache() async {
     final raw = await store.read('cache');
@@ -392,6 +406,9 @@ class SyncEngine implements SyncService {
       });
       await pull();
       await b.lock.markVerified();
+      b._pulled = true;
+      // Owner / manager devices only: the copy holds the whole shop.
+      if (b.local.role?.isAdmin ?? false) unawaited(b.deviceBackup?.run() ?? Future.value());
       _set(SyncState(pending: b.queue.pending, online: true, lastSyncedAt: DateTime.now(),
           lastError: staffLimit
               ? staffLimitMessage(b.local.features.staffLimit)
