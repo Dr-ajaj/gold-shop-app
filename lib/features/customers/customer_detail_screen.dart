@@ -207,7 +207,7 @@ class _SaleTile extends StatelessWidget {
           if (debt != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Align(alignment: AlignmentDirectional.centerStart, child: debt!.isPaid ? const TagPill('تم السداد', kind: TagKind.paid) : TagPill('باقي ${ltr(f2(debt!.remainingUsd))} \$', kind: TagKind.debt)),
+              child: Align(alignment: AlignmentDirectional.centerStart, child: debt!.isPaid ? const TagPill('تم السداد', kind: TagKind.paid) : TagPill('باقي ${ltr(LocalCur.n2(debt!.remainingUsd))} ${LocalCur.sym}', kind: TagKind.debt)),
             ),
           KvRow('التاريخ', sale.date),
           KvRow('الوزن', '${fw(sale.weight)} غ'),

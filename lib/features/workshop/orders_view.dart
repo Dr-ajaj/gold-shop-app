@@ -274,8 +274,8 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
       _problem.text = o.problem;
       _note.text = o.note;
       if (o.weight > 0) _weight.text = jsNum(o.weight);
-      if (o.deposit > 0) _deposit.text = jsNum(o.deposit);
-      if (o.price > 0) _price.text = jsNum(o.price);
+      if (o.deposit > 0) _deposit.text = LocalCur.input(o.deposit);
+      if (o.price > 0) _price.text = LocalCur.input(o.price);
     }
   }
 
@@ -291,7 +291,7 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
 
   Future<void> _save() async {
     if (_busy || refuseHiddenWrite(context)) return;
-    final weight = _opt(_weight), deposit = _opt(_deposit), price = _opt(_price);
+    final weight = _opt(_weight), deposit = _opt(_deposit) / LocalCur.value(1), price = _opt(_price) / LocalCur.value(1);
     String? e;
     if (_title.text.trim().isEmpty) {
       e = _repair ? 'اكتب شو القطعة' : 'اكتب شو بدو الزبون';
@@ -360,6 +360,10 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(displayCurrencyProvider, (_, _) {
+      // Amounts typed in the old currency would be read as the new one.
+      if (LocalCur.showcase) widget.onClose();
+    });
     final c = context.shop;
     final r = _repair;
     final editing = widget.editing != null;
@@ -396,15 +400,15 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
           if (r) Field(label: 'المشكلة', child: AppInput(controller: _problem, semanticsLabel: 'المشكلة')),
           if (r)
             TwoCols(
-              Field(label: r'الأجرة $', child: AppInput(controller: _price, numeric: true, semanticsLabel: 'الأجرة بالدولار')),
-              Field(label: r'مدفوع سلف $', child: AppInput(controller: _deposit, numeric: true, semanticsLabel: 'المدفوع سلف بالدولار')),
+              Field(label: 'الأجرة ${LocalCur.sym}', child: AppInput(controller: _price, numeric: true, semanticsLabel: 'الأجرة ${LocalCur.nameAr}')),
+              Field(label: 'مدفوع سلف ${LocalCur.sym}', child: AppInput(controller: _deposit, numeric: true, semanticsLabel: 'المدفوع سلف ${LocalCur.nameAr}')),
             )
           else
             TwoCols(
-              Field(label: r'العربون $', child: AppInput(controller: _deposit, numeric: true, semanticsLabel: 'العربون بالدولار')),
+              Field(label: 'العربون ${LocalCur.sym}', child: AppInput(controller: _deposit, numeric: true, semanticsLabel: 'العربون ${LocalCur.nameAr}')),
               Field(
-                label: r'السعر المتفق $ (اختياري)',
-                child: AppInput(controller: _price, numeric: true, semanticsLabel: 'السعر المتفق بالدولار'),
+                label: 'السعر المتفق ${LocalCur.sym} (اختياري)',
+                child: AppInput(controller: _price, numeric: true, semanticsLabel: 'السعر المتفق ${LocalCur.nameAr}'),
               ),
             ),
           TwoCols(
