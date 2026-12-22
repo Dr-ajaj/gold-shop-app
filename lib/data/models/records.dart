@@ -64,7 +64,7 @@ class CustomerDebt {
 /// Money paid back against a customer's debt (table `debt_payments`).
 ///
 /// Like a sale payment line it has a [method] (cash / Sham Cash / card) and a
-/// [currency]. [amount] is in that currency; SYP is converted at [rate] (new
+/// [currency]. [amount] is in that currency; other currencies are converted at [rate] (units per USD; new
 /// SYP per USD, the Telegram rate at that moment) into [amountUsd], the value
 /// that reduces the debt.
 class DebtPayment {
@@ -95,11 +95,11 @@ class DebtPayment {
   }) => DebtPayment(
     id: newId(),
     customerId: customerId,
-    amountUsd: currency == Currency.syp ? amount / (rate ?? 1) : amount,
+    amountUsd: currency == Currency.usd ? amount : amount / (rate ?? 1),
     amount: amount,
     method: method,
     currency: currency,
-    rate: currency == Currency.syp ? rate : null,
+    rate: currency == Currency.usd ? null : rate,
     saleId: saleId,
     debtId: debtId,
     note: note,
