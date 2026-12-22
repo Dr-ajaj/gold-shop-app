@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/settings/pages/prices_page.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,7 +24,7 @@ String _num(double v) => v == v.truncateToDouble() ? v.toInt().toString() : v.to
 
 /// «⬆ عيار 21 صار 110.20 $ فوق حدّك 109».
 String priceHitText(PriceHit h) =>
-    '${h.up ? '⬆' : '⬇'} عيار ${h.karat} ${tx('صار', 'أصبح')} \u2066${f2(h.price)}\u2069 \$ ${h.up ? tx('فوق', 'أعلى من') : tx('تحت', 'أقل من')} حدّك \u2066${_num(h.limit)}\u2069';
+    '${h.up ? '⬆' : '⬇'} عيار ${h.karat} ${tx('صار', 'أصبح')} \u2066${LocalCur.n2(h.price)}\u2069 ${LocalCur.sym} ${h.up ? tx('فوق', 'أعلى من') : tx('تحت', 'أقل من')} حدّك \u2066${LocalCur.on ? LocalCur.n2(h.limit) : _num(h.limit)}\u2069';
 
 class PriceAlertStrip extends ConsumerWidget {
   const PriceAlertStrip({super.key});

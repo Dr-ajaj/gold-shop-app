@@ -2,6 +2,7 @@
 /// the export card.
 library;
 
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -147,19 +148,19 @@ class _Body extends ConsumerWidget {
                 valueColor: neg(t.net),
                 reading: tx('${fCount(t.count)} عملية بيع · الوزن ${fw(t.weight)} غ', '${fCount(t.count)} عملية بيع · الوزن ${fw(t.weight)} جم'),
               ),
-              StatCard(label: 'الربح الإجمالي \$', value: f2(t.profit), valueColor: neg(t.profit)),
-              StatCard(label: tx('المصاريف \$', 'المصروفات \$'), value: '- ${f2(r.expenses)}', valueColor: c.danger),
+              StatCard(label: 'الربح الإجمالي ${LocalCur.sym}', value: LocalCur.n2(t.profit), valueColor: neg(t.profit)),
+              StatCard(label: tx('المصاريف ${LocalCur.sym}', 'المصروفات ${LocalCur.sym}'), value: '- ${LocalCur.n2(r.expenses)}', valueColor: c.danger),
               StatCard(
-                label: tx('الربح بعد خصم المصاريف \$', 'الربح بعد خصم المصروفات \$'),
-                value: f2(r.profitAfterExpenses),
+                label: tx('الربح بعد خصم المصاريف ${LocalCur.sym}', 'الربح بعد خصم المصروفات ${LocalCur.sym}'),
+                value: LocalCur.n2(r.profitAfterExpenses),
                 valueColor: neg(r.profitAfterExpenses),
-                reading: tx('الربح الإجمالي \$ ناقص مصاريف الشهر — للمعلومة، ما بيأثر على صافي الغرامات', 'الربح الإجمالي \$ ناقص مصروفات الشهر — للاطلاع فقط، ولا يؤثر في صافي الجرامات'),
+                reading: tx('الربح الإجمالي ${LocalCur.sym} ناقص مصاريف الشهر — للمعلومة، ما بيأثر على صافي الغرامات', 'الربح الإجمالي ${LocalCur.sym} ناقص مصروفات الشهر — للاطلاع فقط، ولا يؤثر في صافي الجرامات'),
               ),
               StatCard(
                 label: tx('الربح الإضافي من فرق التعويض (غرام)', 'الربح الإضافي من فرق التعويض (جرام)'),
                 value: sg(cmp.extra),
                 reading:
-                    tx('مشتريات ${f4(cmp.boughtW)} غ · مبيعات ${f4(cmp.soldW)} غ · متوسط الشراء ${cmp.avg == null ? '—' : f4(cmp.avg)} \$', 'مشتريات ${f4(cmp.boughtW)} جم · مبيعات ${f4(cmp.soldW)} جم · متوسط الشراء ${cmp.avg == null ? '—' : f4(cmp.avg)} \$'),
+                    tx('مشتريات ${f4(cmp.boughtW)} غ · مبيعات ${f4(cmp.soldW)} غ · متوسط الشراء ${cmp.avg == null ? '—' : LocalCur.n4(cmp.avg)} ${LocalCur.sym}', 'مشتريات ${f4(cmp.boughtW)} جم · مبيعات ${f4(cmp.soldW)} جم · متوسط الشراء ${cmp.avg == null ? '—' : LocalCur.n4(cmp.avg)} ${LocalCur.sym}'),
               ),
             ],
           ),

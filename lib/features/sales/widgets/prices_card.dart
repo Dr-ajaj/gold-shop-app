@@ -4,7 +4,7 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gold_shop_app/data/showcase.dart';
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/theme/seasonal/snow_cap.dart';
 import 'package:gold_shop_app/data/data.dart';
@@ -30,10 +30,11 @@ class PricesCard extends ConsumerWidget {
     final auto = ref.watch(featureOpenProvider(Features.autoPrices));
     final p = ps?.gold[karat];
     // The Saudi sample shows no Syrian lira lines.
-    final saudi = ref.watch(isShowcaseProvider);
+    ref.watch(displayCurrencyProvider);
+    final saudi = LocalCur.saudi;
     final fx = ps?.fx;
-    // Saudi sample: the line under the price is in riyal (fixed peg).
-    final conv = saudi ? _sarPeg : fx?.pick(ps!.convSide);
+    // Prices already shown in the display currency need no second line.
+    final conv = LocalCur.showcase ? null : fx?.pick(ps!.convSide);
     final unit = saudi ? 'ر.س' : mode == LiraMode.oldLira ? 'ل.س قديمة' : 'ل.س جديدة';
     return SnowCap(
       seed: 'pricesCard',
@@ -61,8 +62,8 @@ class PricesCard extends ConsumerWidget {
               onTap: ps == null ? null : () => openKaratPicker(context, ref),
               semanticsLabel: 'اختيار العيار',
               pill: _KPill(label: 'عيار $karat', chevron: true),
-              a: _PriceValue(k: tx('شراء / غ', 'شراء / جم'), usd: p?.usdBuy, syp: saudi ? null : p?.sypBuy, conv: conv, mode: mode, sar: saudi),
-              b: _PriceValue(k: tx('مبيع / غ', 'بيع / جم'), usd: p?.usdSell, syp: saudi ? null : p?.sypSell, conv: conv, mode: mode, sar: saudi),
+              a: _PriceValue(k: tx('شراء / غ', 'شراء / جم'), usd: p?.usdBuy, syp: LocalCur.showcase ? null : p?.sypBuy, conv: conv, mode: mode),
+              b: _PriceValue(k: tx('مبيع / غ', 'بيع / جم'), usd: p?.usdSell, syp: LocalCur.showcase ? null : p?.sypSell, conv: conv, mode: mode),
             ),
             _PRow(
               pill: const _KPill(label: 'الدولار', usd: true),
@@ -292,15 +293,11 @@ class _KPill extends StatelessWidget {
 
 /// `.pv` with `priceCell`: «103.00 $» then «≈ 15,939.25 · 1,593,925 قديمة ل.س».
 /// [syp] = the authority's official lira gram (shown as is, no «≈»); else USD × [conv].
-/// Riyals per dollar (official peg), used by the Saudi sample.
-const _sarPeg = 3.75;
-
 /// Typical exchange-shop spread around the peg (sample values).
 const _sarBuy = 3.74, _sarSell = 3.76;
 
 class _PriceValue extends StatelessWidget {
-  const _PriceValue({required this.k, required this.usd, required this.conv, required this.mode, this.syp, this.size = 19, this.sar = false});
-  final bool sar;
+  const _PriceValue({required this.k, required this.usd, required this.conv, required this.mode, this.syp, this.size = 19});
   final String k;
   final double? usd, conv, syp;
   final LiraMode mode;
@@ -317,13 +314,13 @@ class _PriceValue extends StatelessWidget {
         Text(k, style: TextStyle(fontSize: 11, color: c.label, height: 1.2)),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: NumText(usd == null ? '—' : '${f2(usd)} \$', size: size),
+          child: FittedBox(fit: BoxFit.scaleDown, child: NumText(usd == null ? '—' : LocalCur.money(usd), size: size)),
         ),
         if (syp != null)
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: Text(
-              sar ? '≈ ${f2(syp)} ر.س' : '${official == null ? '≈ ' : ''}${liraNumText(syp, mode)} ل.س',
+              '${official == null ? '≈ ' : ''}${liraNumText(syp, mode)} ل.س',
               textDirection: TextDirection.ltr,
               textAlign: TextAlign.right,
               style: numberStyle(c, size: 11).copyWith(color: c.label.withValues(alpha: .8), height: 1.4),
@@ -369,7 +366,7 @@ Future<void> openKaratPicker(BuildContext context, WidgetRef ref) async {
         final ps = ref.watch(pricesStateProvider).value;
         final sel = ref.watch(selKaratProvider);
         final mode = ref.watch(liraModeProvider);
-        final conv = ps?.fx?.pick(ps.convSide);
+        final conv = LocalCur.showcase ? null : ps?.fx?.pick(ps.convSide);
         return Column(
           children: [
             for (final k in karats)
@@ -397,7 +394,7 @@ Future<void> openKaratPicker(BuildContext context, WidgetRef ref) async {
                               child: _PriceValue(
                                 k: 'شراء',
                                 usd: ps?.gold[k]?.usdBuy,
-                                syp: ps?.gold[k]?.sypBuy,
+                                syp: LocalCur.showcase ? null : ps?.gold[k]?.sypBuy,
                                 conv: conv,
                                 mode: mode,
                                 size: 16,
@@ -408,7 +405,7 @@ Future<void> openKaratPicker(BuildContext context, WidgetRef ref) async {
                               child: _PriceValue(
                                 k: tx('مبيع', 'بيع'),
                                 usd: ps?.gold[k]?.usdSell,
-                                syp: ps?.gold[k]?.sypSell,
+                                syp: LocalCur.showcase ? null : ps?.gold[k]?.sypSell,
                                 conv: conv,
                                 mode: mode,
                                 size: 16,
@@ -453,8 +450,8 @@ class _PriceEditFormState extends ConsumerState<_PriceEditForm> {
   late final Map<int, (TextEditingController, TextEditingController)> _k = {
     for (final k in karats)
       k: (
-        TextEditingController(text: _s(widget.ps.gold[k]?.usdBuy)),
-        TextEditingController(text: _s(widget.ps.gold[k]?.usdSell)),
+        TextEditingController(text: _g(widget.ps.gold[k]?.usdBuy)),
+        TextEditingController(text: _g(widget.ps.gold[k]?.usdSell)),
       ),
   };
   late final _ub = TextEditingController(text: _s(widget.ps.fx?.buy));
@@ -463,6 +460,7 @@ class _PriceEditFormState extends ConsumerState<_PriceEditForm> {
   bool _busy = false;
 
   static String _s(double? v) => v == null ? '' : jsNum(v);
+  static String _g(double? usd) => usd == null ? '' : LocalCur.input(usd);
 
   @override
   void dispose() {
@@ -479,19 +477,20 @@ class _PriceEditFormState extends ConsumerState<_PriceEditForm> {
     final gold = <int, KaratPrice>{};
     var bad = false;
     for (final k in karats) {
-      final b = parseNum(_k[k]!.$1.text), s = parseNum(_k[k]!.$2.text);
+      final b = LocalCur.parse(_k[k]!.$1.text), s = LocalCur.parse(_k[k]!.$2.text);
       if (!(b > 0 && s > 0)) bad = true;
       gold[k] = KaratPrice(usdBuy: b, usdSell: s);
     }
     final ub = parseNum(_ub.text), us = parseNum(_us.text);
-    if (!(ub > 0 && us > 0)) bad = true;
+    final editFx = !LocalCur.saudi; // the riyal is pegged
+    if (editFx && !(ub > 0 && us > 0)) bad = true;
     if (bad) {
       setState(() => _err = tx('تأكد إنو كل الأسعار أرقام أكبر من صفر', 'تأكد من أن جميع الأسعار أرقام أكبر من صفر'));
       return;
     }
     setState(() => _busy = true);
     try {
-      await ref.read(pricesServiceProvider).setManual(gold: gold, fx: FxRate(buy: ub, sell: us));
+      await ref.read(pricesServiceProvider).setManual(gold: gold, fx: editFx ? FxRate(buy: ub, sell: us) : null);
       if (!mounted) return;
       final messenger = ScaffoldMessenger.maybeOf(context);
       Navigator.of(context).pop();
@@ -516,13 +515,15 @@ class _PriceEditFormState extends ConsumerState<_PriceEditForm> {
             padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
             child: SmallText('عيار $k', size: 12, bold: true),
           ),
-          TwoCols(inp('شراء \$', _k[k]!.$1), inp(tx('مبيع \$', 'بيع \$'), _k[k]!.$2)),
+          TwoCols(inp('شراء ${LocalCur.sym}', _k[k]!.$1), inp(tx('مبيع ${LocalCur.sym}', 'بيع ${LocalCur.sym}'), _k[k]!.$2)),
         ],
-        const Padding(
-          padding: EdgeInsets.fromLTRB(4, 6, 4, 6),
-          child: SmallText('الدولار (ل.س جديدة)', size: 12, bold: true),
-        ),
-        TwoCols(inp('شراء', _ub), inp(tx('مبيع', 'بيع'), _us)),
+        if (!LocalCur.saudi) ...[
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 6, 4, 6),
+            child: SmallText('الدولار (ل.س جديدة)', size: 12, bold: true),
+          ),
+          TwoCols(inp('شراء', _ub), inp(tx('مبيع', 'بيع'), _us)),
+        ],
         ErrText(_err),
         TwoCols(
           PillButton(label: 'حفظ', onPressed: _busy ? null : _save),

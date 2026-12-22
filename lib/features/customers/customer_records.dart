@@ -5,6 +5,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
@@ -58,7 +59,7 @@ class _RecordFormState extends ConsumerState<_RecordForm> {
   late String _date = widget.sale?.date ?? widget.purchase!.date;
   late int _karat = widget.sale?.karat ?? widget.purchase!.karat;
   late final _weight = TextEditingController(text: _n(widget.sale?.weight ?? widget.purchase!.weight));
-  late final _price = TextEditingController(text: _n(widget.sale?.price ?? widget.purchase!.price));
+  late final _price = TextEditingController(text: LocalCur.input(widget.sale?.price ?? widget.purchase!.price));
   late final _note = TextEditingController(text: widget.sale?.note ?? widget.purchase!.note);
   bool _busy = false;
   String? _error;
@@ -75,7 +76,7 @@ class _RecordFormState extends ConsumerState<_RecordForm> {
 
   Future<void> _save() async {
     if (refuseHiddenWrite(context)) return;
-    final w = parseNum(_weight.text), p = parseNum(_price.text);
+    final w = parseNum(_weight.text), p = LocalCur.parse(_price.text);
     if (!(w > 0)) return setState(() => _error = 'أدخل الوزن');
     if (!(p > 0)) return setState(() => _error = tx('أدخل سعر الغرام', 'أدخل سعر الجرام'));
     setState(() {
@@ -111,7 +112,7 @@ class _RecordFormState extends ConsumerState<_RecordForm> {
         child: Seg<int>(key: const ValueKey('recKarat'), options: [for (final k in _karats) (k, '$k')], value: _karat, onChanged: (k) => setState(() => _karat = k)),
       ),
       LabeledField(label: tx('الوزن (غ)', 'الوزن (جم)'), controller: _weight, numeric: true, fieldKey: const ValueKey('recWeight')),
-      LabeledField(label: _isSale ? tx('سعر غرام الدهب \$ (الأساس)', 'سعر جرام الذهب \$ (الأساس)') : tx('سعر غرام الشراء \$', 'سعر جرام الشراء \$'), controller: _price, numeric: true, fieldKey: const ValueKey('recPrice')),
+      LabeledField(label: _isSale ? tx('سعر غرام الدهب ${LocalCur.sym} (الأساس)', 'سعر جرام الذهب ${LocalCur.sym} (الأساس)') : tx('سعر غرام الشراء ${LocalCur.sym}', 'سعر جرام الشراء ${LocalCur.sym}'), controller: _price, numeric: true, fieldKey: const ValueKey('recPrice')),
       DateField(label: 'التاريخ', value: _date, onChanged: (v) => setState(() => _date = v)),
       LabeledField(label: 'ملاحظة', controller: _note, fieldKey: const ValueKey('recNote')),
       ErrorLine(_error),

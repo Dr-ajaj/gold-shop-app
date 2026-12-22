@@ -5,6 +5,7 @@
 /// disagree.
 library;
 
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import '../../data/data.dart';
 import 'export_models.dart';
 
@@ -28,6 +29,19 @@ List<String> get compareHead => [
   'متوسط سعر الشراء \$', tx('فرق الوزن (غ)', 'فرق الوزن (جم)'), tx('الربح الإضافي من فرق التعويض (غ)', 'الربح الإضافي من فرق التعويض (جم)'),
 ];
 
+/// [head] with the currency the amounts are written in.
+List<String> localHead(List<String> head) => [for (final h in head) h.replaceAll(r'$', LocalCur.sym)];
+
+/// [paymentHead], or one column per Saudi payment method (converted to the
+/// shop's currency; the change is taken off the cash).
+List<String> get localPaymentHead => LocalCur.saudi
+    ? ['تفاصيل الدفع', for (final m in _saudiColumns) '${m.labelAr} ${LocalCur.sym}', 'سعر الدولار']
+    : paymentHead;
+
+const _saudiColumns = [
+  PayMethod.cash, PayMethod.mada, PayMethod.visa, PayMethod.mastercard, PayMethod.amex, PayMethod.tamara, PayMethod.tabby, //
+];
+
 /// One sale of the ledger with its computed figures.
 class LedgerRow {
   LedgerRow(this.sale, this.c, this.options)
@@ -48,22 +62,29 @@ class LedgerRow {
   List<PaymentLine> get lines => sale.lines;
 
   /// Payments as one short text (no total), e.g. "100.00 $ كاش + …".
-  String get payText => paymentsText(lines, rate, options.liraMode);
+  String get payText => paymentsText(lines, rate, options.liraMode, money: LocalCur.money);
 
   double _sum(PayMethod m, Currency cur) =>
       lines.where((l) => l.method == m && l.currency == cur).fold(0.0, (a, l) => a + l.amount);
 
   double get changeUsd => -lines.where((l) => l.isChange).fold(0.0, (a, l) => a + l.usd(rate));
 
+  double _saudiSum(PayMethod m) => LocalCur.value(
+    lines.where((l) => l.method == m || (m == PayMethod.cash && l.isChange)).fold(0.0, (a, l) => a + l.usd(rate)),
+  );
+
   /// Owner's 16 cells (same indices) + 9 payment cells.
   List<Object> get cells => [
-        sale.date, day, sale.note, sale.karat, sale.price, weight2, reading, sale.receivedUsd, //
-        c.base, c.grossUSD, c.sellPerGram, c.markupPerGram, c.net, c.fee, c.grossGrams, c.feeGrams,
+        sale.date, day, sale.note, sale.karat, LocalCur.value(sale.price), weight2, reading, LocalCur.value(sale.receivedUsd), //
+        LocalCur.value(c.base), LocalCur.value(c.grossUSD), LocalCur.value(c.sellPerGram), LocalCur.value(c.markupPerGram), c.net, c.fee, c.grossGrams, c.feeGrams,
         payText,
+        if (LocalCur.saudi) ...[for (final m in _saudiColumns) _saudiSum(m), LocalCur.sarPerUsd]
+        else ...[
         _sum(PayMethod.cash, Currency.usd), _sum(PayMethod.cash, Currency.syp),
         _sum(PayMethod.shamcash, Currency.usd), _sum(PayMethod.shamcash, Currency.syp),
         _sum(PayMethod.card, Currency.usd), _sum(PayMethod.card, Currency.syp),
         changeUsd, rate,
+        ],
       ];
 }
 
@@ -111,7 +132,7 @@ class PurchaseSheet {
 PurchaseSheet buildPurchases(ExportData data, String from, String to) {
   final list = data.purchasesIn(from, to);
   final rows = <List<Object>>[
-    for (final p in list) [p.date, dayNameAr(p.date), p.price, p.weight, p.input.totalOrComputed],
+    for (final p in list) [p.date, dayNameAr(p.date), LocalCur.value(p.price), p.weight, LocalCur.value(p.input.totalOrComputed)],
   ];
   final w = rows.fold(0.0, (a, r) => a + (r[3] as double));
   final v = rows.fold(0.0, (a, r) => a + (r[4] as double));
@@ -147,7 +168,7 @@ CompareSheet buildComparison(ExportData data, String from, String to) {
     for (final ym in monthsBetween(from, to))
       () {
         final c = monthCompare(salesL, purchL, ym);
-        return <Object>[ym, c.soldW, c.received, c.boughtW, c.boughtV, c.avg ?? '', c.diff, c.extra];
+        return <Object>[ym, c.soldW, LocalCur.value(c.received), c.boughtW, LocalCur.value(c.boughtV), c.avg == null ? '' : LocalCur.value(c.avg!), c.diff, c.extra];
       }(),
   ];
   double sum(int i) => rows.fold(0.0, (a, r) => a + (r[i] as double));

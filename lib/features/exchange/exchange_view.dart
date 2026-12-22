@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/customers/customer_picker.dart';
 import 'package:gold_shop_app/features/sales/sales_providers.dart';
@@ -57,17 +58,17 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
     if (!_autoPrice) return;
     final p = gramPrice(ref.read(pricesStateProvider).value, _newKarat, Side.sell);
     final w = parseNum(_newW.text);
-    final v = (p != null && w.isFinite && w > 0) ? jsNum((p * w * 100).round() / 100) : '';
+    final v = (p != null && w.isFinite && w > 0) ? LocalCur.input((p * w * 100).round() / 100) : '';
     if (_newPrice.text != v) _newPrice.value = TextEditingValue(text: v);
   }
 
   double get _screenBuy => gramPrice(ref.read(pricesStateProvider).value, _oldKarat, Side.buy) ?? double.nan;
 
   ExchangeCalc? _calc() {
-    final ow = parseNum(_oldW.text), nw = parseNum(_newW.text), np = parseNum(_newPrice.text);
+    final ow = parseNum(_oldW.text), nw = parseNum(_newW.text), np = LocalCur.parse(_newPrice.text);
     final buy = _screenBuy;
     if (!(ow > 0) || !(nw > 0) || !(np >= 0) || !buy.isFinite) return null;
-    return exchangeCalc(oldWeight: ow, screenBuy: buy, newWeight: nw, newPrice: np, excessPerGram: parseNum(_excess.text));
+    return exchangeCalc(oldWeight: ow, screenBuy: buy, newWeight: nw, newPrice: np, excessPerGram: LocalCur.parse(_excess.text));
   }
 
   Future<void> _save() async {
@@ -80,9 +81,9 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
       e = tx('أدخل وزن الدهب القديم', 'أدخل وزن الذهب القديم');
     } else if (!(parseNum(_newW.text) > 0)) {
       e = 'أدخل وزن القطعة الجديدة';
-    } else if (!(parseNum(_newPrice.text) >= 0)) {
+    } else if (!(LocalCur.parse(_newPrice.text) >= 0)) {
       e = 'أدخل سعر القطعة الجديدة';
-    } else if (calc != null && calc.hasExcess && !(parseNum(_excess.text) > 0)) {
+    } else if (calc != null && calc.hasExcess && !(LocalCur.parse(_excess.text) > 0)) {
       e = tx('أدخل سعر الغرام للوزن الزايد', 'أدخل سعر الجرام للوزن الزائد');
     }
     if (e != null || calc == null) {
@@ -129,6 +130,14 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(displayCurrencyProvider, (_, _) {
+      // Amounts typed in the old currency would be read as the new one.
+      if (LocalCur.showcase) {
+        _excess.clear();
+        _autoPrice = true;
+        _changed();
+      }
+    });
     final c = context.shop;
     ref.watch(pricesStateProvider); // re-value on price refresh
     // New day while open: follow it only if the date was still the old today.
@@ -181,7 +190,7 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
               child: AppInput(key: const ValueKey('exOldW'), controller: _oldW, numeric: true, semanticsLabel: tx('وزن الدهب القديم', 'وزن الذهب القديم')),
             ),
           ),
-          SmallText(buy.isFinite ? tx('سعر الشراء عالشاشة: ${f2(buy)} \$/غ', 'سعر الشراء المعروض: ${f2(buy)} \$/جم') : tx('ما في سعر شراء لهالعيار', 'لا يوجد سعر شراء لهذا العيار'), color: c.label),
+          SmallText(buy.isFinite ? tx('سعر الشراء عالشاشة: ${LocalCur.money(buy)}/غ', 'سعر الشراء المعروض: ${LocalCur.money(buy)}/جم') : tx('ما في سعر شراء لهالعيار', 'لا يوجد سعر شراء لهذا العيار'), color: c.label),
           const SizedBox(height: 10),
           const CardTitle('القطعة الجديدة (من المخزون)'),
           TwoCols(
@@ -205,12 +214,12 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
             ),
           ),
           Field(
-            label: 'سعر القطعة \$',
+            label: 'سعر القطعة ${LocalCur.sym}',
             child: AppInput(
               key: const ValueKey('exNewPrice'),
               controller: _newPrice,
               numeric: true,
-              semanticsLabel: 'سعر القطعة الجديدة بالدولار',
+              semanticsLabel: 'سعر القطعة الجديدة ${LocalCur.nameAr}',
               onChanged: (_) => _autoPrice = false,
             ),
           ),
@@ -220,7 +229,7 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
           ),
           if (excess)
             Field(
-              label: tx('سعر الغرام للوزن الزايد \$ (مطلوب)', 'سعر الجرام للوزن الزائد \$ (مطلوب)'),
+              label: tx('سعر الغرام للوزن الزايد ${LocalCur.sym} (مطلوب)', 'سعر الجرام للوزن الزائد ${LocalCur.sym} (مطلوب)'),
               child: AppInput(key: const ValueKey('exExcess'), controller: _excess, numeric: true, semanticsLabel: tx('سعر الغرام للوزن الزايد', 'سعر الجرام للوزن الزائد')),
             ),
           ResultBox(
@@ -230,13 +239,13 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
                     key: const ValueKey('exSummary'),
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Kv(tx('${fw(calc.matchedGrams)} غ × ${f2(buy)} \$', '${fw(calc.matchedGrams)} جم × ${f2(buy)} \$'), '${f2(calc.matchedValue)} \$'),
-                      if (calc.hasExcess) Kv(tx('الزايد ${fw(calc.excessGrams)} غ × ${f2(parseNum(_excess.text).isFinite ? parseNum(_excess.text) : 0)} \$', 'الزائد ${fw(calc.excessGrams)} جم × ${f2(parseNum(_excess.text).isFinite ? parseNum(_excess.text) : 0)} \$'), '${f2(calc.excessValue)} \$'),
-                      Kv(tx('قيمة الدهب القديم', 'قيمة الذهب القديم'), '${f2(calc.oldValue)} \$'),
-                      Kv('سعر القطعة الجديدة', '${f2(calc.newPrice)} \$'),
+                      Kv(tx('${fw(calc.matchedGrams)} غ × ${LocalCur.money(buy)}', '${fw(calc.matchedGrams)} جم × ${LocalCur.money(buy)}'), LocalCur.money(calc.matchedValue)),
+                      if (calc.hasExcess) Kv(tx('الزايد ${fw(calc.excessGrams)} غ × ${LocalCur.money(LocalCur.parse(_excess.text).isFinite ? LocalCur.parse(_excess.text) : 0)}', 'الزائد ${fw(calc.excessGrams)} جم × ${LocalCur.money(LocalCur.parse(_excess.text).isFinite ? LocalCur.parse(_excess.text) : 0)}'), LocalCur.money(calc.excessValue)),
+                      Kv(tx('قيمة الدهب القديم', 'قيمة الذهب القديم'), LocalCur.money(calc.oldValue)),
+                      Kv('سعر القطعة الجديدة', LocalCur.money(calc.newPrice)),
                       HeroBox(
                         label: calc.difference >= 0 ? tx('على الزبون يدفع', 'المبلغ المطلوب من العميل') : tx('نرجّع للزبون', 'المبلغ المستحق للعميل'),
-                        child: NetText(calc.difference.abs(), text: f2(calc.difference.abs()), suffix: ' \$'),
+                        child: NetText(calc.difference.abs(), text: LocalCur.n2(calc.difference.abs()), suffix: ' ${LocalCur.sym}'),
                       ),
                     ],
                   ),

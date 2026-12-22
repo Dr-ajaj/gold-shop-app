@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/sales/sales_providers.dart' show selKaratProvider;
@@ -154,17 +155,23 @@ class _WorkshopCard extends StatelessWidget {
 /// or both. «0.00 $» when nothing is owed.
 String wagesText(WorkshopBalance b) {
   final parts = [
-    if (b.wageCents != 0 || b.wageGoldUnits == 0) '\u2066${f2(b.wage)}\u2069 \$',
+    if (b.wageCents != 0 || b.wageGoldUnits == 0) '\u2066${LocalCur.n2(b.wage)}\u2069 ${LocalCur.sym}',
     if (b.wageGoldUnits != 0) tx('\u2066${f4(b.wageGold)}\u2069 غ', '\u2066${f4(b.wageGold)}\u2069 جم'),
   ];
   return parts.join(' · ');
 }
 
 /// Amount in its wage unit: «12.50 $» or «0.8500 غ».
-String wageAmountText(double v, WageUnit u) => u == WageUnit.usd ? '\u2066${f2(v)}\u2069 \$' : tx('\u2066${f4(v)}\u2069 غ', '\u2066${f4(v)}\u2069 جم');
+String wageAmountText(double v, WageUnit u) => u == WageUnit.usd ? '\u2066${LocalCur.n2(v)}\u2069 ${LocalCur.sym}' : tx('\u2066${f4(v)}\u2069 غ', '\u2066${f4(v)}\u2069 جم');
 
 /// A rate as typed (0.085), empty when 0.
 String rateText(double v) => v > 0 ? jsNum(v) : '';
+
+/// A wage rate as typed: money in the display currency, gold in grams.
+String wageRateText(double v, WageUnit u) => v > 0 && u == WageUnit.usd ? LocalCur.input4(v) : rateText(v);
+
+/// Typed wage → saved value (USD, or grams of gold as they are).
+double wageInUsd(double v, WageUnit u) => u == WageUnit.usd ? v / LocalCur.value(1) : v;
 
 /// Input with a «غ / $» unit switch beside it (same look as the sale form's
 /// «أجرة الورشة لكل غرام»).
@@ -184,7 +191,7 @@ class UnitInput extends StatelessWidget {
       SizedBox(
         width: 112,
         child: SegControl<WageUnit>(
-          options: [(WageUnit.gold, tx('غ', 'جم')), (WageUnit.usd, '\$')],
+          options: [(WageUnit.gold, tx('غ', 'جم')), (WageUnit.usd, LocalCur.sym)],
           selected: unit,
           onChanged: onUnit,
           margin: EdgeInsets.zero,
@@ -257,8 +264,8 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
     final w = widget.workshops.where((x) => x.id == id).firstOrNull;
     if (w == null) return;
     _lossRate.text = rateText(w.lossRate);
-    _wageRate.text = rateText(w.wageRate);
     _unit = w.wageUnit;
+    _wageRate.text = wageRateText(w.wageRate, _unit);
     _basis = w.wageBasis;
     _paidNow = w.paidAtPickup;
   }
@@ -271,7 +278,7 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
   ({double loss, double owed, double wage}) _calc() => workInCalc(
     weight: _n(_weight),
     lossRate: _opt(_lossRate),
-    wageRate: _opt(_wageRate),
+    wageRate: wageInUsd(_opt(_wageRate), _unit),
     basis: _basis,
     unit: _unit,
   );
@@ -283,7 +290,7 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
         if (!(w > 0)) return null;
         return WorkshopMove.create(workshopId: _ws, date: date, kind: _kind, karat: _karat, weight: w, note: _note.text.trim());
       case MoveKind.workIn:
-        final w = _n(_weight), lr = _opt(_lossRate), wr = _opt(_wageRate);
+        final w = _n(_weight), lr = _opt(_lossRate), wr = wageInUsd(_opt(_wageRate), _unit);
         final r = _calc();
         if (!(w > 0) || !r.loss.isFinite || !r.wage.isFinite) return null;
         return WorkshopMove.create(
@@ -302,7 +309,7 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
           note: _note.text.trim(),
         );
       case MoveKind.wagePaid:
-        final a = _n(_amount);
+        final a = wageInUsd(_n(_amount), _unit);
         if (!(a > 0)) return null;
         return WorkshopMove.create(workshopId: _ws, date: date, kind: _kind, amount: a, wageUnit: _unit, note: _note.text.trim());
     }
@@ -343,6 +350,10 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(displayCurrencyProvider, (_, _) {
+      // Amounts typed in the old currency would be read as the new one.
+      if (LocalCur.showcase) widget.onClose();
+    });
     return GCard(
       title: 'حركة ورشة',
       semanticsLabel: 'نموذج حركة ورشة',
@@ -405,7 +416,7 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
               },
             ),
             Field(
-              label: _unit == WageUnit.usd ? r'أجرة الورشة لكل غرام ($)' : tx('أجرة الورشة لكل غرام (غ دهب)', 'أجرة الورشة لكل جرام (جم ذهب)'),
+              label: _unit == WageUnit.usd ? tx('أجرة الورشة لكل غرام (${LocalCur.sym})', 'أجرة الورشة لكل جرام (${LocalCur.sym})') : tx('أجرة الورشة لكل غرام (غ دهب)', 'أجرة الورشة لكل جرام (جم ذهب)'),
               child: UnitInput(
                 controller: _wageRate,
                 unit: _unit,
@@ -439,7 +450,7 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
             Field(label: tx('الوزن (غ)', 'الوزن (جم)'), child: AppInput(controller: _weight, numeric: true, semanticsLabel: tx('الوزن بالغرام', 'الوزن بالجرام'))),
           if (_kind == MoveKind.wagePaid)
             Field(
-              label: _unit == WageUnit.usd ? r'المبلغ ($)' : tx('المبلغ (غ دهب)', 'المبلغ (جم ذهب)'),
+              label: _unit == WageUnit.usd ? 'المبلغ (${LocalCur.sym})' : tx('المبلغ (غ دهب)', 'المبلغ (جم ذهب)'),
               child: UnitInput(
                 controller: _amount,
                 unit: _unit,
@@ -458,8 +469,8 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
                 final v = _unit == WageUnit.usd ? after.wage : after.wageGold;
                 return ResultBox(
                   child: HeroBox(
-                    label: _unit == WageUnit.usd ? r'بيضل عليك أجور $' : tx('بيضل عليك أجور (غ)', 'الأجور المتبقية عليك (جم)'),
-                    child: NetText(v, text: _unit == WageUnit.usd ? f2(v) : f4(v), suffix: ''),
+                    label: _unit == WageUnit.usd ? tx('بيضل عليك أجور ${LocalCur.sym}', 'الأجور المتبقية عليك ${LocalCur.sym}') : tx('بيضل عليك أجور (غ)', 'الأجور المتبقية عليك (جم)'),
+                    child: NetText(v, text: _unit == WageUnit.usd ? LocalCur.n2(v) : f4(v), suffix: ''),
                   ),
                 );
               }
@@ -510,7 +521,7 @@ class _WorkshopFormState extends ConsumerState<_WorkshopForm> {
   late final _number = TextEditingController(text: widget.editing?.number ?? '');
   late final _phone = TextEditingController(text: widget.editing?.phone ?? '');
   late final _lossRate = TextEditingController(text: rateText(widget.editing?.lossRate ?? 0));
-  late final _wageRate = TextEditingController(text: rateText(widget.editing?.wageRate ?? 0));
+  late final _wageRate = TextEditingController(text: wageRateText(widget.editing?.wageRate ?? 0, widget.editing?.wageUnit ?? WageUnit.usd));
   late WageUnit _unit = widget.editing?.wageUnit ?? WageUnit.usd;
   late WageBasis _basis = widget.editing?.wageBasis ?? WageBasis.received;
   late bool _paidNow = widget.editing?.paidAtPickup ?? false;
@@ -532,7 +543,7 @@ class _WorkshopFormState extends ConsumerState<_WorkshopForm> {
       setState(() => _err = 'اكتب اسم الورشة');
       return;
     }
-    final lr = _opt(_lossRate), wr = _opt(_wageRate);
+    final lr = _opt(_lossRate), wr = wageInUsd(_opt(_wageRate), _unit);
     if (!(lr >= 0) || !(wr >= 0)) {
       setState(() => _err = tx('نسبة الذهب المكسور والأجرة لازم يكونوا أرقام', 'يجب أن تكون نسبة الذهب المكسور والأجرة أرقاماً'));
       return;
@@ -588,7 +599,7 @@ class _WorkshopFormState extends ConsumerState<_WorkshopForm> {
         child: AppInput(key: const ValueKey('wsLossRate'), controller: _lossRate, numeric: true, hint: '0.085', semanticsLabel: tx('نسبة الذهب المكسور لكل غرام', 'نسبة الذهب المكسور لكل جرام')),
       ),
       Field(
-        label: _unit == WageUnit.usd ? r'أجرة الورشة لكل غرام ($) — اختياري' : tx('أجرة الورشة لكل غرام (غ دهب) — اختياري', 'أجرة الورشة لكل جرام (جم ذهب) — اختياري'),
+        label: _unit == WageUnit.usd ? tx('أجرة الورشة لكل غرام (${LocalCur.sym}) — اختياري', 'أجرة الورشة لكل جرام (${LocalCur.sym}) — اختياري') : tx('أجرة الورشة لكل غرام (غ دهب) — اختياري', 'أجرة الورشة لكل جرام (جم ذهب) — اختياري'),
         child: UnitInput(
           controller: _wageRate,
           unit: _unit,

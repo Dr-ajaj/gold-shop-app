@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
@@ -42,7 +43,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
   Future<void> _save(Map<String, double> expected, CashClose? prev) async {
     if (refuseHiddenWrite(context)) return;
     final counted = <String, double>{};
-    for (final b in visibleBuckets(expected)) {
+    for (final b in visibleBuckets(expected, saudi: LocalCur.saudi)) {
       final v = parseNum(_ctls[_ck(b.key, prev)]?.text ?? '');
       if (v.isFinite) counted[b.key] = v;
     }
@@ -74,7 +75,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
       child: Builder(
         builder: (context) {
           final expected = expectedByBucket(day, dayDebts);
-          final shown = visibleBuckets(expected);
+          final shown = visibleBuckets(expected, saudi: LocalCur.saudi);
           final total = day.where((s) => s.counts).fold<double>(0, (a, s) => a + s.receivedUsd);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -84,7 +85,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     DateField(label: 'اليوم', value: _date, onChanged: _setDate, last: DateTime.parse(ref.watch(todayProvider))),
-                    Text('${dayNameAr(_date)} · ${fCount(day.length)} عملية · المجموع ${f2(total)} \$', style: TextStyle(fontSize: 13, color: c.primaryPress, fontWeight: FontWeight.w700)),
+                    Text('${dayNameAr(_date)} · ${fCount(day.length)} عملية · المجموع ${LocalCur.money(total)}', style: TextStyle(fontSize: 13, color: c.primaryPress, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
                     Text(tx('المفروض لكل طريقة دفع وعملة (من دفعات مبيعات اليوم ودفعات السداد، بعد خصم الباقي للزبون)', 'المتوقع لكل طريقة دفع وعملة (من دفعات مبيعات اليوم ودفعات السداد، بعد خصم المبلغ المُعاد للعميل)'), style: TextStyle(fontSize: 13, color: c.label)),
                   ],
@@ -140,7 +141,7 @@ class _BucketRowState extends State<_BucketRow> {
     final v = parseNum(widget.controller.text);
     final hasCount = v.isFinite;
     final diff = hasCount ? cashDiff(v, widget.expected) : null;
-    final expText = b.isSyp ? liraText(widget.expected, LiraMode.newLira) : '${f2(widget.expected)} \$';
+    final expText = b.isSyp ? liraText(widget.expected, LiraMode.newLira) : '${f2(widget.expected)} ${b.unit}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
