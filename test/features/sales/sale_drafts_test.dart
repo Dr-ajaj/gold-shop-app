@@ -9,6 +9,7 @@ import 'package:gold_shop_app/data/showcase.dart';
 import 'package:gold_shop_app/features/sales/sale_drafts.dart';
 import 'package:gold_shop_app/features/sales/sales_providers.dart';
 import 'package:gold_shop_app/features/sales/sales_screen.dart';
+import 'package:gold_shop_app/features/purchases/purchases_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 final _shop = ShopConfig.fromJson('dar_dahab', const {'name_ar': 'دار دهب'});
@@ -264,6 +265,22 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(double.parse(weight()), s.weight);
     c.read(saleFormProvider.notifier).close();
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('real shop, phone: «تعديل» while a new purchase is open fills that purchase', (tester) async {
+    final c = await _pump(tester, DataBackend.fake(FakeBackend(signedInAs: Role.owner)), size: const Size(990, 5000));
+    c.read(mainSegmentProvider.notifier).set(MainSegment.buy);
+    await tester.pump(const Duration(milliseconds: 600));
+    c.read(purchaseFormProvider.notifier).open(const PurchaseFormRequest());
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.enterText(find.byType(TextField).at(1), '99');
+    final p = (await tester.runAsync(() => c.read(purchasesRepoProvider).watchPurchases().first))!.first;
+    c.read(purchaseFormProvider.notifier).open(PurchaseFormRequest(p));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(double.parse(tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text), p.weight);
+    c.read(purchaseFormProvider.notifier).close();
     await tester.pump(const Duration(seconds: 5));
   });
 }
