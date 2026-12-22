@@ -156,4 +156,68 @@ void main() {
     expect(find.text('2020-01-01'), findsNothing);
     await tester.pump(const Duration(seconds: 5));
   });
+
+  Future<void> open(WidgetTester tester, ProviderContainer c, SaleFormRequest r) async {
+    c.read(saleFormProvider.notifier).open(r);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+  }
+
+  for (final (name, size) in [('phone', const Size(990, 5000)), ('desktop', const Size(1400, 1800))]) {
+    testWidgets('$name: closing without saving keeps a draft', (tester) async {
+      final c = await _pump(tester, _showcase(), size: size);
+      Future<void> close() async {
+        c.read(saleFormProvider.notifier).close();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+      }
+
+      // Opened and closed untouched (even for a preselected customer): nothing.
+      await open(tester, c, const SaleFormRequest.create());
+      await close();
+      await open(tester, c, const SaleFormRequest.create(customerId: 'c1'));
+      await close();
+      expect(c.read(saleDraftsProvider), isEmpty);
+
+      await open(tester, c, const SaleFormRequest.create());
+      await tester.enterText(find.byType(TextField).at(1), '4.31');
+      await _tap(tester, find.byKey(const ValueKey('closeX')));
+      var d = c.read(saleDraftsProvider).single;
+      expect(d.weightText, '4.31');
+
+      // Editing the draft and pressing «إلغاء» updates it, no second copy.
+      await open(tester, c, SaleFormRequest.draft(d));
+      await tester.enterText(find.byType(TextField).at(1), '6');
+      await _tap(tester, find.text('إلغاء'));
+      expect(c.read(saleDraftsProvider).single.weightText, '6');
+
+      // Another request replaces the open form: what was typed is kept.
+      await open(tester, c, const SaleFormRequest.create());
+      await tester.enterText(find.byType(TextField).at(1), '2');
+      d = c.read(saleDraftsProvider).single;
+      await open(tester, c, SaleFormRequest.draft(d));
+      expect(c.read(saleDraftsProvider).map((x) => x.weightText), containsAll(['2', '6']));
+      expect(tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text, '6');
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
+
+  testWidgets('a saved sale leaves no draft; real shops never keep one', (tester) async {
+    for (final backend in [_showcase(), DataBackend.fake(FakeBackend(signedInAs: Role.owner))]) {
+      final c = await _pump(tester, backend);
+      await open(tester, c, const SaleFormRequest.create());
+      await tester.enterText(find.byType(TextField).at(1), '3');
+      if (backend.demo && c.read(draftsEnabledProvider)) {
+        await tester.enterText(find.byType(TextField).at(2), '500');
+        await _tap(tester, find.text('حفظ'));
+        expect(c.read(saleFormProvider), isNull);
+      } else {
+        c.read(saleFormProvider.notifier).close();
+        await tester.pump();
+      }
+      expect(c.read(saleDraftsProvider), isEmpty);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    }
+  });
 }

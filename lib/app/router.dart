@@ -57,6 +57,7 @@ String? authRedirect(AuthState s, String location) {
 /// Sub pages can be pushed with `Navigator.push` or added as child routes here.
 GoRouter buildRouter({required AuthService auth, String? initialLocation}) {
   final refresh = AuthRefresh(auth);
+  final settingsNav = GlobalKey<NavigatorState>(debugLabel: 'settings');
   return GoRouter(
     initialLocation: initialLocation ?? Routes.splash,
     refreshListenable: refresh,
@@ -67,7 +68,7 @@ GoRouter buildRouter({required AuthService auth, String? initialLocation}) {
       GoRoute(path: Routes.login, builder: (_, _) => const LoginScreen()),
       GoRoute(path: Routes.admin, builder: (_, _) => const AdminScreen()),
       StatefulShellRoute(
-        builder: (context, state, shell) => AppShell(shell: shell),
+        builder: (context, state, shell) => AppShell(shell: shell, settingsNav: settingsNav),
         // Tabs stay alive like an indexed stack but slide when switching.
         navigatorContainerBuilder: (context, shell, children) =>
             SlidingBranchContainer(currentIndex: shell.currentIndex, children: children),
@@ -75,7 +76,7 @@ GoRouter buildRouter({required AuthService auth, String? initialLocation}) {
           StatefulShellBranch(routes: [GoRoute(path: Routes.main, builder: (_, _) => const SalesScreen())]),
           StatefulShellBranch(routes: [GoRoute(path: Routes.reports, builder: (_, _) => const ReportsScreen())]),
           StatefulShellBranch(routes: [GoRoute(path: Routes.customers, builder: (_, _) => const CustomersScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: Routes.settings, builder: (_, _) => const SettingsScreen())]),
+          StatefulShellBranch(navigatorKey: settingsNav, routes: [GoRoute(path: Routes.settings, builder: (_, _) => const SettingsScreen())]),
           StatefulShellBranch(routes: [GoRoute(path: Routes.workshop, builder: (_, _) => const WorkshopScreen())]),
         ],
       ),

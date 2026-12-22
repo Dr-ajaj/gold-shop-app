@@ -8,6 +8,7 @@ import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
+import '../sale_drafts.dart';
 import '../sales_providers.dart';
 import 'package:gold_shop_app/features/export/invoice_image.dart';
 import 'drafts_card.dart';
@@ -92,7 +93,12 @@ class SalesListPane extends ConsumerWidget {
             ),
           ),
         const BasketInvoiceBar(),
-        if (form != null && inline) SaleFormCard(key: formKey, request: form),
+        if (form != null && inline)
+          // Showcase: each request gets its own form, so switching from one to
+          // another keeps the first as a draft.
+          ref.watch(draftsEnabledProvider)
+              ? KeyedSubtree(key: formKey, child: SaleFormCard(key: ObjectKey(form), request: form))
+              : SaleFormCard(key: formKey, request: form),
         DraftsCard(onOpened: () => _reveal(formKey)),
         _SalesList(scrollToTop: scrollToTop, formKey: formKey),
       ],

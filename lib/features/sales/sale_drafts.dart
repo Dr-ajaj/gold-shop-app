@@ -90,6 +90,9 @@ class SaleDraftsNotifier extends Notifier<List<SaleDraft>> {
     return const [];
   }
 
+  /// False once the showcase that held the list is closed.
+  bool get alive => ref.mounted;
+
   /// Adds [d], or replaces the draft with the same id.
   void save(SaleDraft d) => state = [d, ...state.where((x) => x.id != d.id)];
 
