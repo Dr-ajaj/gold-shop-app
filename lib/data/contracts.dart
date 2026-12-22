@@ -17,6 +17,7 @@ import 'package:gold_core/gold_core.dart';
 
 import 'models/admin.dart';
 import 'models/common.dart';
+import 'models/piece.dart';
 import 'models/prices.dart';
 import 'models/records.dart';
 import 'models/sale.dart';
@@ -28,6 +29,7 @@ export 'package:gold_core/gold_core.dart';
 
 export 'models/admin.dart';
 export 'models/common.dart';
+export 'models/piece.dart';
 export 'models/prices.dart';
 export 'models/records.dart';
 export 'models/sale.dart';
@@ -135,6 +137,20 @@ abstract interface class StockRepository {
   /// Opening stock (grams) per karat; missing karats = 0.
   Stream<Map<int, double>> watchOpening();
   Future<void> setOpening(int karat, double grams);
+}
+
+/// «المعروضات»: the pieces on display (photo, name, weight, making charge).
+/// Offered by the showcase account only for now; apart from the karat stock.
+abstract interface class PiecesRepository {
+  /// Pieces not sold yet, newest number first.
+  Stream<List<ShopPiece>> watchAvailable();
+
+  /// Adds or updates; a new piece gets the next number.
+  Future<ShopPiece> save(ShopPiece p);
+  Future<void> delete(String id);
+
+  /// [saleId] took the piece; deleting or returning that sale frees it.
+  Future<void> markSold(String id, String saleId);
 }
 
 abstract interface class MembersRepository {

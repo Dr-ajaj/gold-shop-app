@@ -34,6 +34,8 @@ class SaleDraft {
     this.totalAuto = true,
     this.eurText = '',
     this.unit = 1,
+    this.shown = const [],
+    this.picked,
   });
 
   final String id;
@@ -63,6 +65,11 @@ class SaleDraft {
 
   /// Pieces already added to the basket (the fields hold one more, or none).
   final List<BasketPiece> pieces;
+
+  /// Displayed piece («المعروضات») behind each of [pieces] and behind the
+  /// fields, so issuing the draft still takes them off the display.
+  final List<ShopPiece?> shown;
+  final ShopPiece? picked;
 
   /// Enough typed to be worth keeping (a price alone is filled by the app).
   bool get hasContent =>

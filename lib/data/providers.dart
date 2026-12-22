@@ -34,6 +34,7 @@ class DataBackend {
     required this.scrap,
     required this.workshops,
     required this.orders,
+    this.pieces,
     this.writeLock,
     this.seasonalTheme,
     this.supportAccess,
@@ -68,6 +69,7 @@ class DataBackend {
     scrap: f.scrap,
     workshops: f.workshops,
     orders: f.orders,
+    pieces: f.showcase ? f.pieces : null,
     writeLock: f.writeLock,
     seasonalTheme: f.seasonalTheme,
     supportAccess: f.support,
@@ -107,6 +109,9 @@ class DataBackend {
 
   /// «التفصيل» و«التصليح».
   final OrdersRepository orders;
+
+  /// «المعروضات»; null = not offered (every real shop for now).
+  final PiecesRepository? pieces;
 
   /// Local write lock (old / long-offline copies stop saving); null = none.
   final WriteLock? writeLock;
@@ -154,6 +159,7 @@ final purchasesRepoProvider = Provider<PurchasesRepository>((ref) => ref.watch(d
 final customersRepoProvider = Provider<CustomersRepository>((ref) => ref.watch(dataBackendProvider).customers);
 final scrapRepoProvider = Provider<ScrapRepository>((ref) => ref.watch(dataBackendProvider).scrap);
 final ordersRepoProvider = Provider<OrdersRepository>((ref) => ref.watch(dataBackendProvider).orders);
+final piecesRepoProvider = Provider<PiecesRepository?>((ref) => ref.watch(dataBackendProvider).pieces);
 final workshopRepoProvider = Provider<WorkshopRepository>((ref) => ref.watch(dataBackendProvider).workshops);
 final expensesRepoProvider = Provider<ExpensesRepository>((ref) => ref.watch(dataBackendProvider).expenses);
 final cashClosesRepoProvider = Provider<CashClosesRepository>((ref) => ref.watch(dataBackendProvider).cashCloses);
@@ -235,6 +241,9 @@ final todayProvider = NotifierProvider<TodayNotifier, String>(TodayNotifier.new)
 final supportChatProvider = Provider<SupportChatService?>((ref) => ref.watch(dataBackendProvider).supportChat);
 final pushServiceProvider = Provider<PushService?>((ref) => ref.watch(dataBackendProvider).push);
 final storageServiceProvider = Provider<StorageService?>((ref) => ref.watch(dataBackendProvider).storage);
+
+/// Pieces on display that are not sold (empty when not offered).
+final availablePiecesProvider = StreamProvider<List<ShopPiece>>((ref) => ref.watch(piecesRepoProvider)?.watchAvailable() ?? Stream.value(const []));
 
 // ---- «مفاتيح الأدوات» (v145, REFERENCE §26) ----
 

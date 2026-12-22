@@ -63,6 +63,10 @@
 			</array>
 		</dict>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>يستخدم التطبيق الكاميرا لتصوير القطع المعروضة.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>يستخدم التطبيق الصور لإضافة صورة للقطعة المعروضة.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>يستخدم التطبيق Face ID لفتح التطبيق بشكل آمن.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>

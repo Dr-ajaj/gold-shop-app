@@ -10,6 +10,8 @@ import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/customers/customer_picker.dart';
 import 'package:gold_shop_app/data/showcase.dart';
+import 'package:gold_shop_app/features/pieces/piece_name_field.dart';
+import 'package:gold_shop_app/features/pieces/piece_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
@@ -67,6 +69,15 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
 
   /// Pieces already added to this customer's basket (new sale only).
   final List<BasketPiece> _pieces = [];
+
+  /// «المعروضات»: shown piece behind each entry of [_pieces] (null = typed by
+  /// hand) and behind the fields now.
+  final List<ShopPiece?> _shown = [];
+  ShopPiece? _picked;
+
+  /// Amount written by [_fillPayment]; replaced only while left untouched.
+  String _autoPaid = '';
+  String _autoTotal = '';
 
   /// Bumped on every edit so only the live parts rebuild.
   final _tick = ValueNotifier<int>(0);
@@ -156,6 +167,8 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     _owed.text = money(d.owedText);
     _customerId = d.customerId;
     _pieces.addAll(d.pieces);
+    _shown.addAll([for (var i = 0; i < d.pieces.length; i++) i < d.shown.length ? d.shown[i] : null]);
+    _picked = d.picked;
     _priceAuto = d.priceAuto;
     _autoPrice(); // today's price, unless it was typed by hand
     if (!d.priceAuto) _priceHint = 'سعر يدوي';
@@ -196,6 +209,8 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
       customerId: _customerId,
       lines: _drafts,
       pieces: List.of(_pieces),
+      shown: List.of(_shown),
+      picked: _picked,
     );
 
   /// Called from [dispose], so the list is changed right after this frame.
@@ -402,6 +417,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     _karat = k;
     _priceAuto = true;
     _autoPrice();
+    if (_picked != null) _fillPayment();
   });
 
   Future<void> _pickDate() async {
@@ -446,6 +462,69 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     _bump();
   }
 
+  /// Fills the fields from a piece of «المعروضات»; all stay editable.
+  void _pickPiece(ShopPiece p) {
+    setState(() {
+      _picked = p;
+      _karat = p.karat;
+      _priceAuto = true;
+      _autoPrice();
+      _weight.text = jsNum(p.weight);
+      _note.text = p.name;
+      _err = '';
+    });
+    _fillPayment();
+  }
+
+  /// Writes the price of the chosen pieces as the payment (and, in «حساب
+  /// العرض», as the agreed total), unless the cashier typed their own, split
+  /// the payment, or part of the basket has no known price.
+  void _fillPayment() {
+    if (_shown.every((p) => p == null) && _picked == null && _autoPaid.isEmpty && _autoTotal.isEmpty) return;
+    final w = parseNum(_weight.text);
+    final current = _picked == null || !(w > 0) ? null : _picked!.copyWith(karat: _karat, weight: w);
+    final chosen = [..._shown, if (_picked != null || _weight.text.trim().isNotEmpty) current];
+    double? total = chosen.isEmpty ? null : 0;
+    for (final p in chosen) {
+      final usd = p == null ? null : ref.read(piecePriceProvider(p));
+      if (usd == null) {
+        total = null;
+        break;
+      }
+      total = total! + usd;
+    }
+    String text(double? units) => total == null || units == null ? '' : jsNum((total * units * 100).round() / 100);
+    if (LocalCur.showcase && (_totalAuto || _total.text == _autoTotal)) {
+      if (total == null) {
+        _totalAuto = true;
+        _autoTotal = '';
+      } else {
+        _setTotal(total);
+        _autoTotal = _total.text;
+      }
+    }
+    if (_lines.length == 1) {
+      final cur = _lines.first.currency;
+      final paid = _amounts.first.text.trim();
+      if (paid.isEmpty || paid == _autoPaid) {
+        _autoPaid = text(cur == Currency.usd ? 1 : _perUsd[cur]);
+        _amounts.first.text = _autoPaid;
+      }
+    }
+    _bump();
+  }
+
+  /// Takes a sold piece off «المعروضات». The sale is already saved, so a
+  /// failure here must not look like a failed sale.
+  Future<void> _markSold(ShopPiece? p, String saleId) async {
+    if (p == null) return;
+    try {
+      await ref.read(piecesRepoProvider)?.markSold(p.id, saleId);
+    } on DataException catch (e) {
+      if (mounted) showToast(context, e.messageAr);
+    }
+  }
+
   /// Validates the piece now in the fields, adds it to the basket and empties
   /// weight + name for the next one (karat, price, fee stay).
   void _addPiece() {
@@ -471,6 +550,8 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     setState(() {
       _err = '';
       _pieces.add(BasketPiece(karat: v.karat, price: v.price, weight: v.weight, fee: v.fee, note: v.note));
+      _shown.add(_picked);
+      _picked = null;
       _weight.clear();
       _note.clear();
     });
@@ -483,6 +564,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     if (_busy) return;
     final ps = ref.read(pricesStateProvider).value ?? const PricesState();
     final pieces = [..._pieces];
+    final shown = [..._shown];
     if (_weight.text.trim().isNotEmpty) {
       final r = validateSale(
         date: _date, karat: _karat, priceText: _priceUsd, weightText: _weight.text, feeText: _feeText,
@@ -495,6 +577,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
       }
       final v = r.values!;
       pieces.add(BasketPiece(karat: v.karat, price: v.price, weight: v.weight, fee: v.fee, note: v.note));
+      shown.add(_picked);
     }
     final pay = readPayments(_finalLines(), _rate.text, _defRate(_date) ?? ps.fx?.sell ?? 1, perUsd: _perUsd);
     if (!pay.sum.isFinite) {
@@ -539,6 +622,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
         );
         await repo.add(sale);
         saved.add(sale);
+        await _markSold(shown[i], sale.id);
       }
     } on DataException catch (e) {
       if (mounted) {
@@ -616,7 +700,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     final id = old?.id ?? newId();
     try {
       if (old == null) {
-        await repo.add(
+        final sale = await repo.add(
           Sale(
             id: id,
             date: v.date,
@@ -632,6 +716,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
             rate: v.rate,
           ),
         );
+        await _markSold(_picked, sale.id);
       } else {
         await repo.update(
           old.copyWith(
@@ -749,7 +834,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
                 return LiveText(w.isFinite && w > 0 ? weightWords(w) : '', key: const ValueKey('saleFormWeightReading'));
               },
             ),
-            child: AppInput(controller: _weight, numeric: true, semanticsLabel: tx('وزن القطعة بالغرام', 'وزن القطعة بالجرام')),
+            child: AppInput(controller: _weight, numeric: true, semanticsLabel: tx('وزن القطعة بالغرام', 'وزن القطعة بالجرام'), onChanged: (_) => _fillPayment()),
           ),
           Field(
             label: 'الدفعات',
@@ -853,11 +938,23 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
           ),
           Field(
             label: 'اسم / وصف القطعة (اختياري)',
-            child: AppInput(controller: _note, semanticsLabel: 'اسم أو وصف القطعة'),
+            child: _editing == null && ref.watch(piecesRepoProvider) != null
+                ? PieceNameField(
+                    controller: _note,
+                    selected: _picked,
+                    taken: {for (final p in _shown) ?p?.id},
+                    onPick: _pickPiece,
+                    onClear: () => setState(() => _picked = null),
+                  )
+                : AppInput(controller: _note, semanticsLabel: 'اسم أو وصف القطعة'),
           ),
           if (_editing == null) ...[
             for (var i = 0; i < _pieces.length; i++) _PieceRow(index: i + 1, piece: _pieces[i], onRemove: () {
-              setState(() => _pieces.removeAt(i));
+              setState(() {
+                _pieces.removeAt(i);
+                _shown.removeAt(i);
+              });
+              _fillPayment();
               _bump();
             }),
             PillButton(
