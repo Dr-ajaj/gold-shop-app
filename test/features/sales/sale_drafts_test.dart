@@ -251,4 +251,19 @@ void main() {
     c.read(saleFormProvider.notifier).close();
     await tester.pump(const Duration(seconds: 5));
   });
+
+  testWidgets('real shop, phone: «تعديل» while «بيع جديد» is open fills that sale', (tester) async {
+    final c = await _pump(tester, DataBackend.fake(FakeBackend(signedInAs: Role.owner)), size: const Size(990, 5000));
+    String weight() => tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text;
+    c.read(saleFormProvider.notifier).open(const SaleFormRequest.create());
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.enterText(find.byType(TextField).at(1), '99');
+    final s = (await tester.runAsync(() => c.read(salesRepoProvider).watchSales().first))!.first;
+    c.read(saleFormProvider.notifier).open(SaleFormRequest.edit(s));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(double.parse(weight()), s.weight);
+    c.read(saleFormProvider.notifier).close();
+    await tester.pump(const Duration(seconds: 5));
+  });
 }
