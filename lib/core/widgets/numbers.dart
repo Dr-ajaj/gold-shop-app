@@ -88,7 +88,7 @@ class WeightWithReading extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     mainAxisSize: MainAxisSize.min,
-    children: [NumText(fw(grams), size: size, unit: 'غ'), WeightReading(grams)],
+    children: [NumText(fw(grams), size: size, unit: tx('غ', 'جم')), WeightReading(grams)],
   );
 }
 

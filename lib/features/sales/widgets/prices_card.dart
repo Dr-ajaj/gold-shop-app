@@ -61,15 +61,15 @@ class PricesCard extends ConsumerWidget {
               onTap: ps == null ? null : () => openKaratPicker(context, ref),
               semanticsLabel: 'اختيار العيار',
               pill: _KPill(label: 'عيار $karat', chevron: true),
-              a: _PriceValue(k: 'شراء / غ', usd: p?.usdBuy, syp: saudi ? null : p?.sypBuy, conv: conv, mode: mode, sar: saudi),
-              b: _PriceValue(k: 'مبيع / غ', usd: p?.usdSell, syp: saudi ? null : p?.sypSell, conv: conv, mode: mode, sar: saudi),
+              a: _PriceValue(k: tx('شراء / غ', 'شراء / جم'), usd: p?.usdBuy, syp: saudi ? null : p?.sypBuy, conv: conv, mode: mode, sar: saudi),
+              b: _PriceValue(k: tx('مبيع / غ', 'بيع / جم'), usd: p?.usdSell, syp: saudi ? null : p?.sypSell, conv: conv, mode: mode, sar: saudi),
             ),
             _PRow(
               pill: const _KPill(label: 'الدولار', usd: true),
               a: _FxValue(k: 'شراء ($unit)', v: saudi ? _sarBuy : fx?.buy, mode: mode, sar: saudi),
-              b: _FxValue(k: 'مبيع ($unit)', v: saudi ? _sarSell : fx?.sell, mode: mode, sar: saudi),
+              b: _FxValue(k: tx('مبيع ($unit)', 'بيع ($unit)'), v: saudi ? _sarSell : fx?.sell, mode: mode, sar: saudi),
             ),
-            if (ps != null && !ps.hasPrices) SmallText('ما في أسعار محفوظة بعد', color: c.label),
+            if (ps != null && !ps.hasPrices) SmallText(tx('ما في أسعار محفوظة بعد', 'لا توجد أسعار محفوظة بعد'), color: c.label),
             if (ps?.fallbackNotice != null) SmallText(ps!.fallbackNotice!, key: const ValueKey('fxFallback'), color: c.label),
           ],
         ),
@@ -96,8 +96,8 @@ class _SiteWarnBannerState extends ConsumerState<SiteWarnBanner> {
     });
     if (ps == null || !ps.formatChanged || _hidden) return const SizedBox.shrink();
     final fails = [
-      if (ps.goldStatus == SourceStatus.formatChanged) 'الذهب (الليرة اليوم)',
-      if (ps.fxStatus == SourceStatus.formatChanged) 'الصرف',
+      if (ps.goldStatus == SourceStatus.formatChanged) tx('الذهب (الليرة اليوم)', 'أسعار الذهب'),
+      if (ps.fxStatus == SourceStatus.formatChanged) tx('الصرف', 'سعر الصرف'),
     ];
     const fg = Color(0xFF6B2E1F);
     return Semantics(
@@ -124,7 +124,7 @@ class _SiteWarnBannerState extends ConsumerState<SiteWarnBanner> {
                     ),
                     TextSpan(
                       text:
-                          'ما قدرنا نقرأ ${fails.join(' و')}، فضلنا على آخر سعر محفوظ. فيك تدخلها يدوي لحتى يوصل التحديث.',
+                          tx('ما قدرنا نقرأ ${fails.join(' و')}، فضلنا على آخر سعر محفوظ. فيك تدخلها يدوي لحتى يوصل التحديث.', 'تعذّرت قراءة ${fails.join(' و')}، وتم الإبقاء على آخر سعر محفوظ. يمكنك إدخال الأسعار يدوياً إلى حين وصول التحديث.'),
                     ),
                   ],
                 ),
@@ -200,7 +200,7 @@ class _RefreshButtonState extends ConsumerState<_RefreshButton> with SingleTicke
     if (!mounted) return;
     final s = svc.current;
     if (s.goldStatus == SourceStatus.offline || s.fxStatus == SourceStatus.offline) {
-      showToast(context, 'ما في نت — بقيت آخر أسعار محفوظة');
+      showToast(context, tx('ما في نت — بقيت آخر أسعار محفوظة', 'لا يوجد اتصال بالإنترنت — تم الإبقاء على آخر الأسعار المحفوظة'));
     } else if (!s.formatChanged) {
       showToast(context, 'تم تحديث الأسعار ✓');
     }
@@ -209,7 +209,7 @@ class _RefreshButtonState extends ConsumerState<_RefreshButton> with SingleTicke
   @override
   Widget build(BuildContext context) => IconCircleButton(
     icon: Icons.refresh_rounded,
-    label: widget.loading ? 'عم تتحدث الأسعار' : 'تحديث الأسعار',
+    label: widget.loading ? tx('عم تتحدث الأسعار', 'جارٍ تحديث الأسعار') : 'تحديث الأسعار',
     onTap: _refresh,
     child: RotationTransition(
       turns: ReverseAnimation(_spin),
@@ -405,7 +405,7 @@ Future<void> openKaratPicker(BuildContext context, WidgetRef ref) async {
                             const SizedBox(width: 10),
                             Expanded(
                               child: _PriceValue(
-                                k: 'مبيع',
+                                k: tx('مبيع', 'بيع'),
                                 usd: ps?.gold[k]?.usdSell,
                                 syp: ps?.gold[k]?.sypSell,
                                 conv: conv,
@@ -485,7 +485,7 @@ class _PriceEditFormState extends ConsumerState<_PriceEditForm> {
     final ub = parseNum(_ub.text), us = parseNum(_us.text);
     if (!(ub > 0 && us > 0)) bad = true;
     if (bad) {
-      setState(() => _err = 'تأكد إنو كل الأسعار أرقام أكبر من صفر');
+      setState(() => _err = tx('تأكد إنو كل الأسعار أرقام أكبر من صفر', 'تأكد من أن جميع الأسعار أرقام أكبر من صفر'));
       return;
     }
     setState(() => _busy = true);
@@ -515,13 +515,13 @@ class _PriceEditFormState extends ConsumerState<_PriceEditForm> {
             padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
             child: SmallText('عيار $k', size: 12, bold: true),
           ),
-          TwoCols(inp('شراء \$', _k[k]!.$1), inp('مبيع \$', _k[k]!.$2)),
+          TwoCols(inp('شراء \$', _k[k]!.$1), inp(tx('مبيع \$', 'بيع \$'), _k[k]!.$2)),
         ],
         const Padding(
           padding: EdgeInsets.fromLTRB(4, 6, 4, 6),
           child: SmallText('الدولار (ل.س جديدة)', size: 12, bold: true),
         ),
-        TwoCols(inp('شراء', _ub), inp('مبيع', _us)),
+        TwoCols(inp('شراء', _ub), inp(tx('مبيع', 'بيع'), _us)),
         ErrText(_err),
         TwoCols(
           PillButton(label: 'حفظ', onPressed: _busy ? null : _save),

@@ -75,15 +75,15 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
     final calc = _calc();
     String? e;
     if (!_screenBuy.isFinite) {
-      e = 'ما في سعر شراء لعيار $_oldKarat — حدّث الأسعار أو أدخلها يدوي';
+      e = tx('ما في سعر شراء لعيار $_oldKarat — حدّث الأسعار أو أدخلها يدوي', 'لا يوجد سعر شراء لعيار $_oldKarat — حدّث الأسعار أو أدخلها يدوياً');
     } else if (!(parseNum(_oldW.text) > 0)) {
-      e = 'أدخل وزن الدهب القديم';
+      e = tx('أدخل وزن الدهب القديم', 'أدخل وزن الذهب القديم');
     } else if (!(parseNum(_newW.text) > 0)) {
       e = 'أدخل وزن القطعة الجديدة';
     } else if (!(parseNum(_newPrice.text) >= 0)) {
       e = 'أدخل سعر القطعة الجديدة';
     } else if (calc != null && calc.hasExcess && !(parseNum(_excess.text) > 0)) {
-      e = 'أدخل سعر الغرام للوزن الزايد';
+      e = tx('أدخل سعر الغرام للوزن الزايد', 'أدخل سعر الجرام للوزن الزائد');
     }
     if (e != null || calc == null) {
       setState(() => _err = e ?? 'تأكد من القيم');
@@ -116,7 +116,7 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
       if (mounted) setState(() => _busy = false);
     }
     if (!mounted) return;
-    showToast(context, 'انحفظ التبديل ✓');
+    showToast(context, tx('انحفظ التبديل ✓', 'تم حفظ الاستبدال ✓'));
     setState(() {
       for (final c in [_oldW, _newW, _excess, _note]) {
         c.clear();
@@ -139,8 +139,8 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
     final buy = _screenBuy;
     final excess = calc?.hasExcess ?? (parseNum(_oldW.text) > parseNum(_newW.text) && parseNum(_newW.text) > 0);
     return GCard(
-      semanticsLabel: 'تبديل',
-      title: 'تبديل دهب',
+      semanticsLabel: tx('تبديل', 'استبدال'),
+      title: tx('تبديل دهب', 'استبدال الذهب'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -160,10 +160,10 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
             ),
           ),
           Field(
-            label: 'الزبون (اختياري)',
+            label: tx('الزبون (اختياري)', 'العميل (اختياري)'),
             child: CustomerPickerField(value: _customerId, onChanged: (v) => setState(() => _customerId = v)),
           ),
-          const CardTitle('الدهب القديم (من الزبون)'),
+          CardTitle(tx('الدهب القديم (من الزبون)', 'الذهب القديم (من العميل)')),
           TwoCols(
             Field(
               label: 'العيار',
@@ -171,17 +171,17 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
                 key: const ValueKey('exOldKarat'),
                 value: _oldKarat,
                 numeric: true,
-                semanticsLabel: 'عيار الدهب القديم',
+                semanticsLabel: tx('عيار الدهب القديم', 'عيار الذهب القديم'),
                 items: [for (final k in formKarats) (k, '$k')],
                 onChanged: (k) => setState(() => _oldKarat = k),
               ),
             ),
             Field(
-              label: 'الوزن (غ)',
-              child: AppInput(key: const ValueKey('exOldW'), controller: _oldW, numeric: true, semanticsLabel: 'وزن الدهب القديم'),
+              label: tx('الوزن (غ)', 'الوزن (جم)'),
+              child: AppInput(key: const ValueKey('exOldW'), controller: _oldW, numeric: true, semanticsLabel: tx('وزن الدهب القديم', 'وزن الذهب القديم')),
             ),
           ),
-          SmallText(buy.isFinite ? 'سعر الشراء عالشاشة: ${f2(buy)} \$/غ' : 'ما في سعر شراء لهالعيار', color: c.label),
+          SmallText(buy.isFinite ? tx('سعر الشراء عالشاشة: ${f2(buy)} \$/غ', 'سعر الشراء المعروض: ${f2(buy)} \$/جم') : tx('ما في سعر شراء لهالعيار', 'لا يوجد سعر شراء لهذا العيار'), color: c.label),
           const SizedBox(height: 10),
           const CardTitle('القطعة الجديدة (من المخزون)'),
           TwoCols(
@@ -200,7 +200,7 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
               ),
             ),
             Field(
-              label: 'الوزن (غ)',
+              label: tx('الوزن (غ)', 'الوزن (جم)'),
               child: AppInput(key: const ValueKey('exNewW'), controller: _newW, numeric: true, semanticsLabel: 'وزن القطعة الجديدة'),
             ),
           ),
@@ -220,8 +220,8 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
           ),
           if (excess)
             Field(
-              label: 'سعر الغرام للوزن الزايد \$ (مطلوب)',
-              child: AppInput(key: const ValueKey('exExcess'), controller: _excess, numeric: true, semanticsLabel: 'سعر الغرام للوزن الزايد'),
+              label: tx('سعر الغرام للوزن الزايد \$ (مطلوب)', 'سعر الجرام للوزن الزائد \$ (مطلوب)'),
+              child: AppInput(key: const ValueKey('exExcess'), controller: _excess, numeric: true, semanticsLabel: tx('سعر الغرام للوزن الزايد', 'سعر الجرام للوزن الزائد')),
             ),
           ResultBox(
             child: calc == null
@@ -230,19 +230,19 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
                     key: const ValueKey('exSummary'),
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Kv('${fw(calc.matchedGrams)} غ × ${f2(buy)} \$', '${f2(calc.matchedValue)} \$'),
-                      if (calc.hasExcess) Kv('الزايد ${fw(calc.excessGrams)} غ × ${f2(parseNum(_excess.text).isFinite ? parseNum(_excess.text) : 0)} \$', '${f2(calc.excessValue)} \$'),
-                      Kv('قيمة الدهب القديم', '${f2(calc.oldValue)} \$'),
+                      Kv(tx('${fw(calc.matchedGrams)} غ × ${f2(buy)} \$', '${fw(calc.matchedGrams)} جم × ${f2(buy)} \$'), '${f2(calc.matchedValue)} \$'),
+                      if (calc.hasExcess) Kv(tx('الزايد ${fw(calc.excessGrams)} غ × ${f2(parseNum(_excess.text).isFinite ? parseNum(_excess.text) : 0)} \$', 'الزائد ${fw(calc.excessGrams)} جم × ${f2(parseNum(_excess.text).isFinite ? parseNum(_excess.text) : 0)} \$'), '${f2(calc.excessValue)} \$'),
+                      Kv(tx('قيمة الدهب القديم', 'قيمة الذهب القديم'), '${f2(calc.oldValue)} \$'),
                       Kv('سعر القطعة الجديدة', '${f2(calc.newPrice)} \$'),
                       HeroBox(
-                        label: calc.difference >= 0 ? 'على الزبون يدفع' : 'نرجّع للزبون',
+                        label: calc.difference >= 0 ? tx('على الزبون يدفع', 'المبلغ المطلوب من العميل') : tx('نرجّع للزبون', 'المبلغ المستحق للعميل'),
                         child: NetText(calc.difference.abs(), text: f2(calc.difference.abs()), suffix: ' \$'),
                       ),
                     ],
                   ),
           ),
           ErrText(_err),
-          PillButton(label: _busy ? 'عم نحفظ…' : 'حفظ التبديل', onPressed: _busy ? null : _save),
+          PillButton(label: _busy ? tx('عم نحفظ…', 'جارٍ الحفظ…') : tx('حفظ التبديل', 'حفظ الاستبدال'), onPressed: _busy ? null : _save),
         ],
       ),
     );

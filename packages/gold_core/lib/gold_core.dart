@@ -9,6 +9,7 @@ library;
 
 export 'src/js_num.dart';
 export 'src/parse_num.dart';
+export 'src/terms.dart';
 export 'src/words.dart';
 export 'src/calc.dart';
 export 'src/purchases.dart';

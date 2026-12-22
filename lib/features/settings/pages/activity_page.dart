@@ -88,7 +88,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
           else
           ShopCard(
             child: list.isEmpty
-                ? Padding(padding: const EdgeInsets.all(10), child: Center(child: Text('ما في نشاط', style: TextStyle(color: c.label))))
+                ? Padding(padding: const EdgeInsets.all(10), child: Center(child: Text(tx('ما في نشاط', 'لا يوجد نشاط'), style: TextStyle(color: c.label))))
                 : Column(children: [for (var i = 0; i < list.length; i++) _LogLine(entry: list[i], when: _when(list[i].at), first: i == 0)]),
           ),
         ],
@@ -123,8 +123,8 @@ class _LogLine extends StatelessWidget {
       ActivityAction.add => 'أضاف',
       ActivityAction.edit => 'عدّل',
       ActivityAction.delete => 'حذف',
-      ActivityAction.login => 'سجّل دخول',
-      ActivityAction.logout => 'سجّل خروج',
+      ActivityAction.login => tx('سجّل دخول', 'سجّل الدخول'),
+      ActivityAction.logout => tx('سجّل خروج', 'سجّل الخروج'),
     };
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),

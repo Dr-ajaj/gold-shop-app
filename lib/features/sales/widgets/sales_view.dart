@@ -173,17 +173,17 @@ class _Summary extends ConsumerWidget {
         StatTile(
           wide: true,
           hero: true,
-          label: 'صافي الربح (غرام)',
+          label: tx('صافي الربح (غرام)', 'صافي الربح (جرام)'),
           child: NetText(t.net, key: const ValueKey('summaryNet')),
         ),
         StatTile(label: 'عدد العمليات', value: fCount(t.count)),
-        StatTile(label: 'الوزن الكلي (غ)', value: fw(t.weight)),
+        StatTile(label: tx('الوزن الكلي (غ)', 'الوزن الإجمالي (جم)'), value: fw(t.weight)),
         StatTile(wide: true, child: SmallText(weightWords(t.weight), color: Theme.of(context).colorScheme.onSurface)),
         StatTile(label: 'المستلم \$', value: f2(t.received)),
-        StatTile(label: 'قيمة الدهب \$', value: f2(t.base)),
+        StatTile(label: tx('قيمة الدهب \$', 'قيمة الذهب \$'), value: f2(t.base)),
         StatTile(label: 'الربح الإجمالي \$', value: f2(t.profit)),
-        StatTile(label: 'الربح الإجمالي (غ)', value: f4(t.grossGrams)),
-        StatTile(wide: true, label: 'أجور الورشة الإجمالية (غ)', value: f4(t.feeGrams)),
+        StatTile(label: tx('الربح الإجمالي (غ)', 'الربح الإجمالي (جم)'), value: f4(t.grossGrams)),
+        StatTile(wide: true, label: tx('أجور الورشة الإجمالية (غ)', 'أجور الورشة الإجمالية (جم)'), value: f4(t.feeGrams)),
       ],
     );
   }

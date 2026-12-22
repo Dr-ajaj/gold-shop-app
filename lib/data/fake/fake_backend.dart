@@ -200,7 +200,7 @@ class FakeBackend {
   /// Sample data for the tools preview (all five tools open).
   void _seedTools() {
     features.openForDemo({Features.scrap, Features.workshop, Features.customOrders, Features.repairs, Features.priceAlerts});
-    if (!showcase) whatsNew.seedForDemo(const [WhatsNewItem(version: '1.3.19', build: 33, titleAr: 'أدوات جديدة: الكسر والورشة والتفصيل والتصليح وتنبيه السعر')]);
+    if (!showcase) whatsNew.seedForDemo([WhatsNewItem(version: '1.3.19', build: 33, titleAr: tx('أدوات جديدة: الكسر والورشة والتفصيل والتصليح وتنبيه السعر', 'أدوات جديدة: الكسر والورشة والتفصيل والإصلاح وتنبيه السعر'))]);
     final t = _dt(DateTime.utc(2026, 11, 1, 9));
     DateTime at(int h) => t.add(Duration(hours: h));
     workshopsT['w1'] = Workshop(id: 'w1', name: showcase ? 'ورشة الرياض' : 'ورشة أبو سمير', number: '1', phone: showcase ? '0501112222' : '0933111222', lossRate: 0.085, createdAt: at(0));
@@ -212,7 +212,7 @@ class FakeBackend {
       mv('m2', 'w1', _d('2026-11-03'), MoveKind.workIn, 50, weight: 78.5, loss: 1.5, wage: 160, note: '12 خاتم'),
       mv('m3', 'w1', _d('2026-11-04'), MoveKind.wagePaid, 74, amount: 100),
       mv('m4', 'w2', _d('2026-11-02'), MoveKind.goldOut, 26, weight: 60),
-      mv('m5', 'w2', _d('2026-11-04'), MoveKind.workIn, 75, weight: 59.2, loss: 0.8, wage: 90, note: '3 طوق'),
+      mv('m5', 'w2', _d('2026-11-04'), MoveKind.workIn, 75, weight: 59.2, loss: 0.8, wage: 90, note: tx('3 طوق', '3 أطقم')),
     ]) {
       workshopMovesT[m.id] = m;
     }
@@ -220,9 +220,9 @@ class FakeBackend {
         ShopOrder(id: id, kind: k, date: date, title: title, customerId: cust, karat: karat, weight: weight, problem: problem, deposit: deposit, price: price, dueDate: due, status: st, workshopId: ws, createdAt: t, createdBy: 'u-owner');
     for (final x in [
       o('o1', OrderKind.custom, _d('2026-11-02'), 'خاتم خطوبة بحجر', OrderStatus.atWorkshop, cust: 'c2', karat: 18, weight: 4, deposit: 150, price: 520, due: _d('2026-11-09'), ws: 'w1'),
-      o('o2', OrderKind.custom, _d('2026-11-04'), 'سنسال باسم "سارة"', OrderStatus.fresh, cust: 'c1', karat: 21, weight: 6, deposit: 200, due: _d('2026-11-12')),
-      o('o3', OrderKind.custom, _d('2026-10-28'), 'إسوارة مبرومة', OrderStatus.ready, karat: 21, weight: 12, deposit: 500, price: 1420, due: _d('2026-11-04'), ws: 'w2'),
-      o('r1', OrderKind.repair, _d('2026-11-03'), 'طوق', OrderStatus.atWorkshop, cust: 'c1', karat: 21, weight: 8.4, problem: 'القفل مكسور', price: 10, due: _d('2026-11-06'), ws: 'w1'),
+      o('o2', OrderKind.custom, _d('2026-11-04'), tx('سنسال باسم "سارة"', 'سلسلة باسم "سارة"'), OrderStatus.fresh, cust: 'c1', karat: 21, weight: 6, deposit: 200, due: _d('2026-11-12')),
+      o('o3', OrderKind.custom, _d('2026-10-28'), tx('إسوارة مبرومة', 'أسورة مبرومة'), OrderStatus.ready, karat: 21, weight: 12, deposit: 500, price: 1420, due: _d('2026-11-04'), ws: 'w2'),
+      o('r1', OrderKind.repair, _d('2026-11-03'), tx('طوق', 'طقم'), OrderStatus.atWorkshop, cust: 'c1', karat: 21, weight: 8.4, problem: 'القفل مكسور', price: 10, due: _d('2026-11-06'), ws: 'w1'),
       o('r2', OrderKind.repair, _d('2026-11-05'), 'خاتم', OrderStatus.fresh, cust: 'c2', karat: 18, weight: 3.1, problem: 'تصغير قياس', price: 5, due: _d('2026-11-07')),
       o('r3', OrderKind.repair, _d('2026-10-30'), 'حلق', OrderStatus.delivered, karat: 21, weight: 2.2, problem: 'لحام', price: 4, deposit: 4, due: _d('2026-11-01')),
     ]) {
@@ -260,7 +260,7 @@ class FakeBackend {
     for (final x in [
       s('s1', 1, _d('2026-11-04'), 110.5, 4.31, 535, ''),
       s('s2', 2, _d('2026-11-04'), 110.5, 4.31, 535, 'خاتم', 'c2', 100),
-      s('s3', 86400001, _d('2026-11-05'), 110, 5.10, 650, 'طوق', 'c1'),
+      s('s3', 86400001, _d('2026-11-05'), 110, 5.10, 650, tx('طوق', 'طقم'), 'c1'),
       s('s4', 86400002, _d('2026-11-05'), 116.5, 5.20, 650, 'عقد'),
     ]) {
       salesT[x.id] = x;
@@ -288,7 +288,7 @@ class FakeBackend {
     customersT['c1'] = Customer(id: 'c1', name: showcase ? 'أبو فهد' : 'أبو خالد', phone: showcase ? '0551234567' : '0933123456', createdAt: _dt(DateTime.utc(2026, 11, 1)));
     customersT['c2'] = Customer(id: 'c2', name: showcase ? 'أم عبدالله' : 'أم سامر', phone: showcase ? '0559876543' : '0944765432', createdAt: _dt(DateTime.utc(2026, 11, 1, 0, 1)));
     for (final e in [
-      Expense(id: 'e1', date: _d('2026-11-02'), category: 'كهرباء', amountUsd: 35, note: 'فاتورة تشرين ١'),
+      Expense(id: 'e1', date: _d('2026-11-02'), category: 'كهرباء', amountUsd: 35, note: tx('فاتورة تشرين ١', 'فاتورة أكتوبر')),
       Expense(id: 'e2', date: _d('2026-11-03'), category: 'أخرى', amountUsd: 20, note: 'صيانة الميزان'),
       Expense(id: 'e3', date: _d('2026-11-04'), category: 'أخرى', amountUsd: 12, note: 'ضيافة'),
     ]) {
@@ -305,12 +305,12 @@ class FakeBackend {
     ActivityEntry a(String when, String who, ActivityAction k, String what) =>
         ActivityEntry(id: newId(), at: _dt(DateTime.parse(when)), action: k, who: who, summary: what);
     activityT.addAll([
-      a('2026-11-05 13:20', _ownerName, ActivityAction.add, 'بيع: عقد · 5.20 غ · 650 \$'),
-      a('2026-11-05 11:05', _salesName, ActivityAction.add, 'بيع: طوق · 5.10 غ · 650 \$'),
-      a('2026-11-04 17:42', _ownerName, ActivityAction.edit, 'بيع: خاتم · ربط بالزبون ${showcase ? 'أم عبدالله' : 'أم سامر'}'),
-      a('2026-11-04 16:30', _salesName, ActivityAction.add, 'بيع: خاتم · 4.31 غ · 535 \$'),
-      a('2026-11-04 12:10', _salesName, ActivityAction.add, 'بيع: قطعة · 4.31 غ · 535 \$'),
-      a('2026-11-04 09:00', _ownerName, ActivityAction.add, 'شراء: 6.50 غ عيار 21 · 110.20 \$/غ'),
+      a('2026-11-05 13:20', _ownerName, ActivityAction.add, tx('بيع: عقد · 5.20 غ · 650 \$', 'بيع: عقد · 5.20 جم · 650 \$')),
+      a('2026-11-05 11:05', _salesName, ActivityAction.add, tx('بيع: طوق · 5.10 غ · 650 \$', 'بيع: طقم · 5.10 جم · 650 \$')),
+      a('2026-11-04 17:42', _ownerName, ActivityAction.edit, tx('بيع: خاتم · ربط بالزبون ${showcase ? 'أم عبدالله' : 'أم سامر'}', 'بيع: خاتم · ربط بالعميل ${showcase ? 'أم عبدالله' : 'أم سامر'}')),
+      a('2026-11-04 16:30', _salesName, ActivityAction.add, tx('بيع: خاتم · 4.31 غ · 535 \$', 'بيع: خاتم · 4.31 جم · 535 \$')),
+      a('2026-11-04 12:10', _salesName, ActivityAction.add, tx('بيع: قطعة · 4.31 غ · 535 \$', 'بيع: قطعة · 4.31 جم · 535 \$')),
+      a('2026-11-04 09:00', _ownerName, ActivityAction.add, tx('شراء: 6.50 غ عيار 21 · 110.20 \$/غ', 'شراء: 6.50 جم عيار 21 · 110.20 \$/جم')),
       a('2026-11-03 18:15', _ownerName, ActivityAction.delete, 'مصروف: أخرى · 8 \$'),
       a('2026-11-03 10:02', _ownerName, ActivityAction.add, 'موظفة: $_viewerEmail (مشاهدة التقارير)'),
     ]);
@@ -336,7 +336,7 @@ class FakeBackend {
   /// Showcase: about two sales a day over the last month (fixed pattern, so
   /// the reports look alive; dates follow [shiftDays]).
   void _seedShowcaseSales(Sale Function(String, int, String, double, double, double, String, [String?, double]) s) {
-    const notes = ['خاتم', 'حلق', 'طوق', 'سنسال', 'إسوارة', 'عقد', 'تعليقة', 'محبس'];
+    final notes = ['خاتم', 'حلق', tx('طوق', 'طقم'), tx('سنسال', 'سلسلة'), tx('إسوارة', 'أسورة'), 'عقد', 'تعليقة', 'محبس'];
     final base = DateTime.utc(2026, 11, 5);
     for (var day = 1; day <= 60; day++) {
       final date = isoDate(base.subtract(Duration(days: day)));
@@ -417,7 +417,7 @@ class _FakeSales implements SalesRepository {
     );
     b.salesT[s.id] = s;
     b.wrote('sales', 'sale', s.toJson());
-    b.log(ActivityAction.add, 'sales', s.id, NumMask.raw(() => 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ · ${f2(s.receivedUsd)} \$'));
+    b.log(ActivityAction.add, 'sales', s.id, NumMask.raw(() => tx('بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ · ${f2(s.receivedUsd)} \$', 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} جم · ${f2(s.receivedUsd)} \$')));
     b.changed();
     return s;
   }
@@ -429,7 +429,7 @@ class _FakeSales implements SalesRepository {
     final s = sale.copyWith(updatedAt: b.clock.now());
     b.salesT[s.id] = s;
     b.wrote('sales', 'sale', s.toJson());
-    b.log(ActivityAction.edit, 'sales', s.id, NumMask.raw(() => 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ · ${f2(s.receivedUsd)} \$'));
+    b.log(ActivityAction.edit, 'sales', s.id, NumMask.raw(() => tx('بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ · ${f2(s.receivedUsd)} \$', 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} جم · ${f2(s.receivedUsd)} \$')));
     b.changed();
     return s;
   }
@@ -441,7 +441,7 @@ class _FakeSales implements SalesRepository {
     if (s == null) throw DataException.notFound;
     b.salesT[id] = s.copyWith(deletedAt: () => b.clock.now());
     b.wrote('sales', 'sale', b.salesT[id]!.toJson());
-    b.log(ActivityAction.delete, 'sales', id, NumMask.raw(() => 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ'));
+    b.log(ActivityAction.delete, 'sales', id, NumMask.raw(() => tx('بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ', 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} جم')));
     b.changed();
   }
 }
@@ -478,7 +478,7 @@ class _FakePurchases implements PurchasesRepository {
     );
     b.purchasesT[x.id] = x;
     b.wrote('purchases', 'upsert', x.toRow(''));
-    b.log(ActivityAction.add, 'purchases', x.id, NumMask.raw(() => 'شراء: ${f2(x.weight)} غ عيار ${x.karat} · ${f2(x.price)} \$/غ'));
+    b.log(ActivityAction.add, 'purchases', x.id, NumMask.raw(() => tx('شراء: ${f2(x.weight)} غ عيار ${x.karat} · ${f2(x.price)} \$/غ', 'شراء: ${f2(x.weight)} جم عيار ${x.karat} · ${f2(x.price)} \$/جم')));
     b.changed();
     return x;
   }
@@ -489,7 +489,7 @@ class _FakePurchases implements PurchasesRepository {
     if (!b.purchasesT.containsKey(p.id)) throw DataException.notFound;
     b.purchasesT[p.id] = p;
     b.wrote('purchases', 'upsert', p.toRow(''));
-    b.log(ActivityAction.edit, 'purchases', p.id, NumMask.raw(() => 'شراء: ${f2(p.weight)} غ عيار ${p.karat} · ${f2(p.price)} \$/غ'));
+    b.log(ActivityAction.edit, 'purchases', p.id, NumMask.raw(() => tx('شراء: ${f2(p.weight)} غ عيار ${p.karat} · ${f2(p.price)} \$/غ', 'شراء: ${f2(p.weight)} جم عيار ${p.karat} · ${f2(p.price)} \$/جم')));
     b.changed();
     return p;
   }
@@ -501,7 +501,7 @@ class _FakePurchases implements PurchasesRepository {
     if (p == null) throw DataException.notFound;
     b.purchasesT[id] = p.copyWith(deletedAt: () => b.clock.now());
     b.wrote('purchases', 'upsert', b.purchasesT[id]!.toRow(''));
-    b.log(ActivityAction.delete, 'purchases', id, NumMask.raw(() => 'شراء: ${f2(p.weight)} غ عيار ${p.karat}'));
+    b.log(ActivityAction.delete, 'purchases', id, NumMask.raw(() => tx('شراء: ${f2(p.weight)} غ عيار ${p.karat}', 'شراء: ${f2(p.weight)} جم عيار ${p.karat}')));
     b.changed();
   }
 }
@@ -573,7 +573,7 @@ class _FakeCustomers implements CustomersRepository {
     final x = CustomerDebt(id: d.id, customerId: d.customerId, date: d.date, amountUsd: d.amountUsd, note: d.note, createdAt: b.clock.now());
     b.customerDebtsT[x.id] = x;
     b.wrote('customer_debts', 'upsert', x.toRow(''));
-    b.log(ActivityAction.add, 'customer_debts', x.id, 'دين: ${x.amountUsd} \$');
+    b.log(ActivityAction.add, 'customer_debts', x.id, tx('دين: ${x.amountUsd} \$', 'مستحق: ${x.amountUsd} \$'));
     b.changed();
     return x;
   }
@@ -583,7 +583,7 @@ class _FakeCustomers implements CustomersRepository {
     b.require((r) => r.canRecordDebtPayments);
     if (b.customerDebtsT.remove(id) == null) throw DataException.notFound;
     b.wrote('customer_debts', 'delete', {'id': id});
-    b.log(ActivityAction.delete, 'customer_debts', id, 'دين');
+    b.log(ActivityAction.delete, 'customer_debts', id, tx('دين', 'مستحق'));
     b.changed();
   }
 
@@ -593,7 +593,7 @@ class _FakeCustomers implements CustomersRepository {
     final x = Customer(id: c.id, name: c.name, phone: c.phone, notes: c.notes, createdAt: b.clock.now());
     b.customersT[x.id] = x;
     b.wrote('customers', 'upsert', x.toRow(''));
-    b.log(ActivityAction.add, 'customers', x.id, 'زبون: ${x.name}');
+    b.log(ActivityAction.add, 'customers', x.id, tx('زبون: ${x.name}', 'عميل: ${x.name}'));
     b.changed();
     return x;
   }
@@ -604,7 +604,7 @@ class _FakeCustomers implements CustomersRepository {
     if (!b.customersT.containsKey(c.id)) throw DataException.notFound;
     b.customersT[c.id] = c;
     b.wrote('customers', 'upsert', c.toRow(''));
-    b.log(ActivityAction.edit, 'customers', c.id, 'زبون: ${c.name}');
+    b.log(ActivityAction.edit, 'customers', c.id, tx('زبون: ${c.name}', 'عميل: ${c.name}'));
     b.changed();
     return c;
   }
@@ -615,7 +615,7 @@ class _FakeCustomers implements CustomersRepository {
     final c = b.customersT.remove(id);
     b.wrote('customers', 'delete', {'id': id});
     if (c == null) throw DataException.notFound;
-    b.log(ActivityAction.delete, 'customers', id, 'زبون: ${c.name}');
+    b.log(ActivityAction.delete, 'customers', id, tx('زبون: ${c.name}', 'عميل: ${c.name}'));
     b.changed();
   }
 
@@ -644,7 +644,7 @@ class _FakeCustomers implements CustomersRepository {
     }
     b.customersT.remove(id);
     b.wrote('customers', 'delete', {'id': id});
-    b.log(ActivityAction.delete, 'customers', id, 'زبون مع كل سجلاته: ${c.name}');
+    b.log(ActivityAction.delete, 'customers', id, tx('زبون مع كل سجلاته: ${c.name}', 'عميل مع جميع سجلاته: ${c.name}'));
     b.changed();
   }
 
@@ -766,10 +766,10 @@ class _FakeMembers implements MembersRepository {
     b.require((r) => r.canManageMembers);
     final e = email.trim().toLowerCase();
     if (b.membersT.values.any((m) => m.email.toLowerCase() == e)) {
-      throw const DataException('conflict', 'هالإيميل مضاف من قبل');
+      throw DataException('conflict', tx('هالإيميل مضاف من قبل', 'هذا البريد الإلكتروني مضاف مسبقاً'));
     }
     if (role == Role.owner) throw DataException.permission; // owner comes from the developer only
-    if (b.developerEmails.contains(e)) throw const DataException('reserved', 'هالإيميل محجوز');
+    if (b.developerEmails.contains(e)) throw DataException('reserved', tx('هالإيميل محجوز', 'هذا البريد الإلكتروني محجوز'));
     final m = Member(id: newId(), email: e, role: role, displayName: displayName, createdAt: b.clock.now(), accessUntil: accessUntil);
     b.membersT[m.id] = m;
     b.wrote('members', 'upsert', {'id': m.id, 'email': m.email, 'role': m.role.key, 'access_until': accessUntil});
@@ -788,7 +788,7 @@ class _FakeMembers implements MembersRepository {
     final stillOwner = next != null && next.role == Role.owner && next.active;
     if (old.role == Role.owner && old.active && !stillOwner &&
         !b.membersT.values.any((m) => m.id != old.id && m.role == Role.owner && m.active)) {
-      throw const DataException('last_owner', 'لازم يضل في مالك واحد عالأقل');
+      throw DataException('last_owner', tx('لازم يضل في مالك واحد عالأقل', 'يجب أن يبقى مالك واحد على الأقل'));
     }
   }
 
@@ -1155,7 +1155,7 @@ class FakeStorageService implements StorageService {
   @override
   Future<int> prune({required int keepDays}) async {
     _check();
-    if (keepDays < storageMinKeepDays) throw const DataException('validation', 'لازم يضل آخر 30 يوم عالأقل');
+    if (keepDays < storageMinKeepDays) throw DataException('validation', tx('لازم يضل آخر 30 يوم عالأقل', 'يجب الاحتفاظ بآخر 30 يوماً على الأقل'));
     final cut = b.clock.now().subtract(Duration(days: keepDays));
     final before = b.snapshotsT.length + b.activityT.length;
     b.snapshotsT.removeWhere((s) => s.takenAt.isBefore(cut));
@@ -1211,11 +1211,11 @@ class FakeSupportChat implements SupportChatService {
   Future<void> send(String body) async {
     _check();
     final t = body.trim();
-    if (t.isEmpty || t.length > supportMaxLength) throw const DataException('invalid', 'الرسالة فاضية أو طويلة كتير');
+    if (t.isEmpty || t.length > supportMaxLength) throw DataException('invalid', tx('الرسالة فاضية أو طويلة كتير', 'الرسالة فارغة أو طويلة جداً'));
     final now = b.clock.now();
     messages
       ..add(SupportMessage(id: 'm${messages.length}', body: t, fromDeveloper: false, at: now))
-      ..add(SupportMessage(id: 'm${messages.length + 1}', body: 'وصلت رسالتك، منرد عليك بأقرب وقت.', fromDeveloper: true, at: now));
+      ..add(SupportMessage(id: 'm${messages.length + 1}', body: tx('وصلت رسالتك، منرد عليك بأقرب وقت.', 'وصلت رسالتك، وسنرد عليك في أقرب وقت.'), fromDeveloper: true, at: now));
   }
 }
 

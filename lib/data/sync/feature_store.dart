@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:gold_core/gold_core.dart' show tx;
 import '../models/common.dart';
 import '../watch.dart';
 import 'sync_queue.dart';
@@ -139,7 +140,7 @@ class StaffQuota {
 
 /// «وصلت لحد الموظفين بخطتك (N). لزيادة العدد كلّم المطوّر.»
 String staffLimitMessage(int? limit) =>
-    limit == null ? 'وصلت لحد الموظفين بخطتك. لزيادة العدد كلّم المطوّر.' : 'وصلت لحد الموظفين بخطتك ($limit). لزيادة العدد كلّم المطوّر.';
+    limit == null ? tx('وصلت لحد الموظفين بخطتك. لزيادة العدد كلّم المطوّر.', 'وصلت إلى الحد الأقصى للموظفين في خطتك. لزيادة العدد تواصل مع المطوّر.') : tx('وصلت لحد الموظفين بخطتك ($limit). لزيادة العدد كلّم المطوّر.', 'وصلت إلى الحد الأقصى للموظفين في خطتك ($limit). لزيادة العدد تواصل مع المطوّر.');
 
 /// The server's `staff_limit_reached` (P0001) as the app's refusal.
 DataException staffLimitError(int? limit) => DataException('staff_limit', staffLimitMessage(limit));

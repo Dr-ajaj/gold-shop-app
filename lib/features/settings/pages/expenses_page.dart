@@ -101,7 +101,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
     final cat = cats.contains(_cat) ? _cat! : (cats.isEmpty ? Expense.defaultCategories.first : cats.first);
     final expenses = ref.watch(monthExpensesProvider(_ym)).value ?? const <Expense>[];
     return SubPage(
-      title: 'المصاريف',
+      title: tx('المصاريف', 'المصروفات'),
       child: Builder(
         builder: (context) {
           final list = [...expenses]..sort((a, b) => b.date.compareTo(a.date));
@@ -122,7 +122,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    HeroValue(label: 'مجموع مصاريف الشهر ${DispCur.sym}', value: DispCur.amt(total), caption: 'بتنخصم من الربح الإجمالي بتقرير الشهر'),
+                    HeroValue(label: tx('مجموع مصاريف الشهر ${DispCur.sym}', 'مجموع مصروفات الشهر ${DispCur.sym}'), value: DispCur.amt(total), caption: tx('بتنخصم من الربح الإجمالي بتقرير الشهر', 'تُخصم من الربح الإجمالي في تقرير الشهر')),
                   ],
                 ),
               ),
@@ -150,7 +150,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
               if (ref.watch(numbersMaskedProvider))
                 const HiddenDataCard()
               else if (list.isEmpty)
-                Padding(padding: const EdgeInsets.all(20), child: Center(child: Text('ما في مصاريف بهالشهر', style: TextStyle(color: c.label))))
+                Padding(padding: const EdgeInsets.all(20), child: Center(child: Text(tx('ما في مصاريف بهالشهر', 'لا توجد مصروفات في هذا الشهر'), style: TextStyle(color: c.label))))
               else
                 for (final x in list) _ExpenseItem(x: x, onDelete: () => _delete(x)),
             ],

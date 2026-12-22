@@ -16,18 +16,18 @@ const _karats = [14, 18, 21, 22, 24];
 Future<bool> confirmDeleteCustomer(BuildContext context, WidgetRef ref, Customer cust, {required int sales, required int purchases}) async {
   final ok = await confirmDialog(
     context,
-    title: 'حذف الزبون نهائياً',
+    title: tx('حذف الزبون نهائياً', 'حذف العميل نهائياً'),
     message:
-        'رح ينحذف «${cust.name}» مع كل سجلاته: ${fCount(sales)} عملية بيع، ${fCount(purchases)} عملية شراء، وكل مستحقاته ودفعاته.\n\nهالعملية ما بتترجع أبداً.',
-    confirmLabel: 'احذف نهائياً',
+        tx('رح ينحذف «${cust.name}» مع كل سجلاته: ${fCount(sales)} عملية بيع، ${fCount(purchases)} عملية شراء، وكل مستحقاته ودفعاته.\n\nهالعملية ما بتترجع أبداً.', 'سيتم حذف «${cust.name}» وجميع سجلاته: ${fCount(sales)} عملية بيع، ${fCount(purchases)} عملية شراء، وجميع مستحقاته ودفعاته.\n\nلا يمكن التراجع عن هذه العملية.'),
+    confirmLabel: tx('احذف نهائياً', 'حذف نهائي'),
     danger: true,
   );
   if (!ok || !context.mounted) return false;
   final again = await confirmDialog(
     context,
-    title: 'متأكد؟',
-    message: 'آخر تأكيد: حذف ${cust.name} وكل سجلاته بدون رجعة.',
-    confirmLabel: 'نعم، احذف',
+    title: tx('متأكد؟', 'هل أنت متأكد؟'),
+    message: tx('آخر تأكيد: حذف ${cust.name} وكل سجلاته بدون رجعة.', 'التأكيد الأخير: حذف ${cust.name} وجميع سجلاته نهائياً دون إمكانية التراجع.'),
+    confirmLabel: tx('نعم، احذف', 'نعم، حذف'),
     danger: true,
   );
   if (!again || !context.mounted) return false;
@@ -77,7 +77,7 @@ class _RecordFormState extends ConsumerState<_RecordForm> {
     if (refuseHiddenWrite(context)) return;
     final w = parseNum(_weight.text), p = parseNum(_price.text);
     if (!(w > 0)) return setState(() => _error = 'أدخل الوزن');
-    if (!(p > 0)) return setState(() => _error = 'أدخل سعر الغرام');
+    if (!(p > 0)) return setState(() => _error = tx('أدخل سعر الغرام', 'أدخل سعر الجرام'));
     setState(() {
       _busy = true;
       _error = null;
@@ -93,7 +93,7 @@ class _RecordFormState extends ConsumerState<_RecordForm> {
       }
       if (!mounted) return;
       Navigator.of(context).pop();
-      showToast(context, 'انحفظ التعديل ✓');
+      showToast(context, tx('انحفظ التعديل ✓', 'تم حفظ التعديل ✓'));
     } on DataException catch (e) {
       if (mounted) setState(() => _error = e.messageAr);
     } finally {
@@ -110,12 +110,12 @@ class _RecordFormState extends ConsumerState<_RecordForm> {
         padding: const EdgeInsets.only(bottom: 12),
         child: Seg<int>(key: const ValueKey('recKarat'), options: [for (final k in _karats) (k, '$k')], value: _karat, onChanged: (k) => setState(() => _karat = k)),
       ),
-      LabeledField(label: 'الوزن (غ)', controller: _weight, numeric: true, fieldKey: const ValueKey('recWeight')),
-      LabeledField(label: _isSale ? 'سعر غرام الدهب \$ (الأساس)' : 'سعر غرام الشراء \$', controller: _price, numeric: true, fieldKey: const ValueKey('recPrice')),
+      LabeledField(label: tx('الوزن (غ)', 'الوزن (جم)'), controller: _weight, numeric: true, fieldKey: const ValueKey('recWeight')),
+      LabeledField(label: _isSale ? tx('سعر غرام الدهب \$ (الأساس)', 'سعر جرام الذهب \$ (الأساس)') : tx('سعر غرام الشراء \$', 'سعر جرام الشراء \$'), controller: _price, numeric: true, fieldKey: const ValueKey('recPrice')),
       DateField(label: 'التاريخ', value: _date, onChanged: (v) => setState(() => _date = v)),
       LabeledField(label: 'ملاحظة', controller: _note, fieldKey: const ValueKey('recNote')),
       ErrorLine(_error),
-      PillButton(_busy ? 'عم نحفظ…' : 'حفظ', key: const ValueKey('recSave'), block: true, onPressed: _busy ? null : _save),
+      PillButton(_busy ? tx('عم نحفظ…', 'جارٍ الحفظ…') : 'حفظ', key: const ValueKey('recSave'), block: true, onPressed: _busy ? null : _save),
     ],
   );
 }

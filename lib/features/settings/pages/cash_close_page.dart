@@ -47,7 +47,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
       if (v.isFinite) counted[b.key] = v;
     }
     if (counted.isEmpty) {
-      showToast(context, 'أدخل المعدود');
+      showToast(context, tx('أدخل المعدود', 'أدخل المبلغ المعدود'));
       return;
     }
     try {
@@ -86,7 +86,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
                     DateField(label: 'اليوم', value: _date, onChanged: _setDate, last: DateTime.parse(ref.watch(todayProvider))),
                     Text('${dayNameAr(_date)} · ${fCount(day.length)} عملية · المجموع ${f2(total)} \$', style: TextStyle(fontSize: 13, color: c.primaryPress, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
-                    Text('المفروض لكل طريقة دفع وعملة (من دفعات مبيعات اليوم ودفعات السداد، بعد خصم الباقي للزبون)', style: TextStyle(fontSize: 13, color: c.label)),
+                    Text(tx('المفروض لكل طريقة دفع وعملة (من دفعات مبيعات اليوم ودفعات السداد، بعد خصم الباقي للزبون)', 'المتوقع لكل طريقة دفع وعملة (من دفعات مبيعات اليوم ودفعات السداد، بعد خصم المبلغ المُعاد للعميل)'), style: TextStyle(fontSize: 13, color: c.label)),
                   ],
                 ),
               ),
@@ -112,7 +112,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
               if (prev != null && !hidden)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
-                  child: Text('انسكّر الصندوق ${prev.createdAt == null ? prev.date : '${prev.date} ${prev.createdAt!.hour.toString().padLeft(2, '0')}:${prev.createdAt!.minute.toString().padLeft(2, '0')}'}', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
+                  child: Text(tx('انسكّر الصندوق ${prev.createdAt == null ? prev.date : '${prev.date} ${prev.createdAt!.hour.toString().padLeft(2, '0')}:${prev.createdAt!.minute.toString().padLeft(2, '0')}'}', 'تم إغلاق الصندوق ${prev.createdAt == null ? prev.date : '${prev.date} ${prev.createdAt!.hour.toString().padLeft(2, '0')}:${prev.createdAt!.minute.toString().padLeft(2, '0')}'}'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
                 ),
             ],
           );

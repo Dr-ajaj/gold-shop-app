@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_core/gold_core.dart' show tx;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/providers.dart';
@@ -97,7 +98,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     if (mounted && !ok) {
       setState(() {
         _scanning = false;
-        _msg = 'ما تم التحقق، جرّب مرة ثانية';
+        _msg = tx('ما تم التحقق، جرّب مرة ثانية', 'لم يتم التحقق، حاول مرة أخرى');
       });
     }
   }
@@ -124,7 +125,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
               children: [
                 SizedBox(width: 140, child: Image.asset(shop.logoAsset, errorBuilder: (_, _, _) => const SizedBox(height: 60))),
                 const SizedBox(height: 16),
-                Text('التطبيق مقفول', style: Theme.of(context).textTheme.headlineMedium),
+                Text(tx('التطبيق مقفول', 'التطبيق مقفل'), style: Theme.of(context).textTheme.headlineMedium),
                 const SizedBox(height: 18),
                 if (cfg.biometric)
                   GestureDetector(

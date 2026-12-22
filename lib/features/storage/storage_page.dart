@@ -30,7 +30,7 @@ Future<(String, bool)> downloadFullBackup(WidgetRef ref) async {
     return (r.message, !r.cancelled);
   } catch (e, st) {
     debugPrint('backup failed: $e\n$st');
-    return ('صار خطأ بإنشاء النسخة الاحتياطية ($e)', false);
+    return (tx('صار خطأ بإنشاء النسخة الاحتياطية ($e)', 'حدث خطأ أثناء إنشاء النسخة الاحتياطية ($e)'), false);
   }
 }
 
@@ -65,8 +65,8 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     final want = await confirmDialog(
       context,
       title: 'قبل المسح',
-      message: 'بتنصح تنزّل نسخة احتياطية كاملة (ملف واحد فيه PDF و Excel و Word) قبل ما نمسح شي. بدك تنزّلها هلّق؟',
-      confirmLabel: 'نزّل النسخة',
+      message: tx('بتنصح تنزّل نسخة احتياطية كاملة (ملف واحد فيه PDF و Excel و Word) قبل ما نمسح شي. بدك تنزّلها هلّق؟', 'ننصح بتنزيل نسخة احتياطية كاملة (ملف واحد يضم PDF و Excel و Word) قبل المسح. هل تريد تنزيلها الآن؟'),
+      confirmLabel: tx('نزّل النسخة', 'تنزيل النسخة'),
     );
     if (!want) return true;
     setState(() => _busy = true);
@@ -75,7 +75,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
       setState(() => _busy = false);
       showToast(context, msg);
     }
-    return ok || !mounted ? ok : await confirmDialog(context, title: 'ما نزلت النسخة', message: 'بدك تكمّل المسح بلا نسخة احتياطية؟', confirmLabel: 'كمّل', danger: true);
+    return ok || !mounted ? ok : await confirmDialog(context, title: tx('ما نزلت النسخة', 'لم يتم تنزيل النسخة'), message: tx('بدك تكمّل المسح بلا نسخة احتياطية؟', 'هل تريد متابعة المسح دون نسخة احتياطية؟'), confirmLabel: tx('كمّل', 'متابعة'), danger: true);
   }
 
   Future<void> _prune() async {
@@ -83,14 +83,14 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     final ok = await confirmDialog(
       context,
       title: 'تنظيف السجلات القديمة',
-      message: 'رح ينمسح الأقدم من ${_keepLabel(_keepDays)} من سجلات الأسعار والنشاط والدخول.\nالمبيعات والزبائن والمستحقات والمخزون ما بتنلمس.',
-      confirmLabel: 'نظّف',
+      message: tx('رح ينمسح الأقدم من ${_keepLabel(_keepDays)} من سجلات الأسعار والنشاط والدخول.\nالمبيعات والزبائن والمستحقات والمخزون ما بتنلمس.', 'سيتم مسح ما هو أقدم من ${_keepLabel(_keepDays)} من سجلات الأسعار والنشاط والدخول.\nالمبيعات والعملاء والمستحقات والمخزون لن تتأثر.'),
+      confirmLabel: tx('نظّف', 'تنظيف'),
       danger: true,
     );
     if (!ok) return;
     await _run(() async {
       final n = await ref.read(storageServiceProvider)!.prune(keepDays: _keepDays);
-      return 'انمسح ${fCount(n)} سجل قديم';
+      return tx('انمسح ${fCount(n)} سجل قديم', 'تم مسح ${fCount(n)} سجل قديم');
     });
   }
 
@@ -99,16 +99,16 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     final first = await confirmDialog(
       context,
       title: 'تصفير كامل',
-      message: 'رح تنمسح كل المبيعات والمشتريات والزبائن والمستحقات والمصاريف والمخزون نهائياً.\nالمحل والموظفين والإعدادات بيضلّوا.',
+      message: tx('رح تنمسح كل المبيعات والمشتريات والزبائن والمستحقات والمصاريف والمخزون نهائياً.\nالمحل والموظفين والإعدادات بيضلّوا.', 'سيتم مسح جميع المبيعات والمشتريات والعملاء والمستحقات والمصروفات والمخزون نهائياً.\nتبقى بيانات المحل والموظفين والإعدادات كما هي.'),
       confirmLabel: 'متابعة',
       danger: true,
     );
     if (!first || !mounted) return;
     final second = await confirmDialog(
       context,
-      title: 'متأكد؟',
-      message: 'ما في رجعة بعد التصفير. البيانات ما بترجع إلا من النسخة الاحتياطية.',
-      confirmLabel: 'صفّر البرنامج',
+      title: tx('متأكد؟', 'هل أنت متأكد؟'),
+      message: tx('ما في رجعة بعد التصفير. البيانات ما بترجع إلا من النسخة الاحتياطية.', 'لا يمكن التراجع بعد التصفير. لا تُستعاد البيانات إلا من النسخة الاحتياطية.'),
+      confirmLabel: tx('صفّر البرنامج', 'تصفير التطبيق'),
       danger: true,
     );
     if (!second) return;
@@ -127,7 +127,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     final user = ref.watch(currentUserProvider);
     final isOwner = user != null && (user.isDeveloper || user.role == Role.owner);
     return SubPage(
-      title: 'مساحة السيرفر',
+      title: tx('مساحة السيرفر', 'مساحة الخادم'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -136,7 +136,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
               loading: () => const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
               error: (_, _) => const Text('تعذّر الاتصال بالسيرفر'),
               data: (s) => s == null
-                  ? Text('تعذّر قراءة المساحة. تأكد من النت وجرّب كمان مرة.', style: TextStyle(color: c.label))
+                  ? Text(tx('تعذّر قراءة المساحة. تأكد من النت وجرّب كمان مرة.', 'تعذّر قراءة المساحة. تأكد من الاتصال بالإنترنت ثم حاول مرة أخرى.'), style: TextStyle(color: c.label))
                   : _Usage(s),
             ),
           ),
@@ -146,7 +146,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const CardTitle('نسخة احتياطية كاملة'),
-                Text('ملف واحد فيه كل التفاصيل بثلاث صيغ:', style: TextStyle(color: c.label, fontSize: 13)),
+                Text(tx('ملف واحد فيه كل التفاصيل بثلاث صيغ:', 'ملف واحد يضم جميع التفاصيل بثلاث صيغ:'), style: TextStyle(color: c.label, fontSize: 13)),
                 Text('PDF · Excel · Word', textDirection: TextDirection.ltr, textAlign: TextAlign.end, style: TextStyle(color: c.value, fontSize: 13, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 10),
                 PillButton('تنزيل النسخة', key: const ValueKey('stBackup'), block: true, onPressed: _busy ? null : _backup),
@@ -160,11 +160,11 @@ class _StoragePageState extends ConsumerState<StoragePage> {
               children: [
                 const CardTitle('تنظيف السجلات القديمة'),
                 Text(
-                  'بيمسح الأقدم من سجلات الأسعار والنشاط والدخول، وبيضل الأجدد. المبيعات والزبائن والمستحقات والمخزون ما بتنلمس.',
+                  tx('بيمسح الأقدم من سجلات الأسعار والنشاط والدخول، وبيضل الأجدد. المبيعات والزبائن والمستحقات والمخزون ما بتنلمس.', 'يمسح الأقدم من سجلات الأسعار والنشاط والدخول، ويُبقي الأحدث. المبيعات والعملاء والمستحقات والمخزون لن تتأثر.'),
                   style: TextStyle(color: c.label, fontSize: 13),
                 ),
                 const SizedBox(height: 10),
-                Text('خلّي آخر:', style: TextStyle(color: c.label, fontSize: 13)),
+                Text(tx('خلّي آخر:', 'الاحتفاظ بآخر:'), style: TextStyle(color: c.label, fontSize: 13)),
                 const SizedBox(height: 6),
                 Seg<int>(
                   key: const ValueKey('stKeep'),
@@ -173,7 +173,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
                   onChanged: (v) => setState(() => _keepDays = v),
                 ),
                 const SizedBox(height: 10),
-                PillButton('نظّف الأقدم', key: const ValueKey('stPrune'), kind: BtnKind.ghost, block: true, onPressed: _busy || !isOwner ? null : _prune),
+                PillButton(tx('نظّف الأقدم', 'تنظيف السجلات الأقدم'), key: const ValueKey('stPrune'), kind: BtnKind.ghost, block: true, onPressed: _busy || !isOwner ? null : _prune),
               ],
             ),
           ),
@@ -183,9 +183,9 @@ class _StoragePageState extends ConsumerState<StoragePage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const CardTitle('تصفير كامل'),
-                Text('بيرجّع البرنامج فاضي. للمالك بس، وبعد تأكيدين.', style: TextStyle(color: c.label, fontSize: 13)),
+                Text(tx('بيرجّع البرنامج فاضي. للمالك بس، وبعد تأكيدين.', 'يعيد التطبيق فارغاً. للمالك فقط، وبعد تأكيدين.'), style: TextStyle(color: c.label, fontSize: 13)),
                 const SizedBox(height: 10),
-                PillButton('صفّر البرنامج', key: const ValueKey('stReset'), kind: BtnKind.danger, block: true, onPressed: _busy || !isOwner ? null : _reset),
+                PillButton(tx('صفّر البرنامج', 'تصفير التطبيق'), key: const ValueKey('stReset'), kind: BtnKind.danger, block: true, onPressed: _busy || !isOwner ? null : _reset),
               ],
             ),
           ),
@@ -206,7 +206,7 @@ class _Usage extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const CardTitle('المساحة المستعملة'),
+        CardTitle(tx('المساحة المستعملة', 'المساحة المستخدمة')),
         Row(
           children: [
             Text('${s.pct.toStringAsFixed(1)}%', textDirection: TextDirection.ltr, style: numberStyle(c, size: 28).copyWith(color: color)),
@@ -232,8 +232,8 @@ class _Usage extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             s.level == StorageLevel.critical
-                ? 'المساحة شبه ممتلئة. نزّل نسخة احتياطية ونظّف السجلات القديمة.'
-                : 'المساحة قربت تمتلي. بتنصح تنظّف السجلات القديمة.',
+                ? tx('المساحة شبه ممتلئة. نزّل نسخة احتياطية ونظّف السجلات القديمة.', 'المساحة شبه ممتلئة. نزّل نسخة احتياطية ثم نظّف السجلات القديمة.')
+                : tx('المساحة قربت تمتلي. بتنصح تنظّف السجلات القديمة.', 'أوشكت المساحة على الامتلاء. ننصح بتنظيف السجلات القديمة.'),
             style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13),
           ),
         ],

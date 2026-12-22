@@ -1,3 +1,4 @@
+import 'package:gold_core/gold_core.dart' show tx;
 import 'package:material_ui/material_ui.dart';
 
 /// Password [TextField] with a small eye button at the end of the field
@@ -30,8 +31,8 @@ class PasswordField extends StatefulWidget {
   /// Key of the inner [TextField].
   final Key? fieldKey;
 
-  static const showLabel = 'إظهار كلمة السر';
-  static const hideLabel = 'إخفاء كلمة السر';
+  static String get showLabel => tx('إظهار كلمة السر', 'إظهار كلمة المرور');
+  static String get hideLabel => tx('إخفاء كلمة السر', 'إخفاء كلمة المرور');
 
   @override
   State<PasswordField> createState() => _PasswordFieldState();

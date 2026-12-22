@@ -18,13 +18,13 @@ class AccountCard extends StatelessWidget {
       ListRow(
         key: const ValueKey('accPassword'),
         leading: const IconBox(Icons.lock_reset_rounded, soft: true),
-        title: 'تغيير كلمة السر',
+        title: tx('تغيير كلمة السر', 'تغيير كلمة المرور'),
         onTap: () => showChangePasswordSheet(context),
       ),
       ListRow(
         key: const ValueKey('accEmail'),
         leading: const IconBox(Icons.alternate_email_rounded, soft: true),
-        title: 'تغيير الإيميل',
+        title: tx('تغيير الإيميل', 'تغيير البريد الإلكتروني'),
         subtitle: email,
         subtitleLtr: true,
         onTap: () => showChangeEmailSheet(context),
@@ -49,7 +49,7 @@ Future<void> showChangePasswordSheet(BuildContext context) => showShopSheet<void
 
 Future<void> showChangeEmailSheet(BuildContext context) => showShopSheet<void>(context, (_) => const _EmailForm());
 
-String _authErr(Object e) => e is AuthException ? (e.detail.isNotEmpty && e.kind == AuthErrorKind.other ? e.detail : e.messageAr) : 'صار خطأ، جرّب مرة تانية';
+String _authErr(Object e) => e is AuthException ? (e.detail.isNotEmpty && e.kind == AuthErrorKind.other ? e.detail : e.messageAr) : tx('صار خطأ، جرّب مرة تانية', 'حدث خطأ، حاول مرة أخرى');
 
 class _PasswordForm extends ConsumerStatefulWidget {
   const _PasswordForm();
@@ -72,8 +72,8 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
 
   Future<void> _save() async {
     final p = _p1.text;
-    if (p.length < 6) return setState(() => _error = 'كلمة السر لازم تكون 6 أحرف على الأقل');
-    if (p != _p2.text) return setState(() => _error = 'التأكيد ما بيطابق كلمة السر');
+    if (p.length < 6) return setState(() => _error = tx('كلمة السر لازم تكون 6 أحرف على الأقل', 'يجب ألا تقل كلمة المرور عن 6 أحرف'));
+    if (p != _p2.text) return setState(() => _error = tx('التأكيد ما بيطابق كلمة السر', 'التأكيد لا يطابق كلمة المرور'));
     setState(() {
       _busy = true;
       _error = null;
@@ -82,7 +82,7 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
       await ref.read(authServiceProvider).changePassword(p);
       if (!mounted) return;
       Navigator.of(context).pop();
-      showToast(context, 'تغيّرت كلمة السر ✓');
+      showToast(context, tx('تغيّرت كلمة السر ✓', 'تم تغيير كلمة المرور ✓'));
     } catch (e) {
       if (mounted) setState(() => _error = _authErr(e));
     } finally {
@@ -94,11 +94,11 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const SheetTitle('تغيير كلمة السر'),
-      _Secret(label: 'كلمة السر الجديدة', controller: _p1, fieldKey: const ValueKey('accP1')),
-      _Secret(label: 'تأكيد كلمة السر', controller: _p2, fieldKey: const ValueKey('accP2')),
+      SheetTitle(tx('تغيير كلمة السر', 'تغيير كلمة المرور')),
+      _Secret(label: tx('كلمة السر الجديدة', 'كلمة المرور الجديدة'), controller: _p1, fieldKey: const ValueKey('accP1')),
+      _Secret(label: tx('تأكيد كلمة السر', 'تأكيد كلمة المرور'), controller: _p2, fieldKey: const ValueKey('accP2')),
       ErrorLine(_error),
-      PillButton(_busy ? 'عم نحفظ…' : 'حفظ', key: const ValueKey('accPSave'), block: true, onPressed: _busy ? null : _save),
+      PillButton(_busy ? tx('عم نحفظ…', 'جارٍ الحفظ…') : 'حفظ', key: const ValueKey('accPSave'), block: true, onPressed: _busy ? null : _save),
     ],
   );
 }
@@ -122,7 +122,7 @@ class _EmailFormState extends ConsumerState<_EmailForm> {
 
   Future<void> _save() async {
     final e = _e.text.trim();
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e)) return setState(() => _error = 'اكتب إيميل صحيح');
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e)) return setState(() => _error = tx('اكتب إيميل صحيح', 'أدخل بريداً إلكترونياً صحيحاً'));
     setState(() {
       _busy = true;
       _error = null;
@@ -131,7 +131,7 @@ class _EmailFormState extends ConsumerState<_EmailForm> {
       await ref.read(authServiceProvider).changeEmail(e);
       if (!mounted) return;
       Navigator.of(context).pop();
-      showToast(context, 'بعتنا رسالة تأكيد على الإيميل الجديد');
+      showToast(context, tx('بعتنا رسالة تأكيد على الإيميل الجديد', 'أرسلنا رسالة تأكيد إلى البريد الإلكتروني الجديد'));
     } catch (x) {
       if (mounted) setState(() => _error = _authErr(x));
     } finally {
@@ -143,17 +143,17 @@ class _EmailFormState extends ConsumerState<_EmailForm> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const SheetTitle('تغيير الإيميل'),
-      LabeledField(label: 'الإيميل الجديد', controller: _e, keyboardType: TextInputType.emailAddress, numeric: true, fieldKey: const ValueKey('accEmailField')),
+      SheetTitle(tx('تغيير الإيميل', 'تغيير البريد الإلكتروني')),
+      LabeledField(label: tx('الإيميل الجديد', 'البريد الإلكتروني الجديد'), controller: _e, keyboardType: TextInputType.emailAddress, numeric: true, fieldKey: const ValueKey('accEmailField')),
       Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: Text(
-          'رح توصلك رسالة تأكيد على الإيميل الجديد. التغيير بيصير فعلياً بس تضغط على الرابط يلي فيها، ولحد وقتها بتضل تدخل بالإيميل القديم.',
+          tx('رح توصلك رسالة تأكيد على الإيميل الجديد. التغيير بيصير فعلياً بس تضغط على الرابط يلي فيها، ولحد وقتها بتضل تدخل بالإيميل القديم.', 'ستصلك رسالة تأكيد على البريد الإلكتروني الجديد. يتم التغيير فعلياً بعد الضغط على الرابط الموجود فيها، وحتى ذلك الحين يستمر الدخول بالبريد الحالي.'),
           style: TextStyle(fontSize: 12, height: 1.6, color: Theme.of(context).hintColor),
         ),
       ),
       ErrorLine(_error),
-      PillButton(_busy ? 'عم نبعت…' : 'إرسال رسالة التأكيد', key: const ValueKey('accESave'), block: true, onPressed: _busy ? null : _save),
+      PillButton(_busy ? tx('عم نبعت…', 'جارٍ الإرسال…') : 'إرسال رسالة التأكيد', key: const ValueKey('accESave'), block: true, onPressed: _busy ? null : _save),
     ],
   );
 }

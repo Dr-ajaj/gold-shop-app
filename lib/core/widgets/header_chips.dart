@@ -213,7 +213,7 @@ class FreeBadge extends ConsumerWidget {
     if (exp == null) return const SizedBox.shrink();
     final c = context.shop;
     final d = exp.daysLeft;
-    final text = 'مجانية · باقي $d ${d >= 3 && d <= 10 ? 'أيام' : 'يوم'}';
+    final text = tx('مجانية · باقي $d ${d >= 3 && d <= 10 ? 'أيام' : 'يوم'}', 'مجانية · المتبقي $d ${d >= 3 && d <= 10 ? 'أيام' : 'يوم'}');
     return _HeaderChip(
       label: text,
       soft: true,

@@ -457,15 +457,15 @@ String activitySummary(String? entity, Map<String, Object?> d) {
     case 'sales':
       if (row == null) return 'بيع: تعديل';
       final note = (row['note'] as String?)?.isNotEmpty == true ? row['note'] : 'قطعة';
-      return 'بيع: $note · ${n(row['weight'])} غ · ${n(row['received_usd'])} \$';
+      return tx('بيع: $note · ${n(row['weight'])} غ · ${n(row['received_usd'])} \$', 'بيع: $note · ${n(row['weight'])} جم · ${n(row['received_usd'])} \$');
     case 'purchases':
       if (row == null) return 'شراء: تعديل';
-      return 'شراء: ${n(row['weight'])} غ عيار ${row['karat']} · ${n(row['price'])} \$/غ';
+      return tx('شراء: ${n(row['weight'])} غ عيار ${row['karat']} · ${n(row['price'])} \$/غ', 'شراء: ${n(row['weight'])} جم عيار ${row['karat']} · ${n(row['price'])} \$/جم');
     case 'expenses':
       if (row == null) return 'مصروف: تعديل';
       return 'مصروف: ${row['category']} · ${n(row['amount_usd'])} \$';
     case 'customers':
-      return 'زبون: ${row?['name'] ?? 'تعديل'}';
+      return tx('زبون: ${row?['name'] ?? 'تعديل'}', 'عميل: ${row?['name'] ?? 'تعديل'}');
     case 'members':
       return 'عضو: ${row?['email'] ?? 'تعديل'}${row?['role'] != null ? ' (${Role.fromKey('${row!['role']}').labelAr})' : ''}';
     default:

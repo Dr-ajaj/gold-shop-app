@@ -116,7 +116,7 @@ class _CompareSummary extends StatelessWidget {
         StatTile(
           wide: true,
           hero: true,
-          label: 'الربح الإضافي من فرق التعويض (غرام)',
+          label: tx('الربح الإضافي من فرق التعويض (غرام)', 'الربح الإضافي من فرق التعويض (جرام)'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -125,12 +125,12 @@ class _CompareSummary extends StatelessWidget {
             ],
           ),
         ),
-        StatTile(label: 'الوزن المباع (غ)', value: f4(c.soldW)),
-        StatTile(label: 'الوزن المشترى (غ)', value: f4(c.boughtW)),
-        StatTile(wide: true, label: 'فرق الوزن (غ)', value: sg(c.diff)),
+        StatTile(label: tx('الوزن المباع (غ)', 'الوزن المباع (جم)'), value: f4(c.soldW)),
+        StatTile(label: tx('الوزن المشترى (غ)', 'الوزن المشترى (جم)'), value: f4(c.boughtW)),
+        StatTile(wide: true, label: tx('فرق الوزن (غ)', 'فرق الوزن (جم)'), value: sg(c.diff)),
         StatTile(label: 'المقبوض من المبيعات \$', value: f2(c.received)),
         StatTile(label: 'قيمة المشتريات \$', value: f2(c.boughtV)),
-        StatTile(wide: true, label: 'متوسط سعر شراء الغرام \$', value: c.avg == null ? '—' : f4(c.avg)),
+        StatTile(wide: true, label: tx('متوسط سعر شراء الغرام \$', 'متوسط سعر شراء الجرام \$'), value: c.avg == null ? '—' : f4(c.avg)),
         StatTile(
           wide: true,
           label: 'عدد العمليات',
@@ -178,8 +178,8 @@ class _PurchaseList extends ConsumerWidget {
               final sg = scrapBy[d] ?? const <ScrapPurchase>[];
               final sw = sg.fold(0.0, (a, x) => a + x.weight);
               final parts = [
-                if (g.isNotEmpty) '${fCount(g.length)} شراء · \u2066${f4(w)}\u2069 غ',
-                if (sg.isNotEmpty) '${fCount(sg.length)} كسر · \u2066${f4(sw)}\u2069 غ',
+                if (g.isNotEmpty) tx('${fCount(g.length)} شراء · \u2066${f4(w)}\u2069 غ', '${fCount(g.length)} شراء · \u2066${f4(w)}\u2069 جم'),
+                if (sg.isNotEmpty) tx('${fCount(sg.length)} كسر · \u2066${f4(sw)}\u2069 غ', '${fCount(sg.length)} كسر · \u2066${f4(sw)}\u2069 جم'),
               ];
               return Padding(
                 padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
@@ -214,14 +214,14 @@ class _PurchaseList extends ConsumerWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          '\u2066${f4(p.weight)}\u2069 غ',
+                          tx('\u2066${f4(p.weight)}\u2069 غ', '\u2066${f4(p.weight)}\u2069 جم'),
                           style: TextStyle(fontWeight: FontWeight.w700, color: c.text),
                         ),
                       ),
-                      Flexible(child: Badge2('عيار ${p.karat} · \u2066${f2(p.price)}\u2069 \$ للغرام')),
+                      Flexible(child: Badge2(tx('عيار ${p.karat} · \u2066${f2(p.price)}\u2069 \$ للغرام', 'عيار ${p.karat} · \u2066${f2(p.price)}\u2069 \$ للجرام'))),
                     ],
                   ),
-                  Kv('سعر الغرام \$', f2(p.price)),
+                  Kv(tx('سعر الغرام \$', 'سعر الجرام \$'), f2(p.price)),
                   Kv('الإجمالي \$', f2(p.total.isFinite ? p.total : p.price * p.weight)),
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
@@ -371,11 +371,11 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
     if (_date.isEmpty) {
       e = 'اختر التاريخ';
     } else if (!(gold > 0)) {
-      e = 'أدخل سعر غرام الذهب';
+      e = tx('أدخل سعر غرام الذهب', 'أدخل سعر جرام الذهب');
     } else if (!(disc >= 0)) {
       e = 'أدخل خصم الكسر';
     } else if (!scrapPricePerGram(gold, _mode, disc).isFinite) {
-      e = _mode == ScrapDiscount.percent ? 'نسبة الخصم لازم تكون أقل من 100' : 'الخصم أكبر من سعر الغرام';
+      e = _mode == ScrapDiscount.percent ? tx('نسبة الخصم لازم تكون أقل من 100', 'يجب أن تكون نسبة الخصم أقل من 100') : tx('الخصم أكبر من سعر الغرام', 'الخصم أكبر من سعر الجرام');
     } else if (!(weight > 0)) {
       e = 'أدخل الوزن المشترى';
     }
@@ -441,7 +441,7 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
     if (_date.isEmpty) {
       e = 'اختر التاريخ';
     } else if (!(price > 0)) {
-      e = 'أدخل سعر غرام الذهب';
+      e = tx('أدخل سعر غرام الذهب', 'أدخل سعر جرام الذهب');
     } else if (!(weight > 0)) {
       e = 'أدخل الوزن المشترى';
     }
@@ -503,7 +503,7 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
           SegControl<bool>(
             small: true,
             semanticsLabel: 'نوع الشراء',
-            options: const [(false, 'دهب عادي'), (true, 'كسر')],
+            options: [(false, tx('دهب عادي', 'ذهب جديد')), (true, 'كسر')],
             selected: scrapOpen && scrap,
             locked: {if (!scrapOpen) true},
             onLockedTap: (_) => setState(() => _scrapLockedTap = true),
@@ -517,8 +517,8 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
             },
           ),
           if (_scrapLockedTap) ...[
-            const LockedToolNote('الكسر مقفول لهالمحل. هاد شكلو بس.'),
-            const LockedLook(message: 'الكسر مقفول لهالمحل', child: _ScrapLook()),
+            LockedToolNote(tx('الكسر مقفول لهالمحل. هاد شكلو بس.', 'شراء الكسر غير مفعّل لهذا المحل. هذا عرض توضيحي فقط.')),
+            LockedLook(message: tx('الكسر مقفول لهالمحل', 'شراء الكسر غير مفعّل لهذا المحل'), child: _ScrapLook()),
             const SizedBox(height: 12),
           ],
         ],
@@ -563,11 +563,11 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
             ),
           ),
           Field(
-            label: 'سعر غرام الذهب \$',
+            label: tx('سعر غرام الذهب \$', 'سعر جرام الذهب \$'),
             child: AppInput(
               controller: _price,
               numeric: true,
-              semanticsLabel: 'سعر غرام الذهب بالدولار',
+              semanticsLabel: tx('سعر غرام الذهب بالدولار', 'سعر جرام الذهب بالدولار'),
               onChanged: (_) => _auto = false,
             ),
           ),
@@ -576,7 +576,7 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
           SegControl<ScrapDiscount>(
             small: true,
             semanticsLabel: 'نوع خصم الكسر',
-            options: const [(ScrapDiscount.perGram, 'خصم لكل غرام \$'), (ScrapDiscount.percent, 'خصم نسبة %')],
+            options: [(ScrapDiscount.perGram, tx('خصم لكل غرام \$', 'خصم لكل جرام \$')), (ScrapDiscount.percent, 'خصم نسبة %')],
             selected: _mode,
             onChanged: (m) => setState(() {
               _mode = m;
@@ -586,7 +586,7 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
           ),
           TwoCols(
             Field(
-              label: _mode == ScrapDiscount.perGram ? 'خصم الكسر \$ للغرام (عيار $_karat)' : 'خصم الكسر % (عيار $_karat)',
+              label: _mode == ScrapDiscount.perGram ? tx('خصم الكسر \$ للغرام (عيار $_karat)', 'خصم الكسر \$ للجرام (عيار $_karat)') : 'خصم الكسر % (عيار $_karat)',
               child: AppInput(
                 key: const ValueKey('scrapDiscount'),
                 controller: _discount,
@@ -596,23 +596,23 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
               ),
             ),
             Field(
-              label: 'سعر غرام الكسر \$',
+              label: tx('سعر غرام الكسر \$', 'سعر جرام الكسر \$'),
               child: ValueListenableBuilder(
                 valueListenable: _tick,
                 builder: (_, _, _) {
                   final v = scrapPricePerGram(parseNum(_price.text), _mode, parseNum(_discount.text));
-                  return ReadOnlyBox(v.isFinite ? f2(v) : '—', semanticsLabel: 'سعر غرام الكسر');
+                  return ReadOnlyBox(v.isFinite ? f2(v) : '—', semanticsLabel: tx('سعر غرام الكسر', 'سعر جرام الكسر'));
                 },
               ),
             ),
           ),
         ],
         Field(
-          label: 'الوزن المشترى (غ)',
-          child: AppInput(controller: _weight, numeric: true, semanticsLabel: 'الوزن المشترى بالغرام'),
+          label: tx('الوزن المشترى (غ)', 'الوزن المشترى (جم)'),
+          child: AppInput(controller: _weight, numeric: true, semanticsLabel: tx('الوزن المشترى بالغرام', 'الوزن المشترى بالجرام')),
         ),
         Field(
-          label: 'الزبون (اختياري)',
+          label: tx('الزبون (اختياري)', 'العميل (اختياري)'),
           child: CustomerPickerField(value: _customerId, onChanged: (v) => setState(() => _customerId = v)),
         ),
         if (scrap)
@@ -641,7 +641,7 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
             return ResultBox(
               child: ok
                   ? HeroBox(
-                      label: 'الإجمالي \$ (سعر الغرام × الوزن)',
+                      label: tx('الإجمالي \$ (سعر الغرام × الوزن)', 'الإجمالي \$ (سعر الجرام × الوزن)'),
                       child: NetText(purchaseTotal(p, w), text: f2(purchaseTotal(p, w)), suffix: ''),
                     )
                   : const SmallText('يظهر الإجمالي بعد إدخال السعر والوزن'),
@@ -697,12 +697,12 @@ class _ScrapCard extends StatelessWidget {
                     Badge2('كسر', bg: c.soft, fg: c.primaryPress),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text('\u2066${f4(s.weight)}\u2069 غ', style: TextStyle(fontWeight: FontWeight.w700, color: c.text)),
+                      child: Text(tx('\u2066${f4(s.weight)}\u2069 غ', '\u2066${f4(s.weight)}\u2069 جم'), style: TextStyle(fontWeight: FontWeight.w700, color: c.text)),
                     ),
-                    Flexible(child: Badge2('عيار ${s.karat} · \u2066${f2(s.price)}\u2069 \$ للغرام')),
+                    Flexible(child: Badge2(tx('عيار ${s.karat} · \u2066${f2(s.price)}\u2069 \$ للغرام', 'عيار ${s.karat} · \u2066${f2(s.price)}\u2069 \$ للجرام'))),
                   ],
                 ),
-                Kv('سعر غرام الكسر \$', f2(s.price)),
+                Kv(tx('سعر غرام الكسر \$', 'سعر جرام الكسر \$'), f2(s.price)),
                 Kv('إجمالي الكسر \$', f2(s.total)),
               ],
             ),
@@ -724,13 +724,13 @@ class _ScrapLook extends StatelessWidget {
         children: [
           SegControl<int>(
             small: true,
-            options: const [(0, 'خصم لكل غرام \$'), (1, 'خصم نسبة %')],
+            options: [(0, tx('خصم لكل غرام \$', 'خصم لكل جرام \$')), (1, 'خصم نسبة %')],
             selected: 0,
             onChanged: (_) {},
           ),
-          const TwoCols(
-            Field(label: 'خصم الكسر \$ للغرام', child: ReadOnlyBox('2')),
-            Field(label: 'سعر غرام الكسر \$', child: ReadOnlyBox('—')),
+          TwoCols(
+            Field(label: tx('خصم الكسر \$ للغرام', 'خصم الكسر \$ للجرام'), child: ReadOnlyBox('2')),
+            Field(label: tx('سعر غرام الكسر \$', 'سعر جرام الكسر \$'), child: ReadOnlyBox('—')),
           ),
         ],
       );

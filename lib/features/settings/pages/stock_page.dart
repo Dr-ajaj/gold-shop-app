@@ -25,7 +25,7 @@ class StockPage extends ConsumerWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-            child: Text('المخزون = الرصيد الافتتاحي + المشتريات − المبيعات (بالغرام)', style: TextStyle(fontSize: 13, color: c.label)),
+            child: Text(tx('المخزون = الرصيد الافتتاحي + المشتريات − المبيعات (بالغرام)', 'المخزون = الرصيد الافتتاحي + المشتريات − المبيعات (بالجرام)'), style: TextStyle(fontSize: 13, color: c.label)),
           ),
           for (final k in karats)
             _KaratCard(
@@ -112,7 +112,7 @@ class _KaratCardState extends State<_KaratCard> {
             ),
           ),
           LabeledField(
-            label: 'الرصيد الافتتاحي (غ)',
+            label: tx('الرصيد الافتتاحي (غ)', 'الرصيد الافتتاحي (جم)'),
             controller: _ctl,
             focusNode: _focus,
             numeric: true,
@@ -124,10 +124,10 @@ class _KaratCardState extends State<_KaratCard> {
               setState(() => _draft = (v.isFinite && v >= 0) ? v : null);
             },
           ),
-          KvRow('+ المشتريات', '${f2(line.purchased)} غ'),
-          KvRow('− المبيعات', '${f2(line.sold)} غ'),
+          KvRow('+ المشتريات', tx('${f2(line.purchased)} غ', '${f2(line.purchased)} جم')),
+          KvRow('− المبيعات', tx('${f2(line.sold)} غ', '${f2(line.sold)} جم')),
           const SizedBox(height: 6),
-          HeroValue(label: 'المخزون الحالي', value: '${f2(line.current)} غ', caption: weightWords(line.current.abs()), negative: line.current < 0),
+          HeroValue(label: 'المخزون الحالي', value: tx('${f2(line.current)} غ', '${f2(line.current)} جم'), caption: weightWords(line.current.abs()), negative: line.current < 0),
         ],
       ),
     );

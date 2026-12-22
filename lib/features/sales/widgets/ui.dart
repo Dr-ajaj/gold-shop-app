@@ -42,7 +42,7 @@ class NumText extends StatelessWidget {
 
 /// `.big-net` — grams with the negative colour when below zero.
 class NetText extends StatelessWidget {
-  const NetText(this.value, {super.key, this.size = 30, this.suffix = ' غ', this.text});
+  NetText(this.value, {super.key, this.size = 30, String? suffix, this.text}) : suffix = suffix ?? tx(' غ', ' جم');
   final double value;
   final double size;
   final String suffix;
@@ -439,7 +439,7 @@ class _SegButton extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: locked ? '$label، مقفول' : null,
+      label: locked ? tx('$label، مقفول', '$label، غير مفعّل') : null,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
