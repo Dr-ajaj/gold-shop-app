@@ -1,6 +1,7 @@
 name: DB fix v155 (temporary)
 
 # One-off: applies v155 to Dar Dahab, approved by the developer (2026-12-22).
+# (second run: the first one stopped before deploying anything)
 # Deploys tools/db-fix as a temporary Edge Function, calls it once, DELETES it.
 
 on:
