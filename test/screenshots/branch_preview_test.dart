@@ -21,9 +21,7 @@ import 'package:gold_shop_app/features/settings/settings_screen.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
-import 'package:gold_shop_app/features/sales/sales_providers.dart';
 import 'package:gold_shop_app/features/sales/sales_screen.dart';
-import 'package:gold_shop_app/features/sales/widgets/sale_form.dart';
 
 
 Future<void> _loadFonts() async {
@@ -105,7 +103,6 @@ void main() {
     return ProviderScope.containerOf(tester.element(find.byWidget(home)));
   }
 
-  FakeBackend saudiShop() => FakeBackend(signedInAs: Role.owner, showcase: true, openTools: true);
 
   Future<void> save(WidgetTester tester, String name) async {
     await _settle(tester);
