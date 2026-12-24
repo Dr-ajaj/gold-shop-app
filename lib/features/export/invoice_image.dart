@@ -183,7 +183,7 @@ DocImageSpec buildStatementSpec({
           ],
     totalLabel: tx('الباقي عليك', 'المتبقي عليك'),
     totalValue: LocalCur.money(owed),
-    footer: owed > 0 ? 'شكراً لتعاملكم معنا ✦' : tx('ما في عليك شي، شكراً ✦', 'لا توجد عليك مستحقات، شكراً ✦'),
+    footer: owed > 0 ? 'شكراً لتعاملكم معنا ✦' : tx('لا توجد عليك مستحقات، شكراً ✦', 'لا توجد عليك مستحقات، شكراً ✦'),
     minHeight: 0,
   );
 }
