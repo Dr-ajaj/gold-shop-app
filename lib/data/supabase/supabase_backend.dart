@@ -249,12 +249,7 @@ class SupabaseBackend {
   /// (the usual developer-block screen). Never throws; old servers ignore it.
   Future<void> registerDevice() async {
     try {
-      var id = await store.read('device_id');
-      if (id == null || id.length < 16) {
-        final r = Random.secure();
-        id = base64Url.encode([for (var i = 0; i < 18; i++) r.nextInt(256)]).replaceAll('=', '');
-        await store.write('device_id', id);
-      }
+      final id = await (_deviceId ??= _readDeviceId());
       final platform = kIsWeb ? 'web' : Platform.operatingSystem;
       final phone = await _phone();
       final params = {
@@ -273,6 +268,19 @@ class SupabaseBackend {
       }
       if (r is Map && r['blocked'] == true) await license.refresh();
     } catch (_) {}
+  }
+
+  /// This install's id, made once: the first sign-in registers from two places
+  /// at the same moment, and both must send the same one.
+  Future<String>? _deviceId;
+
+  Future<String> _readDeviceId() async {
+    final saved = await store.read('device_id');
+    if (saved != null && saved.length >= 16) return saved;
+    final r = Random.secure();
+    final id = base64Url.encode([for (var i = 0; i < 18; i++) r.nextInt(256)]).replaceAll('=', '');
+    await store.write('device_id', id);
+    return id;
   }
 
   static const _deviceChannel = MethodChannel('app.goldshop/device');
