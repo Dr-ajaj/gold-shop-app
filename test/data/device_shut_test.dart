@@ -91,4 +91,31 @@ void main() {
     expect(deviceBlockReason('هالجهاز محظور من المطوّر (سرقة)'), 'سرقة');
     expect(deviceBlockReason('r'), 'r');
   });
+
+  test('two registrations at once send one device id', () async {
+    final ids = <String>{};
+    final client = sb.SupabaseClient(
+      'http://localhost',
+      'k',
+      authOptions: const sb.AuthClientOptions(autoRefreshToken: false),
+      httpClient: MockClient((q) async {
+        if (q.url.pathSegments.last == 'register_device') ids.add((jsonDecode(q.body) as Map)['p_device'] as String);
+        return http.Response('{}', 200, headers: {'content-type': 'application/json'}, request: q);
+      }),
+    );
+    addTearDown(client.dispose);
+    final b = await SupabaseBackend.open(client: client, store: _SlowStore(), appBuild: 42);
+    await Future.wait([b.registerDevice(), b.registerDevice()]);
+    expect(ids, hasLength(1));
+  });
+}
+
+/// Answers later, like the phone's secure storage.
+class _SlowStore extends MemoryStore {
+  @override
+  Future<String?> read(String key) async {
+    final v = await super.read(key);
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    return v;
+  }
 }
