@@ -69,6 +69,10 @@ class ShopPiece {
   final DateTime? createdAt;
   final DateTime? deletedAt;
 
+  /// Pieces of the same category and name are one design («شكل»); the server
+  /// counts them the same way (`private.piece_design`).
+  String get design => '${category.name}/${name.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase()}';
+
   ShopPiece copyWith({
     int? number,
     String? name,

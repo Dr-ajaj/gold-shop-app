@@ -150,7 +150,11 @@ abstract interface class PiecesRepository {
   /// Pieces not sold yet, newest number first.
   Stream<List<ShopPiece>> watchAvailable();
 
-  /// Adds or updates; a new piece gets the next number.
+  /// Why no more pieces fit in the shop's version (Arabic); null = they do.
+  String? get addBlocked;
+
+  /// Adds or updates; a new piece gets the next number. Refused
+  /// (`feature_limit`) over the shop's limits (v162).
   Future<ShopPiece> save(ShopPiece p);
   Future<void> delete(String id);
 

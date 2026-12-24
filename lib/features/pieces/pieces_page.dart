@@ -27,6 +27,11 @@ class _PiecesPageState extends ConsumerState<PiecesPage> {
     super.dispose();
   }
 
+  void _add() {
+    final full = ref.read(piecesRepoProvider)?.addBlocked;
+    full == null ? showPieceForm(context) : showToast(context, full);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
@@ -40,7 +45,7 @@ class _PiecesPageState extends ConsumerState<PiecesPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (canEdit) ...[
-            PillButton(key: const ValueKey('pieceAdd'), label: '+ إضافة قطعة جديدة', onPressed: () => showPieceForm(context)),
+            PillButton(key: const ValueKey('pieceAdd'), label: '+ إضافة قطعة جديدة', onPressed: _add),
             const SizedBox(height: 12),
           ],
           AppInput(controller: _q, hint: 'ابحث بالاسم أو الرقم أو الوزن', semanticsLabel: 'بحث في المعروضات', onChanged: (_) => setState(() {})),

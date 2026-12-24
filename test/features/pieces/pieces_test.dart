@@ -147,6 +147,52 @@ void main() {
     expect(_text(tester, field(2)), '50');
   });
 
+  group('limits of the shop version (v162)', () {
+    // 13 sample pieces: 9 kinds, 13 designs.
+    FakeBackend limited(Map<String, int> l) => demo()..features.openForDemo({Features.displayPieces}, limits: {Features.displayPieces: l});
+    ShopPiece piece(String id, String name, PieceCategory k) => ShopPiece(id: id, number: 0, name: name, category: k, karat: 21, weight: 3);
+    Matcher refused(String what) => throwsA(isA<DataException>().having((e) => e.code, 'code', 'feature_limit').having((e) => e.messageAr, 'message', contains(what)));
+
+    test('pieces: full until one is sold; edits always pass', () async {
+      final f = limited({'pieces': 13});
+      expect(f.pieces.addBlocked, contains('(13)'));
+      await expectLater(f.pieces.save(piece('n', 'خاتم ناعم', PieceCategory.rings)), refused('للقطع'));
+      await f.pieces.save(f.pieces.piecesT['piece1']!.copyWith(weight: 99));
+      await f.sales.add(const Sale(id: 's', date: '2026-12-24', karat: 21, price: 80, weight: 3, receivedUsd: 300));
+      await f.pieces.markSold('piece1', 's');
+      expect(f.pieces.addBlocked, isNull);
+      await f.pieces.save(piece('n', 'خاتم ناعم', PieceCategory.rings));
+      expect(f.pieces.addBlocked, isNotNull);
+    });
+
+    test('categories and designs: a used one still takes pieces', () async {
+      var f = limited({'categories': 8});
+      await f.pieces.delete('piece13'); // the only bar: 8 kinds left
+      await f.pieces.save(piece('a', 'x', PieceCategory.rings));
+      await expectLater(f.pieces.save(piece('b', 'x', PieceCategory.bars)), refused('للتصنيفات'));
+      await expectLater(f.pieces.save(f.pieces.piecesT['a']!.copyWith(category: PieceCategory.bars)), refused('للتصنيفات'));
+
+      f = limited({'designs': 13});
+      await f.pieces.save(piece('a', '  خاتم   ناعم ', PieceCategory.rings));
+      await expectLater(f.pieces.save(piece('b', 'خاتم جديد', PieceCategory.rings)), refused('للأشكال'));
+      // Lowered below what is there: nothing is lost, the rest can be edited.
+      f.features.openForDemo({Features.displayPieces}, limits: {Features.displayPieces: {'pieces': 1, 'categories': 1, 'designs': 1}});
+      await f.pieces.save(f.pieces.piecesT['piece12']!.copyWith(weight: 50));
+      expect(f.pieces.available.length, 14);
+    });
+  });
+
+  testWidgets('a full display says so instead of opening the form', (tester) async {
+    final f = demo()..features.openForDemo({Features.displayPieces}, limits: {Features.displayPieces: {'pieces': 13}});
+    await _pump(tester, _container(f), const PiecesPage());
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('pieceAdd')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('pieceName')), findsNothing);
+    expect(find.textContaining('للقطع المعروضة في نسختك (13)'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('pieces page adds, filters and edits', (tester) async {
     final f = demo();
     await _pump(tester, _container(f), const PiecesPage());
