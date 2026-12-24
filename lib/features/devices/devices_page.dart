@@ -98,11 +98,6 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          tx('الأجهزة المقبولة: $count. كل جهاز أو متصفح جديد بينتظر موافقتك.', 'الأجهزة المقبولة: $count. كل جهاز أو متصفح جديد ينتظر موافقتك.'),
-          style: TextStyle(color: c.label, height: 1.6),
-        ),
-        const SizedBox(height: 14),
         if (a.waiting.isNotEmpty) ...[
           const CardTitle('بانتظار الموافقة'),
           ListCard(children: [
@@ -113,7 +108,7 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
               ]),
           ]),
         ],
-        const CardTitle('الأجهزة'),
+        CardTitle('الأجهزة · $count'),
         ListCard(children: [
           for (final d in known)
             row(d, [
@@ -128,7 +123,7 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
             ]),
         ]),
         if (a.staff.isNotEmpty) ...[
-          const CardTitle('قفل الحساب (على كل الأجهزة)'),
+          const CardTitle('قفل الحساب'),
           ListCard(children: [
             for (final p in a.staff)
               ToggleRow(
@@ -137,7 +132,7 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
                 subtitle: p.byDeveloper
                     ? tx('مقفول من المطوّر', 'مقفل من المطوّر')
                     : p.locked
-                    ? tx('مقفول — ما بيفتح من أي جهاز', 'مقفل — لا يفتح من أي جهاز')
+                    ? tx('مقفول', 'مقفل')
                     : tx('شغّال', 'يعمل'),
                 value: p.locked,
                 onChanged: p.byDeveloper ? null : (v) => _run((s) => s.lockMember(p.memberId, locked: v)),
