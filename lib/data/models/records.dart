@@ -468,6 +468,16 @@ String activitySummary(String? entity, Map<String, Object?> d) {
       return tx('زبون: ${row?['name'] ?? 'تعديل'}', 'عميل: ${row?['name'] ?? 'تعديل'}');
     case 'members':
       return 'عضو: ${row?['email'] ?? 'تعديل'}${row?['role'] != null ? ' (${Role.fromKey('${row!['role']}').labelAr})' : ''}';
+    case 'sale_payments':
+      if (row == null) return 'دفعة بيع: تعديل';
+      return 'دفعة بيع: ${n(row['amount'])} ${row['currency'] == 'USD' ? '\$' : row['currency']}';
+    case 'cash_closes':
+      return 'إغلاق الصندوق${row?['date'] != null ? ': ${row!['date']}' : ''}';
+    case 'shop_settings':
+      return 'إعدادات المحل';
+    case 'stock_opening':
+      if (row == null) return 'مخزون البداية: تعديل';
+      return tx('مخزون البداية: عيار ${row['karat']} · ${n(row['grams'])} غ', 'مخزون البداية: عيار ${row['karat']} · ${n(row['grams'])} جم');
     default:
       return entity ?? '';
   }
