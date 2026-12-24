@@ -1,5 +1,6 @@
 import '../contracts.dart';
 import '../pieces/piece_photos.dart';
+import '../sync/feature_store.dart';
 import 'fake_backend.dart';
 
 /// «المعروضات»: in memory for the showcase account; the offline cache of a
@@ -24,6 +25,31 @@ class FakePieces implements PiecesRepository {
   /// Pieces not sold, newest number first.
   List<ShopPiece> get available => piecesT.values.where(_available).toList()..sort((x, y) => y.number.compareTo(x.number));
 
+  int? _limit(String what) => b.features.limit(Features.displayPieces, what);
+
+  @override
+  String? get addBlocked {
+    final max = _limit('pieces');
+    return max != null && available.length >= max ? pieceLimitMessage('pieces', max) : null;
+  }
+
+  /// The shop's limits (v162), as the server checks them: only what a new
+  /// piece, or a new category / name of an old one, would add.
+  void _checkLimits(ShopPiece p, ShopPiece? old) {
+    final others = available.where((x) => x.id != p.id).toList();
+    Never full(String what, int max) => throw DataException('feature_limit', pieceLimitMessage(what, max));
+    final pieces = _limit('pieces'), categories = _limit('categories'), designs = _limit('designs');
+    if (old == null && pieces != null && others.length >= pieces) full('pieces', pieces);
+    if (categories != null && old?.category != p.category) {
+      final used = {for (final x in others) x.category};
+      if (!used.contains(p.category) && used.length >= categories) full('categories', categories);
+    }
+    if (designs != null && old?.design != p.design) {
+      final used = {for (final x in others) x.design};
+      if (!used.contains(p.design) && used.length >= designs) full('designs', designs);
+    }
+  }
+
   @override
   Stream<List<ShopPiece>> watchAvailable() => b.hub.watch(_onDisplay);
 
@@ -33,6 +59,7 @@ class FakePieces implements PiecesRepository {
   Future<ShopPiece> save(ShopPiece p) async {
     b.require((r) => r.canEditStock);
     final old = piecesT[p.id];
+    _checkLimits(p, old);
     final next = piecesT.values.fold(1000, (a, x) => x.number > a ? x.number : a) + 1;
     var x = p.copyWith(number: old?.number ?? next, saleId: () => old?.saleId, createdAt: old?.createdAt ?? b.clock.now());
     final store = photos, bytes = p.photo;

@@ -158,6 +158,15 @@ void main() {
     expect(_text(t, 'saleNote'), 'سوار مبروم');
   });
 
+  testWidgets('shop full: an unknown tag opens no form', (t) async {
+    final f = await _openSale(t, camera: '6281234001240');
+    f.features.openForDemo({Features.displayPieces, Features.pieceBarcode}, limits: {Features.displayPieces: {'pieces': 13}});
+    await scan(t);
+    expect(find.byKey(const ValueKey('pieceCode')), findsNothing);
+    expect(find.text(f.pieces.addBlocked!), findsOneWidget);
+    await t.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('switch closed: no button, the reader does nothing', (t) async {
     await _openSale(t, open: false);
     expect(find.byKey(const ValueKey('salePickPiece')), findsOneWidget);

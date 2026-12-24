@@ -7,7 +7,7 @@ import 'dart:convert';
 
 import 'package:gold_shop_app/data/contracts.dart';
 
-/// Longest code kept; the server checks the same (v162).
+/// Longest code kept; the server checks the same (v163).
 const maxCodeLength = 512;
 
 /// The code as saved and compared: no scanner prefix (AIM id such as `]C1`),

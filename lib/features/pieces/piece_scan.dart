@@ -208,6 +208,8 @@ Future<void> useCodeInSale(
         if (gone || data == null) return showToast(context, gone ? 'هذه القطعة مباعة أو غير متوفرة' : 'لا توجد قطعة بهذا الباركود');
         return onTag(data);
       }
+      final full = repo.addBlocked;
+      if (full != null) return showToast(context, full);
       if (gone && !await askConfirm(context, title: 'القطعة غير متوفرة', message: 'هذه القطعة مباعة أو غير متوفرة. هل تريد إضافة قطعة جديدة بالباركود نفسه؟', okText: 'إضافة')) return;
       if (!context.mounted) return;
       final p = await showPieceForm(context, code: code, data: data);

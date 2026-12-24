@@ -32,6 +32,7 @@ class FeatureStore {
   Set<String> _open = const {};
   Set<String>? _known;
   int? _staffLimit, _staffUsed;
+  Map<String, Map<String, int>> _limits = const {};
   DateTime? _fetchedAt;
   final _hub = ChangeHub();
 
@@ -47,6 +48,10 @@ class FeatureStore {
 
   /// Active non-owner members the server counted; null = not told.
   int? get staffUsed => _staffUsed;
+
+  /// The most this shop may have of [what] in tool [key] (v162, for example
+  /// `pieces` of «المعروضات»); null = no limit.
+  int? limit(String key, String what) => _limits[key]?[what];
 
   /// When the server last answered (device clock); null = never.
   DateTime? get fetchedAt => _fetchedAt;
@@ -66,6 +71,12 @@ class FeatureStore {
   static Set<String> _keys(Object? l) => {...((l as List?) ?? const []).whereType<String>()};
   static int? _int(Object? v) => v is num ? v.toInt() : null;
 
+  static Map<String, Map<String, int>> _readLimits(Object? l) => {
+    if (l is Map)
+      for (final e in l.entries)
+        if (e.value is Map) '${e.key}': {for (final x in (e.value as Map).entries) if (x.value is num) '${x.key}': (x.value as num).toInt()},
+  };
+
   void _readStaff(Object? staff) {
     if (staff is Map) {
       _staffLimit = _int(staff['limit']);
@@ -84,20 +95,22 @@ class FeatureStore {
       _open = _keys(j['open']);
       _known = j['known'] is List ? _keys(j['known']) : null;
       _readStaff(j['staff']);
+      _limits = _readLimits(j['limits']);
       _fetchedAt = DateTime.tryParse('${j['fetched_at']}');
       _hub.notify();
     } catch (_) {}
   }
 
   /// Tests / demo preview: open [keys] without a server answer.
-  void openForDemo(Set<String> keys) {
+  void openForDemo(Set<String> keys, {Map<String, Map<String, int>> limits = const {}}) {
     _open = {...keys};
+    _limits = limits;
     _hub.notify();
   }
 
   /// A `my_features` answer: `{"open": [...], "known": [...], "staff":
   /// {"limit": n|null, "used": n}, ...}`. Anything unreadable is ignored (the
-  /// last answer stays); `known` / `staff` missing = an older server.
+  /// last answer stays); `known` / `staff` / `limits` missing = an older server.
   Future<void> apply(Object? answer, {required DateTime now}) async {
     if (answer is! Map) return;
     final list = answer['open'];
@@ -105,6 +118,7 @@ class FeatureStore {
     _open = _keys(list);
     _known = answer['known'] is List ? _keys(answer['known']) : null;
     _readStaff(answer['staff']);
+    _limits = _readLimits(answer['limits']);
     _fetchedAt = now;
     _hub.notify();
     await store.write(
@@ -113,6 +127,7 @@ class FeatureStore {
         'open': _open.toList()..sort(),
         if (_known != null) 'known': _known!.toList()..sort(),
         if (answer['staff'] is Map) 'staff': {'limit': _staffLimit, 'used': _staffUsed},
+        if (_limits.isNotEmpty) 'limits': _limits,
         'fetched_at': now.toUtc().toIso8601String(),
       }),
     );
@@ -148,6 +163,19 @@ DataException staffLimitError(int? limit) => DataException('staff_limit', staffL
 /// A server error that is the plan's employee limit.
 bool isStaffLimitMessage(String? message) => message != null && message.contains('staff_limit_reached');
 
+/// «حدود المعروضات» (v162): [what] is `pieces`, `categories` or `designs`.
+String pieceLimitMessage(String? what, Object? limit) {
+  final n = limit == null ? '' : ' ($limit)';
+  return switch (what) {
+    'categories' => 'وصلت إلى الحد الأقصى للتصنيفات في نسختك$n. اختر تصنيفاً مستخدماً، أو تواصل مع المطوّر لزيادة العدد.',
+    'designs' => 'وصلت إلى الحد الأقصى للأشكال في نسختك$n. لزيادة العدد تواصل مع المطوّر.',
+    _ => 'وصلت إلى الحد الأقصى للقطع المعروضة في نسختك$n. لزيادة العدد تواصل مع المطوّر.',
+  };
+}
+
+/// A server error that is a tool's limit (its hint says which one).
+bool isFeatureLimitMessage(String? message) => message != null && message.contains('feature_limit_reached');
+
 /// Feature keys (public.features). A tool is shown only when its key is open.
 abstract final class Features {
   static const scrap = 'scrap';
@@ -170,7 +198,7 @@ abstract final class Features {
   /// «المعروضات» (v160, Saudi shops).
   static const displayPieces = 'display_pieces';
 
-  /// Reading a piece's barcode (v162); needs [displayPieces] too.
+  /// Reading a piece's barcode (v163); needs [displayPieces] too.
   static const pieceBarcode = 'piece_barcode';
 
   /// «المسودات» (v160, Saudi shops).

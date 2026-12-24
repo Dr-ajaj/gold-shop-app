@@ -211,6 +211,8 @@ void main() {
     late List<http.Request> calls;
     late Map<String, Object?> tables;
     late int photoStatus;
+    Map<String, Object?>? limits; // my_features().limits
+    var pieceFull = false; // the server refuses pieces
 
     Future<SupabaseBackend> open(KeyValueStore store) async {
       final client = sb.SupabaseClient(
@@ -227,9 +229,10 @@ void main() {
           if (path.contains('/rpc/access_status')) {
             return json({'developer': false, 'shop_id': _shop, 'member': {'id': 'm1', 'shop_id': _shop, 'email': 'o@example.test', 'role': 'owner', 'user_id': 'u1', 'active': true}, 'license': null});
           }
-          if (path.contains('/rpc/my_features')) return json({'open': ['display_pieces', 'sale_drafts'], 'known': ['display_pieces', 'sale_drafts']});
+          if (path.contains('/rpc/my_features')) return json({'open': ['display_pieces', 'sale_drafts'], 'known': ['display_pieces', 'sale_drafts'], 'limits': ?limits});
           if (path.contains('/rpc/')) return json({});
           if (r.method == 'GET') return json(r.url.queryParameters.containsKey('id') && r.url.queryParameters['id']!.startsWith('gt.') ? [] : tables[path.split('/').last] ?? []);
+          if (pieceFull && path.endsWith('/display_pieces')) return json({'code': 'P0001', 'message': 'feature_limit_reached', 'details': '1000', 'hint': 'pieces'}, 400);
           return http.Response('', 201, request: r);
         }),
       );
@@ -259,6 +262,8 @@ void main() {
       calls = [];
       tables = {};
       photoStatus = 200;
+      limits = null;
+      pieceFull = false;
     });
 
     test('piece, photo, sale and draft all reach the server and come back', () async {
@@ -315,6 +320,35 @@ void main() {
       await settle(b);
       expect(b.queue.pending, 0);
       expect(b.queue.rejected.single.kind, 'photo');
+      expect(writes(), contains('POST /rest/v1/sale_drafts'));
+    });
+
+    test('the version limits come from the server and hold offline', () async {
+      saudiShop();
+      limits = {'display_pieces': {'pieces': 1, 'categories': 5}};
+      final store = MemoryStore();
+      final b = await open(store);
+      await settle(b);
+      expect(b.local.features.limit('display_pieces', 'pieces'), 1);
+      expect(b.local.features.limit('display_pieces', 'designs'), isNull);
+      await b.local.pieces.save(_piece());
+      await expectLater(b.local.pieces.save(_piece(id: 'p2')), throwsA(isA<DataException>()));
+      await settle(b);
+      final again = FeatureStore(store);
+      await again.load();
+      expect(again.limit('display_pieces', 'pieces'), 1);
+    });
+
+    test('a piece another device was faster to add is set aside; the rest still goes', () async {
+      saudiShop();
+      final b = await open(MemoryStore());
+      await settle(b);
+      pieceFull = true;
+      await b.local.pieces.save(_piece());
+      await b.local.drafts.save(DraftRow(id: 'd1', savedAt: DateTime(2026), data: const {}));
+      await b.engine.syncNow();
+      expect(b.engine.current.lastError, contains('للقطع المعروضة في نسختك (1000)'));
+      expect(b.queue.rejected.single.table, 'display_pieces');
       expect(writes(), contains('POST /rest/v1/sale_drafts'));
     });
 

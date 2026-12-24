@@ -94,14 +94,14 @@ void main() {
     });
   }
 
-  Future<ProviderContainer> pump(WidgetTester t, Widget home, Size size) async {
+  Future<ProviderContainer> pump(WidgetTester t, Widget home, Size size, {Map<String, int> limits = const {}}) async {
     HomeShop.saudi = Terms.saudi = true;
     addTearDown(() => HomeShop.saudi = Terms.saudi = false);
     t.view.physicalSize = size * 2;
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
     final b = FakeBackend(signedInAs: Role.owner, seed: false);
-    b.features.openForDemo({Features.displayPieces, Features.saleDrafts});
+    b.features.openForDemo({Features.displayPieces, Features.saleDrafts}, limits: {Features.displayPieces: limits});
     b.pieces.seed();
     final gold = const WorldGoldParser().parse('{"spot_usd_oz": 4350}') as GoldOk; // sample price
     b.snapshotsT.add(PriceSnapshot(id: 'g', takenAt: b.clock.now(), source: PriceSourceKind.world, gold: gold.byKarat));
@@ -155,6 +155,12 @@ void main() {
   testWidgets('pieces', (t) async {
     await pump(t, const PiecesPage(), const Size(390, 1150));
     await save(t, 'saudi_3_pieces');
+  });
+  testWidgets('pieces at the limit of the version', (t) async {
+    await pump(t, const PiecesPage(), const Size(390, 844), limits: {'pieces': 13});
+    await t.tap(find.byKey(const ValueKey('pieceAdd')));
+    await save(t, 'saudi_7_limit');
+    await t.pump(const Duration(seconds: 5));
   });
   testWidgets('prices', (t) async {
     await pump(t, const Scaffold(body: PricesPage()), const Size(390, 1150));

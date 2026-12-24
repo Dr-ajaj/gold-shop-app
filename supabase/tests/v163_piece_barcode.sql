@@ -1,4 +1,4 @@
--- Scenario test for 20261231000000_v162_piece_barcode.sql (run with supabase/tests/run.sh).
+-- Scenario test for 20270101000000_v163_piece_barcode.sql (run with supabase/tests/run.sh).
 -- Pieces keep a code, two pieces may share one, staff can't write it, the
 -- switch reaches the app and existing pieces are untouched.
 \set ON_ERROR_STOP 1
@@ -39,7 +39,7 @@ insert into public.display_pieces (id, shop_id, name, category, karat, weight) v
   ('00000000-0000-0000-0000-000000000001', :'shop', 'قديمة', 'rings', 21, 3);
 
 -- the migration again: must run twice without error and keep the rows
-\ir ../migrations/20261231000000_v162_piece_barcode.sql
+\ir ../migrations/20270101000000_v163_piece_barcode.sql
 select pg_temp.check((select barcode is null from public.display_pieces where id = '00000000-0000-0000-0000-000000000001'), 'old piece has no code');
 
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000f0a1');

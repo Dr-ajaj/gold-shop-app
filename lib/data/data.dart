@@ -8,7 +8,7 @@ export 'fake/fake_devices.dart' show FakeDevices;
 export 'fake/fake_backend.dart' show FakeBackend, FakeAuthService, FakePricesService, FakeSyncService;
 export 'fake/fake_branches.dart' show BranchStore, StockMode, Transfer;
 export 'providers.dart';
-export 'sync/feature_store.dart' show FeatureStore, Features, StaffQuota, staffLimitMessage, staffLimitError, isStaffLimitMessage;
+export 'sync/feature_store.dart' show FeatureStore, Features, StaffQuota, staffLimitMessage, staffLimitError, isStaffLimitMessage, pieceLimitMessage, isFeatureLimitMessage;
 export 'sync/whats_new_store.dart' show WhatsNewStore, WhatsNewItem, WhatsNewState;
 export 'sync/seasonal_theme_store.dart' show SeasonalThemeState, SeasonalThemeStore;
 export 'sync/write_lock.dart' show WriteLock, WriteLockReason;

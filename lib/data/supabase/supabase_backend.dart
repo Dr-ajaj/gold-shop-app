@@ -446,11 +446,16 @@ class SyncEngine implements SyncService {
       // v148: a member row over the plan's employee limit is refused with
       // `staff_limit_reached` (P0001); parked like the other refusals.
       var staffLimit = false;
+      String? toolLimit; // v162: a piece over the shop's limits, same rule
       await b.queue.flush(_send, isRejection: (e) {
         // A photo the store refuses must not hold back the rest of the queue.
         if (e is sb.StorageException) return photoRefused(e.statusCode);
         if (e is! sb.PostgrestException) return false;
         if (isStaffLimitMessage(e.message)) return staffLimit = true;
+        if (isFeatureLimitMessage(e.message)) {
+          toolLimit = pieceLimitMessage(e.hint, e.details);
+          return true;
+        }
         // PGRST204: a column this build sends that the server lacks (its SQL
         // is not pasted yet). Parked, so the rest of the queue still syncs.
         return e.code == '42501' || e.code == '23514' || e.code == '23505' || e.code == 'PGRST204';
@@ -465,7 +470,7 @@ class SyncEngine implements SyncService {
       _set(SyncState(pending: b.queue.pending, online: true, lastSyncedAt: DateTime.now(),
           lastError: staffLimit
               ? staffLimitMessage(b.local.features.staffLimit)
-              : b.queue.rejected.isEmpty ? null : '${b.queue.rejected.length} عمليات رفضها الخادم'));
+              : toolLimit ?? (b.queue.rejected.isEmpty ? null : '${b.queue.rejected.length} عمليات رفضها الخادم')));
     } catch (e) {
       // GS426: the server wants a newer build — lock writes here too (kept
       // offline until this build is updated).
