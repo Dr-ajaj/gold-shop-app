@@ -97,7 +97,7 @@ class _StockPageState extends ConsumerState<StockPage> {
               mode: mode,
               pieceCount: branches == null ? null : pieces.where((p) => p.karat == k).length,
               moved: branches?.moved(k, branches.view) ?? 0,
-              confirmSave: ref.watch(isShowcaseProvider),
+              confirmSave: ref.watch(saudiModeProvider),
               onSave: (v) async {
                 try {
                   await ref.read(stockRepoProvider).setOpening(k, v);

@@ -17,17 +17,21 @@ final piecePriceProvider = Provider.autoDispose.family<double?, ShopPiece>((ref,
 });
 
 /// The piece's photo, or the drawing of its kind.
-class PiecePicture extends StatelessWidget {
+class PiecePicture extends ConsumerWidget {
   const PiecePicture(this.piece, {super.key});
   final ShopPiece piece;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final path = piece.photoPath;
+    final photo = piece.photo ?? (path == null ? null : ref.watch(piecePhotoProvider(path)).value);
+    return ColoredBox(
     color: context.shop.soft,
-    child: piece.photo == null
+    child: photo == null
         ? Padding(padding: const EdgeInsets.all(6), child: PieceArt(piece.category))
-        : Image.memory(piece.photo!, fit: BoxFit.cover, width: double.infinity, height: double.infinity, cacheWidth: 600, gaplessPlayback: true),
-  );
+        : Image.memory(photo, fit: BoxFit.cover, width: double.infinity, height: double.infinity, cacheWidth: 600, gaplessPlayback: true),
+    );
+  }
 }
 
 /// Card of one piece: picture, name, karat · weight, price now.

@@ -6,6 +6,7 @@ import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/data/showcase.dart' show isShowcaseProvider;
 import 'package:gold_shop_app/features/devices/devices_page.dart';
 import 'package:gold_shop_app/features/admin/admin_screen.dart';
 import 'package:gold_shop_app/features/pieces/pieces_page.dart';
@@ -53,7 +54,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       builder: (ctx) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final d in DisplayCurrency.values)
+          for (final d in shownCurrencies)
             ListTile(
               key: ValueKey('currency_${d.code}'),
               title: Text(d.labelAr, style: TextStyle(fontWeight: d == DispCur.cur ? FontWeight.w700 : FontWeight.w400)),
@@ -180,7 +181,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _Row(Icons.devices_rounded, 'الأجهزة', () => 'الموافقة على الأجهزة وقفلها', () => _push(const DevicesPage()), badge: devices!.waiting.isEmpty ? null : '${fCount(devices.waiting.length)} بانتظار الموافقة'),
               if (role?.canSeeActivity ?? false)
                 _Row(Icons.format_list_bulleted, 'سجل النشاط', () => lastLog == null ? '—' : 'آخر نشاط: ${hmOf(lastLog.at)} · ${lastLog.who}', tool(const ActivityPage()), locked: !toolsOpen),
-              if (isOwner && !Terms.saudi)
+              if (isOwner && !ref.watch(isShowcaseProvider))
                 _Row(
                   Icons.support_agent_outlined,
                   'الدعم الفني',
@@ -205,7 +206,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   () => _push(const StoragePage()),
                   badge: storage == null || storage.level == StorageLevel.ok ? null : tx('قربت تمتلي', 'أوشكت على الامتلاء'),
                 ),
-              if (!Terms.saudi) _Row(Icons.system_update_alt, 'تحديث التطبيق', () => updateSub, () => _push(const UpdatePage()), badge: hasUpdate ? 'تحديث متوفر' : null),
+              if (!ref.watch(isShowcaseProvider)) _Row(Icons.system_update_alt, 'تحديث التطبيق', () => updateSub, () => _push(const UpdatePage()), badge: hasUpdate ? 'تحديث متوفر' : null),
               if (user?.isDeveloper ?? false)
                 _Row(Icons.admin_panel_settings_outlined, 'لوحة المطوّر', () => tx('الترخيص والموظفين وسجل الدخول', 'الترخيص والموظفون وسجل الدخول'), () => _push(const AdminScreen())),
               _Row(Icons.info_outline, 'حول التطبيق', () => tx('v$version · الزبون #${shop.customerNo}', 'v$version · العميل #${shop.customerNo}'), () => _push(const AboutPage())),

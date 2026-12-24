@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'common.dart';
+
 /// Kinds of ready pieces shown in «المعروضات».
 enum PieceCategory {
   bracelets('أساور', 'سوار'),
@@ -11,6 +13,8 @@ enum PieceCategory {
   chains('سلاسل', 'سلسلة'),
   pendants('تعليقات', 'تعليقة'),
   bars('سبائك', 'سبيكة');
+
+  static PieceCategory fromName(String? n) => values.firstWhere((c) => c.name == n, orElse: () => rings);
 
   const PieceCategory(this.labelAr, this.singularAr);
   final String labelAr;
@@ -31,8 +35,10 @@ class ShopPiece {
     required this.weight,
     this.makingUsd = 0,
     this.photo,
+    this.photoPath,
     this.saleId,
     this.createdAt,
+    this.deletedAt,
   });
 
   final String id;
@@ -49,13 +55,19 @@ class ShopPiece {
   /// Making charge (المصنعية), USD per gram.
   final double makingUsd;
 
-  /// Encoded image (JPEG / PNG); null = the category's drawing.
+  /// Encoded image (JPEG / PNG): just picked, or kept in memory (showcase).
+  /// A saved piece of a real shop has [photoPath] instead. Neither = the
+  /// category's drawing.
   final Uint8List? photo;
+
+  /// The saved photo: `<piece id>/<file>` in the server's «pieces» store.
+  final String? photoPath;
 
   /// Sale that took the piece; it is available again when that sale is
   /// deleted or returned.
   final String? saleId;
   final DateTime? createdAt;
+  final DateTime? deletedAt;
 
   ShopPiece copyWith({
     int? number,
@@ -65,8 +77,10 @@ class ShopPiece {
     double? weight,
     double? makingUsd,
     Uint8List? Function()? photo,
+    String? Function()? photoPath,
     String? Function()? saleId,
     DateTime? createdAt,
+    DateTime? Function()? deletedAt,
   }) => ShopPiece(
     id: id,
     number: number ?? this.number,
@@ -76,7 +90,40 @@ class ShopPiece {
     weight: weight ?? this.weight,
     makingUsd: makingUsd ?? this.makingUsd,
     photo: photo != null ? photo() : this.photo,
+    photoPath: photoPath != null ? photoPath() : this.photoPath,
     saleId: saleId != null ? saleId() : this.saleId,
     createdAt: createdAt ?? this.createdAt,
+    deletedAt: deletedAt != null ? deletedAt() : this.deletedAt,
+  );
+
+  /// Row of `display_pieces`. The sale is set by the server alone
+  /// (`mark_piece_sold`), so it is not sent.
+  Map<String, Object?> toRow() => {
+    'id': id,
+    'number': number,
+    'name': name,
+    'category': category.name,
+    'karat': karat,
+    'weight': weight,
+    'making_usd': makingUsd,
+    'photo_path': photoPath,
+    'deleted_at': deletedAt?.toUtc().toIso8601String(),
+  };
+
+  /// Device cache (never the picture itself).
+  Map<String, Object?> toJson() => {...toRow(), 'sale_id': saleId, 'created_at': createdAt?.toUtc().toIso8601String()};
+
+  factory ShopPiece.fromRow(Map<String, Object?> r) => ShopPiece(
+    id: r['id'] as String,
+    number: (r['number'] as num?)?.toInt() ?? 0,
+    name: (r['name'] as String?) ?? '',
+    category: PieceCategory.fromName(r['category'] as String?),
+    karat: (r['karat'] as num).toInt(),
+    weight: numOr0(r['weight']),
+    makingUsd: numOr0(r['making_usd']),
+    photoPath: r['photo_path'] as String?,
+    saleId: r['sale_id'] as String?,
+    createdAt: DateTime.tryParse('${r['created_at']}')?.toLocal(),
+    deletedAt: DateTime.tryParse('${r['deleted_at']}')?.toLocal(),
   );
 }

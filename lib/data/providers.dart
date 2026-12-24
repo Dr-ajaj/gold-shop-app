@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'backup/device_backup.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +9,7 @@ import 'support_chat/support_chat.dart';
 import 'push/push_service.dart';
 import 'fake/fake_backend.dart';
 import 'fake/fake_branches.dart';
+import 'pieces/piece_photos.dart';
 import 'sync/feature_store.dart';
 import 'sync/seasonal_theme_store.dart';
 import 'sync/whats_new_store.dart';
@@ -37,6 +40,8 @@ class DataBackend {
     required this.workshops,
     required this.orders,
     this.pieces,
+    this.piecePhotos,
+    this.drafts,
     this.branches,
     this.writeLock,
     this.seasonalTheme,
@@ -74,7 +79,9 @@ class DataBackend {
     scrap: f.scrap,
     workshops: f.workshops,
     orders: f.orders,
-    pieces: f.showcase ? f.pieces : null,
+    pieces: f.showcase || HomeShop.saudi ? f.pieces : null,
+    piecePhotos: f.pieces.photos,
+    drafts: f.showcase ? null : f.drafts,
     branches: f.branches,
     writeLock: f.writeLock,
     seasonalTheme: f.seasonalTheme,
@@ -117,8 +124,14 @@ class DataBackend {
   /// «التفصيل» و«التصليح».
   final OrdersRepository orders;
 
-  /// «المعروضات»; null = not offered (every real shop for now).
+  /// «المعروضات»; null = not offered.
   final PiecesRepository? pieces;
+
+  /// Saved photos of [pieces]; null = they are inside the piece (showcase).
+  final PiecePhotos? piecePhotos;
+
+  /// Saved «المسودات»; null = only in memory (showcase).
+  final SaleDraftsRepository? drafts;
 
   /// «الأفرع» (REFERENCE §44); null = a single shop (every real shop).
   final BranchStore? branches;
@@ -173,7 +186,15 @@ final purchasesRepoProvider = Provider<PurchasesRepository>((ref) => ref.watch(d
 final customersRepoProvider = Provider<CustomersRepository>((ref) => ref.watch(dataBackendProvider).customers);
 final scrapRepoProvider = Provider<ScrapRepository>((ref) => ref.watch(dataBackendProvider).scrap);
 final ordersRepoProvider = Provider<OrdersRepository>((ref) => ref.watch(dataBackendProvider).orders);
-final piecesRepoProvider = Provider<PiecesRepository?>((ref) => ref.watch(dataBackendProvider).pieces);
+/// Null unless the shop is offered them and the server opened «المعروضات».
+final piecesRepoProvider = Provider<PiecesRepository?>(
+  (ref) => ref.watch(featureOpenProvider(Features.displayPieces)) ? ref.watch(dataBackendProvider).pieces : null,
+);
+
+/// Bytes of a saved piece photo (null = not on this device and not reachable).
+final piecePhotoProvider = FutureProvider.autoDispose.family<Uint8List?, String>(
+  (ref, path) async => ref.watch(dataBackendProvider).piecePhotos?.read(path),
+);
 final workshopRepoProvider = Provider<WorkshopRepository>((ref) => ref.watch(dataBackendProvider).workshops);
 final expensesRepoProvider = Provider<ExpensesRepository>((ref) => ref.watch(dataBackendProvider).expenses);
 final cashClosesRepoProvider = Provider<CashClosesRepository>((ref) => ref.watch(dataBackendProvider).cashCloses);

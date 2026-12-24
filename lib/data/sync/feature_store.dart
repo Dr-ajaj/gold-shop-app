@@ -167,6 +167,12 @@ abstract final class Features {
   /// whose e-mail never got confirmed. Closed until the server knows it.
   static const staffConfirm = 'staff_confirm';
 
+  /// «المعروضات» (v160, Saudi shops).
+  static const displayPieces = 'display_pieces';
+
+  /// «المسودات» (v160, Saudi shops).
+  static const saleDrafts = 'sale_drafts';
+
   /// Keys open unless the server knows them and keeps them closed.
   static const defaultOpen = {autoPrices, settingsTools};
 }

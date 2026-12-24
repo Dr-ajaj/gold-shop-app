@@ -1,6 +1,8 @@
 /// «بيع جديد» / «تعديل عملية» form card (openForm / liveForm / saveForm).
 library;
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/layout/close_x.dart';
@@ -82,7 +84,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
   /// Bumped on every edit so only the live parts rebuild.
   final _tick = ValueNotifier<int>(0);
 
-  // Showcase: a new sale or an open draft that is closed without saving is
+  // Where drafts exist: a new sale or an open draft that is closed without saving is
   // kept as a draft by itself. Captured early: `ref` is gone in [dispose].
   SaleDraftsNotifier? _autoDrafts;
   ScaffoldMessengerState? _messenger;
@@ -220,9 +222,13 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     final d = _snapshot();
     if (!d.hasContent) return;
     final messenger = _messenger;
-    Future.microtask(() {
+    Future.microtask(() async {
       if (!drafts.alive) return; // the showcase itself was closed
-      drafts.save(d);
+      try {
+        await drafts.save(d);
+      } on DataException {
+        return; // saving is not allowed now
+      }
       if (messenger != null && messenger.mounted) {
         messenger
           ..hideCurrentSnackBar()
@@ -237,7 +243,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     });
   }
 
-  void _saveDraft() {
+  Future<void> _saveDraft() async {
     if (_busy) return;
     final d = _snapshot();
     if (!d.hasContent) {
@@ -245,7 +251,14 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
       return;
     }
     _saved = true;
-    ref.read(saleDraftsProvider.notifier).save(d);
+    try {
+      await ref.read(saleDraftsProvider.notifier).save(d);
+    } on DataException catch (e) {
+      _saved = false;
+      if (mounted) setState(() => _err = e.messageAr);
+      return;
+    }
+    if (!mounted) return;
     showToast(context, 'تم حفظ المسودة ✓');
     ref.read(saleFormProvider.notifier).close();
   }
@@ -254,7 +267,8 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
   void _draftIssued() {
     _saved = true;
     final d = _draft;
-    if (d != null) ref.read(saleDraftsProvider.notifier).remove(d.id);
+    // The sale is saved: a draft that can't be removed now is no failure.
+    if (d != null) unawaited(ref.read(saleDraftsProvider.notifier).remove(d.id).catchError((_) {}, test: (e) => e is DataException));
   }
 
   Future<void> _prefillOwed(Sale s) async {
@@ -775,7 +789,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
       title: _draft != null
           ? (_draftOnly ? 'تعديل المسودة' : 'تحويل المسودة إلى فاتورة')
           : (_editing == null ? 'بيع جديد' : 'تعديل عملية'),
-      trailing: isShowcase(context) && !isDesktopLayout(context)
+      trailing: isSaudiMode(context) && !isDesktopLayout(context)
           ? CloseX(onPressed: () => ref.read(saleFormProvider.notifier).close())
           : null,
       child: Column(

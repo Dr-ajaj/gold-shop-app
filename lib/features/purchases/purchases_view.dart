@@ -520,7 +520,7 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
         : _editingScrap != null
         ? 'تعديل شراء كسر'
         : 'شراء جديد',
-    trailing: isShowcase(context) && !isDesktopLayout(context)
+    trailing: isSaudiMode(context) && !isDesktopLayout(context)
         ? CloseX(onPressed: () => ref.read(purchaseFormProvider.notifier).close())
         : null,
     child: Column(

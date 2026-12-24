@@ -48,12 +48,12 @@ abstract final class Showcase {
   static void stop() {
     _sub?.cancel();
     _sub = null;
-    Terms.saudi = false;
+    Terms.saudi = HomeShop.saudi;
     active.value = null;
   }
 }
 
-/// True while «حساب العرض» (the Saudi sample) is open: no Syrian lira lines.
+/// True while «حساب العرض» (the Saudi sample) is open.
 final isShowcaseProvider = Provider<bool>((ref) => ref.watch(authServiceProvider).current.user?.email == Showcase.email);
 
 /// [isShowcaseProvider] for plain helpers that only have a [BuildContext]
@@ -61,3 +61,10 @@ final isShowcaseProvider = Provider<bool>((ref) => ref.watch(authServiceProvider
 bool isShowcase(BuildContext context) =>
     context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() != null &&
     ProviderScope.containerOf(context, listen: false).read(isShowcaseProvider);
+
+/// The Saudi app: a shop made for Saudi Arabia ([HomeShop.saudi]), or «حساب
+/// العرض». Riyals, Saudi payment methods, no Syrian lira lines.
+final saudiModeProvider = Provider<bool>((ref) => HomeShop.saudi || ref.watch(isShowcaseProvider));
+
+/// [saudiModeProvider] for plain helpers that only have a [BuildContext].
+bool isSaudiMode(BuildContext context) => HomeShop.saudi || isShowcase(context);

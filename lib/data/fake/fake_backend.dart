@@ -13,6 +13,7 @@ import '../watch.dart';
 import 'fake_admin.dart';
 import 'fake_branches.dart';
 import 'fake_devices.dart';
+import 'fake_drafts.dart';
 import 'fake_pieces.dart';
 import 'fake_tools.dart';
 
@@ -56,6 +57,7 @@ class FakeBackend {
     workshops = FakeWorkshops(this);
     orders = FakeOrders(this);
     pieces = FakePieces(this);
+    drafts = FakeDrafts(this);
     if (showcase) branches = BranchStore(this);
     if (seed && showcase) pieces.seed();
     if (seed) _seed();
@@ -110,6 +112,7 @@ class FakeBackend {
   late final FakeWorkshops workshops;
   late final FakeOrders orders;
   late final FakePieces pieces;
+  late final FakeDrafts drafts;
 
   /// «الأفرع»; only the showcase account has them.
   BranchStore? branches;
@@ -219,7 +222,7 @@ class FakeBackend {
 
   /// Sample data for the tools preview (all five tools open).
   void _seedTools() {
-    features.openForDemo({Features.scrap, Features.workshop, Features.customOrders, Features.repairs, Features.priceAlerts});
+    features.openForDemo({Features.scrap, Features.workshop, Features.customOrders, Features.repairs, Features.priceAlerts, Features.displayPieces, Features.saleDrafts});
     if (!showcase) whatsNew.seedForDemo([WhatsNewItem(version: '1.3.19', build: 33, titleAr: tx('أدوات جديدة: الكسر والورشة والتفصيل والتصليح وتنبيه السعر', 'أدوات جديدة: الكسر والورشة والتفصيل والإصلاح وتنبيه السعر'))]);
     final t = _dt(DateTime.utc(2026, 11, 1, 9));
     DateTime at(int h) => t.add(Duration(hours: h));

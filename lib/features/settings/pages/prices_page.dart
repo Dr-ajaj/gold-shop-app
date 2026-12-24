@@ -92,7 +92,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                     ListRow(
                       leading: const IconBox(Icons.payments_outlined, gold: true),
                       title: 'الصرف',
-                      subtitle: freshness(ps.fxUpdatedAt, now, manual: ps.manualFx),
+                      subtitle: freshness(ps.fxUpdatedAt ?? (Terms.saudi ? ps.goldUpdatedAt : null), now, manual: ps.manualFx),
                     ),
                   ],
                 ),
@@ -136,7 +136,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                   ListRow(
                     leading: const IconBox(Icons.payments_outlined, gold: true),
                     title: Terms.saudi ? 'سعر الصرف' : prefs.pricesSource == PricesSourcePref.site ? 'الصرف: الليرة اليوم' : 'الصرف: قناة الليرة الآن',
-                    subtitle: '${Terms.saudi ? '' : '${prefs.pricesSource == PricesSourcePref.site ? 'sp-today.com' : 't.me/sy2naw'} · '}${freshness(ps.fxUpdatedAt, now, manual: ps.manualFx)}',
+                    subtitle: '${Terms.saudi ? '' : '${prefs.pricesSource == PricesSourcePref.site ? 'sp-today.com' : 't.me/sy2naw'} · '}${freshness(ps.fxUpdatedAt ?? (Terms.saudi ? ps.goldUpdatedAt : null), now, manual: ps.manualFx)}',
                     subtitleLtr: !Terms.saudi,
                     trailing: PillButton(_refreshing ? '…' : 'تحديث الآن', size: BtnSize.xs, onPressed: _refreshing ? null : _refresh),
                   ),
@@ -206,7 +206,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                       key: const ValueKey('prDisplayCurrency'),
                       initialValue: prefs.displayCurrency,
                       decoration: const InputDecoration(labelText: 'المبالغ تظهر بـ', floatingLabelBehavior: FloatingLabelBehavior.always),
-                      items: [for (final d in DisplayCurrency.values) DropdownMenuItem(value: d, child: Text('${d.labelAr} (${d.code})'))],
+                      items: [for (final d in shownCurrencies) DropdownMenuItem(value: d, child: Text('${d.labelAr} (${d.code})'))],
                       onChanged: (v) => v == null ? null : save(prefs.withDisplayCurrency(v)),
                     ),
                     Padding(
@@ -395,7 +395,7 @@ class _ManualPrices extends StatefulWidget {
   const _ManualPrices({required this.gold, required this.fx, required this.onSave});
   final Map<int, KaratPrice> gold;
   final FxRate? fx;
-  final Future<void> Function(Map<int, KaratPrice>, FxRate) onSave;
+  final Future<void> Function(Map<int, KaratPrice>, FxRate?) onSave;
 
   @override
   State<_ManualPrices> createState() => _ManualPricesState();
@@ -415,21 +415,24 @@ class _ManualPricesState extends State<_ManualPrices> {
     super.dispose();
   }
 
+  /// Saudi shops have no lira rate to type: the riyal is pegged.
+  bool get _noLira => LocalCur.saudi;
+
   void _save() {
     final byKarat = <int, KaratPrice>{};
     var bad = false;
     for (final k in karats) {
-      final b = parseNum(_ctl['b$k']?.text ?? ''), s = parseNum(_ctl['s$k']?.text ?? '');
+      final b = LocalCur.parse(_ctl['b$k']?.text ?? ''), s = LocalCur.parse(_ctl['s$k']?.text ?? '');
       if (!(b > 0 && s > 0)) bad = true;
       byKarat[k] = KaratPrice(usdBuy: b, usdSell: s);
     }
     final ub = parseNum(_ctl['ub']?.text ?? ''), us = parseNum(_ctl['us']?.text ?? '');
-    if (!(ub > 0 && us > 0)) bad = true;
+    if (!_noLira && !(ub > 0 && us > 0)) bad = true;
     if (bad) {
       setState(() => _error = tx('تأكد من أن جميع الأسعار أرقام أكبر من صفر', 'تأكد من أن جميع الأسعار أرقام أكبر من صفر'));
       return;
     }
-    widget.onSave(byKarat, FxRate(buy: ub, sell: us));
+    widget.onSave(byKarat, _noLira ? null : FxRate(buy: ub, sell: us));
   }
 
   @override
@@ -449,6 +452,7 @@ class _ManualPricesState extends State<_ManualPrices> {
             ],
           ),
         ],
+        if (!_noLira) ...[
         Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 6), child: Text('الدولار (ل.س جديدة)', style: TextStyle(fontWeight: FontWeight.w700, color: c.value))),
         Row(
           children: [
@@ -457,6 +461,7 @@ class _ManualPricesState extends State<_ManualPrices> {
             Expanded(child: LabeledField(label: tx('مبيع', 'بيع'), numeric: true, controller: _c('us', widget.fx?.sell ?? 0), fieldKey: const ValueKey('epus'))),
           ],
         ),
+        ],
         ErrorLine(_error),
         Row(
           children: [

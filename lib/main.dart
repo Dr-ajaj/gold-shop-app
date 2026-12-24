@@ -13,6 +13,7 @@ import 'app/app.dart';
 import 'core/config/env.dart';
 import 'core/config/shop_config.dart';
 import 'core/providers.dart';
+import 'data/contracts.dart' show HomeShop, Terms;
 import 'data/fake/fake_backend.dart';
 import 'data/showcase.dart';
 import 'data/providers.dart';
@@ -25,6 +26,8 @@ import 'features/settings/settings_providers.dart' show appBuildProvider, appVer
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final shop = await ShopConfig.load();
+  HomeShop.saudi = shop.isSaudi;
+  Terms.saudi = shop.isSaudi;
   final info = await PackageInfo.fromPlatform();
   final build = resolveAppBuild(info.buildNumber);
   final overrides = [appVersionProvider.overrideWithValue(info.version), appBuildProvider.overrideWithValue(build), shopConfigProvider.overrideWithValue(shop), homeExportSlotProvider.overrideWithValue(homeExportSlotBuilder)];

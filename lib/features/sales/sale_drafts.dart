@@ -1,10 +1,12 @@
-/// «المسودات» of the showcase (Saudi sample): sales typed but not issued yet.
+/// «المسودات» (Saudi shops and the showcase): sales typed but not issued yet.
 ///
 /// A draft is only the raw text of the sale form. It is not a [Sale], so it
 /// never reaches the totals, reports, stock or customer debts until it is
-/// turned into an invoice. Kept in memory, like everything else in the
-/// showcase; there is no table for it on any shop's server.
+/// turned into an invoice. A real shop keeps it on its server (`sale_drafts`);
+/// the showcase keeps it in memory, like everything else there.
 library;
+
+import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/data/data.dart';
@@ -99,26 +101,105 @@ class SaleDraft {
     final names = [for (final p in pieces) p.note, note].map((s) => s.trim()).where((s) => s.isNotEmpty);
     return names.isEmpty ? 'مسودة' : names.join('، ');
   }
+
+  static Map<String, Object?>? _pieceJson(ShopPiece? p) => p?.toJson();
+  static ShopPiece? _pieceFrom(Object? j) => j is Map ? ShopPiece.fromRow(j.cast()) : null;
+
+  DraftRow toRow() => DraftRow(id: id, savedAt: savedAt, data: {
+    'date': date,
+    'date_auto': dateAuto,
+    'karat': karat,
+    'price': priceText,
+    'price_auto': priceAuto,
+    'weight': weightText,
+    'rate': rateText,
+    'fee': feeText,
+    'fee_usd': feeUsd,
+    'note': note,
+    'owed': owedText,
+    'customer_id': customerId,
+    'total': totalText,
+    'total_auto': totalAuto,
+    'eur': eurText,
+    'unit': unit,
+    'lines': [for (final l in lines) {'method': l.method.name, 'currency': l.currency.name, 'amount': l.amountText}],
+    'pieces': [for (final p in pieces) {'karat': p.karat, 'price': p.price, 'weight': p.weight, 'fee': p.fee, 'note': p.note}],
+    'shown': [for (final p in shown) _pieceJson(p)],
+    'picked': _pieceJson(picked),
+  });
+
+  /// Tolerant: a field an older or newer app did not write takes its default.
+  factory SaleDraft.fromRow(DraftRow r) {
+    final d = r.data;
+    String text(String k) => (d[k] as String?) ?? '';
+    List<Map<String, Object?>> list(String k) => [for (final x in (d[k] as List?) ?? const []) if (x is Map) x.cast<String, Object?>()];
+    return SaleDraft(
+      id: r.id,
+      savedAt: r.savedAt,
+      date: d['date'] as String? ?? isoDate(r.savedAt),
+      dateAuto: d['date_auto'] as bool? ?? true,
+      karat: (d['karat'] as num?)?.toInt() ?? 21,
+      priceText: text('price'),
+      priceAuto: d['price_auto'] as bool? ?? true,
+      weightText: text('weight'),
+      rateText: text('rate'),
+      feeText: text('fee'),
+      feeUsd: d['fee_usd'] as bool? ?? false,
+      note: text('note'),
+      owedText: text('owed'),
+      customerId: d['customer_id'] as String?,
+      totalText: text('total'),
+      totalAuto: d['total_auto'] as bool? ?? true,
+      eurText: text('eur'),
+      unit: (d['unit'] as num?)?.toDouble() ?? 1,
+      lines: [
+        for (final l in list('lines'))
+          PayLineDraft(
+            method: PayMethod.values.firstWhere((m) => m.name == l['method'], orElse: () => PayMethod.cash),
+            currency: Currency.values.firstWhere((c) => c.name == l['currency'], orElse: () => Currency.usd),
+            amountText: (l['amount'] as String?) ?? '',
+          ),
+      ],
+      pieces: [
+        for (final p in list('pieces'))
+          BasketPiece(karat: (p['karat'] as num).toInt(), price: numOr0(p['price']), weight: numOr0(p['weight']), fee: numOr0(p['fee']), note: (p['note'] as String?) ?? ''),
+      ],
+      shown: [for (final p in (d['shown'] as List?) ?? const []) _pieceFrom(p)],
+      picked: _pieceFrom(d['picked']),
+    );
+  }
 }
 
-/// Newest first. Emptied when the showcase opens or closes.
+/// Newest first. Emptied when the showcase opens or closes; in a real shop it
+/// follows what is saved on the device and the server.
 class SaleDraftsNotifier extends Notifier<List<SaleDraft>> {
+  SaleDraftsRepository? _repo;
+
   @override
   List<SaleDraft> build() {
-    ref.watch(dataBackendProvider);
+    _repo = ref.watch(dataBackendProvider).drafts;
+    final sub = _repo?.watchDrafts().listen((rows) => state = [for (final r in rows) SaleDraft.fromRow(r)]);
+    ref.onDispose(() => unawaited(sub?.cancel()));
     return const [];
   }
 
   /// False once the showcase that held the list is closed.
   bool get alive => ref.mounted;
 
-  /// Adds [d], or replaces the draft with the same id.
-  void save(SaleDraft d) => state = [d, ...state.where((x) => x.id != d.id)];
+  /// Adds [d], or replaces the draft with the same id. Throws
+  /// [DataException] when the shop may not save now.
+  Future<void> save(SaleDraft d) async {
+    await _repo?.save(d.toRow());
+    if (ref.mounted) state = [d, ...state.where((x) => x.id != d.id)];
+  }
 
-  void remove(String id) => state = [...state.where((x) => x.id != id)];
+  Future<void> remove(String id) async {
+    await _repo?.delete(id);
+    if (ref.mounted) state = [...state.where((x) => x.id != id)];
+  }
 }
 
 final saleDraftsProvider = NotifierProvider<SaleDraftsNotifier, List<SaleDraft>>(SaleDraftsNotifier.new);
 
-/// Drafts exist only in the showcase; real shops do not have them.
-final draftsEnabledProvider = Provider<bool>((ref) => ref.watch(isShowcaseProvider));
+/// Drafts exist in Saudi shops (once the server opened them) and the showcase.
+final draftsEnabledProvider = Provider<bool>((ref) => ref.watch(saudiModeProvider) && ref.watch(featureOpenProvider(Features.saleDrafts)));

@@ -2,6 +2,7 @@ import 'package:gold_core/gold_core.dart';
 
 import 'common.dart';
 import 'sale.dart';
+import 'settings.dart' show DisplayCurrency;
 
 /// A customer (table `customers`).
 class Customer {
@@ -453,24 +454,27 @@ class ActivityEntry {
 String activitySummary(String? entity, Map<String, Object?> d) {
   final row = ((d['new'] ?? d['old']) as Map?)?.cast<String, Object?>();
   String n(Object? v) => (numOrNull(v) ?? 0).toStringAsFixed(2);
+  // Saved amounts are dollars; a Saudi shop reads riyals.
+  String money(Object? v) =>
+      Terms.saudi ? '${n((numOrNull(v) ?? 0) * DisplayCurrency.sar.defaultRate)} ${DisplayCurrency.sar.symbol}' : '${n(v)} \$';
   switch (entity) {
     case 'sales':
       if (row == null) return 'بيع: تعديل';
       final note = (row['note'] as String?)?.isNotEmpty == true ? row['note'] : 'قطعة';
-      return tx('بيع: $note · ${n(row['weight'])} غ · ${n(row['received_usd'])} \$', 'بيع: $note · ${n(row['weight'])} جم · ${n(row['received_usd'])} \$');
+      return tx('بيع: $note · ${n(row['weight'])} غ · ${money(row['received_usd'])}', 'بيع: $note · ${n(row['weight'])} جم · ${money(row['received_usd'])}');
     case 'purchases':
       if (row == null) return 'شراء: تعديل';
-      return tx('شراء: ${n(row['weight'])} غ عيار ${row['karat']} · ${n(row['price'])} \$/غ', 'شراء: ${n(row['weight'])} جم عيار ${row['karat']} · ${n(row['price'])} \$/جم');
+      return tx('شراء: ${n(row['weight'])} غ عيار ${row['karat']} · ${money(row['price'])}/غ', 'شراء: ${n(row['weight'])} جم عيار ${row['karat']} · ${money(row['price'])}/جم');
     case 'expenses':
       if (row == null) return 'مصروف: تعديل';
-      return 'مصروف: ${row['category']} · ${n(row['amount_usd'])} \$';
+      return 'مصروف: ${row['category']} · ${money(row['amount_usd'])}';
     case 'customers':
       return tx('زبون: ${row?['name'] ?? 'تعديل'}', 'عميل: ${row?['name'] ?? 'تعديل'}');
     case 'members':
       return 'عضو: ${row?['email'] ?? 'تعديل'}${row?['role'] != null ? ' (${Role.fromKey('${row!['role']}').labelAr})' : ''}';
     case 'sale_payments':
       if (row == null) return 'دفعة بيع: تعديل';
-      return 'دفعة بيع: ${n(row['amount'])} ${row['currency'] == 'USD' ? '\$' : row['currency']}';
+      return 'دفعة بيع: ${n(row['amount'])} ${row['currency'] == 'USD' ? '\$' : Terms.saudi && row['currency'] == 'SAR' ? DisplayCurrency.sar.symbol : row['currency']}';
     case 'cash_closes':
       return 'إغلاق الصندوق${row?['date'] != null ? ': ${row!['date']}' : ''}';
     case 'shop_settings':
@@ -478,7 +482,19 @@ String activitySummary(String? entity, Map<String, Object?> d) {
     case 'stock_opening':
       if (row == null) return 'مخزون البداية: تعديل';
       return tx('مخزون البداية: عيار ${row['karat']} · ${n(row['grams'])} غ', 'مخزون البداية: عيار ${row['karat']} · ${n(row['grams'])} جم');
+    case 'display_pieces':
+      if (row == null) return 'المعروضات: تعديل';
+      return 'المعروضات: ${row['name']} · ${n(row['weight'])} جم';
     default:
-      return entity ?? '';
+      return (Terms.saudi ? _saudiEntities[entity] : null) ?? entity ?? '';
   }
 }
+
+const _saudiEntities = {
+  'customer_debts': 'مستحقات العملاء',
+  'debt_payments': 'دفعة من المستحقات',
+  'scrap_purchases': 'شراء كسر',
+  'workshops': 'الورش',
+  'workshop_moves': 'حركة ورشة',
+  'shop_orders': 'طلبات التفصيل والإصلاح',
+};

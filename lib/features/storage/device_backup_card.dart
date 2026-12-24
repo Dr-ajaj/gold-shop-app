@@ -100,11 +100,11 @@ class _DeviceBackupCardState extends ConsumerState<DeviceBackupCard> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (final (label, table) in const [
+            for (final (label, table) in [
               ('المبيعات', 'sales'),
               ('المشتريات', 'purchases'),
-              ('الزبائن', 'customers'),
-              ('المصاريف', 'expenses'),
+              (tx('الزبائن', 'العملاء'), 'customers'),
+              (tx('المصاريف', 'المصروفات'), 'expenses'),
               ('المستحقات', 'customer_debts'),
               ('إغلاقات الصندوق', 'cash_closes'),
             ])

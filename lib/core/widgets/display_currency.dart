@@ -140,7 +140,7 @@ class _DisplayCurrencyScopeState extends ConsumerState<DisplayCurrencyScope> {
   @override
   Widget build(BuildContext context) {
     final (c, r) = ref.watch(displayCurrencyProvider);
-    final showcase = ref.watch(isShowcaseProvider);
+    final showcase = ref.watch(saudiModeProvider);
     if (DispCur.cur != c || DispCur.rate != r || LocalCur.showcase != showcase) {
       LocalCur.showcase = showcase;
       DispCur.cur = c;

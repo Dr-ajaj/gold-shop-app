@@ -48,7 +48,7 @@ String _text(WidgetTester tester, Finder f) => tester.widget<TextField>(f).contr
 Finder _in(Key k) => find.descendant(of: find.byKey(k), matching: find.byType(TextField));
 
 void main() {
-  FakeBackend demo() => FakeBackend(signedInAs: Role.owner, showcase: true);
+  FakeBackend demo() => FakeBackend(signedInAs: Role.owner, showcase: true, openTools: true);
   final note = _in(const ValueKey('saleNote'));
   // Form order: price, weight, payment. The showcase shows riyals (×3.75).
   Finder field(int i) => find.byType(TextField).at(i);
@@ -150,6 +150,7 @@ void main() {
   testWidgets('pieces page adds, filters and edits', (tester) async {
     final f = demo();
     await _pump(tester, _container(f), const PiecesPage());
+    await tester.pump(); // the open features, then the pieces
     expect(find.text('عدد القطع: 13 · مجموع الوزن: 128.70 جم'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('pieceAdd')));
     await tester.pumpAndSettle();

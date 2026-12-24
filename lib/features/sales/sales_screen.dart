@@ -115,7 +115,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
       onChanged: ref.read(mainSegmentProvider.notifier).set,
     );
     // Sample shop: the شراء summary sits where the بيع one does.
-    final buySide = showBuy && ref.watch(isShowcaseProvider);
+    final buySide = showBuy && ref.watch(saudiModeProvider);
     return ColoredBox(
       color: c.bg,
       child: SafeArea(

@@ -1,13 +1,25 @@
 import '../contracts.dart';
+import '../pieces/piece_photos.dart';
 import 'fake_backend.dart';
 
-/// In-memory «المعروضات» of the showcase account.
+/// «المعروضات»: in memory for the showcase account; the offline cache of a
+/// real shop, where every change is also queued for the server.
 class FakePieces implements PiecesRepository {
   FakePieces(this.b);
   final FakeBackend b;
   final Map<String, ShopPiece> piecesT = {};
 
-  bool _available(ShopPiece p) => !(b.salesT[p.saleId]?.counts ?? false);
+  /// Where photos are kept; null = inside the piece itself (showcase, tests).
+  PiecePhotos? photos;
+
+  /// Not sold, or its sale was deleted / returned. A sale this device can't
+  /// see (another employee's) still counts as sold.
+  bool _available(ShopPiece p) {
+    if (p.deletedAt != null) return false;
+    if (p.saleId == null) return true;
+    final s = b.salesT[p.saleId];
+    return s != null && !s.counts;
+  }
 
   /// Pieces not sold, newest number first.
   List<ShopPiece> get available => piecesT.values.where(_available).toList()..sort((x, y) => y.number.compareTo(x.number));
@@ -20,8 +32,19 @@ class FakePieces implements PiecesRepository {
     b.require((r) => r.canEditStock);
     final old = piecesT[p.id];
     final next = piecesT.values.fold(1000, (a, x) => x.number > a ? x.number : a) + 1;
-    final x = p.copyWith(number: old?.number ?? next, createdAt: old?.createdAt ?? b.clock.now());
+    var x = p.copyWith(number: old?.number ?? next, saleId: () => old?.saleId, createdAt: old?.createdAt ?? b.clock.now());
+    final store = photos, bytes = p.photo;
+    String? added;
+    if (store != null && bytes != null) {
+      if (bytes.length > PiecePhotos.maxBytes) throw const DataException('invalid', 'حجم الصورة كبير. اختر صورة أصغر.');
+      added = await store.add(x.id, bytes);
+      x = x.copyWith(photo: () => null, photoPath: () => added);
+    }
     piecesT[x.id] = x;
+    b.wrote('display_pieces', 'upsert', x.toRow());
+    if (added != null) b.wrote('display_pieces', 'photo', {'id': x.id, 'path': added});
+    final gone = old?.photoPath;
+    if (gone != null && gone != x.photoPath) b.wrote('display_pieces', 'photo_delete', {'id': x.id, 'path': gone});
     b.changed();
     return x;
   }
@@ -29,7 +52,10 @@ class FakePieces implements PiecesRepository {
   @override
   Future<void> delete(String id) async {
     b.require((r) => r.canEditStock);
-    if (piecesT.remove(id) == null) throw DataException.notFound;
+    final p = piecesT.remove(id);
+    if (p == null) throw DataException.notFound;
+    b.wrote('display_pieces', 'upsert', p.copyWith(photoPath: () => null, deletedAt: () => b.clock.now()).toRow());
+    if (p.photoPath != null) b.wrote('display_pieces', 'photo_delete', {'id': id, 'path': p.photoPath});
     b.changed();
   }
 
@@ -39,6 +65,7 @@ class FakePieces implements PiecesRepository {
     final p = piecesT[id];
     if (p == null) throw DataException.notFound;
     piecesT[id] = p.copyWith(saleId: () => saleId);
+    b.wrote('display_pieces', 'piece_sold', {'id': id, 'sale_id': saleId});
     // The sale belongs to the branch the piece was in.
     b.branches?.assign(saleId, b.branches!.of(id));
     b.changed();

@@ -1,4 +1,4 @@
-/// «المسودات» card above the list of sales (showcase only).
+/// «المسودات» card above the list of sales (Saudi shops and the showcase).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -63,8 +63,12 @@ class DraftsCard extends ConsumerWidget {
       danger: true,
     );
     if (!ok) return;
-    ref.read(saleDraftsProvider.notifier).remove(d.id);
-    if (context.mounted) showToast(context, 'تم حذف المسودة ✓');
+    try {
+      await ref.read(saleDraftsProvider.notifier).remove(d.id);
+      if (context.mounted) showToast(context, 'تم حذف المسودة ✓');
+    } on DataException catch (e) {
+      if (context.mounted) showToast(context, e.messageAr);
+    }
   }
 }
 
@@ -103,7 +107,7 @@ class _DraftRow extends ConsumerWidget {
         ),
         if (customer != null) Kv('العميل', customer, numeric: false),
         Kv('التاريخ', d.date),
-        if (d.totalWeight > 0) Kv('الوزن', '${fw(d.totalWeight)} غ'),
+        if (d.totalWeight > 0) Kv('الوزن', '${fw(d.totalWeight)} جم'),
         if (d.goldValue > 0) Kv('قيمة الذهب', DispCur.money(d.goldValue)),
         const SizedBox(height: 8),
         PillButton(

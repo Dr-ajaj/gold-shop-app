@@ -80,6 +80,8 @@ class _PieceFormState extends ConsumerState<_PieceForm> {
       weight: okWeight ? weight : 0,
       makingUsd: okMaking ? making : 0,
       photo: _photo,
+      // Kept unless a new photo was picked.
+      photoPath: _photo == null ? old?.photoPath : null,
       saleId: old?.saleId,
       createdAt: old?.createdAt,
     );

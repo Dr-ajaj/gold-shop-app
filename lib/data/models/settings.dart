@@ -1,6 +1,7 @@
 import 'package:gold_core/gold_core.dart';
 
 import 'common.dart';
+import 'home_shop.dart';
 import 'tools.dart';
 
 /// Where live prices come from first; the other one is the fallback.
@@ -178,8 +179,16 @@ enum DisplayCurrency {
       DisplayCurrency.values.firstWhere((e) => e.code == c, orElse: () => DisplayCurrency.usd);
 }
 
+/// Currencies to choose from. A Saudi shop has no lira rate, so no lira.
+List<DisplayCurrency> get shownCurrencies => [
+  for (final d in DisplayCurrency.values)
+    if (d != DisplayCurrency.syp || !HomeShop.saudi) d,
+];
+
 extension DisplayCurrencyX on ShopSettings {
-  DisplayCurrency get displayCurrency => DisplayCurrency.fromCode(extra['display_currency']);
+  /// Never chosen: riyals in a Saudi shop, dollars elsewhere.
+  DisplayCurrency get displayCurrency =>
+      extra['display_currency'] == null && HomeShop.saudi ? DisplayCurrency.sar : DisplayCurrency.fromCode(extra['display_currency']);
   ShopSettings withDisplayCurrency(DisplayCurrency c) => copyWith(extra: {...extra, 'display_currency': c.code});
 
   /// Units per 1 USD for [c]: the shop's own value (`currency_rates`) or the default.

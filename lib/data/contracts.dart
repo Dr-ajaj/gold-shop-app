@@ -18,6 +18,7 @@ import 'package:gold_core/gold_core.dart';
 import 'models/admin.dart';
 import 'models/common.dart';
 import 'models/devices.dart';
+import 'models/draft_row.dart';
 import 'models/piece.dart';
 import 'models/prices.dart';
 import 'models/records.dart';
@@ -31,6 +32,8 @@ export 'package:gold_core/gold_core.dart';
 export 'models/admin.dart';
 export 'models/common.dart';
 export 'models/devices.dart';
+export 'models/draft_row.dart';
+export 'models/home_shop.dart';
 export 'models/piece.dart';
 export 'models/prices.dart';
 export 'models/records.dart';
@@ -142,7 +145,7 @@ abstract interface class StockRepository {
 }
 
 /// «المعروضات»: the pieces on display (photo, name, weight, making charge).
-/// Offered by the showcase account only for now; apart from the karat stock.
+/// Offered by Saudi shops and the showcase account; apart from the karat stock.
 abstract interface class PiecesRepository {
   /// Pieces not sold yet, newest number first.
   Stream<List<ShopPiece>> watchAvailable();
@@ -153,6 +156,16 @@ abstract interface class PiecesRepository {
 
   /// [saleId] took the piece; deleting or returning that sale frees it.
   Future<void> markSold(String id, String saleId);
+}
+
+/// «المسودات»: sales typed but not issued, as the form saved them.
+abstract interface class SaleDraftsRepository {
+  /// Newest first. Staff see their own; owner and manager see all.
+  Stream<List<DraftRow>> watchDrafts();
+
+  /// Adds [d], or replaces the draft with the same id.
+  Future<void> save(DraftRow d);
+  Future<void> delete(String id);
 }
 
 abstract interface class MembersRepository {

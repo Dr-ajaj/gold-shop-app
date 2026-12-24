@@ -57,7 +57,7 @@ class AppShell extends ConsumerWidget {
       final b = tabs[i].branch;
       // Sample shop: «الإعدادات» tapped inside one of its pages goes back to
       // the settings list.
-      if (b == settingsBranch && b == shell.currentIndex && ref.read(isShowcaseProvider)) {
+      if (b == settingsBranch && b == shell.currentIndex && ref.read(saudiModeProvider)) {
         settingsNav?.currentState?.popUntil((r) => r.isFirst);
       }
       shell.goBranch(b, initialLocation: b == shell.currentIndex);

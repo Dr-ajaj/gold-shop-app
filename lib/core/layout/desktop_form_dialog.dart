@@ -34,7 +34,7 @@ class _DesktopFormDialogHostState<T extends Object> extends ConsumerState<Deskto
       context,
       background: context.shop.bg,
       // Sample shop: a tap outside closes the form too.
-      barrierDismissible: isShowcase(context),
+      barrierDismissible: isSaudiMode(context),
       closeInset: 24,
       builder: (ctx) => Consumer(
         builder: (ctx, ref, _) {

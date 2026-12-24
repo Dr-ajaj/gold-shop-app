@@ -108,7 +108,12 @@ class ShopConfig {
     this.hubKey = '',
     this.screenThemes = const [],
     this.shamcashQrAsset,
+    this.country = 'SY',
   });
+
+  /// Country of the shop (shop.json `country`): `SY` (default) or `SA`.
+  final String country;
+  bool get isSaudi => country == 'SA';
 
   /// The shop's Sham Cash receive-code image (shop.json `shamcash_qr`), shown
   /// when «شام كاش» is picked as a payment method. Null = not shown.
@@ -157,6 +162,7 @@ class ShopConfig {
       googleEnabled: (j['google_enabled'] as bool?) ?? false,
       hubUrl: (j['hub_url'] as String?) ?? '',
       hubKey: (j['hub_key'] as String?) ?? '',
+      country: ((j['country'] as String?) ?? 'SY').toUpperCase(),
       shamcashQrAsset: j['shamcash_qr'] is String ? '$dir/${j['shamcash_qr']}' : null,
       screenThemes: [
         for (final t in (j['screen_themes'] as List?) ?? const [])

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:http/http.dart' as http;
+
 import '../contracts.dart';
 import '../watch.dart';
 
@@ -19,6 +21,13 @@ Future<String> httpFetch(Uri url) async {
   } finally {
     c.close(force: true);
   }
+}
+
+/// Works on the web too (the Saudi source allows other sites to read it).
+Future<String> webFetch(Uri url) async {
+  final res = await http.get(url).timeout(const Duration(seconds: 20));
+  if (res.statusCode != 200) throw http.ClientException('HTTP ${res.statusCode}', url);
+  return utf8.decode(res.bodyBytes);
 }
 
 /// Outcome of the shop server's `fetch-prices` for this shop.
@@ -50,16 +59,20 @@ typedef ServerRefresh = Future<ServerPricesResult?> Function();
 /// «الليرة الآن» Telegram preview, each the other's fallback. Starts from the last stored snapshots; a failed fetch keeps them
 /// (offline) and a page that can't be parsed raises [SourceStatus.formatChanged].
 /// Every successful fetch is stored in `price_snapshots`.
+///
+/// [saudi] shops use the world gold price instead ([WorldGoldParser]); there
+/// is no exchange rate to fetch, the riyal is pegged to the dollar.
 class LivePricesService implements PricesService {
   LivePricesService({
     required this.settings,
     required this.snapshots,
     required this.clock,
     Fetch? fetch,
+    this.saudi = false,
     this.server,
     this.autoAllowed,
     this.telegramUrl = 'https://t.me/s/sy2naw',
-  }) : _fetch = fetch ?? httpFetch {
+  }) : _fetch = fetch ?? (saudi ? webFetch : httpFetch) {
     // The newest stored snapshot wins: the last one on start, then any newer
     // one that arrives with sync (the shop server's 15-minute fetch, or
     // another device's).
@@ -81,6 +94,7 @@ class LivePricesService implements PricesService {
   final PriceSnapshotsRepository snapshots;
   final AppClock clock;
   final String telegramUrl;
+  final bool saudi;
   final Fetch _fetch;
 
   /// The shop server's fetch; tried first by [refresh]. Null = device only.
@@ -113,6 +127,11 @@ class LivePricesService implements PricesService {
   @override
   Future<void> refresh() async {
     if (!(autoAllowed?.call() ?? true)) return;
+    if (saudi) {
+      _set(_state.copyWith(goldStatus: SourceStatus.loading));
+      await _refreshWorldGold();
+      return;
+    }
     _set(_state.copyWith(goldStatus: SourceStatus.loading, fxStatus: SourceStatus.loading));
     ServerPricesResult? r;
     if (server != null) {
@@ -139,6 +158,17 @@ class LivePricesService implements PricesService {
     ]);
   }
 
+  Future<void> _refreshWorldGold() async {
+    String body;
+    try {
+      body = await _fetch(WorldGoldParser.url);
+    } catch (_) {
+      _set(_state.copyWith(goldStatus: SourceStatus.offline));
+      return;
+    }
+    await _takeGold(const WorldGoldParser().parse(body), PriceSourceKind.world);
+  }
+
   Future<void> _refreshGold() async {
     String html;
     try {
@@ -147,11 +177,14 @@ class LivePricesService implements PricesService {
       _set(_state.copyWith(goldStatus: SourceStatus.offline));
       return;
     }
-    final r = const SpTodayGoldParser().parse({21: html});
+    await _takeGold(const SpTodayGoldParser().parse({21: html}), PriceSourceKind.spToday);
+  }
+
+  Future<void> _takeGold(GoldParse r, PriceSourceKind source) async {
     if (r is GoldOk) {
       final now = clock.now();
       _set(_state.copyWith(gold: r.byKarat, goldUpdatedAt: () => now, goldStatus: SourceStatus.ok));
-      await _store(PriceSnapshot(id: newId(), takenAt: now, source: PriceSourceKind.spToday, gold: r.byKarat));
+      await _store(PriceSnapshot(id: newId(), takenAt: now, source: source, gold: r.byKarat));
     } else {
       _set(_state.copyWith(goldStatus: SourceStatus.formatChanged));
     }

@@ -20,3 +20,4 @@ export 'src/prices.dart';
 export 'src/sources/telegram_fx.dart';
 export 'src/sources/sp_today.dart';
 export 'src/sources/sp_today_fx.dart';
+export 'src/sources/world_gold.dart';

@@ -885,7 +885,7 @@ Future<bool> askConfirm(
 Widget _closable(BuildContext context, bool x, Widget child) => x ? withCloseX(context, child) : child;
 
 /// Keeps a long title clear of the ✕ of the sample shop.
-EdgeInsets _sheetTitlePadding(BuildContext context) => EdgeInsets.fromLTRB(isShowcase(context) ? 40 : 0, 0, isShowcase(context) ? 40 : 0, 12);
+EdgeInsets _sheetTitlePadding(BuildContext context) => EdgeInsets.fromLTRB(isSaudiMode(context) ? 40 : 0, 0, isSaudiMode(context) ? 40 : 0, 12);
 
 /// Bottom sheet with grab handle and centred title (`.sheet`); a centred
 /// dialog with the same title and content on desktop.

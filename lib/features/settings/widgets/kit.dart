@@ -540,7 +540,7 @@ class SheetTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     // Clear of the ✕ of the sample shop.
-    padding: EdgeInsets.fromLTRB(isShowcase(context) ? 40 : 0, 0, isShowcase(context) ? 40 : 0, 12),
+    padding: EdgeInsets.fromLTRB(isSaudiMode(context) ? 40 : 0, 0, isSaudiMode(context) ? 40 : 0, 12),
     child: Text(
       text,
       textAlign: TextAlign.center,

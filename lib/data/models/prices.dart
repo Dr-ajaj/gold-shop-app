@@ -5,6 +5,7 @@ import 'common.dart';
 enum PriceSourceKind {
   spToday('sp_today'),
   telegram('telegram'),
+  world('world'),
   manual('manual');
 
   const PriceSourceKind(this.key);

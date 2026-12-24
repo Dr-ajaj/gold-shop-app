@@ -13,6 +13,7 @@ import '../../core/config/env.dart';
 import '../../features/settings/data/update_service.dart';
 import '../contracts.dart';
 import '../fake/fake_backend.dart';
+import '../pieces/piece_photos.dart';
 import '../prices/live_prices_service.dart';
 import '../providers.dart';
 import '../push/push_service.dart';
@@ -119,6 +120,14 @@ class SupabaseBackend {
     await local.features.load();
     local.whatsNew = WhatsNewStore(store);
     await local.whatsNew.load();
+    if (HomeShop.saudi) {
+      // On the web a photo is kept only until it is sent.
+      local.pieces.photos = PiecePhotos(
+        store: store,
+        keepDownloads: !kIsWeb,
+        download: (path) async => b.shopId == null ? null : await client.storage.from(PiecePhotos.bucket).download('${b.shopId}/$path'),
+      );
+    }
     b.engine = SyncEngine(b);
     b.auth = SupabaseAuthService(b);
     b.prices = LivePricesService(
@@ -126,6 +135,7 @@ class SupabaseBackend {
       snapshots: local.priceSnapshots,
       clock: local.clock,
       server: b.serverPrices,
+      saudi: HomeShop.saudi,
       autoAllowed: () => local.features.isOpen(Features.autoPrices),
     );
     local.writeHook = (t, k, r) => unawaited(b.engine.enqueue(t, k, r));
@@ -155,6 +165,9 @@ class SupabaseBackend {
     scrap: local.scrap,
     workshops: local.workshops,
     orders: local.orders,
+    pieces: HomeShop.saudi ? local.pieces : null,
+    piecePhotos: local.pieces.photos,
+    drafts: HomeShop.saudi ? local.drafts : null,
     writeLock: lock,
     seasonalTheme: themes,
     supportAccess: SupabaseSupportAccess(this),
@@ -318,6 +331,8 @@ class SupabaseBackend {
       'workshops': [for (final w in local.workshopsT.values) w.toJson()],
       'shop_orders': [for (final o in local.ordersT.values) o.toJson()],
       'workshop_moves': [for (final m in local.workshopMovesT.values) m.toJson()],
+      if (HomeShop.saudi) 'display_pieces': [for (final p in local.pieces.piecesT.values) p.toJson()],
+      if (HomeShop.saudi) 'sale_drafts': [for (final d in local.drafts.draftsT.values) d.toJson()],
       'settings': local.settingsV.toKv(),
   };
 
@@ -379,6 +394,14 @@ class SupabaseBackend {
       final x = ShopOrder.fromJson(r);
       local.ordersT[x.id] = x;
     }
+    for (final r in l('display_pieces')) {
+      final x = ShopPiece.fromRow(r);
+      local.pieces.piecesT[x.id] = x;
+    }
+    for (final r in l('sale_drafts')) {
+      final x = DraftRow.fromRow(r);
+      local.drafts.draftsT[x.id] = x;
+    }
     if (j['settings'] is Map) local.settingsV = ShopSettings.fromKv((j['settings'] as Map).cast());
   }
 }
@@ -424,6 +447,8 @@ class SyncEngine implements SyncService {
       // `staff_limit_reached` (P0001); parked like the other refusals.
       var staffLimit = false;
       await b.queue.flush(_send, isRejection: (e) {
+        // A photo the store refuses must not hold back the rest of the queue.
+        if (e is sb.StorageException) return photoRefused(e.statusCode);
         if (e is! sb.PostgrestException) return false;
         if (isStaffLimitMessage(e.message)) return staffLimit = true;
         // PGRST204: a column this build sends that the server lacks (its SQL
@@ -474,6 +499,18 @@ class SyncEngine implements SyncService {
         }
       case 'upsert_pk':
         await db.from(op.table).upsert(row, onConflict: 'shop_id,karat');
+      case 'piece_sold':
+        await db.rpc('mark_piece_sold', params: {'p_piece': op.row['id'], 'p_sale': op.row['sale_id']});
+      case 'photo':
+        final path = op.row['path'] as String;
+        final bytes = await b.local.pieces.photos?.local(path);
+        if (bytes == null) return; // nothing left on this device to send
+        await db.storage.from(PiecePhotos.bucket).uploadBinary('$shop/$path', bytes, fileOptions: sb.FileOptions(contentType: PiecePhotos.typeOf(path), upsert: true));
+        await b.local.pieces.photos?.sent(path);
+      case 'photo_delete':
+        final path = op.row['path'] as String;
+        await db.storage.from(PiecePhotos.bucket).remove(['$shop/$path']);
+        await b.local.pieces.photos?.forget(path);
       case 'delete':
         await db.from(op.table).delete().eq('id', op.row['id'] as String).eq('shop_id', shop);
       case 'settings':
@@ -509,6 +546,14 @@ class SyncEngine implements SyncService {
         ..addAll(keep);
     }
 
+    // Tools (v147, v160): a server without their tables (SQL not applied yet)
+    // must not break the sync of everything else.
+    Future<void> tool(Future<void> Function() f) async {
+      try {
+        await f();
+      } on sb.PostgrestException catch (_) {}
+    }
+
     replace(l.salesT, await q('sales'), (r) => Sale.fromRow(r, pays[r['id']] ?? const []), (s) => s.id);
     if (l.role?.canSeeAllSales ?? false) {
       replace(l.purchasesT, await q('purchases'), Purchase.fromRow, (p) => p.id);
@@ -521,18 +566,17 @@ class SyncEngine implements SyncService {
       for (final r in opening) {
         l.openingT[(r['karat'] as num).toInt()] = numOr0(r['grams']);
       }
-      // Tools (v147): a server without their tables (SQL not applied yet)
-      // must not break the sync of everything else.
-      Future<void> tool(Future<void> Function() f) async {
-        try {
-          await f();
-        } on sb.PostgrestException catch (_) {}
-      }
-
       await tool(() async => replace(l.scrapT, await q('scrap_purchases'), ScrapPurchase.fromRow, (x) => x.id));
       await tool(() async => replace(l.workshopsT, await q('workshops'), Workshop.fromRow, (x) => x.id));
       await tool(() async => replace(l.ordersT, await q('shop_orders'), ShopOrder.fromRow, (x) => x.id));
       await tool(() async => replace(l.workshopMovesT, await q('workshop_moves'), WorkshopMove.fromRow, (x) => x.id));
+    }
+    if (HomeShop.saudi) {
+      // A row whose delete is still queued must not come back meanwhile.
+      final going = {for (final o in b.queue.ops) if (o.kind == 'delete' || o.row['deleted_at'] != null) o.row['id']};
+      Future<List<Map<String, Object?>>> live(String t) async => [for (final r in await q(t)) if (r['deleted_at'] == null && !going.contains(r['id'])) r];
+      await tool(() async => replace(l.pieces.piecesT, await live('display_pieces'), ShopPiece.fromRow, (x) => x.id));
+      await tool(() async => replace(l.drafts.draftsT, await live('sale_drafts'), DraftRow.fromRow, (x) => x.id));
     }
     replace(l.customersT, await q('customers'), Customer.fromRow, (c) => c.id);
     replace(l.membersT, await q('members'), Member.fromRow, (m) => m.id);
@@ -549,7 +593,11 @@ class SyncEngine implements SyncService {
     final snaps = await b.client.from('price_snapshots').select().eq('shop_id', b.shopId!).order('taken_at', ascending: false).limit(20);
     l.snapshotsT
       ..clear()
-      ..addAll([for (final r in snaps) PriceSnapshot.fromRow(r.cast())]);
+      ..addAll([
+        for (final r in snaps)
+          // A Saudi shop never shows Syrian prices, whatever its server fetched.
+          if (!HomeShop.saudi || (r['source'] != 'sp_today' && r['source'] != 'telegram')) PriceSnapshot.fromRow(r.cast()),
+      ]);
     if (notify) {
       l.changed();
       b.scheduleSave();

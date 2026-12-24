@@ -35,7 +35,7 @@ class CloseX extends StatelessWidget {
 
 /// [child] with a fixed [CloseX] over its top corner (left in Arabic) in the
 /// sample shop; [child] itself anywhere else.
-Widget withCloseX(BuildContext context, Widget child, {double top = 8, double end = 8}) => !isShowcase(context)
+Widget withCloseX(BuildContext context, Widget child, {double top = 8, double end = 8}) => !isSaudiMode(context)
     ? child
     : Stack(
         children: [
