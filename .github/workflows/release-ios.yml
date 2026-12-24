@@ -99,6 +99,8 @@ jobs:
         with:
           channel: stable
           cache: true
+      # Name, icon and colours of $SHOP (nothing changes for dar_dahab).
+      - run: dart tool/shop_identity.dart
       - run: flutter pub get
       - run: dart run flutter_launcher_icons
       - name: Build iOS (unsigned)

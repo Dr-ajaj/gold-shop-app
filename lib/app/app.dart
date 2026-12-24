@@ -18,6 +18,7 @@ import 'package:gold_shop_app/features/settings/widgets/force_update_gate.dart';
 import 'package:gold_shop_app/features/settings/widgets/lock_gate.dart';
 import 'package:gold_shop_app/features/settings/widgets/write_lock_banner.dart';
 import 'package:gold_shop_app/features/storage/storage_banner.dart';
+import 'package:gold_shop_app/shops/registry.dart';
 
 class GoldShopApp extends ConsumerStatefulWidget {
   const GoldShopApp({super.key, this.router});
@@ -30,7 +31,7 @@ class GoldShopApp extends ConsumerStatefulWidget {
 }
 
 class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingObserver {
-  late final GoRouter _router = widget.router ?? buildRouter(auth: ref.read(authServiceProvider));
+  late final GoRouter _router = widget.router ?? buildRouter(auth: ref.read(authServiceProvider), screens: shopScreens());
 
   /// Fires just after local midnight to move [todayProvider] to the new day.
   Timer? _midnight;

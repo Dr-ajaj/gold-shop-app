@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'backup/device_backup.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -193,7 +194,9 @@ final piecesRepoProvider = Provider<PiecesRepository?>(
 
 /// Bytes of a saved piece photo (null = not on this device and not reachable).
 final piecePhotoProvider = FutureProvider.autoDispose.family<Uint8List?, String>(
-  (ref, path) async => ref.watch(dataBackendProvider).piecePhotos?.read(path),
+  (ref, path) async => path.startsWith('assets/')
+      ? (await rootBundle.load(path)).buffer.asUint8List() // showcase sample
+      : ref.watch(dataBackendProvider).piecePhotos?.read(path),
 );
 final workshopRepoProvider = Provider<WorkshopRepository>((ref) => ref.watch(dataBackendProvider).workshops);
 final expensesRepoProvider = Provider<ExpensesRepository>((ref) => ref.watch(dataBackendProvider).expenses);

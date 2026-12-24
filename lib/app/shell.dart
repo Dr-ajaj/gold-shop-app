@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/shops/shop_screens.dart' show NavBuilder;
 
 import 'bottom_nav.dart';
 import 'desktop_panel.dart';
@@ -42,7 +43,10 @@ List<AppTab> tabsFor(Role? role) => [
 /// rotating the device switches the layout live. Tabs switch only by tapping
 /// the navigation (no swipe); the slide animation runs on tap.
 class AppShell extends ConsumerWidget {
-  const AppShell({super.key, required this.shell, this.settingsNav});
+  const AppShell({super.key, required this.shell, this.settingsNav, this.bottomNav});
+
+  /// The customer's own bottom bar; null = [BottomNav].
+  final NavBuilder? bottomNav;
   final StatefulNavigationShell shell;
 
   /// Navigator of the الإعدادات tab (its pages are pushed on it).
@@ -73,6 +77,6 @@ class AppShell extends ConsumerWidget {
         ),
       );
     }
-    return Scaffold(body: shell, bottomNavigationBar: BottomNav(tabs: tabs, index: selected, onTap: go, locked: locked));
+    return Scaffold(body: shell, bottomNavigationBar: bottomNav?.call(tabs: tabs, index: selected, onTap: go, locked: locked) ?? BottomNav(tabs: tabs, index: selected, onTap: go, locked: locked));
   }
 }

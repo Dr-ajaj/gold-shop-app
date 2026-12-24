@@ -12,6 +12,7 @@ import 'package:gold_shop_app/features/reports/reports_screen.dart';
 import 'package:gold_shop_app/features/sales/sales_screen.dart';
 import 'package:gold_shop_app/features/settings/settings_screen.dart';
 import 'package:gold_shop_app/features/workshop/workshop_screen.dart';
+import 'package:gold_shop_app/shops/shop_screens.dart';
 
 import 'routes.dart';
 import 'shell.dart';
@@ -55,7 +56,9 @@ String? authRedirect(AuthState s, String location) {
 /// App router. Feature screens are the tab roots:
 /// [SalesScreen] (الرئيسية) · [ReportsScreen] · [CustomersScreen] · [SettingsScreen].
 /// Sub pages can be pushed with `Navigator.push` or added as child routes here.
-GoRouter buildRouter({required AuthService auth, String? initialLocation}) {
+///
+/// [screens]: the customer's own screens, where they have any.
+GoRouter buildRouter({required AuthService auth, String? initialLocation, ShopScreens screens = ShopScreens.template}) {
   final refresh = AuthRefresh(auth);
   final settingsNav = GlobalKey<NavigatorState>(debugLabel: 'settings');
   return GoRouter(
@@ -65,19 +68,19 @@ GoRouter buildRouter({required AuthService auth, String? initialLocation}) {
     routes: [
       GoRoute(path: '/', redirect: (_, _) => Routes.main),
       GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
-      GoRoute(path: Routes.login, builder: (_, _) => const LoginScreen()),
+      GoRoute(path: Routes.login, builder: (_, _) => screens.login?.call() ?? const LoginScreen()),
       GoRoute(path: Routes.admin, builder: (_, _) => const AdminScreen()),
       StatefulShellRoute(
-        builder: (context, state, shell) => AppShell(shell: shell, settingsNav: settingsNav),
+        builder: (context, state, shell) => AppShell(shell: shell, settingsNav: settingsNav, bottomNav: screens.bottomNav),
         // Tabs stay alive like an indexed stack but slide when switching.
         navigatorContainerBuilder: (context, shell, children) =>
             SlidingBranchContainer(currentIndex: shell.currentIndex, children: children),
         branches: [
-          StatefulShellBranch(routes: [GoRoute(path: Routes.main, builder: (_, _) => const SalesScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: Routes.reports, builder: (_, _) => const ReportsScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: Routes.customers, builder: (_, _) => const CustomersScreen())]),
-          StatefulShellBranch(navigatorKey: settingsNav, routes: [GoRoute(path: Routes.settings, builder: (_, _) => const SettingsScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: Routes.workshop, builder: (_, _) => const WorkshopScreen())]),
+          StatefulShellBranch(routes: [GoRoute(path: Routes.main, builder: (_, _) => screens.home?.call() ?? const SalesScreen())]),
+          StatefulShellBranch(routes: [GoRoute(path: Routes.reports, builder: (_, _) => screens.reports?.call() ?? const ReportsScreen())]),
+          StatefulShellBranch(routes: [GoRoute(path: Routes.customers, builder: (_, _) => screens.customers?.call() ?? const CustomersScreen())]),
+          StatefulShellBranch(navigatorKey: settingsNav, routes: [GoRoute(path: Routes.settings, builder: (_, _) => screens.settings?.call() ?? const SettingsScreen())]),
+          StatefulShellBranch(routes: [GoRoute(path: Routes.workshop, builder: (_, _) => screens.workshop?.call() ?? const WorkshopScreen())]),
         ],
       ),
     ],

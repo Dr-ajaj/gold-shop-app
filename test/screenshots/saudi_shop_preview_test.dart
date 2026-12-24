@@ -2,6 +2,8 @@
 /// Skipped in the normal run; generate with:
 ///
 ///   flutter test --run-skipped --tags screenshots test/screenshots/saudi_shop_preview_test.dart
+///
+/// `PREVIEW_SHOP=<id>` shows another shop, after `dart tool/shop_identity.dart <id>`.
 @Tags(['screenshots'])
 library;
 
@@ -62,9 +64,10 @@ Future<void> _settle(WidgetTester t) async {
 
 void main() {
   final out = Platform.environment['PREVIEW_DIR'] ?? '/home/claude/previews';
-  final shop = ShopConfig.fromJson('dar_dahab', {
-    ...(jsonDecode(File('shops/dar_dahab/shop.json').readAsStringSync()) as Map).cast<String, Object?>(),
-    'name_ar': 'محل تجريبي',
+  final id = Platform.environment['PREVIEW_SHOP'] ?? 'dar_dahab';
+  final shop = ShopConfig.fromJson(id, {
+    ...(jsonDecode(File('shops/$id/shop.json').readAsStringSync()) as Map).cast<String, Object?>(),
+    if (id == 'dar_dahab') 'name_ar': 'محل تجريبي',
     'country': 'SA',
   });
   const shot = ValueKey('screenshotRoot');
@@ -75,6 +78,12 @@ void main() {
   });
 
   Future<void> save(WidgetTester t, String name) async {
+    // Photos are decoded outside the fake clock.
+    await t.runAsync(() async {
+      for (final e in find.byType(Image).evaluate().toList()) {
+        await precacheImage((e.widget as Image).image, e);
+      }
+    });
     await _settle(t);
     final boundary = t.renderObject<RenderRepaintBoundary>(find.byKey(shot));
     await t.runAsync(() async {
@@ -107,7 +116,7 @@ void main() {
     }
     await b.drafts.save(SaleDraft(
       id: 'd', savedAt: b.clock.now(), date: b.clock.today(), dateAuto: true, karat: 18, priceText: '393.4', priceAuto: true, weightText: '3.2', rateText: '',
-      feeText: '', feeUsd: true, note: 'خاتم سوليتير', owedText: '', customerId: null, unit: 3.75,
+      feeText: '', feeUsd: true, note: 'خاتم مشغول', owedText: '', customerId: null, unit: 3.75,
       lines: const [PayLineDraft(method: PayMethod.mada, currency: Currency.sar)], pieces: const [],
     ).toRow());
     final theme = buildTheme(shop.colors);

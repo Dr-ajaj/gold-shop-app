@@ -4,6 +4,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:gold_shop_app/core/config/shop_config.dart';
 import 'package:gold_shop_app/core/providers.dart';
 
 /// The shop logo painted in gold through its mask, with a highlight sweeping
@@ -30,7 +31,10 @@ class GoldLogo extends ConsumerStatefulWidget {
 class _GoldLogoState extends ConsumerState<GoldLogo> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 7));
 
-  bool _shouldAnimate(BuildContext context) => widget.animate ?? !MediaQuery.disableAnimationsOf(context);
+  /// The shop's own logo, in its own colours (`logo_gold: false`).
+  bool _plain(ShopConfig shop) => !shop.logoGold && (widget.maskAsset == null || widget.maskAsset == shop.logoMaskAsset);
+
+  bool _shouldAnimate(BuildContext context) => (widget.animate ?? !MediaQuery.disableAnimationsOf(context)) && !_plain(ref.read(shopConfigProvider));
 
   @override
   void didChangeDependencies() {
@@ -62,8 +66,11 @@ class _GoldLogoState extends ConsumerState<GoldLogo> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     final shop = ref.watch(shopConfigProvider);
-    final mask = widget.maskAsset ?? shop.logoMaskAsset;
     final w = widget.width, h = w / GoldLogo.aspect;
+    if (_plain(shop)) {
+      return Image.asset(shop.logoAsset, width: w, height: h, fit: BoxFit.contain, gaplessPlayback: true, semanticLabel: widget.semanticLabel ?? shop.nameAr);
+    }
+    final mask = widget.maskAsset ?? shop.logoMaskAsset;
     final image = Image.asset(mask, width: w, height: h, fit: BoxFit.contain, gaplessPlayback: true);
     return Semantics(
       image: true,
@@ -94,7 +101,7 @@ class _GoldLogoState extends ConsumerState<GoldLogo> with SingleTickerProviderSt
                   ShaderMask(blendMode: BlendMode.srcIn, shaderCallback: _baseShader, child: image),
                   if (_bandVisible(t))
                     ShaderMask(blendMode: BlendMode.srcIn, shaderCallback: (r) => _bandShader(r, t), child: image),
-                  if (t > 0) _star(w, h, t),
+                  if (t > 0 && shop.logoStar) _star(w, h, t),
                 ],
               );
             },

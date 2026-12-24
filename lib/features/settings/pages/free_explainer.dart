@@ -26,7 +26,8 @@ class _Step {
 const _homeTarget = Offset(14 + 1 * 46 + 18, 44 + 1 * 66 + 18);
 
 const _steps = [
-  _Step(caption: 'اضغط على أيقونة «دار دهب» بالشاشة الرئيسية', duration: Duration(milliseconds: 3200), target: _homeTarget),
+  // {name}: the app's name on the phone.
+  _Step(caption: 'اضغط على أيقونة «{name}» بالشاشة الرئيسية', duration: Duration(milliseconds: 3200), target: _homeTarget),
   _Step(caption: 'يفتح التطبيق مباشرة ويُظهر عدد الأيام المتبقية', duration: Duration(milliseconds: 2900), target: Offset(98, 133), tap: false),
   _Step(caption: 'اضغط «تجديد» من داخل التطبيق', duration: Duration(milliseconds: 3100), target: Offset(98, 319)),
   _Step(caption: 'يفتح SideStore ويجدّد التطبيق تلقائياً', duration: Duration(milliseconds: 3600), hideFinger: true),
@@ -162,7 +163,7 @@ class _FreeExplainerState extends ConsumerState<FreeExplainer> {
                   child: AnimatedOpacity(
                     opacity: _fade ? 0 : 1,
                     duration: const Duration(milliseconds: 350),
-                    child: KeyedSubtree(key: ValueKey('scr$_stepRun'), child: _screen(_step, shop.logoAsset)),
+                    child: KeyedSubtree(key: ValueKey('scr$_stepRun'), child: _screen(_step, shop.logoAsset, shop.appName)),
                   ),
                 ),
                 Positioned(
@@ -203,7 +204,7 @@ class _FreeExplainerState extends ConsumerState<FreeExplainer> {
         const SizedBox(height: 14),
         SizedBox(
           height: 48,
-          child: Center(child: Text(_steps[_step].caption, key: const ValueKey('exCaption'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500))),
+          child: Center(child: Text(_steps[_step].caption.replaceAll('{name}', shop.appName), key: const ValueKey('exCaption'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500))),
         ),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -230,11 +231,11 @@ class _FreeExplainerState extends ConsumerState<FreeExplainer> {
     );
   }
 
-  Widget _screen(int i, String logoAsset) => switch (i) {
-    0 => _HomeScreen(logoAsset: logoAsset),
+  Widget _screen(int i, String logoAsset, String name) => switch (i) {
+    0 => _HomeScreen(logoAsset: logoAsset, name: name),
     1 => _AppScreen(logoAsset: logoAsset, badge: 'مجانية · باقي 2 يوم', pulse: true),
     2 => _AppScreen(logoAsset: logoAsset, badge: 'مجانية · باقي 2 يوم', renew: true, renewPressed: _renewPressed),
-    3 => const _SideStoreScreen(),
+    3 => _SideStoreScreen(name: name),
     _ => _DoneScreen(logoAsset: logoAsset),
   };
 }
@@ -270,7 +271,8 @@ Widget _logo(String asset, {double w = 110}) => SizedBox(
 );
 
 class _HomeScreen extends StatelessWidget {
-  const _HomeScreen({required this.logoAsset});
+  const _HomeScreen({required this.logoAsset, required this.name});
+  final String name;
   final String logoAsset;
 
   static const _apps = [
@@ -279,7 +281,7 @@ class _HomeScreen extends StatelessWidget {
     (Color(0xFF8F6B5A), 'الملاحظات'),
     (Color(0xFF7A6A8F), 'الساعة'),
     (Color(0xFF8F8A5A), 'الخرائط'),
-    (null, 'دار دهب'),
+    (null, ''), // this app
     (Color(0xFF5A8F86), 'الحاسبة'),
     (Color(0xFF8F5A6F), 'الموسيقى'),
     (Color(0xFF4B3A86), 'SideStore'),
@@ -310,7 +312,7 @@ class _HomeScreen extends StatelessWidget {
               left: 14.0 + (i % 4) * 46 - 8,
               top: 44.0 + (i ~/ 4) * 66 + 40,
               width: 52,
-              child: Text(_apps[i].$2, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.clip, style: const TextStyle(fontSize: 7.5, color: Color(0xFFF3ECE2))),
+              child: Text(_apps[i].$1 == null ? name : _apps[i].$2, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.clip, style: const TextStyle(fontSize: 7.5, color: Color(0xFFF3ECE2))),
             ),
           ],
           Positioned(left: 10, right: 10, bottom: 10, height: 54, child: DecoratedBox(decoration: BoxDecoration(color: const Color(0x29F7F3ED), borderRadius: BorderRadius.circular(18)))),
@@ -407,7 +409,8 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
 }
 
 class _SideStoreScreen extends StatefulWidget {
-  const _SideStoreScreen();
+  const _SideStoreScreen({required this.name});
+  final String name;
   @override
   State<_SideStoreScreen> createState() => _SideStoreScreenState();
 }
@@ -460,7 +463,7 @@ class _SideStoreScreenState extends State<_SideStoreScreen> with SingleTickerPro
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('دار دهب', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF222222))),
+                      Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF222222))),
                       Text(_done ? 'تم ✓' : 'جارٍ التحديث…', style: const TextStyle(fontSize: 10, color: Color(0xFF666666))),
                       const SizedBox(height: 6),
                       AnimatedBuilder(

@@ -68,7 +68,7 @@ void main() {
     final all = await demo().pieces.watchAvailable().first;
     expect(matchPieces(all, 'اساور').map((p) => p.category).toSet(), {PieceCategory.bracelets});
     expect(matchPieces(all, 'خات').length, 2);
-    expect(matchPieces(all, '١٠٠٣').single.name, 'خاتم سوليتير');
+    expect(matchPieces(all, '١٠٠٣').single.name, 'خاتم مشغول');
     expect(matchPieces(all, 'طقم 46.8').single.name, 'طقم عروس');
     expect(matchPieces(all, 'خاتم', category: PieceCategory.sets), isEmpty);
   });

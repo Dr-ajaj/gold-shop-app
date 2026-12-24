@@ -37,10 +37,19 @@ flutter test                      # app tests
 
 ## How to add a shop / إضافة محل جديد
 
-1. Copy `shops/dar_dahab/` to `shops/<new_id>/` (lowercase, underscores).
-2. Edit `shop.json`: `name_ar`, `name_en`, `customer_no`, `owner`, `tagline_ar`, `colors` (same token names as the prototype's CSS: `bg card line text label value primary primary_press soft danger ok`), `supabase_url`.
-3. Replace `logo.png` (shown on login) and `logo_mask.png` (white-on-transparent shape used for the gold shimmer). 480×344 recommended.
-4. Add `- shops/<new_id>/` under `flutter: assets:` in `pubspec.yaml`.
-5. Build with `--dart-define=SHOP=<new_id>` (the Android app name is taken from `name_ar` automatically).
+**Quick: name, logo, icon, colours**
 
-بالعربي: انسخ مجلد `dar_dahab`، غيّر الاسم والألوان والشعار بـ `shop.json`، ضيف سطر المجلد بـ `pubspec.yaml`، وابنِ بـ `SHOP=<اسم المجلد>`.
+```sh
+python3 tool/new_shop.py my_shop --name "اسم المحل" --name-en "My Shop" --logo logo.png --no 2 \
+  --color primary=#0F6B4F          # optional, any colour of shop.json; --icon emblem.png for a wordy logo
+dart tool/shop_identity.dart my_shop   # before a local build; the release workflows do it themselves
+flutter build apk --dart-define=SHOP=my_shop      # with SHOP=my_shop in the environment too
+```
+
+The first command writes `shops/my_shop/`; colours that would be hard to read are refused. `country` is `SA` (riyals, Saudi payment methods, drafts, display pieces) or `SY`. The app opens only after `supabase_url` and `supabase_anon_key` are filled in with the customer's own server. After running `shop_identity.dart` for another shop, run it for `dar_dahab` again before committing.
+
+**Deep: a different interface for one customer**
+
+Put the customer's screens in `lib/shops/my_shop/` and add one line to `lib/shops/registry.dart`. Any of login, home, reports, customers, settings, workshop and the bottom bar can be replaced; the rest stay the template's. Data and the calculation (`gold_core`) are shared, and other customers' apps are not affected.
+
+بالعربي: أمر واحد يصنع مجلد المحل من الاسم والشعار والألوان. ومن يريد واجهة مختلفة تُكتب شاشاته في `lib/shops/<المحل>/` ويُضاف سطر واحد في `registry.dart`، ويبقى الباقي والحسبة كما هي.

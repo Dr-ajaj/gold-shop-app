@@ -71,26 +71,26 @@ class FakePieces implements PiecesRepository {
     b.changed();
   }
 
-  /// Sample pieces (making charges in USD per gram).
+  /// Sample pieces with their photos (making charges in USD per gram).
   void seed() {
-    const rows = <(String, PieceCategory, int, double, double)>[
-      ('سوار مبروم', PieceCategory.bracelets, 21, 12.40, 6.5),
-      ('سوار بفصوص', PieceCategory.bracelets, 18, 9.75, 11),
-      ('خاتم سوليتير', PieceCategory.rings, 18, 3.20, 16),
-      ('خاتم ناعم', PieceCategory.rings, 21, 2.85, 9),
-      ('محبس سادة', PieceCategory.bands, 21, 4.10, 6),
-      ('محبس محفور', PieceCategory.bands, 18, 5.30, 8),
-      ('قرط دائري', PieceCategory.earrings, 21, 3.60, 9),
-      ('قرط متدلٍّ', PieceCategory.earrings, 18, 4.45, 13),
-      ('عقد كلاسيكي', PieceCategory.necklaces, 21, 18.90, 8),
-      ('سلسلة رفيعة', PieceCategory.chains, 21, 5.25, 6.5),
-      ('تعليقة قلب', PieceCategory.pendants, 18, 2.10, 14),
-      ('طقم عروس', PieceCategory.sets, 21, 46.80, 9.5),
-      ('سبيكة 10 جرامات', PieceCategory.bars, 24, 10, 1.6),
+    const rows = <(String, PieceCategory, int, double, double, String)>[
+      ('سوار مبروم', PieceCategory.bracelets, 21, 12.40, 6.5, 'bangle'),
+      ('سوار بفصوص', PieceCategory.bracelets, 18, 9.75, 11, 'bracelet'),
+      ('خاتم مشغول', PieceCategory.rings, 18, 3.20, 16, 'ring_wrought'),
+      ('خاتم ناعم', PieceCategory.rings, 21, 2.85, 9, 'ring_soft'),
+      ('محبس سادة', PieceCategory.bands, 21, 4.10, 6, 'band_plain'),
+      ('محبس محفور', PieceCategory.bands, 18, 5.30, 8, 'band_grooved'),
+      ('قرط دائري', PieceCategory.earrings, 21, 3.60, 9, 'earring_hoop'),
+      ('قرط متدلٍّ', PieceCategory.earrings, 18, 4.45, 13, 'earring_drop'),
+      ('عقد كلاسيكي', PieceCategory.necklaces, 21, 18.90, 8, 'necklace'),
+      ('سلسلة رفيعة', PieceCategory.chains, 21, 5.25, 6.5, 'chain'),
+      ('تعليقة قطرة', PieceCategory.pendants, 18, 2.10, 14, 'pendant'),
+      ('طقم عروس', PieceCategory.sets, 21, 46.80, 9.5, 'set'),
+      ('سبيكة 10 جرامات', PieceCategory.bars, 24, 10, 1.6, 'bar'),
     ];
-    for (final (i, (name, cat, karat, weight, making)) in rows.indexed) {
+    for (final (i, (name, cat, karat, weight, making, photo)) in rows.indexed) {
       final id = 'piece${i + 1}';
-      piecesT[id] = ShopPiece(id: id, number: 1001 + i, name: name, category: cat, karat: karat, weight: weight, makingUsd: making, createdAt: b.clock.now());
+      piecesT[id] = ShopPiece(id: id, number: 1001 + i, name: name, category: cat, karat: karat, weight: weight, makingUsd: making, photoPath: 'assets/sample_pieces/$photo.jpg', createdAt: b.clock.now());
     }
   }
 }

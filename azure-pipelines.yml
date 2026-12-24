@@ -43,6 +43,7 @@ jobs:
             if [ -z "$ANDROID_KEY_SEED" ]; then echo "##vso[task.logissue type=error]ANDROID_KEY_SEED is missing"; exit 1; fi
             python3 -m pip install --quiet cryptography
             python3 tool/derive_android_key.py "$(Agent.TempDirectory)"
+            dart tool/shop_identity.dart $(SHOP)
             dart run flutter_launcher_icons
             flutter build apk --release --dart-define=SHOP=$(SHOP) --dart-define=APP_BUILD=$(BUILD)
             mkdir -p out && cp build/app/outputs/flutter-apk/app-release.apk "out/$(SHOP)-$(VERSION).apk"
@@ -61,6 +62,7 @@ jobs:
         - template: tool/azure/flutter-setup.yml
         - bash: |
             set -e
+            dart tool/shop_identity.dart $(SHOP)
             slug="${SHOP//_/}"
             flutter build web --release --base-href "/$slug/app/" --pwa-strategy=none --dart-define=SHOP=$(SHOP) --dart-define=APP_BUILD=$(BUILD)
             find build/web -name '*.map' -delete
@@ -77,6 +79,7 @@ jobs:
           fetchDepth: 1
         - template: tool/azure/flutter-setup.yml
         - pwsh: |
+            dart tool/shop_identity.dart $(SHOP)
             dart run flutter_launcher_icons
             python -m pip install --quiet pillow
             python tool/make_app_icon.py $(SHOP) --ico-only

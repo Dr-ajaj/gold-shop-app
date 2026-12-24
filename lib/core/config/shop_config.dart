@@ -82,6 +82,8 @@ class ShopColors {
     soft: _hex(j['soft'], '#EAE2D7'),
     danger: _hex(j['danger'], '#A23B2A'),
     ok: _hex(j['ok'], '#4D6B2A'),
+    // Words on a dark main colour (shop.json `on_primary`); absent = [text].
+    onPrimary: j['on_primary'] == null ? null : _hex(j['on_primary'], ''),
   );
 
   /// Ivory palette of customer #1 (fallback).
@@ -109,7 +111,21 @@ class ShopConfig {
     this.screenThemes = const [],
     this.shamcashQrAsset,
     this.country = 'SY',
-  });
+    String? appName,
+    this.logoGold = true,
+    this.logoStar = true,
+  }) : appName = appName ?? nameAr;
+
+  /// The app's name on the phone (shop.json `display_name`, else [nameAr]).
+  final String appName;
+
+  /// The big logo is painted in shimmering gold (shop.json `logo_gold`); false
+  /// shows the logo in its own colours.
+  final bool logoGold;
+
+  /// A small star twinkles over the gold logo, placed for customer #1's shape
+  /// (shop.json `logo_star`).
+  final bool logoStar;
 
   /// Country of the shop (shop.json `country`): `SY` (default) or `SA`.
   final String country;
@@ -162,6 +178,9 @@ class ShopConfig {
       googleEnabled: (j['google_enabled'] as bool?) ?? false,
       hubUrl: (j['hub_url'] as String?) ?? '',
       hubKey: (j['hub_key'] as String?) ?? '',
+      appName: j['display_name'] as String?,
+      logoGold: (j['logo_gold'] as bool?) ?? true,
+      logoStar: (j['logo_star'] as bool?) ?? true,
       country: ((j['country'] as String?) ?? 'SY').toUpperCase(),
       shamcashQrAsset: j['shamcash_qr'] is String ? '$dir/${j['shamcash_qr']}' : null,
       screenThemes: [
