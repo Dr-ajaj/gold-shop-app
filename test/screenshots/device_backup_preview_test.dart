@@ -22,6 +22,7 @@ import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/backup/backup_crypto.dart';
 import 'package:gold_shop_app/data/backup/backup_vault_base.dart';
 import 'package:gold_shop_app/features/admin/backup_key_button.dart';
+import 'package:gold_shop_app/features/export/file_delivery.dart';
 import 'package:gold_shop_app/features/storage/device_backup_card.dart';
 import 'package:gold_shop_app/features/storage/storage_page.dart';
 
@@ -53,6 +54,12 @@ Future<void> _loadFonts() async {
       await loader.load();
     } catch (_) {}
   }
+}
+
+class _NoDelivery implements FileDelivery {
+  const _NoDelivery();
+  @override
+  Future<DeliveryResult> deliver({required Uint8List bytes, required String filename, required String mime, String? text, Rect? sharePositionOrigin}) async => const DeliveryResult(message: 'تم الحفظ ✓');
 }
 
 Future<void> _settle(WidgetTester tester) async {
@@ -101,7 +108,8 @@ void main() {
             dataBackendProvider.overrideWithValue(DataBackend.fake(fake)),
             deviceBackupProvider.overrideWithValue(backup),
             shopRestoreProvider.overrideWithValue(restore),
-            backupFilePickProvider.overrideWithValue(() async => file),
+            fileDeliveryProvider.overrideWithValue(const _NoDelivery()),
+            backupFilePickProvider.overrideWithValue(() async => file == null ? null : utf8.encode(file)),
           ],
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
@@ -131,18 +139,23 @@ void main() {
   );
   const size = Size(390, 1250);
 
-  testWidgets('card off, password, on, check', (tester) async {
+  testWidgets('card off, password, on, choose', (tester) async {
+    HomeShop.saudi = Terms.saudi = shop.isSaudi;
+    addTearDown(() => HomeShop.saudi = Terms.saudi = false);
     await pump(tester, const StoragePage(), size, make());
     await save(tester, 'backup_1_off');
-    await tester.tap(find.byKey(const ValueKey('bkEnable')));
+    await tester.tap(find.byKey(const ValueKey('stBackup')));
     await save(tester, 'backup_2_password');
     await tester.enterText(find.byKey(const ValueKey('bkPass1')), 'sample-pass');
     await tester.enterText(find.byKey(const ValueKey('bkPass2')), 'sample-pass');
     await tester.tap(find.byKey(const ValueKey('bkPassOk')));
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < 12; i++) {
       await _settle(tester);
     }
+    await tester.pump(const Duration(seconds: 6));
     await save(tester, 'backup_3_on');
+    await tester.tap(find.byKey(const ValueKey('bkRestore')));
+    await save(tester, 'backup_3_choose');
   });
 
   testWidgets('a new shop: put a saved copy back', (tester) async {

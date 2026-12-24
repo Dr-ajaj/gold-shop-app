@@ -31,7 +31,7 @@ One file sets it up, in the customer's **own** Supabase project (never ours, nev
 A Saudi shop gets no price job (the server's one reads Syrian prices only); its app reads the world price itself.
 
 **Moving a shop's data** (`v165_restore.sql`): open the shop's tools first (step 7), then the owner signs in to the new,
-empty shop → الإعدادات → مساحة الخادم → «استرجاع نسخة محفوظة» → the saved file and its recovery password. All or nothing,
+empty shop → الإعدادات → مساحة الخادم → «استرجاع نسخة» → the ZIP that «نسخة الآن» made and its recovery password. All or nothing,
 dates and numbers as they were. Not in the file: the pieces' pictures (sent again by the device that has them), the
 activity log, and the staff accounts (whoever joins before the restore keeps his name on his sales).
 
