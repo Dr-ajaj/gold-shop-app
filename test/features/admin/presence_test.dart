@@ -42,7 +42,7 @@ void main() {
 
   group('formatting', () {
     test('last seen: minutes / hours / days / never', () {
-      expect(presenceLastSeenAr(null, now), 'ما فتح التطبيق لسا');
+      expect(presenceLastSeenAr(null, now), 'لم يفتح التطبيق بعد');
       expect(presenceLastSeenAr(now.subtract(const Duration(seconds: 20)), now), 'آخر ظهور: قبل أقل من دقيقة');
       expect(presenceLastSeenAr(now.subtract(const Duration(minutes: 7)), now), 'آخر ظهور: قبل 7 دقيقة');
       expect(presenceLastSeenAr(now.subtract(const Duration(minutes: 59)), now), 'آخر ظهور: قبل 59 دقيقة');
@@ -113,7 +113,7 @@ void main() {
       await t.tap(find.text('المتصلين'));
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('presenceCard')), findsOneWidget);
-      expect(find.text('متصل هلق'), findsOneWidget);
+      expect(find.text('متصل الآن'), findsOneWidget);
       expect(find.text('ويندوز · 1.3.0'), findsOneWidget);
       expect(find.text('آخر ظهور: قبل 3 ساعة'), findsOneWidget);
       expect(find.text('أندرويد · 1.2.9'), findsOneWidget);

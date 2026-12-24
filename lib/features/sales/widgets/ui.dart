@@ -441,7 +441,7 @@ class _SegButton extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: locked ? tx('$label، مقفول', '$label، غير مفعّل') : null,
+      label: locked ? tx('$label، مقفل', '$label، غير مفعّل') : null,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,

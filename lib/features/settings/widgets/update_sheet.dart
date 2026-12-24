@@ -149,7 +149,7 @@ class _UpdateFlowPanelState extends ConsumerState<UpdateFlowPanel> with WidgetsB
                 style: TextStyle(fontFamily: AppFonts.body, fontSize: 12.5, color: c.label),
               ),
               const SizedBox(height: 12),
-              hint(widget.onLater == null ? tx('خليك فاتح البرنامج لحتى يخلص التنزيل.', 'أبقِ التطبيق مفتوحاً حتى يكتمل التنزيل.') : tx('يمكنك إغلاق هذه النافذة ومتابعة عملك — سنخبرك عند الجاهزية.', 'يمكنك إغلاق هذه النافذة ومتابعة عملك — سنخبرك عند الجاهزية.')),
+              hint(widget.onLater == null ? tx('أبقِ التطبيق مفتوحاً حتى يكتمل التنزيل.', 'أبقِ التطبيق مفتوحاً حتى يكتمل التنزيل.') : tx('يمكنك إغلاق هذه النافذة ومتابعة عملك — سنخبرك عند الجاهزية.', 'يمكنك إغلاق هذه النافذة ومتابعة عملك — سنخبرك عند الجاهزية.')),
               if (widget.onLater != null) PillButton('إخفاء', kind: BtnKind.ghost, block: true, onPressed: widget.onLater),
             ],
           ),

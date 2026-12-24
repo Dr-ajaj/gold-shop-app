@@ -24,7 +24,7 @@ Future<(WriteLock, _Clock, MemoryStore)> _lock({bool hub = true, MemoryStore? st
 
 void main() {
   test('message is the agreed Arabic text', () {
-    expect(WriteLockReason.devAccess.messageAr, 'البرنامج للقراءة بس — وصول المطوّر للسيرفر انشال، تواصل مع المطوّر');
+    expect(WriteLockReason.devAccess.messageAr, 'التطبيق للقراءة فقط — أُزيل وصول المطوّر إلى الخادم، تواصل مع المطوّر');
     expect(WriteLockReason.devAccess.code, 'locked_devAccess');
   });
 

@@ -101,29 +101,12 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                 if (ref.watch(numbersMaskedProvider))
                   const HiddenDataCard()
                 else if (list.isEmpty)
-<<<<<<< HEAD
                   Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(tx('لا يوجد زبائن', 'لا يوجد عملاء'), style: TextStyle(color: c.label))))
-                else
-                  ListCard(
-                    children: [
-                      for (final b in list)
-                        ListRow(
-                          key: ValueKey('cust_${b.customer.id}'),
-                          leading: IconBox(null, soft: true, round: true, text: b.customer.name.trim().isEmpty ? '؟' : String.fromCharCode(b.customer.name.trim().runes.first)),
-                          title: b.customer.name,
-                          subtitle: b.customer.phone.isEmpty ? null : b.customer.phone,
-                          subtitleLtr: true,
-                          trailing: b.balanceUsd > 0.005 ? TagPill(tx('باقي ${ltr(LocalCur.n2(b.balanceUsd))} ${LocalCur.sym}', 'المتبقي ${ltr(LocalCur.n2(b.balanceUsd))} ${LocalCur.sym}'), kind: TagKind.debt) : Text('${fCount(b.salesCount)} عملية', style: TextStyle(fontSize: 12, color: c.label)),
-                          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CustomerDetailScreen(customerId: b.customer.id))),
-                        ),
-=======
-                  Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(tx('ما في زبائن', 'لا يوجد عملاء'), style: TextStyle(color: c.label))))
                 else if (grouped)
                   for (final e in BranchStore.names.entries) ...[
                     if (list.any((b) => branches.of(b.customer.id) == e.key)) ...[
                       Padding(padding: const EdgeInsets.fromLTRB(6, 0, 6, 6), child: Text(e.value, style: TextStyle(fontWeight: FontWeight.w700, color: c.label))),
                       _list([for (final b in list) if (branches.of(b.customer.id) == e.key) b]),
->>>>>>> origin/main
                     ],
                   ]
                 else

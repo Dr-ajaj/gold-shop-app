@@ -147,7 +147,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                     value: prefs.autoRefresh,
                     onChanged: (v) {
                       save(prefs.copyWith(autoRefresh: v));
-                      showToast(context, v ? tx('التحديث التلقائي شغّال', 'التحديث التلقائي مفعّل') : tx('التحديث التلقائي موقّف', 'التحديث التلقائي متوقف'));
+                      showToast(context, v ? tx('التحديث التلقائي مفعّل', 'التحديث التلقائي مفعّل') : tx('التحديث التلقائي متوقف', 'التحديث التلقائي متوقف'));
                     },
                   ),
                 ],

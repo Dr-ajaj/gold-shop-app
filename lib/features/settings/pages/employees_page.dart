@@ -138,7 +138,7 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
   }
 
   Future<void> _remove(Member u) async {
-    final ok = await confirmDialog(context, title: 'إزالة موظف', message: tx('إزالة ${u.email}؟ ما عاد يقدر يدخل على المحل.', 'إزالة ${u.email}؟ لن يتمكن بعدها من الدخول إلى حساب المحل.'), confirmLabel: 'إزالة', danger: true);
+    final ok = await confirmDialog(context, title: 'إزالة موظف', message: tx('إزالة ${u.email}؟ لن يتمكن من الدخول إلى المحل.', 'إزالة ${u.email}؟ لن يتمكن بعدها من الدخول إلى حساب المحل.'), confirmLabel: 'إزالة', danger: true);
     if (!ok) return;
     try {
       await ref.read(membersRepoProvider).remove(u.id);

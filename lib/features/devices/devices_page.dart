@@ -130,10 +130,10 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
                 key: ValueKey('lock${p.memberId}'),
                 title: p.person,
                 subtitle: p.byDeveloper
-                    ? tx('مقفول من المطوّر', 'مقفل من المطوّر')
+                    ? tx('مقفل من المطوّر', 'مقفل من المطوّر')
                     : p.locked
-                    ? tx('مقفول', 'مقفل')
-                    : tx('شغّال', 'يعمل'),
+                    ? tx('مقفل', 'مقفل')
+                    : tx('يعمل', 'يعمل'),
                 value: p.locked,
                 onChanged: p.byDeveloper ? null : (v) => _run((s) => s.lockMember(p.memberId, locked: v)),
               ),

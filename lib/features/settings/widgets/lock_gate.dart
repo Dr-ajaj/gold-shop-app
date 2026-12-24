@@ -125,7 +125,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
               children: [
                 SizedBox(width: 140, child: Image.asset(shop.logoAsset, errorBuilder: (_, _, _) => const SizedBox(height: 60))),
                 const SizedBox(height: 16),
-                Text(tx('التطبيق مقفول', 'التطبيق مقفل'), style: Theme.of(context).textTheme.headlineMedium),
+                Text(tx('التطبيق مقفل', 'التطبيق مقفل'), style: Theme.of(context).textTheme.headlineMedium),
                 const SizedBox(height: 18),
                 if (cfg.biometric)
                   GestureDetector(

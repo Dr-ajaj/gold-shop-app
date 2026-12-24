@@ -62,7 +62,7 @@ void main() {
       f.license.set(LicenseState(info: LicenseInfo.permanent, checkedAt: f.clock.now().subtract(const Duration(days: 11))));
       await t.pump();
       await t.pump();
-      expect(find.text('لازم نتأكد من الترخيص'), findsOneWidget);
+      expect(find.text('يجب التحقق من الترخيص'), findsOneWidget);
       f.license.set(LicenseState(info: LicenseInfo.permanent, checkedAt: f.clock.now()));
       await t.pump();
       await t.pump();

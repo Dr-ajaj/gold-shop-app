@@ -25,8 +25,8 @@ const _newer = UpdateAvailable(UpdateInfo(version: '1.3.0', build: 14));
 
 void main() {
   test('messages are the agreed Arabic texts', () {
-    expect(WriteLockReason.offline.messageAr, 'ما في اتصال من أكتر من 10 أيام — وصّل النت لتقدر تسجّل');
-    expect(WriteLockReason.outdated.messageAr, 'في نسخة أحدث — لازم تحدّث البرنامج لتقدر تسجّل');
+    expect(WriteLockReason.offline.messageAr, 'لا يوجد اتصال منذ أكثر من 10 أيام — اتصل بالإنترنت لتتمكن من التسجيل');
+    expect(WriteLockReason.outdated.messageAr, 'يتوفر إصدار أحدث — حدّث التطبيق لتتمكن من التسجيل');
   });
 
   test('first start counts as verified (no instant lock after updating)', () async {

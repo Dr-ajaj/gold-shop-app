@@ -150,7 +150,7 @@ class LockedToolPage extends ConsumerWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: GCard(
-              semanticsLabel: tx('$title مقفولة', '$title غير مفعّلة'),
+              semanticsLabel: tx('$title مقفلة', '$title غير مفعّلة'),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [

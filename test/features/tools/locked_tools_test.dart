@@ -67,7 +67,7 @@ void main() {
     await t.tap(find.text('كسر'));
     await _settle(t);
     expect(find.byKey(const ValueKey('lockedToolNote')), findsOneWidget);
-    expect(find.text('الكسر مقفل لهذا المحل. هاد شكلو بس.'), findsOneWidget);
+    expect(find.text('الكسر مقفل لهذا المحل. هذا شكله فقط.'), findsOneWidget);
     // Its look shows (faded) but takes no taps or typing.
     expect(find.byKey(const ValueKey('lockedLook')), findsOneWidget);
     expect(find.descendant(of: find.byType(AbsorbPointer), matching: find.text('سعر غرام الكسر \$')), findsOneWidget);
@@ -90,7 +90,7 @@ void main() {
     addTearDown(c.dispose);
     await t.pumpWidget(_app(c, const WorkshopScreen()));
     await _settle(t);
-    expect(find.text('الورشة مقفلة لهذا المحل. هاد شكلها بس، والأرقام أمثلة.'), findsOneWidget);
+    expect(find.text('الورشة مقفلة لهذا المحل. هذا شكلها فقط، والأرقام أمثلة.'), findsOneWidget);
     expect(find.byKey(const ValueKey('lockedLook')), findsOneWidget);
     expect(find.descendant(of: find.byType(AbsorbPointer), matching: find.text('+ حركة')), findsOneWidget);
     expect(find.descendant(of: find.byType(AbsorbPointer), matching: find.text('حركة ورشة')), findsOneWidget);

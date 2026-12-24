@@ -20,7 +20,7 @@ import 'workshop_providers.dart';
 String nextStepLabel(OrderStatus s) => switch (s) {
   OrderStatus.fresh => tx('بعتو للورشة', 'إرسال إلى الورشة'),
   OrderStatus.atWorkshop => tx('أصبح جاهزاً', 'أصبح جاهزاً'),
-  OrderStatus.ready => tx('تسلّمو الزبون', 'تسليم للعميل'),
+  OrderStatus.ready => tx('تسليم للزبون', 'تسليم للعميل'),
   OrderStatus.delivered => '',
 };
 

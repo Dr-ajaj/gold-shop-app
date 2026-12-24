@@ -240,7 +240,7 @@ void main() {
       await c.read(appUpdaterProvider.notifier).start(_apk);
       final f = c.read(appUpdaterProvider);
       expect(f, isA<UpdateFailed>());
-      expect((f as UpdateFailed).messageAr, contains('النت'));
+      expect((f as UpdateFailed).messageAr, contains('الاتصال'));
       await c.read(appUpdaterProvider.notifier).openPage(_apk);
       expect(ops.calls, ['url:https://p/dardahab/dl/dar_dahab-1.3.0.apk']);
     });
@@ -404,7 +404,7 @@ void main() {
       // Close the sheet: the header chip keeps showing the progress.
       await t.tap(find.text('إخفاء'));
       await settle(t);
-      expect(find.text('عم ينزّل \u206650%\u2069'), findsOneWidget);
+      expect(find.text('جارٍ التنزيل \u206650%\u2069'), findsOneWidget);
 
       gate.complete();
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));

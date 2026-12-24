@@ -178,7 +178,7 @@ void main() {
     ));
     await t.pump();
     expect(find.byKey(const ValueKey('graceCard')), findsOneWidget);
-    expect(find.text('ما في'), findsOneWidget);
+    expect(find.text('لا يوجد'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('grace7')));
     await t.pump();
     await t.pump(const Duration(milliseconds: 100));

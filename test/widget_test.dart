@@ -77,7 +77,7 @@ void main() {
     await tester.tap(find.text('دخول'));
     await tester.pump();
     await tester.pump();
-    expect(find.textContaining('مو مسجّل بالمحل'), findsOneWidget);
+    expect(find.textContaining('غير مسجّل في المحل'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'layla@dardahab.com');
     await tester.tap(find.text('دخول'));
     await tester.pump();
@@ -99,7 +99,7 @@ void main() {
     expect(find.descendant(of: find.byType(BottomNav), matching: find.byKey(const ValueKey('lockBadge'))), findsOneWidget);
     await tester.tap(find.text('الورشة'));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('الورشة مقفلة لهذا المحل. هاد شكلها بس، والأرقام أمثلة.'), findsOneWidget);
+    expect(find.text('الورشة مقفلة لهذا المحل. هذا شكلها فقط، والأرقام أمثلة.'), findsOneWidget);
   });
 
   group('tab bar (RTL)', () {
