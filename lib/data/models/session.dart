@@ -44,7 +44,7 @@ enum AuthStatus {
 }
 
 class AuthState {
-  const AuthState(this.status, {this.user, this.email, this.reason = '', this.joinShop, this.joinRejected = false, this.rejected = false});
+  const AuthState(this.status, {this.user, this.email, this.reason = '', this.deviceState = 'ok', this.joinShop, this.joinRejected = false, this.rejected = false});
   const AuthState.unknown() : this(AuthStatus.unknown);
   const AuthState.signedOut() : this(AuthStatus.signedOut);
 
@@ -56,6 +56,11 @@ class AuthState {
 
   /// For [AuthStatus.blocked]: the developer's reason (may be empty).
   final String reason;
+
+  /// For [AuthStatus.blocked]: why, from the server (v157 `device_state`):
+  /// `pending` / `unregistered` / `blocked` = this device, `owner_locked` =
+  /// the owner shut the account; `ok` = the developer blocked the account.
+  final String deviceState;
 
   /// For [AuthStatus.notMember] («بانتظار الموافقة»): shop whose invite code
   /// this account used (its owner approves), null = waiting for the developer.
@@ -73,7 +78,7 @@ class AuthState {
   /// Same status and same user/role (used to skip no-op republishing).
   bool sameAs(AuthState o) =>
       o.status == status && o.user?.id == user?.id && o.user?.role == user?.role && o.user?.isDeveloper == user?.isDeveloper &&
-      o.email == email && o.reason == reason && o.joinShop == joinShop && o.joinRejected == joinRejected && o.rejected == rejected;
+      o.email == email && o.reason == reason && o.deviceState == deviceState && o.joinShop == joinShop && o.joinRejected == joinRejected && o.rejected == rejected;
   Role? get role => user?.role;
 }
 
@@ -103,6 +108,21 @@ const pendingApprovalAr = 'حسابك بانتظار الموافقة';
 
 /// Shown to members blocked by the developer.
 const blockedMessageAr = 'حسابك موقوف — تواصل مع المطوّر';
+
+/// Title and text of the block screen for [AuthState.deviceState].
+(String, String?) blockedTexts(AuthState? a) => switch (a?.deviceState) {
+  'pending' => (
+    tx('جهاز جديد بانتظار الموافقة', 'جهاز جديد بانتظار الموافقة'),
+    tx('صاحب المحل أو المطوّر لازم يوافق على هالجهاز، وبعدها اضغط «تحديث».', 'يجب أن يوافق صاحب المحل أو المطوّر على هذا الجهاز، ثم اضغط «تحديث».'),
+  ),
+  'unregistered' => (
+    tx('ما قدرنا نتعرّف على هالجهاز', 'تعذّر التعرّف على هذا الجهاز'),
+    tx('تأكد من النت واضغط «تحديث».', 'تأكد من الاتصال واضغط «تحديث».'),
+  ),
+  'blocked' => (tx('هالجهاز محظور', 'هذا الجهاز محظور'), tx('تواصل مع صاحب المحل أو المطوّر.', 'تواصل مع صاحب المحل أو المطوّر.')),
+  'owner_locked' => (tx('حسابك مقفول', 'حسابك مقفل'), tx('صاحب المحل قفل هالحساب — تواصل معه.', 'أقفل صاحب المحل هذا الحساب — تواصل معه.')),
+  _ => (blockedMessageAr, null),
+};
 
 /// Shown to members whose access date (set by the owner) has passed.
 String get accessExpiredAr => tx('انتهت صلاحيتك بالمحل — تواصل مع صاحب المحل', 'انتهت صلاحيتك في المحل — تواصل مع صاحب المحل');

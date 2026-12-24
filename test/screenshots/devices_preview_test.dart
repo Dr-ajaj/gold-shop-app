@@ -13,10 +13,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_shop_app/core/config/shop_config.dart';
+import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/showcase.dart';
 import 'package:gold_shop_app/features/admin/license_gate.dart';
+import 'package:gold_shop_app/features/auth/login_screen.dart';
 import 'package:gold_shop_app/features/devices/devices_page.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -58,16 +60,19 @@ void main() {
     await _loadFonts();
   });
 
-  Future<void> shoot(WidgetTester tester, String name, Widget home) async {
+  Future<void> shoot(WidgetTester tester, String name, Widget home, {AuthState? auth}) async {
     tester.view.physicalSize = const Size(390, 760);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     Showcase.start();
     addTearDown(Showcase.stop);
+    final f = FakeBackend(signedInAs: Role.owner, showcase: true);
+    if (auth != null) f.auth.publish(auth);
     final theme = buildTheme(shop.colors);
     await tester.pumpWidget(RepaintBoundary(
       key: shot,
       child: ProviderScope(
+        overrides: [shopConfigProvider.overrideWithValue(shop), dataBackendProvider.overrideWithValue(DataBackend.fake(f))],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: theme.copyWith(textTheme: theme.textTheme.apply(fontFamily: AppFonts.body)),
@@ -90,6 +95,6 @@ void main() {
   }
 
   testWidgets('devices', (t) => shoot(t, '1_devices', const DevicesPage()));
-  testWidgets('pending', (t) => shoot(t, '2_pending', DevicePendingView(onClose: () {})));
+  testWidgets('pending', (t) => shoot(t, '2_pending', const LoginScreen(), auth: const AuthState(AuthStatus.blocked, email: 'majed@gmail.com', deviceState: 'pending')));
   testWidgets('offline', (t) => shoot(t, '3_offline', LicenseLockedView(check: const LicenseCheck(LicenseVerdict.needsCheck), info: LicenseInfo.permanent, onRetry: () {}, onSignOut: () {}, onReadOnly: () {})));
 }

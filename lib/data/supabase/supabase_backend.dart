@@ -6,6 +6,7 @@ import 'dart:io' show Platform;
 import 'dart:math' show Random;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 import '../../core/config/env.dart';
@@ -161,6 +162,7 @@ class SupabaseBackend {
     whatsNew: local.whatsNew,
     storage: SupabaseStorageService(this),
     supportChat: SupabaseSupportChat(this),
+    devices: SupabaseDevices(this),
     push: webPushSupported() ? SupabasePush(this) : null,
     deviceBackup: deviceBackup,
     developerEmails: local.developerEmails,
@@ -254,15 +256,39 @@ class SupabaseBackend {
         await store.write('device_id', id);
       }
       final platform = kIsWeb ? 'web' : Platform.operatingSystem;
-      final r = await client.rpc('register_device', params: {
+      final phone = await _phone();
+      final params = {
         'p_device': id,
         'p_platform': platform,
         // Android/iOS usually answer «localhost»: no useful name there.
-        'p_label': kIsWeb || Platform.localHostname == 'localhost' ? '' : Platform.localHostname,
+        'p_label': phone?.model ?? (kIsWeb || Platform.localHostname == 'localhost' ? '' : Platform.localHostname),
         'p_build': appBuild,
-      });
+      };
+      Object? r;
+      try {
+        r = await client.rpc('register_device', params: {...params, 'p_hardware': ?phone?.id});
+      } on sb.PostgrestException {
+        if (phone == null) rethrow;
+        r = await client.rpc('register_device', params: params); // server before v157
+      }
       if (r is Map && r['blocked'] == true) await license.refresh();
     } catch (_) {}
+  }
+
+  static const _deviceChannel = MethodChannel('app.goldshop/device');
+
+  /// Installed Android app: the phone's id for this app (kept after a
+  /// reinstall, reset only by a factory reset) and its model. Null elsewhere:
+  /// browsers, iOS and Windows give nothing that lasts.
+  Future<({String id, String model})?> _phone() async {
+    if (kIsWeb || !Platform.isAndroid) return null;
+    try {
+      final m = await _deviceChannel.invokeMapMethod<String, String>('info');
+      final id = m?['id'] ?? '';
+      return id.isEmpty ? null : (id: id, model: m?['model'] ?? '');
+    } catch (_) {
+      return null;
+    }
   }
 
   // ---- local cache persistence ----
@@ -582,9 +608,16 @@ class SupabaseAuthService implements AuthService {
     try {
       final r = await b.client.rpc('access_status');
       acc = AccessStatus.fromJson((r as Map).cast());
+      if (acc.deviceState == 'unregistered') {
+        // The server lost (or never got) this session's device: send it again.
+        await b.registerDevice();
+        acc = AccessStatus.fromJson((await b.client.rpc('access_status') as Map).cast());
+      }
     } catch (_) {}
     Member? m;
     var dev = false;
+    String? shut; // why the account or device is shut (null = open)
+    var shutReason = '';
     var today = b.local.clock.today();
     if (acc != null) {
       today = acc.today ?? today;
@@ -611,13 +644,23 @@ class SupabaseAuthService implements AuthService {
         await b.local.whatsNew.apply(await b.client.rpc('my_whats_new'));
       } catch (_) {}
       await b.lock.markVerified();
-      await b.store.write('access', jsonEncode({'user': u.id, 'developer': dev}));
+      if (!dev && m != null && (m.blockedByDeveloper || acc.deviceState != 'ok')) {
+        shut = acc.deviceState;
+        // The server repeats the state as a member block for older apps.
+        shutReason = shut == 'ok' || shut == 'blocked' ? m.blockedReason : '';
+      }
+      // Kept, so going offline doesn't reopen a shut app from its cache.
+      await b.store.write('access', jsonEncode({'user': u.id, 'developer': dev, 'shut': ?shut, 'reason': shutReason}));
     } else {
       m = b.local.membersT.values.where((x) => x.userId == u.id && (x.active || x.blockedByDeveloper)).firstOrNull;
       final raw = await b.store.read('access');
       if (raw != null) {
         final j = (jsonDecode(raw) as Map).cast<String, Object?>();
         dev = j['user'] == u.id && j['developer'] == true;
+        if (j['user'] == u.id) {
+          shut = j['shut'] as String?;
+          shutReason = (j['reason'] as String?) ?? '';
+        }
       }
     }
     await _logSignIn(u);
@@ -625,7 +668,9 @@ class SupabaseAuthService implements AuthService {
     final email = u.email ?? m?.email ?? '';
     AuthState next;
     AppUser? user;
-    if (m != null && m.blockedByDeveloper) {
+    if (shut != null) {
+      next = AuthState(AuthStatus.blocked, email: email, reason: shutReason, deviceState: shut);
+    } else if (m != null && m.blockedByDeveloper) {
       next = AuthState(AuthStatus.blocked, email: email, reason: m.blockedReason);
     } else if (m != null && m.active && m.expiredOn(today) && !dev) {
       next = AuthState(AuthStatus.expired, email: email);
@@ -1053,4 +1098,39 @@ class _RemoteActivity implements ActivityRepository {
 
   @override
   Future<void> log(ActivityAction action) async {}
+}
+
+/// «حماية الأجهزة» (v157 `owner_*` functions): owner only, online only.
+class SupabaseDevices implements DevicesService {
+  SupabaseDevices(this.b);
+  final SupabaseBackend b;
+
+  Future<ShopDevices> _call(String fn, Map<String, Object?> params) async {
+    try {
+      return ShopDevices.fromJson((await b.client.rpc(fn, params: params) as Map).cast());
+    } on sb.PostgrestException catch (e) {
+      throw switch (e.code) {
+        'PGRST202' || '42883' => const DataException('server', 'الخدمة لسا ما تفعّلت على السيرفر', 'الخدمة غير مفعّلة على الخادم بعد'),
+        _ => deviceError(e.message),
+      };
+    } catch (_) {
+      throw const DataException('network', 'ما في نت — جرّب كمان شوي', 'لا يوجد اتصال — حاول بعد قليل');
+    }
+  }
+
+  String _shop() {
+    final u = b.local.auth.current.user;
+    final shop = b.shopId;
+    if (u == null || shop == null || u.isDeveloper || u.role != Role.owner) throw DataException.permission;
+    return shop;
+  }
+
+  @override
+  Future<ShopDevices> load() async => _call('owner_devices', {'p_shop': _shop()});
+
+  @override
+  Future<ShopDevices> decide(String id, {required bool approve}) => _call('owner_decide_device', {'p_id': id, 'p_approve': approve});
+
+  @override
+  Future<ShopDevices> lockMember(String memberId, {required bool locked}) => _call('owner_lock_member', {'p_member': memberId, 'p_locked': locked});
 }

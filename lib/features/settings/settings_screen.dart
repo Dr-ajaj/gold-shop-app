@@ -119,6 +119,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // «الدعم الفني»: the shop owner only (never managers / staff, and never
     // the developer account itself).
     final isOwner = role == Role.owner && !(user?.isDeveloper ?? false);
+    final devices = isOwner ? ref.watch(shopDevicesProvider).value : null;
     final supportVisible = isOwner && (ref.watch(supportNumbersVisibleProvider).value ?? false);
     final canStorage = canSee && ref.watch(canManageStorageProvider);
     final storage = canStorage ? ref.watch(storageStatusProvider).value : null;
@@ -170,8 +171,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _Group('team', 'الأمان والفريق', [
               _Row(Icons.shield_outlined, 'الأمان', lockSub, () => _push(const SecurityPage())),
               _Row(Icons.group_outlined, 'الموظفون', () => '${fCount(members.length)} موظفين', () => _push(const EmployeesPage())),
-              // Demo stage only: no server behind it yet.
-              if (LocalCur.showcase && isOwner) _Row(Icons.devices_rounded, 'الأجهزة', () => tx('الموافقة على الأجهزة وقفلها', 'الموافقة على الأجهزة وقفلها'), () => _push(const DevicesPage())),
+              if (isOwner && (devices?.enabled ?? false))
+                _Row(Icons.devices_rounded, 'الأجهزة', () => 'الموافقة على الأجهزة وقفلها', () => _push(const DevicesPage()), badge: devices!.waiting.isEmpty ? null : '${fCount(devices.waiting.length)} بانتظار الموافقة'),
               if (role?.canSeeActivity ?? false)
                 _Row(Icons.format_list_bulleted, 'سجل النشاط', () => lastLog == null ? '—' : 'آخر نشاط: ${hmOf(lastLog.at)} · ${lastLog.who}', tool(const ActivityPage()), locked: !toolsOpen),
               if (isOwner && !Terms.saudi)

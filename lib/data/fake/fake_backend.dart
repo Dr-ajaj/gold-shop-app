@@ -11,6 +11,7 @@ import '../push/push_service.dart';
 import '../sync/write_lock.dart';
 import '../watch.dart';
 import 'fake_admin.dart';
+import 'fake_devices.dart';
 import 'fake_pieces.dart';
 import 'fake_tools.dart';
 
@@ -49,6 +50,7 @@ class FakeBackend {
     support = FakeSupportAccess(this);
     storage = FakeStorageService(this);
     supportChat = FakeSupportChat(this);
+    devices = FakeDevices(enabled: showcase);
     scrap = FakeScrap(this);
     workshops = FakeWorkshops(this);
     orders = FakeOrders(this);
@@ -100,6 +102,7 @@ class FakeBackend {
   late final FakeSupportAccess support;
   late final FakeStorageService storage;
   late final FakeSupportChat supportChat;
+  late final FakeDevices devices;
   late final FakeScrap scrap;
   late final FakeWorkshops workshops;
   late final FakeOrders orders;

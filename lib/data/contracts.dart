@@ -17,6 +17,7 @@ import 'package:gold_core/gold_core.dart';
 
 import 'models/admin.dart';
 import 'models/common.dart';
+import 'models/devices.dart';
 import 'models/piece.dart';
 import 'models/prices.dart';
 import 'models/records.dart';
@@ -29,6 +30,7 @@ export 'package:gold_core/gold_core.dart';
 
 export 'models/admin.dart';
 export 'models/common.dart';
+export 'models/devices.dart';
 export 'models/piece.dart';
 export 'models/prices.dart';
 export 'models/records.dart';
@@ -384,4 +386,12 @@ abstract interface class AdminRepository {
 
   /// Newest first.
   Future<List<AuthEvent>> authEvents([AuthEventFilter filter = const AuthEventFilter()]);
+}
+
+/// «حماية الأجهزة» (v157), owner only: which devices may open the shop, and
+/// locking an employee's account on all of them. Online only.
+abstract interface class DevicesService {
+  Future<ShopDevices> load();
+  Future<ShopDevices> decide(String id, {required bool approve});
+  Future<ShopDevices> lockMember(String memberId, {required bool locked});
 }
