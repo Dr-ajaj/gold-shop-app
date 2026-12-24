@@ -1,0 +1,134 @@
+/// Preview screenshot of «سجل النشاط» و«تنظيف».
+/// Skipped in the normal run; generate with:
+///
+///   flutter test --run-skipped --tags screenshots test/screenshots/activity_log_preview_test.dart
+@Tags(['screenshots'])
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
+import 'package:gold_shop_app/core/config/shop_config.dart';
+import 'package:gold_shop_app/core/providers.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/settings/pages/activity_page.dart';
+import 'package:gold_shop_app/features/settings/settings_providers.dart';
+import 'package:gold_shop_app/features/storage/storage_page.dart';
+
+
+
+Future<void> _loadFonts() async {
+  Future<ByteData> f(String p) async => ByteData.sublistView(await File(p).readAsBytes());
+  final sdk = File(Platform.resolvedExecutable).parent.parent.parent.parent.parent.parent.path;
+  final icons = '$sdk/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
+  const plex = [
+    'assets/fonts/IBMPlexSansArabic-Regular.ttf',
+    'assets/fonts/IBMPlexSansArabic-Medium.ttf',
+    'assets/fonts/IBMPlexSansArabic-Bold.ttf',
+  ];
+  final families = <String, List<String>>{
+    'IBM Plex Sans Arabic': plex,
+    'Noto Naskh Arabic': ['assets/fonts/NotoNaskhArabic-Variable.ttf'],
+    'Montserrat': ['assets/fonts/Montserrat-Variable.ttf'],
+    AppFonts.symbols: ['/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'],
+    for (final fam in ['Roboto', 'FlutterTest', 'Ahem', 'sans-serif', 'system-ui', '.AppleSystemUIFont', 'Segoe UI', 'Arial', 'Ubuntu', 'Cantarell', 'Noto Sans', 'Noto Sans Arabic', 'packages/cupertino_icons/CupertinoIcons']) fam: plex,
+    if (File(icons).existsSync()) 'MaterialIcons': [icons],
+  };
+  for (final e in families.entries) {
+    final loader = FontLoader(e.key);
+    for (final p in e.value) {
+      if (File(p).existsSync()) loader.addFont(f(p));
+    }
+    try {
+      await loader.load();
+    } catch (_) {}
+  }
+}
+
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 3; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+}
+
+void main() {
+  final out = Platform.environment['PREVIEW_DIR'] ?? '/home/claude/previews';
+  final shop = ShopConfig.fromJson(
+    'dar_dahab',
+    (jsonDecode(File('shops/dar_dahab/shop.json').readAsStringSync()) as Map).cast<String, Object?>(),
+  );
+  const shot = ValueKey('screenshotRoot');
+
+  setUpAll(() async {
+    Directory(out).createSync(recursive: true);
+    await _loadFonts();
+  });
+
+  Future<void> save(WidgetTester tester, String name) async {
+    await _settle(tester);
+    final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(shot));
+    await tester.runAsync(() async {
+      final ui.Image image = await boundary.toImage();
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      File('$out/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
+      image.dispose();
+    });
+  }
+
+  Future<void> pump(WidgetTester tester, Widget home, Size size, [List<ActivityEntry> log = const []]) async {
+    tester.view.physicalSize = size * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final fake = FakeBackend(signedInAs: Role.owner, showcase: true, openTools: true);
+    final theme = buildTheme(shop.colors);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: shot,
+        child: ProviderScope(
+          overrides: [
+            shopConfigProvider.overrideWithValue(shop),
+            dataBackendProvider.overrideWithValue(DataBackend.fake(fake)),
+            if (log.isNotEmpty) activityLogProvider.overrideWithValue(AsyncData(log)),
+          ],
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: theme.copyWith(textTheme: theme.textTheme.apply(fontFamily: AppFonts.body)),
+            locale: const Locale('ar'),
+            supportedLocales: const [Locale('ar')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: DisplayCurrencyScope(child: child!)),
+            home: home,
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+  }
+
+  testWidgets('log names', (tester) async {
+    ActivityEntry e(int m, ActivityAction a, String entity, Map<String, Object?> d) => ActivityEntry(
+      id: '$m', at: DateTime(2026, 11, 5, 12, m), action: a, who: 'owner', entity: entity, details: d, summary: activitySummary(entity, d));
+    await pump(tester, const ActivityPage(), const Size(390, 620), [
+      e(1, ActivityAction.add, 'sale_payments', {'new': {'amount': 500, 'currency': 'USD'}}),
+      e(2, ActivityAction.delete, 'sale_payments', {'old': {'amount': 500, 'currency': 'USD'}}),
+      e(3, ActivityAction.add, 'cash_closes', {'new': {'date': '2026-11-05'}}),
+      e(4, ActivityAction.edit, 'shop_settings', {'changed': {}}),
+      e(5, ActivityAction.add, 'stock_opening', {'new': {'karat': 21, 'grams': 120}}),
+    ]);
+    await save(tester, 'log_1_names');
+  });
+
+  testWidgets('cleanup text', (tester) async {
+    await pump(tester, const StoragePage(), const Size(390, 1100));
+    await save(tester, 'log_2_cleanup');
+  });
+}
