@@ -20,13 +20,13 @@ String normalizeAr(String s) => normDigits(s)
     .replaceAll('ى', 'ي')
     .trim();
 
-/// Pieces matching every word of [query] (name, kind, number, karat or
-/// weight), of [category] when given.
+/// Pieces matching every word of [query] (name, kind, number, tag
+/// code, karat or weight), of [category] when given.
 List<ShopPiece> matchPieces(List<ShopPiece> all, String query, {PieceCategory? category}) {
   final words = normalizeAr(query).split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
   bool hit(ShopPiece p) {
     final text = normalizeAr('${p.name} ${p.category.labelAr} ${p.category.singularAr}');
-    final numbers = ['${p.number}', '${p.karat}', f2(p.weight)];
+    final numbers = ['${p.number}', '${p.karat}', f2(p.weight), if (p.barcode != null) normalizeAr(p.barcode!)];
     return words.every((w) => text.contains(w) || numbers.any((n) => n.startsWith(w)));
   }
 

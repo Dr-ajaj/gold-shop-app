@@ -551,9 +551,14 @@ class AppInput extends StatelessWidget {
     this.focusNode,
     this.textColor,
     this.dense = false,
+    this.ltr = false,
+    this.onSubmitted,
   });
   final TextEditingController controller;
-  final bool numeric, readOnly, dense;
+
+  /// [ltr]: free text that always reads left to right (a code).
+  final bool numeric, readOnly, dense, ltr;
+  final ValueChanged<String>? onSubmitted;
   final String? hint;
   final ValueChanged<String>? onChanged;
   final String? semanticsLabel;
@@ -575,8 +580,9 @@ class AppInput extends StatelessWidget {
         focusNode: focusNode,
         readOnly: readOnly,
         onChanged: onChanged,
-        textDirection: numeric ? TextDirection.ltr : null,
-        textAlign: numeric ? TextAlign.right : TextAlign.start,
+        onSubmitted: onSubmitted,
+        textDirection: numeric || ltr ? TextDirection.ltr : null,
+        textAlign: numeric || ltr ? TextAlign.right : TextAlign.start,
         keyboardType: numeric ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
         inputFormatters: numeric ? numInputFormatters : null,
         // «وضع الخصوصية»: a number field shows ★ for the developer account
