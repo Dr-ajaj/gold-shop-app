@@ -654,7 +654,11 @@ class SupabaseAuthService implements AuthService {
       if (!dev && m != null && (m.blockedByDeveloper || acc.deviceState != 'ok')) {
         shut = acc.deviceState;
         // The server repeats the state as a member block for older apps.
-        shutReason = shut == 'ok' || shut == 'blocked' ? m.blockedReason : '';
+        shutReason = switch (shut) {
+          'ok' => m.blockedReason,
+          'blocked' => deviceBlockReason(m.blockedReason),
+          _ => '',
+        };
       }
       // Kept, so going offline doesn't reopen a shut app from its cache.
       await b.store.write('access', jsonEncode({'user': u.id, 'developer': dev, 'shut': ?shut, 'reason': shutReason}));
@@ -694,7 +698,7 @@ class SupabaseAuthService implements AuthService {
     if (!b.local.auth.current.sameAs(next)) b.local.auth.publish(next);
     if (user == null) {
       _oauth?.completeError(AuthException(switch (next.status) {
-        AuthStatus.blocked => AuthErrorKind.blocked,
+        AuthStatus.blocked when !next.deviceShut => AuthErrorKind.blocked,
         AuthStatus.expired => AuthErrorKind.expired,
         _ => AuthErrorKind.pendingApproval,
       }));
@@ -794,7 +798,8 @@ class SupabaseAuthService implements AuthService {
     if (u == null) {
       // No shop yet: keep the session, the «بانتظار الموافقة» screen shows
       // (the developer or the owner of an invite code approves it).
-      if (current.status == AuthStatus.notMember || current.status == AuthStatus.needsCode) throw const AuthException(AuthErrorKind.pendingApproval);
+      // Same for a device the server shut: its own screen says why.
+      if (current.status == AuthStatus.notMember || current.status == AuthStatus.needsCode || current.deviceShut) throw const AuthException(AuthErrorKind.pendingApproval);
       final kind = switch (current.status) {
         AuthStatus.blocked => AuthErrorKind.blocked,
         AuthStatus.expired => AuthErrorKind.expired,
