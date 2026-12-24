@@ -384,9 +384,12 @@ class UnconfirmedStaff {
 
 /// Result of the `access_status` RPC.
 class AccessStatus {
-  const AccessStatus({this.developer = false, this.member, this.shopId, this.license, this.today, this.joinShop, this.joinRejected = false, this.rejected = false, this.lockGraceUntil, this.activeTheme, this.supportNumbersVisible = false});
+  const AccessStatus({this.developer = false, this.member, this.shopId, this.license, this.today, this.joinShop, this.joinRejected = false, this.rejected = false, this.lockGraceUntil, this.activeTheme, this.supportNumbersVisible = false, this.deviceState = 'ok'});
   final bool developer;
   final Member? member;
+
+  /// v157: `ok`, or why this device or account is shut (see [AuthState.deviceState]).
+  final String deviceState;
   final String? shopId;
   final LicenseInfo? license;
 
@@ -432,6 +435,7 @@ class AccessStatus {
       lockGraceUntil: dtOrNull(j['lock_grace_until']),
       activeTheme: themeIdOrNull(j['active_theme']),
       supportNumbersVisible: j['support_numbers_visible'] == true,
+      deviceState: (j['device_state'] as String?) ?? 'ok',
     );
   }
 }
