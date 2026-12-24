@@ -153,7 +153,9 @@ void main() {
     });
 
     testWidgets('$who: saving the opening stock', (t) async {
-      await open(t, _phone, showcase: showcase);
+      final f = await open(t, _phone, showcase: showcase);
+      // Opening grams are typed per branch.
+      f.branches?.show(BranchStore.olaya);
       await openStock(t);
       final save = find.byKey(const ValueKey('saveOpening24'));
       expect(save, x);

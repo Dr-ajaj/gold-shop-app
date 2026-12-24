@@ -1,6 +1,7 @@
 /// الرئيسية tab: header, sticky month-net bar, prices card, بيع / شراء.
 library;
 
+import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/layout/desktop_form_dialog.dart';
@@ -66,6 +67,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        const BranchPicker(),
                         const PriceAlertStrip(),
                         const SiteWarnBanner(),
                         const PricesCard(),

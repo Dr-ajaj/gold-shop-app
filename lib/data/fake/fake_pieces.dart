@@ -13,7 +13,7 @@ class FakePieces implements PiecesRepository {
   List<ShopPiece> get available => piecesT.values.where(_available).toList()..sort((x, y) => y.number.compareTo(x.number));
 
   @override
-  Stream<List<ShopPiece>> watchAvailable() => b.hub.watch(() => b.role == null ? const <ShopPiece>[] : available);
+  Stream<List<ShopPiece>> watchAvailable() => b.hub.watch(() => b.role == null ? const <ShopPiece>[] : [for (final p in available) if (!(b.branches?.inTransit(p.id) ?? false) && (b.branches?.visible(p.id) ?? true)) p]);
 
   @override
   Future<ShopPiece> save(ShopPiece p) async {
@@ -39,6 +39,8 @@ class FakePieces implements PiecesRepository {
     final p = piecesT[id];
     if (p == null) throw DataException.notFound;
     piecesT[id] = p.copyWith(saleId: () => saleId);
+    // The sale belongs to the branch the piece was in.
+    b.branches?.assign(saleId, b.branches!.of(id));
     b.changed();
   }
 

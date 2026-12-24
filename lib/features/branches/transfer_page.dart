@@ -1,0 +1,135 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/settings/widgets/kit.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'branch_widgets.dart';
+
+/// «نقل بضاعة»: the sender sends, the receiving branch confirms.
+class TransferPage extends ConsumerStatefulWidget {
+  const TransferPage({super.key});
+
+  @override
+  ConsumerState<TransferPage> createState() => _TransferPageState();
+}
+
+class _TransferPageState extends ConsumerState<TransferPage> {
+  String? _from;
+  bool _byPiece = true;
+  int _karat = 21;
+  final _picked = <String>{};
+  final _grams = TextEditingController();
+
+  @override
+  void dispose() {
+    _grams.dispose();
+    super.dispose();
+  }
+
+  String _g(double v) => '${f2(v)} جم';
+
+  void _send(BranchStore s, String from, String to) {
+    try {
+      s.send(from: from, to: to, pieceIds: _byPiece ? _picked.toList() : const [], karat: _karat, grams: _byPiece ? 0 : parseNum(_grams.text.trim()));
+      setState(() {
+        _picked.clear();
+        _grams.clear();
+      });
+      showToast(context, 'تم الإرسال، بانتظار الاستلام');
+    } on DataException catch (e) {
+      showToast(context, e.messageAr);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = watchBranches(ref);
+    if (s == null) return const SubPage(title: 'نقل بضاعة', child: SizedBox.shrink());
+    final c = context.shop;
+    final senders = s.sendFrom;
+    final from = senders.isEmpty ? null : (senders.contains(_from) ? _from! : senders.first);
+    final to = BranchStore.names.keys.where((k) => k != from).firstOrNull;
+    final pieces = [
+      for (final p in ref.watch(piecesRepoProvider) == null ? const <ShopPiece>[] : s.b.pieces.available)
+        if (s.of(p.id) == from && !s.inTransit(p.id)) p,
+    ];
+    _picked.removeWhere((id) => !pieces.any((p) => p.id == id));
+    Widget label(String t) => Padding(padding: const EdgeInsets.fromLTRB(6, 0, 6, 6), child: Text(t, style: TextStyle(fontSize: 13, color: c.label)));
+    Widget gap(Widget w) => Padding(padding: const EdgeInsets.only(bottom: 12), child: w);
+    final waiting = [for (final t in s.transfers) if (!t.received && senders.contains(t.from) && !s.canReceive(t.to)) t];
+
+    return SubPage(
+      title: senders.isEmpty ? 'استلام بضاعة' : 'نقل بضاعة',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final t in s.incoming)
+            ShopCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CardTitle('من ${BranchStore.names[t.from]} إلى ${BranchStore.names[t.to]}'),
+                  for (final (k, g) in t.grams) KvRow('عيار $k', _g(g)),
+                  if (t.grams.length > 1) KvRow('المجموع', _g(t.total)),
+                  const SizedBox(height: 10),
+                  PillButton('تأكيد الاستلام', key: ValueKey('confirm_${t.id}'), block: true, onPressed: () {
+                    s.confirm(t.id);
+                    showToast(context, 'تم الاستلام ✓');
+                  }),
+                ],
+              ),
+            ),
+          if (from != null && to != null) ...[
+            if (senders.length > 1) ...[
+              label('من'),
+              gap(Seg<String>(
+                options: [for (final k in senders) (k, BranchStore.names[k]!)],
+                value: from,
+                onChanged: (v) => setState(() {
+                  _from = v;
+                  _picked.clear();
+                }),
+              )),
+            ],
+            label('إلى ${BranchStore.names[to]}'),
+            gap(Seg<bool>(options: const [(true, 'بالقطع'), (false, 'بالجرام')], value: _byPiece, onChanged: (v) => setState(() => _byPiece = v))),
+            if (_byPiece)
+              ShopCard(
+                child: Column(
+                  children: [
+                    if (pieces.isEmpty) Text('لا توجد قطع', style: TextStyle(color: c.label)),
+                    for (final p in pieces)
+                      Material(type: MaterialType.transparency, child: CheckboxListTile(
+                        key: ValueKey('tp_${p.id}'),
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        value: _picked.contains(p.id),
+                        title: Text('${p.name} · عيار ${p.karat}'),
+                        secondary: Text(_g(p.weight)),
+                        onChanged: (v) => setState(() => v! ? _picked.add(p.id) : _picked.remove(p.id)),
+                      )),
+                  ],
+                ),
+              )
+            else
+              ShopCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    gap(Seg<int>(options: [for (final k in karats) (k, '$k')], value: _karat, onChanged: (v) => setState(() => _karat = v))),
+                    LabeledField(label: 'الوزن (جم)', controller: _grams, numeric: true, hint: '0', fieldKey: const ValueKey('trGrams'), onChanged: (_) => setState(() {})),
+                    KvRow('المتوفر', _g(s.stockOf(from, _karat))),
+                  ],
+                ),
+              ),
+            PillButton('إرسال النقل', key: const ValueKey('trSend'), block: true, onPressed: (_byPiece ? _picked.isEmpty : _grams.text.trim().isEmpty) ? null : () => _send(s, from, to)),
+          ],
+          for (final t in waiting)
+            Padding(padding: const EdgeInsets.only(top: 12), child: KvRow('بانتظار استلام ${BranchStore.names[t.to]}', _g(t.total))),
+        ],
+      ),
+    );
+  }
+}
