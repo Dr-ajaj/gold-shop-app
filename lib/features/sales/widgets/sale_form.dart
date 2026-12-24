@@ -12,6 +12,7 @@ import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/customers/customer_picker.dart';
 import 'package:gold_shop_app/data/showcase.dart';
+import 'package:gold_shop_app/features/pieces/piece_code.dart' show TagData;
 import 'package:gold_shop_app/features/pieces/piece_name_field.dart';
 import 'package:gold_shop_app/features/pieces/piece_widgets.dart';
 import 'package:material_ui/material_ui.dart';
@@ -490,6 +491,20 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     _fillPayment();
   }
 
+  /// Karat and weight written on a tag whose piece is not on display.
+  void _fillTag(TagData d) {
+    setState(() {
+      _picked = null;
+      _karat = d.karat ?? _karat;
+      _priceAuto = true;
+      _autoPrice();
+      if (d.weight != null) _weight.text = jsNum(d.weight!);
+      if (d.name != null) _note.text = d.name!;
+      _err = '';
+    });
+    _bump();
+  }
+
   /// Writes the price of the chosen pieces as the payment (and, in «حساب
   /// العرض», as the agreed total), unless the cashier typed their own, split
   /// the payment, or part of the basket has no known price.
@@ -958,6 +973,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
                     selected: _picked,
                     taken: {for (final p in _shown) ?p?.id},
                     onPick: _pickPiece,
+                    onTag: _fillTag,
                     onClear: () => setState(() => _picked = null),
                   )
                 : AppInput(controller: _note, semanticsLabel: 'اسم أو وصف القطعة'),

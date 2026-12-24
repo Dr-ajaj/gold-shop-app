@@ -25,7 +25,9 @@ class FakePieces implements PiecesRepository {
   List<ShopPiece> get available => piecesT.values.where(_available).toList()..sort((x, y) => y.number.compareTo(x.number));
 
   @override
-  Stream<List<ShopPiece>> watchAvailable() => b.hub.watch(() => b.role == null ? const <ShopPiece>[] : [for (final p in available) if (!(b.branches?.inTransit(p.id) ?? false) && (b.branches?.visible(p.id) ?? true)) p]);
+  Stream<List<ShopPiece>> watchAvailable() => b.hub.watch(_onDisplay);
+
+  List<ShopPiece> _onDisplay() => b.role == null ? const <ShopPiece>[] : [for (final p in available) if (!(b.branches?.inTransit(p.id) ?? false) && (b.branches?.visible(p.id) ?? true)) p];
 
   @override
   Future<ShopPiece> save(ShopPiece p) async {
@@ -69,6 +71,13 @@ class FakePieces implements PiecesRepository {
     // The sale belongs to the branch the piece was in.
     b.branches?.assign(saleId, b.branches!.of(id));
     b.changed();
+  }
+
+  @override
+  Future<bool> isGone(String code) async {
+    final key = code.toUpperCase(), n = int.tryParse(code);
+    final here = {for (final p in _onDisplay()) p.id};
+    return piecesT.values.any((p) => p.deletedAt == null && !here.contains(p.id) && (p.barcode?.toUpperCase() == key || p.number == n));
   }
 
   /// Sample pieces with their photos (making charges in USD per gram).
