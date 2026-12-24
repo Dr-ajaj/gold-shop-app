@@ -1,3 +1,4 @@
+import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
@@ -22,6 +23,25 @@ class CustomersScreen extends ConsumerStatefulWidget {
 
 class _CustomersScreenState extends ConsumerState<CustomersScreen> {
   String _q = '';
+  bool _searching = false;
+
+  Widget _list(List<CustomerBalance> rows) {
+    final c = context.shop;
+    return ListCard(
+                    children: [
+                      for (final b in rows)
+                        ListRow(
+                          key: ValueKey('cust_${b.customer.id}'),
+                          leading: IconBox(null, soft: true, round: true, text: b.customer.name.trim().isEmpty ? '؟' : String.fromCharCode(b.customer.name.trim().runes.first)),
+                          title: b.customer.name,
+                          subtitle: b.customer.phone.isEmpty ? null : b.customer.phone,
+                          subtitleLtr: true,
+                          trailing: b.balanceUsd > 0.005 ? TagPill(tx('باقي ${ltr(LocalCur.n2(b.balanceUsd))} ${LocalCur.sym}', 'المتبقي ${ltr(LocalCur.n2(b.balanceUsd))} ${LocalCur.sym}'), kind: TagKind.debt) : Text('${fCount(b.salesCount)} عملية', style: TextStyle(fontSize: 12, color: c.label)),
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CustomerDetailScreen(customerId: b.customer.id))),
+                        ),
+                    ],
+                  );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +51,8 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
     final owed = totalOwed(all);
     final canAdd = ref.watch(currentRoleProvider)?.canAddCustomers ?? false;
     final desktop = isDesktopLayout(context);
+    final branches = watchBranches(ref);
+    final grouped = branches != null && branches.view == null;
     return SafeArea(
       bottom: false,
       child: SingleChildScrollView(
@@ -46,12 +68,19 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                 Row(
                   children: [
                     Expanded(child: Text(tx('الزبائن', 'العملاء'), style: Theme.of(context).textTheme.headlineLarge)),
+                    if (branches != null)
+                      QuietIcon(Icons.search_rounded, key: const ValueKey('cSearchOpen'), tooltip: 'بحث', onPressed: () => setState(() {
+                        _searching = !_searching;
+                        if (!_searching) _q = '';
+                      })),
                     if (canAdd) PillButton(tx('+ زبون', '+ عميل'), key: const ValueKey('cAdd'), size: BtnSize.sm, onPressed: () => showCustomerForm(context, ref)),
                   ],
                 ),
                 const SizedBox(height: 12),
-                TextField(
+                const BranchPicker(),
+                if (branches == null || _searching) TextField(
                   key: const ValueKey('cSearch'),
+                  autofocus: _searching,
                   onChanged: (v) => setState(() => _q = v),
                   decoration: InputDecoration(
                     hintText: 'ابحث بالاسم أو الرقم',
@@ -73,21 +102,15 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   const HiddenDataCard()
                 else if (list.isEmpty)
                   Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(tx('ما في زبائن', 'لا يوجد عملاء'), style: TextStyle(color: c.label))))
-                else
-                  ListCard(
-                    children: [
-                      for (final b in list)
-                        ListRow(
-                          key: ValueKey('cust_${b.customer.id}'),
-                          leading: IconBox(null, soft: true, round: true, text: b.customer.name.trim().isEmpty ? '؟' : String.fromCharCode(b.customer.name.trim().runes.first)),
-                          title: b.customer.name,
-                          subtitle: b.customer.phone.isEmpty ? null : b.customer.phone,
-                          subtitleLtr: true,
-                          trailing: b.balanceUsd > 0.005 ? TagPill(tx('باقي ${ltr(LocalCur.n2(b.balanceUsd))} ${LocalCur.sym}', 'المتبقي ${ltr(LocalCur.n2(b.balanceUsd))} ${LocalCur.sym}'), kind: TagKind.debt) : Text('${fCount(b.salesCount)} عملية', style: TextStyle(fontSize: 12, color: c.label)),
-                          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CustomerDetailScreen(customerId: b.customer.id))),
-                        ),
+                else if (grouped)
+                  for (final e in BranchStore.names.entries) ...[
+                    if (list.any((b) => branches.of(b.customer.id) == e.key)) ...[
+                      Padding(padding: const EdgeInsets.fromLTRB(6, 0, 6, 6), child: Text(e.value, style: TextStyle(fontWeight: FontWeight.w700, color: c.label))),
+                      _list([for (final b in list) if (branches.of(b.customer.id) == e.key) b]),
                     ],
-                  ),
+                  ]
+                else
+                  _list(list),
               ],
             ),
           ),

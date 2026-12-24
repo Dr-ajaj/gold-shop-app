@@ -11,6 +11,7 @@ import '../push/push_service.dart';
 import '../sync/write_lock.dart';
 import '../watch.dart';
 import 'fake_admin.dart';
+import 'fake_branches.dart';
 import 'fake_devices.dart';
 import 'fake_pieces.dart';
 import 'fake_tools.dart';
@@ -55,9 +56,11 @@ class FakeBackend {
     workshops = FakeWorkshops(this);
     orders = FakeOrders(this);
     pieces = FakePieces(this);
+    if (showcase) branches = BranchStore(this);
     if (seed && showcase) pieces.seed();
     if (seed) _seed();
     if (seed && openTools) _seedTools();
+    if (seed) branches?.seed();
     if (signedInAs != null) auth.signInAs(signedInAs);
   }
 
@@ -107,6 +110,9 @@ class FakeBackend {
   late final FakeWorkshops workshops;
   late final FakeOrders orders;
   late final FakePieces pieces;
+
+  /// «الأفرع»; only the showcase account has them.
+  BranchStore? branches;
 
   /// «فعّل الإشعارات» in the demo: only remembers the tap.
   final FakePush push = FakePush();
@@ -202,7 +208,10 @@ class FakeBackend {
     );
   }
 
-  void changed() => hub.notify();
+  void changed() {
+    branches?.claim();
+    hub.notify();
+  }
 
   /// Called after every local write (the Supabase backend queues it for sync).
   void Function(String table, String kind, Map<String, Object?> row)? writeHook;
@@ -391,7 +400,7 @@ class _FakeSales implements SalesRepository {
     final today = b.clock.today();
     final uid = b.auth.current.user?.id;
     return b.salesT.values.where((s) {
-      if (s.isDeleted) return false;
+      if (s.isDeleted || !(b.branches?.visible(s.id) ?? true)) return false;
       if (r == Role.sales) return s.createdBy == uid && (s.createdAt == null || isoDate(s.createdAt!.toLocal()) == today || s.date == today);
       return r != null;
     }).toList()
@@ -468,7 +477,7 @@ class _FakePurchases implements PurchasesRepository {
   @override
   Stream<List<Purchase>> watchPurchases({DateRange? range}) => b.hub.watch(() {
     if (b.role == null || b.role == Role.sales) return const <Purchase>[];
-    return b.purchasesT.values.where((p) => p.deletedAt == null && (range == null || range.contains(p.date))).toList()
+    return b.purchasesT.values.where((p) => p.deletedAt == null && (b.branches?.visible(p.id) ?? true) && (range == null || range.contains(p.date))).toList()
       ..sort((x, y) {
         final d = y.date.compareTo(x.date);
         return d != 0 ? d : (y.createdAt ?? DateTime(0)).compareTo(x.createdAt ?? DateTime(0));
@@ -525,7 +534,7 @@ class _FakeCustomers implements CustomersRepository {
   _FakeCustomers(this.b);
   final FakeBackend b;
 
-  List<Customer> _all() => b.role == null ? const [] : (b.customersT.values.toList()..sort((x, y) => x.name.compareTo(y.name)));
+  List<Customer> _all() => b.role == null ? const [] : (b.customersT.values.where((c) => b.branches?.visible(c.id) ?? true).toList()..sort((x, y) => x.name.compareTo(y.name)));
   Iterable<Sale> _liveSales() => b.salesT.values.where((s) => s.counts);
 
   @override
@@ -753,12 +762,14 @@ class _FakeStock implements StockRepository {
   final FakeBackend b;
 
   @override
-  Stream<Map<int, double>> watchOpening() => b.hub.watch(() => Map.unmodifiable(b.openingT));
+  Stream<Map<int, double>> watchOpening() => b.hub.watch(() => Map.unmodifiable(b.branches?.opening ?? b.openingT));
 
   @override
   Future<void> setOpening(int karat, double grams) async {
     b.require((r) => r.canEditStock);
-    b.openingT[karat] = grams;
+    final br = b.branches;
+    if (br != null && br.view == null) throw const DataException('branch', 'اختر الفرع أولاً');
+    (br?.view == BranchStore.malaz ? br!.openingSecond : b.openingT)[karat] = grams;
     b.wrote('stock_opening', 'upsert_pk', {'karat': karat, 'grams': grams});
     b.changed();
   }

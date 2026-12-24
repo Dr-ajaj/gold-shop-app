@@ -1,3 +1,4 @@
+import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
@@ -9,33 +10,93 @@ import '../settings_providers.dart';
 import '../widgets/kit.dart';
 
 /// المخزون: grams per karat = opening + purchases − sales (opening is editable).
-class StockPage extends ConsumerWidget {
+class StockPage extends ConsumerStatefulWidget {
   const StockPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<StockPage> createState() => _StockPageState();
+}
+
+class _StockPageState extends ConsumerState<StockPage> {
+  bool _searching = false;
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final branches = watchBranches(ref);
+    final mode = branches?.stockMode ?? StockMode.grams;
+    final pieces = branches == null ? const <ShopPiece>[] : ref.watch(availablePiecesProvider).value ?? const <ShopPiece>[];
     final c = context.shop;
     final opening = ref.watch(stockOpeningProvider).value ?? const <int, double>{};
     final purchases = ref.watch(allPurchasesProvider).value ?? const <Purchase>[];
     final sales = ref.watch(allSalesProvider).value ?? const <Sale>[];
-    final canEdit = ref.watch(currentRoleProvider)?.canEditStock ?? false;
+    // Opening grams are typed per branch, never on «كل الأفرع».
+    final canEdit = (ref.watch(currentRoleProvider)?.canEditStock ?? false) && (branches == null || branches.view != null);
     return SubPage(
       title: 'المخزون',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (branches == null)
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
             child: Text(tx('المخزون = الرصيد الافتتاحي + المشتريات − المبيعات (بالغرام)', 'المخزون = الرصيد الافتتاحي + المشتريات − المبيعات (بالجرام)'), style: TextStyle(fontSize: 13, color: c.label)),
           ),
+          if (branches != null) ...[
+            Row(
+              children: [
+                const Expanded(child: BranchPicker(bottom: 0)),
+                if (branches.lockedTo != null) const Spacer(),
+                QuietIcon(Icons.search_rounded, key: const ValueKey('stockSearchOpen'), tooltip: 'بحث', onPressed: () => setState(() {
+                  _searching = !_searching;
+                  _q = '';
+                })),
+                PopupMenuButton<StockMode>(
+                  key: const ValueKey('stockMode'),
+                  tooltip: 'طريقة العرض',
+                  icon: Icon(Icons.tune_rounded, size: 22, color: c.label),
+                  initialValue: mode,
+                  onSelected: (v) {
+                    branches.stockMode = v;
+                    branches.show(branches.view);
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: StockMode.grams, child: Text('بالجرام')),
+                    PopupMenuItem(value: StockMode.pieces, child: Text('بعدد القطع')),
+                    PopupMenuItem(value: StockMode.both, child: Text('الاثنان')),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            if (_searching) ...[
+              TextField(
+                key: const ValueKey('stockSearch'),
+                autofocus: true,
+                onChanged: (v) => setState(() => _q = v.trim()),
+                decoration: const InputDecoration(hintText: 'اسم القطعة أو رقمها'),
+              ),
+              ShopCard(
+                child: Column(
+                  children: [
+                    for (final p in pieces)
+                      if (p.name.contains(_q) || '${p.number}'.contains(_q)) KvRow('${p.number} · ${p.name} · عيار ${p.karat}', '${f2(p.weight)} جم'),
+                  ],
+                ),
+              ),
+            ],
+          ],
           for (final k in karats)
             _KaratCard(
-              key: ValueKey('karat$k'),
+              key: ValueKey('karat$k${branches?.view ?? ''}'),
               karat: k,
               saved: opening[k] ?? 0,
               purchases: purchases,
               sales: sales,
               canEdit: canEdit,
+              mode: mode,
+              pieceCount: branches == null ? null : pieces.where((p) => p.karat == k).length,
+              moved: branches?.moved(k, branches.view) ?? 0,
               confirmSave: ref.watch(isShowcaseProvider),
               onSave: (v) async {
                 try {
@@ -54,7 +115,7 @@ class StockPage extends ConsumerWidget {
 }
 
 class _KaratCard extends StatefulWidget {
-  const _KaratCard({super.key, required this.karat, required this.saved, required this.purchases, required this.sales, required this.canEdit, required this.onSave, this.confirmSave = false});
+  const _KaratCard({super.key, required this.karat, required this.saved, required this.purchases, required this.sales, required this.canEdit, required this.onSave, this.confirmSave = false, this.mode = StockMode.grams, this.pieceCount, this.moved = 0});
   final int karat;
   final double saved;
   final List<Purchase> purchases;
@@ -66,6 +127,9 @@ class _KaratCard extends StatefulWidget {
 
   /// Sample shop: a «حفظ» button, and a message once the amount is stored.
   final bool confirmSave;
+  final StockMode mode;
+  final int? pieceCount;
+  final double moved;
 
   @override
   State<_KaratCard> createState() => _KaratCardState();
@@ -83,6 +147,13 @@ class _KaratCardState extends State<_KaratCard> {
     _focus.addListener(() {
       if (!_focus.hasFocus) _commit();
     });
+  }
+
+  @override
+  void didUpdateWidget(_KaratCard old) {
+    super.didUpdateWidget(old);
+    // The stored amount arrived or changed (branch switch): show it.
+    if (old.saved != widget.saved && !_focus.hasFocus) _ctl.text = _fmt(widget.saved);
   }
 
   @override
@@ -116,7 +187,10 @@ class _KaratCardState extends State<_KaratCard> {
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
-    final line = stockLine(widget.karat, opening: _draft ?? widget.saved, purchases: widget.purchases, sales: widget.sales);
+    final line = stockLine(widget.karat, opening: _draft ?? widget.saved, purchases: widget.purchases, sales: widget.sales, moved: widget.moved);
+    if (widget.mode == StockMode.pieces) {
+      return ShopCard(child: KvRow('عيار ${widget.karat}', '${widget.pieceCount ?? 0} قطعة'));
+    }
     return ShopCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -156,6 +230,8 @@ class _KaratCardState extends State<_KaratCard> {
                 onPressed: _draft == null || _draft == widget.saved ? null : _commit,
               ),
             ),
+          if (widget.mode == StockMode.both && widget.pieceCount != null) KvRow('عدد القطع', '${widget.pieceCount} قطعة'),
+          if (widget.moved != 0) KvRow('± المنقول', '${f2(widget.moved)} جم'),
           KvRow('+ المشتريات', tx('${f2(line.purchased)} غ', '${f2(line.purchased)} جم')),
           KvRow('− المبيعات', tx('${f2(line.sold)} غ', '${f2(line.sold)} جم')),
           const SizedBox(height: 6),

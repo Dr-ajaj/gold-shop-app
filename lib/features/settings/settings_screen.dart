@@ -1,3 +1,5 @@
+import 'package:gold_shop_app/features/branches/transfer_page.dart';
+import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
@@ -102,6 +104,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final role = user?.role;
     final canSee = role?.canEditSettings ?? false;
     final version = ref.watch(appVersionProvider);
+    final branches = watchBranches(ref);
     final now = ref.watch(clockProvider).now();
     final today = ref.watch(todayProvider);
     final lock = ref.watch(appLockProvider);
@@ -134,7 +137,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         listenable: lock,
         builder: (context, _) {
           String stockSub() {
-            final lines = stockLines(opening: opening, purchases: purchases, sales: sales);
+            final lines = stockLines(opening: opening, purchases: purchases, sales: sales, moved: (k) => branches?.moved(k, branches.view) ?? 0);
             String g(int k) => f2(lines.firstWhere((l) => l.karat == k).current);
             return tx('21: ${g(21)} غ · 24: ${g(24)} غ', '21: ${g(21)} جم · 24: ${g(24)} جم');
           }
@@ -161,6 +164,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           final groups = <_Group>[
             _Group('tools', 'أدوات المحل', [
+              if (branches != null && branches.canTransfer)
+                _Row(Icons.swap_horiz, 'نقل بضاعة', () => branches.incoming.isEmpty ? 'بين الأفرع' : 'بانتظار الاستلام: ${branches.incoming.length}', () => _push(const TransferPage())),
               _Row(Icons.inventory_2_outlined, 'المخزون', stockSub, tool(const StockPage()), locked: !toolsOpen),
               if (ref.watch(piecesRepoProvider) != null)
                 _Row(Icons.diamond_outlined, 'المعروضات', () => 'القطع المتوفرة: ${fCount(ref.watch(availablePiecesProvider).value?.length ?? 0)}', () => _push(const PiecesPage())),
@@ -225,7 +230,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       Text(shop.nameAr, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: c.value)),
                       Text(user == null ? '—' : '${user.displayName} · ${user.email}', key: const ValueKey('setWho'), textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: TextStyle(fontSize: 13, color: c.label)),
                       const SizedBox(height: 4),
-                      if (role != null) TagPill(role.labelAr),
+                      if (role != null)
+                        branches == null ? TagPill(role.labelAr) : Text(branchLine(branches, role), key: const ValueKey('branchLine'), style: TextStyle(fontSize: 11, color: c.label)),
                     ],
                   ),
                 ),

@@ -1,3 +1,4 @@
+import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/providers.dart';
@@ -147,6 +148,22 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
     }
   }
 
+  Future<void> _pickBranch(BranchStore s, Member m) async {
+    final picked = await showShopSheet<String>(context, (ctx) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SheetTitle(m.label),
+            for (final e in BranchStore.names.entries) ListTile(key: ValueKey('mb_${e.key}'), title: Text(e.value), onTap: () => Navigator.pop(ctx, e.key)),
+            // «مشاهدة التقارير»: the owner chooses one branch or all of them.
+            if (m.role == Role.viewer) ListTile(key: const ValueKey('mb_all'), title: const Text('كل الأفرع'), onTap: () => Navigator.pop(ctx, '')),
+          ],
+        ));
+    if (picked == null) return;
+    s.allBranchMembers.remove(m.id);
+    picked.isEmpty ? s.allBranchMembers.add(m.id) : s.assign(m.id, picked);
+    s.show(s.view);
+  }
+
   @override
   Widget build(BuildContext context) {
     final role = ref.watch(currentRoleProvider);
@@ -160,11 +177,16 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
         if (!devs.contains(m.email.trim().toLowerCase()) || (me != null && m.userId == me)) m,
     ]..sort((a, b) => a.role.index.compareTo(b.role.index));
     final quota = staffQuotaOf(ref);
+    final branches = watchBranches(ref);
+    final owner = branches?.isOwner ?? false;
+    // A picked branch lists its own people and whoever sees every branch.
+    if (branches?.view case final v?) members.removeWhere((m) => m.role != Role.owner && !branches!.allBranchMembers.contains(m.id) && branches.of(m.id) != v);
     return SubPage(
       title: 'الموظفون',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const BranchPicker(),
           ListCard(
             children: [
               for (final u in members)
@@ -172,7 +194,9 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
                   key: ValueKey('member_${u.id}'),
                   leading: IconBox(null, soft: true, round: true, text: u.label.isEmpty ? '؟' : String.fromCharCode(u.label.runes.first).toUpperCase()),
                   title: u.role == Role.owner ? '${u.label} · صاحب المحل' : u.label,
+                  onTap: branches != null && owner && u.role != Role.owner ? () => _pickBranch(branches, u) : null,
                   subtitle: [
+                    if (branches != null) u.role == Role.owner || branches.allBranchMembers.contains(u.id) ? 'كل الأفرع' : BranchStore.names[branches.of(u.id)]!.replaceFirst('فرع ', ''),
                     u.pending ? '${u.email} · بانتظار أول دخول' : u.email,
                     if (u.accessUntil != null) accessUntilLabel(u, ref.watch(todayProvider)),
                   ].join('\n'),
@@ -201,6 +225,32 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
                 ),
             ],
           ),
+          if (branches != null && owner && members.any((m) => m.role == Role.manager))
+            ShopCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const CardTitle('نقل البضاعة'),
+                  for (final m in members.where((m) => m.role == Role.manager))
+                    Row(
+                      children: [
+                        Expanded(child: Text(m.label)),
+                        for (final (title, set, id) in [('إرسال', branches.senders, 'send'), ('استلام', branches.receivers, 'recv')]) ...[
+                          Text(title, style: TextStyle(fontSize: 13, color: c.label)),
+                          Checkbox(
+                            key: ValueKey('${id}_${m.id}'),
+                            value: set.contains(m.id),
+                            onChanged: (v) {
+                              v! ? set.add(m.id) : set.remove(m.id);
+                              branches.show(branches.view);
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
+                ],
+              ),
+            ),
           // Plan (v148): «الموظفين: 1 من 1» only when the plan has a limit.
           if (quota.limit != null)
             Padding(
