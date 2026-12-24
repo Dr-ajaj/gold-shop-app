@@ -6,6 +6,7 @@ import 'storage/storage.dart';
 import 'support_chat/support_chat.dart';
 import 'push/push_service.dart';
 import 'fake/fake_backend.dart';
+import 'fake/fake_branches.dart';
 import 'sync/feature_store.dart';
 import 'sync/seasonal_theme_store.dart';
 import 'sync/whats_new_store.dart';
@@ -36,6 +37,7 @@ class DataBackend {
     required this.workshops,
     required this.orders,
     this.pieces,
+    this.branches,
     this.writeLock,
     this.seasonalTheme,
     this.supportAccess,
@@ -73,6 +75,7 @@ class DataBackend {
     workshops: f.workshops,
     orders: f.orders,
     pieces: f.showcase ? f.pieces : null,
+    branches: f.branches,
     writeLock: f.writeLock,
     seasonalTheme: f.seasonalTheme,
     supportAccess: f.support,
@@ -116,6 +119,9 @@ class DataBackend {
 
   /// «المعروضات»; null = not offered (every real shop for now).
   final PiecesRepository? pieces;
+
+  /// «الأفرع» (REFERENCE §44); null = a single shop (every real shop).
+  final BranchStore? branches;
 
   /// Local write lock (old / long-offline copies stop saving); null = none.
   final WriteLock? writeLock;
@@ -294,3 +300,10 @@ final whatsNewStateProvider = StreamProvider<WhatsNewState>((ref) {
   final w = ref.watch(dataBackendProvider).whatsNew;
   return w == null ? Stream.value(const WhatsNewState()) : w.watch();
 });
+
+// ---- «الأفرع» ----
+
+final branchesProvider = Provider<BranchStore?>((ref) => ref.watch(dataBackendProvider).branches);
+
+/// Changes whenever branch data does; watch it next to [branchesProvider].
+final branchTickProvider = StreamProvider<int>((ref) => ref.watch(branchesProvider)?.watch() ?? Stream.value(0));

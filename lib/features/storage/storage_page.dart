@@ -88,15 +88,15 @@ class _StoragePageState extends ConsumerState<StoragePage> {
       context,
       title: 'تنظيف السجلات القديمة',
       message: !_developer
-          ? tx('سيُمسح الأقدم من ${_keepLabel(_keepDays)} من سجلات الأسعار والدخول.\nلا يُمس سجل النشاط والمبيعات والزبائن والمستحقات والمخزون.', 'سيتم مسح ما هو أقدم من ${_keepLabel(_keepDays)} من سجلات الأسعار والدخول.\nسجل النشاط والمبيعات والعملاء والمستحقات والمخزون لن تتأثر.')
-          : tx('سيُمسح الأقدم من ${_keepLabel(_keepDays)} من سجلات الأسعار والنشاط والدخول.\nلا تُمس المبيعات والزبائن والمستحقات والمخزون.', 'سيتم مسح ما هو أقدم من ${_keepLabel(_keepDays)} من سجلات الأسعار والنشاط والدخول.\nالمبيعات والعملاء والمستحقات والمخزون لن تتأثر.'),
-      confirmLabel: tx('نظّف', 'تنظيف'),
+          ? 'سيتم مسح ما هو أقدم من ${_keepLabel(_keepDays)} من سجلات الأسعار والدخول.\nسجل النشاط والمبيعات والعملاء والمستحقات والمخزون لن تتأثر.'
+          : 'سيتم مسح ما هو أقدم من ${_keepLabel(_keepDays)} من سجلات الأسعار والنشاط والدخول.\nالمبيعات والعملاء والمستحقات والمخزون لن تتأثر.',
+      confirmLabel: 'تنظيف',
       danger: true,
     );
     if (!ok) return;
     await _run(() async {
       final n = await ref.read(storageServiceProvider)!.prune(keepDays: _keepDays);
-      return tx('مُسح ${fCount(n)} سجل قديم', 'تم مسح ${fCount(n)} سجل قديم');
+      return 'تم مسح ${fCount(n)} سجل قديم';
     });
   }
 
@@ -171,12 +171,12 @@ class _StoragePageState extends ConsumerState<StoragePage> {
                 const CardTitle('تنظيف السجلات القديمة'),
                 Text(
                   !(user?.isDeveloper ?? false)
-                      ? tx('يمسح الأقدم من سجلات الأسعار والدخول ويُبقي الأحدث. لا يُمس سجل النشاط والمبيعات والزبائن والمستحقات والمخزون.', 'يمسح الأقدم من سجلات الأسعار والدخول، ويُبقي الأحدث. سجل النشاط والمبيعات والعملاء والمستحقات والمخزون لن تتأثر.')
-                      : tx('يمسح الأقدم من سجلات الأسعار والنشاط والدخول ويُبقي الأحدث. لا تُمس المبيعات والزبائن والمستحقات والمخزون.', 'يمسح الأقدم من سجلات الأسعار والنشاط والدخول، ويُبقي الأحدث. المبيعات والعملاء والمستحقات والمخزون لن تتأثر.'),
+                      ? 'يمسح الأقدم من سجلات الأسعار والدخول، ويُبقي الأحدث. سجل النشاط والمبيعات والعملاء والمستحقات والمخزون لن تتأثر.'
+                      : 'يمسح الأقدم من سجلات الأسعار والنشاط والدخول، ويُبقي الأحدث. المبيعات والعملاء والمستحقات والمخزون لن تتأثر.',
                   style: TextStyle(color: c.label, fontSize: 13),
                 ),
                 const SizedBox(height: 10),
-                Text(tx('خلّي آخر:', 'الاحتفاظ بآخر:'), style: TextStyle(color: c.label, fontSize: 13)),
+                Text('الاحتفاظ بآخر:', style: TextStyle(color: c.label, fontSize: 13)),
                 const SizedBox(height: 6),
                 Seg<int>(
                   key: const ValueKey('stKeep'),
@@ -185,7 +185,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
                   onChanged: (v) => setState(() => _keepDays = v),
                 ),
                 const SizedBox(height: 10),
-                PillButton(tx('نظّف الأقدم', 'تنظيف السجلات الأقدم'), key: const ValueKey('stPrune'), kind: BtnKind.ghost, block: true, onPressed: _busy || !isOwner ? null : _prune),
+                PillButton('تنظيف السجلات الأقدم', key: const ValueKey('stPrune'), kind: BtnKind.ghost, block: true, onPressed: _busy || !isOwner ? null : _prune),
               ],
             ),
           ),
