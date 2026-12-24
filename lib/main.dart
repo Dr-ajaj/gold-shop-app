@@ -1,3 +1,4 @@
+import 'data/backup/backup_vault.dart';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -40,7 +41,13 @@ Future<void> main() async {
     );
     // Web (PWA): online only, nothing is kept on the device between visits.
     final KeyValueStore store = kIsWeb ? MemoryStore() : FileStore(Directory('${(await getApplicationSupportDirectory()).path}/${shop.shopId}'));
-    final backend = await SupabaseBackend.open(client: Supabase.instance.client, store: store, appVersion: info.version, appBuild: build, hubUrl: shop.hubUrl, hubKey: shop.hubKey, hubShopId: shop.shopId);
+    BackupVault? vault;
+    try {
+      vault = await openDeviceVault(shop.shopId);
+    } catch (e) {
+      debugPrint('no device backup: $e');
+    }
+    final backend = await SupabaseBackend.open(backupVault: vault, client: Supabase.instance.client, store: store, appVersion: info.version, appBuild: build, hubUrl: shop.hubUrl, hubKey: shop.hubKey, hubShopId: shop.shopId);
     overrides.add(dataBackendProvider.overrideWithValue(backend.data));
     if (backend.local.settingsV.autoRefresh) backend.prices.refresh();
   } else {

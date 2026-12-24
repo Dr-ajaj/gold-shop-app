@@ -1,6 +1,7 @@
 /// One import for features: contracts, models, providers and the fake backend.
 library;
 
+export 'backup/device_backup.dart';
 export 'contracts.dart';
 export 'fake/fake_admin.dart' show FakeAdminRepository, FakeInvitesRepository, FakeLicenseService, fakeUserId;
 export 'fake/fake_backend.dart' show FakeBackend, FakeAuthService, FakePricesService, FakeSyncService;

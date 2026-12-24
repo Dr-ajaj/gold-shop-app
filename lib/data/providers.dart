@@ -1,3 +1,4 @@
+import 'backup/device_backup.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'contracts.dart';
@@ -43,6 +44,7 @@ class DataBackend {
     this.storage,
     this.supportChat,
     this.push,
+    this.deviceBackup,
     this.developerEmails = const {},
     this.demo = false,
   });
@@ -133,6 +135,9 @@ class DataBackend {
 
   /// «راسل الدعم» (owner ↔ developer); null = not offered.
   final SupportChatService? supportChat;
+
+  /// The daily encrypted copy kept on this device.
+  final DeviceBackup? deviceBackup;
 
   /// «فعّل الإشعارات» (web only for now); null = not offered.
   final PushService? push;
@@ -240,6 +245,7 @@ final todayProvider = NotifierProvider<TodayNotifier, String>(TodayNotifier.new)
 /// Server space of the shop (null when the backend has none).
 final supportChatProvider = Provider<SupportChatService?>((ref) => ref.watch(dataBackendProvider).supportChat);
 final pushServiceProvider = Provider<PushService?>((ref) => ref.watch(dataBackendProvider).push);
+final deviceBackupProvider = Provider<DeviceBackup?>((ref) => ref.watch(dataBackendProvider).deviceBackup);
 final storageServiceProvider = Provider<StorageService?>((ref) => ref.watch(dataBackendProvider).storage);
 
 /// Pieces on display that are not sold (empty when not offered).

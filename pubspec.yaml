@@ -60,6 +60,9 @@ dependencies:
   video_player: ^2.14.1
   http: ^1.2.0
   image_picker: ^1.2.4
+  cryptography: ^2.9.0
+  web: ^1.1.2
+  archive: ^3.6.1
 
 dev_dependencies:
   flutter_test:
