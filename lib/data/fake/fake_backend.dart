@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../core/config/env.dart';
 import '../contracts.dart';
 import '../sync/feature_store.dart';
 import '../sync/seasonal_theme_store.dart';
@@ -27,7 +28,7 @@ import 'fake_tools.dart';
 /// * samer@dardahab.com — sales (سامر)
 /// * layla@dardahab.com — viewer (ليلى)
 /// Login e-mail of the showcase account (`lib/data/showcase.dart`).
-const showcaseEmail = 'demo@dardahab.demo';
+const showcaseEmail = Env.trial ? 'demo@demo.local' : 'demo@dardahab.demo';
 
 class FakeBackend {
   FakeBackend({AppClock? clock, bool seed = true, Role? signedInAs, bool openTools = false, this.shiftDays = 0, this.showcase = false})

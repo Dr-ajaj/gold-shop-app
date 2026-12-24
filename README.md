@@ -48,6 +48,14 @@ flutter build apk --dart-define=SHOP=my_shop      # with SHOP=my_shop in the env
 
 The first command writes `shops/my_shop/`; colours that would be hard to read are refused. `country` is `SA` (riyals, Saudi payment methods, drafts, display pieces) or `SY`. The app opens only after `supabase_url` and `supabase_anon_key` are filled in with the customer's own server. After running `shop_identity.dart` for another shop, run it for `dar_dahab` again before committing.
 
+**Its server**
+
+`python3 tool/server_setup.py my_shop --owner <e-mail>` writes one SQL file for the customer's own new project: [supabase/README.md](supabase/README.md), «A new shop's server».
+
+**Trial copy (Android)**
+
+`--dart-define=TRIAL=true` builds a shop's app on sample data with no server; `.github/workflows/trial-apk.yml` makes one with its own name and id.
+
 **Deep: a different interface for one customer**
 
 Put the customer's screens in `lib/shops/my_shop/` and add one line to `lib/shops/registry.dart`. Any of login, home, reports, customers, settings, workshop and the bottom bar can be replaced; the rest stay the template's. Data and the calculation (`gold_core`) are shared, and other customers' apps are not affected.

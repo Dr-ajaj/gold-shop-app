@@ -23,6 +23,10 @@ abstract final class Env {
   /// clickable preview (`--dart-define=TOOLS_PREVIEW=true`).
   static const toolsPreview = bool.fromEnvironment('TOOLS_PREVIEW');
 
+  /// Trial copy of a shop made with tool/new_shop.py: opens on sample data by
+  /// itself, with no server. Only the gold price is real. Nothing is kept.
+  static const trial = bool.fromEnvironment('TRIAL');
+
   /// Build number (pubspec `+N`) passed by the release workflow; fallback
   /// when the platform does not report one.
   static const appBuild = int.fromEnvironment('APP_BUILD');
