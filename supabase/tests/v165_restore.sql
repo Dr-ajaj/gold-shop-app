@@ -1,4 +1,4 @@
--- Scenario test for 20270102000000_v164_restore.sql (run with supabase/tests/run.sh).
+-- Scenario test for 20270103000000_v165_restore.sql (run with supabase/tests/run.sh).
 -- Only the owner, only into an empty shop, all or nothing, and every row as it was.
 \set ON_ERROR_STOP 1
 create or replace function pg_temp.as_user(p_sub uuid, p_sess uuid) returns void language plpgsql as $$
@@ -24,8 +24,8 @@ begin
 end $$;
 
 
-\ir ../migrations/20270102000000_v164_restore.sql
-\ir ../migrations/20270102000000_v164_restore.sql
+\ir ../migrations/20270103000000_v165_restore.sql
+\ir ../migrations/20270103000000_v165_restore.sql
 insert into public.developers (email) values ('dev@example.com') on conflict do nothing;
 insert into auth.users (id, email, email_confirmed_at) values
  ('00000000-0000-0000-0000-0000000000d1','dev@example.com', now()),
@@ -118,4 +118,4 @@ select clock_timestamp() as t0 \gset
 select pg_temp.check((public.restore_shop(:'shop2', (select d from big)) ->> 'sales')::int = 30000, '30000 sales');
 select pg_temp.check(clock_timestamp() - :'t0'::timestamptz < interval '8 seconds', 'within the server''s time for one call: ' || (clock_timestamp() - :'t0'::timestamptz));
 select pg_temp.reset();
-select 'ALL OK v164';
+select 'ALL OK v165';

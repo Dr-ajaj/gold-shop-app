@@ -1,4 +1,4 @@
--- v164: put a shop's data back on a new server (REFERENCE §49).
+-- v165: put a shop's data back on a new server (REFERENCE §49).
 --
 -- restore_shop(shop, data): the owner of a shop that holds nothing yet sends
 -- the content of the encrypted copy, already as server rows. All of it goes

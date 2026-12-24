@@ -163,7 +163,7 @@ void _fill(FakeBackend f) {
   }
   for (var i = 0; i < 300; i++) {
     final id = newId();
-    f.pieces.piecesT[id] = ShopPiece.fromRow({'id': id, 'number': 1001 + i, 'name': 'قطعة ${i % 40}', 'category': one(PieceCategory.values).name, 'karat': one(karats), 'weight': n(40, 3), 'making_usd': n(9, 6),
+    f.pieces.piecesT[id] = ShopPiece.fromRow({'id': id, 'number': 1001 + i, 'name': 'قطعة ${i % 40}', 'category': one(PieceCategory.values).name, 'karat': one(karats), 'weight': n(40, 3), 'making_usd': n(9, 6), 'barcode': i % 4 == 0 ? '62812345$i' : null,
       'photo_path': i % 3 == 0 ? '$id/a.jpg' : null, 'sale_id': i % 10 == 0 ? sales[i] : null, 'created_at': iso(at()), 'deleted_at': null});
   }
   f.openingT..[21] = 1234.567..[18] = .5;

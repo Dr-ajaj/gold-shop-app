@@ -79,7 +79,7 @@ void main() {
     await _settle(tester);
     final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(shot));
     await tester.runAsync(() async {
-      final ui.Image image = await boundary.toImage();
+      final ui.Image image = await boundary.toImage(pixelRatio: 2);
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
       File('$out/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
       image.dispose();
