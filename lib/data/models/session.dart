@@ -41,6 +41,9 @@ enum AuthStatus {
 
   /// Member whose owner-set access date has passed.
   expired,
+
+  /// The password was right; the account's second code (TOTP) is still missing.
+  needsCode,
 }
 
 class AuthState {
@@ -96,6 +99,9 @@ enum AuthErrorKind {
   /// «انتهت صلاحيتك بالمحل — تواصل مع صاحب المحل».
   expired,
   wrongPassword,
+
+  /// The second sign-in code was wrong or too old.
+  wrongCode,
   emailNotConfirmed,
   network,
   cancelled,
@@ -141,6 +147,7 @@ class AuthException implements Exception {
     AuthErrorKind.blocked => blockedMessageAr,
     AuthErrorKind.expired => accessExpiredAr,
     AuthErrorKind.wrongPassword => tx('كلمة السر غلط', 'كلمة المرور غير صحيحة'),
+    AuthErrorKind.wrongCode => 'الرمز غير صحيح',
     AuthErrorKind.emailNotConfirmed => tx('أكّد بريدك من الرسالة التي وصلتك ثم أعد المحاولة', 'أكّد بريدك الإلكتروني من الرسالة التي وصلتك ثم حاول مرة أخرى'),
     AuthErrorKind.network => tx('لا يوجد اتصال — حاول بعد قليل', 'لا يوجد اتصال بالإنترنت — حاول بعد قليل'),
     AuthErrorKind.cancelled => tx('أُلغي تسجيل الدخول', 'أُلغي تسجيل الدخول'),
