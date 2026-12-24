@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show FilteringTextInputFormatter, LengthLimitingTextInputFormatter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -105,6 +106,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     });
   }
 
+  /// Second sign-in code (six digits from the authenticator app).
+  void _sendCode() {
+    final code = _code.text.trim();
+    if (code.length != 6) {
+      setState(() => _error = 'الرمز 6 أرقام');
+      return;
+    }
+    _run(() async {
+      try {
+        await ref.read(authServiceProvider).verifyCode(code);
+      } finally {
+        _code.clear();
+      }
+    });
+  }
+
   /// «بانتظار الموافقة»: send an owner's invite code.
   void _redeem() {
     final code = _code.text.trim().toUpperCase();
@@ -150,6 +167,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final notMember = auth?.status == AuthStatus.notMember;
     final blocked = auth?.status == AuthStatus.blocked;
     final expired = auth?.status == AuthStatus.expired;
+    final needsCode = auth?.status == AuthStatus.needsCode;
     final h2 = TextStyle(fontFamily: AppFonts.heading, fontSize: 22, fontWeight: FontWeight.w700, color: c.value);
     return Scaffold(
       body: SafeArea(
@@ -197,6 +215,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       expand: true,
                       onPressed: () => ref.read(authServiceProvider).signOut(),
                     ),
+                  ] else if (needsCode) ...[
+                    Text('رمز التحقق', key: const ValueKey('codeTitle'), textAlign: TextAlign.center, style: h2),
+                    const SizedBox(height: 18),
+                    TextField(
+                      key: const ValueKey('secondCode'),
+                      controller: _code,
+                      autofocus: true,
+                      keyboardType: TextInputType.number,
+                      autofillHints: const [AutofillHints.oneTimeCode],
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+                      textDirection: TextDirection.ltr,
+                      textAlign: TextAlign.center,
+                      onSubmitted: (_) => _sendCode(),
+                      decoration: const InputDecoration(hintText: '000000', hintTextDirection: TextDirection.ltr),
+                    ),
+                    if (_error != null) _err(c),
+                    const SizedBox(height: 14),
+                    PillButton(label: 'تأكيد', expand: true, busy: _busy, onPressed: _busy ? null : _sendCode),
+                    const SizedBox(height: 10),
+                    PillButton(label: 'تسجيل الخروج', kind: PillKind.ghost, expand: true, onPressed: _busy ? null : _leavePending),
                   ] else if (notMember) ...[
                     Text(pendingTexts(auth).$1, key: const ValueKey('pendingTitle'), textAlign: TextAlign.center, style: h2),
                     const SizedBox(height: 10),
