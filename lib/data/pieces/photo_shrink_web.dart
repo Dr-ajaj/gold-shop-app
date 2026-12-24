@@ -26,10 +26,11 @@ Future<Uint8List?> shrinkPhoto(Uint8List original) async {
       ..drawImage(img, 0, 0, nw, nh);
     var out = await _blob(canvas, 'image/webp', photoQuality / 100);
     if (out == null) {
-      // Safari. A cut-out piece keeps its transparency: PNG as before.
+      // Safari: less effort, as the page waits meanwhile (3% bigger, a third of
+      // the time). A cut-out piece keeps its transparency: PNG as before.
       final rgba = c.getImageData(0, 0, nw, nh).data.toDart;
       out = isOpaque(rgba.buffer.asUint8List(rgba.offsetInBytes, rgba.length))
-          ? encodeWebpLossy(rgba.buffer.asUint8List(rgba.offsetInBytes, rgba.length), nw, nh, quality: photoQuality)
+          ? encodeWebpLossy(rgba.buffer.asUint8List(rgba.offsetInBytes, rgba.length), nw, nh, quality: photoQuality, method: 2)
           : await _blob(canvas, 'image/png', 1);
     }
     return out == null || (nw == w && out.length >= original.length) ? null : out;

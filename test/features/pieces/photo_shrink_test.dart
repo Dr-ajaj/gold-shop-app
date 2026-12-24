@@ -1,13 +1,15 @@
 import 'dart:io';
 import 'dart:math';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/pieces/photo_shrink.dart';
 import 'package:gold_shop_app/data/pieces/photo_size.dart';
 import 'package:gold_shop_app/data/pieces/piece_photos.dart';
-import 'package:gold_shop_app/data/sync/feature_store.dart';
+import 'package:gold_shop_app/features/pieces/piece_form.dart';
 import 'package:webp_lossy/webp_lossy.dart';
 
 Future<(Uint8List, int, int)> _rgba(Uint8List bytes) async {
@@ -121,5 +123,28 @@ void main() {
     expect(f.isOpen(Features.photoWebp), isTrue);
     await f.apply({'open': [], 'known': ['photo_webp']}, now: DateTime(2026));
     expect(f.isOpen(Features.photoWebp), isFalse);
+  });
+
+  test('the picker: WebP with the switch open, JPEG as before when closed', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('plugins.flutter.io/image_picker');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    Object? asked;
+    messenger.setMockMethodCallHandler(channel, (c) async {
+      asked = (c.arguments as Map)['imageQuality'];
+      return samples.first.path;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    Future<Uint8List?> pick({required bool open}) async {
+      final c = ProviderContainer(overrides: [featureOpenProvider(Features.photoWebp).overrideWithValue(open)]);
+      addTearDown(c.dispose);
+      return c.read(piecePhotoPickerProvider)(camera: false);
+    }
+
+    expect(PiecePhotos.extensionOf((await pick(open: true))!), 'webp');
+    expect(asked, 100);
+    expect(await pick(open: false), samples.first.readAsBytesSync());
+    expect(asked, 85);
   });
 }
