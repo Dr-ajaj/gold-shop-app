@@ -533,7 +533,7 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
           SegControl<bool>(
             small: true,
             semanticsLabel: 'نوع الشراء',
-            options: [(false, tx('دهب عادي', 'ذهب جديد')), (true, 'كسر')],
+            options: [(false, tx('ذهب عادي', 'ذهب جديد')), (true, 'كسر')],
             selected: scrapOpen && scrap,
             locked: {if (!scrapOpen) true},
             onLockedTap: (_) => setState(() => _scrapLockedTap = true),

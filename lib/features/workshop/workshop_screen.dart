@@ -108,9 +108,9 @@ class _Ws {
 }
 
 List<_Ws> get _examples => [
-  _Ws('ورشة النور', '17', '0933 000 111', 42.35, 61.50, tx('استلام شغل · 2026-11-04', 'استلام مشغولات · 2026-11-04')),
-  _Ws('ورشة الأمانة', '08', null, 12.10, 18.00, tx('تسليم دهب · 2026-11-02', 'تسليم ذهب · 2026-11-02')),
-  _Ws('معلم سامر', null, '0944 000 222', 0, 0, tx('كشف مسكّر · 2026-10-28', 'كشف مُغلق · 2026-10-28')),
+  _Ws('ورشة النور', '17', '0933 000 111', 42.35, 61.50, tx('استلام مشغولات · 2026-11-04', 'استلام مشغولات · 2026-11-04')),
+  _Ws('ورشة الأمانة', '08', null, 12.10, 18.00, tx('تسليم ذهب · 2026-11-02', 'تسليم ذهب · 2026-11-02')),
+  _Ws('معلم سامر', null, '0944 000 222', 0, 0, tx('كشف مغلق · 2026-10-28', 'كشف مُغلق · 2026-10-28')),
 ];
 
 /// The workshop tool's look with example numbers (approved preview 2026-12-14):
@@ -154,7 +154,7 @@ class WorkshopLook extends StatelessWidget {
                   if (w.number != null) Badge2('رقم الورشة ${w.number}'),
                 ]),
                 if (w.phone != null) Kv(tx('موبايل', 'جوال'), w.phone!),
-                Kv(tx('دهب عندها (غ)', 'الذهب لدى الورشة (جم)'), f4(w.gold)),
+                Kv(tx('ذهب عندها (غ)', 'الذهب لدى الورشة (جم)'), f4(w.gold)),
                 Kv(tx('أجور عليك ${DispCur.sym}', 'أجور مستحقة عليك ${DispCur.sym}'), DispCur.amt(w.wage)),
                 Padding(padding: const EdgeInsets.only(top: 4), child: SmallText(w.last, size: 12)),
               ],
@@ -175,7 +175,7 @@ class _MoveLook extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SegControl<int>(small: true, options: [(0, tx('تسليم دهب', 'تسليم ذهب')), (1, tx('استلام شغل', 'استلام مشغولات')), (2, 'دفع أجور')], selected: 1, onChanged: (_) {}),
+            SegControl<int>(small: true, options: [(0, tx('تسليم ذهب', 'تسليم ذهب')), (1, tx('استلام مشغولات', 'استلام مشغولات')), (2, 'دفع أجور')], selected: 1, onChanged: (_) {}),
             TwoCols(
               Field(label: 'الورشة', child: SelectBox<int>(value: 0, items: const [(0, 'ورشة النور'), (1, 'ورشة الأمانة')], onChanged: (_) {})),
               Field(label: 'العيار', child: SelectBox<int>(value: 21, numeric: true, items: const [(18, '18'), (21, '21'), (24, '24')], onChanged: (_) {})),

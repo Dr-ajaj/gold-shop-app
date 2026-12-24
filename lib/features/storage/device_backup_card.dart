@@ -61,7 +61,7 @@ class _DeviceBackupCardState extends ConsumerState<DeviceBackupCard> {
     if (pass == null) return;
     await _run(
       () async => await _backup.enable(pass)
-          ? tx('اشتغلت النسخة اليومية ✓', 'تم تفعيل النسخة اليومية ✓')
+          ? tx('فُعّلت النسخة اليومية ✓', 'تم تفعيل النسخة اليومية ✓')
           : tx('حُفظت كلمة السر. تُكتب النسخة بعد أول مزامنة.', 'تم حفظ كلمة السر. ستُكتب النسخة بعد أول مزامنة.'),
     );
   }

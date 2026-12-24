@@ -104,7 +104,7 @@ class _WorkshopsViewState extends ConsumerState<WorkshopsView> {
   }
 }
 
-/// Last move line under a workshop card: «استلام شغل · 2026-11-04».
+/// Last move line under a workshop card: «استلام مشغولات · 2026-11-04».
 String lastMoveLine(WorkshopMove? m) => m == null ? tx('لا توجد حركات', 'لا توجد حركات') : '${m.kind.label} · ${m.date}';
 
 class _WorkshopCard extends StatelessWidget {
@@ -136,11 +136,11 @@ class _WorkshopCard extends StatelessWidget {
                   if (w.number != null) Badge2('رقم الورشة ${w.number}'),
                 ]),
                 if (w.phone != null) Kv(tx('موبايل', 'جوال'), w.phone!),
-                Kv(tx('دهب عندها (غ)', 'الذهب لدى الورشة (جم)'), f4(bal.gold)),
+                Kv(tx('ذهب عندها (غ)', 'الذهب لدى الورشة (جم)'), f4(bal.gold)),
                 Kv(tx('أجور عليك', 'أجور مستحقة عليك'), wagesText(bal)),
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: SmallText(bal.settled && last != null ? tx('كشف مسكّر · ${last!.date}', 'كشف مُغلق · ${last!.date}') : lastMoveLine(last), size: 12),
+                  child: SmallText(bal.settled && last != null ? tx('كشف مغلق · ${last!.date}', 'كشف مُغلق · ${last!.date}') : lastMoveLine(last), size: 12),
                 ),
               ],
             ),
@@ -202,8 +202,8 @@ class UnitInput extends StatelessWidget {
   );
 }
 
-/// «حركة ورشة»: تسليم دهب / استلام شغل / دفع أجور, with what stays at the
-/// workshop after it. «استلام شغل» follows Abdulrahman's calculation: the
+/// «حركة ورشة»: تسليم ذهب / استلام مشغولات / دفع أجور, with what stays at the
+/// workshop after it. «استلام مشغولات» follows Abdulrahman's calculation: the
 /// loss is the received weight × the workshop's loss rate, the workshop gives
 /// back the weight + the loss, and the wage is the rate per gram on the
 /// received weight or on the weight with the loss (chosen on the move), in
@@ -416,7 +416,7 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
               },
             ),
             Field(
-              label: _unit == WageUnit.usd ? tx('أجرة الورشة لكل غرام (${LocalCur.sym})', 'أجرة الورشة لكل جرام (${LocalCur.sym})') : tx('أجرة الورشة لكل غرام (غ دهب)', 'أجرة الورشة لكل جرام (جم ذهب)'),
+              label: _unit == WageUnit.usd ? tx('أجرة الورشة لكل غرام (${LocalCur.sym})', 'أجرة الورشة لكل جرام (${LocalCur.sym})') : tx('أجرة الورشة لكل غرام (غ ذهب)', 'أجرة الورشة لكل جرام (جم ذهب)'),
               child: UnitInput(
                 controller: _wageRate,
                 unit: _unit,
@@ -450,7 +450,7 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
             Field(label: tx('الوزن (غ)', 'الوزن (جم)'), child: AppInput(controller: _weight, numeric: true, semanticsLabel: tx('الوزن بالغرام', 'الوزن بالجرام'))),
           if (_kind == MoveKind.wagePaid)
             Field(
-              label: _unit == WageUnit.usd ? 'المبلغ (${LocalCur.sym})' : tx('المبلغ (غ دهب)', 'المبلغ (جم ذهب)'),
+              label: _unit == WageUnit.usd ? 'المبلغ (${LocalCur.sym})' : tx('المبلغ (غ ذهب)', 'المبلغ (جم ذهب)'),
               child: UnitInput(
                 controller: _amount,
                 unit: _unit,
@@ -599,7 +599,7 @@ class _WorkshopFormState extends ConsumerState<_WorkshopForm> {
         child: AppInput(key: const ValueKey('wsLossRate'), controller: _lossRate, numeric: true, hint: '0.085', semanticsLabel: tx('نسبة الذهب المكسور لكل غرام', 'نسبة الذهب المكسور لكل جرام')),
       ),
       Field(
-        label: _unit == WageUnit.usd ? tx('أجرة الورشة لكل غرام (${LocalCur.sym}) — اختياري', 'أجرة الورشة لكل جرام (${LocalCur.sym}) — اختياري') : tx('أجرة الورشة لكل غرام (غ دهب) — اختياري', 'أجرة الورشة لكل جرام (جم ذهب) — اختياري'),
+        label: _unit == WageUnit.usd ? tx('أجرة الورشة لكل غرام (${LocalCur.sym}) — اختياري', 'أجرة الورشة لكل جرام (${LocalCur.sym}) — اختياري') : tx('أجرة الورشة لكل غرام (غ ذهب) — اختياري', 'أجرة الورشة لكل جرام (جم ذهب) — اختياري'),
         child: UnitInput(
           controller: _wageRate,
           unit: _unit,

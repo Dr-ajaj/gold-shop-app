@@ -126,8 +126,8 @@ class FakeWorkshops implements WorkshopRepository {
   String _sum(WorkshopMove m) {
     final w = b.workshopsT[m.workshopId]?.name ?? '';
     return switch (m.kind) {
-      MoveKind.goldOut => tx('تسليم دهب لـ$w: ${f2(m.weight)} غ', 'تسليم ذهب لـ$w: ${f2(m.weight)} جم'),
-      MoveKind.workIn => tx('استلام شغل من $w: ${f2(m.weight)} غ · ذهب مكسور ${f4(m.loss)} · أجرة ${_money(m.wage, m.wageUnit)}', 'استلام مشغولات من $w: ${f2(m.weight)} جم · ذهب مكسور ${f4(m.loss)} · أجرة ${_money(m.wage, m.wageUnit)}'),
+      MoveKind.goldOut => tx('تسليم ذهب لـ$w: ${f2(m.weight)} غ', 'تسليم ذهب لـ$w: ${f2(m.weight)} جم'),
+      MoveKind.workIn => tx('استلام مشغولات من $w: ${f2(m.weight)} غ · ذهب مكسور ${f4(m.loss)} · أجرة ${_money(m.wage, m.wageUnit)}', 'استلام مشغولات من $w: ${f2(m.weight)} جم · ذهب مكسور ${f4(m.loss)} · أجرة ${_money(m.wage, m.wageUnit)}'),
       MoveKind.wagePaid => 'دفع أجور لـ$w: ${_money(m.amount, m.wageUnit)}',
     };
   }

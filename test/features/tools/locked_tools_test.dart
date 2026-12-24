@@ -60,7 +60,7 @@ void main() {
     final c = _container();
     addTearDown(c.dispose);
     await _openBuyForm(t, c);
-    expect(find.text('دهب عادي'), findsOneWidget);
+    expect(find.text('ذهب عادي'), findsOneWidget);
     expect(find.text('كسر'), findsOneWidget);
     expect(find.byKey(const ValueKey('lockBadge')), findsOneWidget);
     expect(find.byKey(const ValueKey('lockedToolNote')), findsNothing);

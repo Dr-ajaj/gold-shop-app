@@ -118,7 +118,7 @@ class _WorkshopPageState extends ConsumerState<WorkshopPage> {
                 if (w.phone != null) Kv(tx('موبايل', 'جوال'), w.phone!),
                 const SizedBox(height: 8),
                 StatGrid(tiles: [
-                  StatTile(label: tx('دهب عندها (غ)', 'الذهب لدى الورشة (جم)'), value: f4(bal.gold)),
+                  StatTile(label: tx('ذهب عندها (غ)', 'الذهب لدى الورشة (جم)'), value: f4(bal.gold)),
                   StatTile(label: tx('أجور عليك', 'أجور مستحقة عليك'), value: wagesText(bal)),
                 ]),
                 const SizedBox(height: 12),

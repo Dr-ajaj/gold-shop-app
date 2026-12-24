@@ -1,5 +1,5 @@
 /// Preview screenshots of «الورشة» with the per-workshop loss rate and
-/// wages (v150): the «استلام شغل» form and the workshop settings sheet.
+/// wages (v150): the «استلام مشغولات» form and the workshop settings sheet.
 /// Skipped in the normal run; generate with:
 ///
 ///   flutter test --run-skipped --tags screenshots test/screenshots/workshop_rates_preview_test.dart
@@ -126,7 +126,7 @@ void main() {
     await pumpWorkshop(tester);
     await tester.tap(find.text('+ حركة').first);
     await _settle(tester);
-    await tester.tap(find.text('استلام شغل').first);
+    await tester.tap(find.text('استلام مشغولات').first);
     await _settle(tester);
     final weight = find.descendant(of: find.bySemanticsLabel('الوزن المستلم بالغرام'), matching: find.byType(EditableText));
     await tester.enterText(weight.first, '10');

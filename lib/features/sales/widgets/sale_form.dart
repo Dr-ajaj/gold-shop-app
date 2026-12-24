@@ -907,7 +907,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
             ),
           ),
           Field(
-            label: _feeUsd ? tx('أجرة الورشة لكل غرام (${LocalCur.sym}) — اختياري', 'أجرة الورشة لكل جرام (${LocalCur.sym}) — اختياري') : tx('أجرة الورشة لكل غرام (غ دهب) — اختياري', 'أجرة الورشة لكل جرام (جم ذهب) — اختياري'),
+            label: _feeUsd ? tx('أجرة الورشة لكل غرام (${LocalCur.sym}) — اختياري', 'أجرة الورشة لكل جرام (${LocalCur.sym}) — اختياري') : tx('أجرة الورشة لكل غرام (غ ذهب) — اختياري', 'أجرة الورشة لكل جرام (جم ذهب) — اختياري'),
             below: ValueListenableBuilder(
               valueListenable: _tick,
               builder: (_, _, _) => LiveText(_preview().feeNote),

@@ -149,7 +149,7 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
     final excess = calc?.hasExcess ?? (parseNum(_oldW.text) > parseNum(_newW.text) && parseNum(_newW.text) > 0);
     return GCard(
       semanticsLabel: tx('تبديل', 'استبدال'),
-      title: tx('تبديل دهب', 'استبدال الذهب'),
+      title: tx('تبديل ذهب', 'استبدال الذهب'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

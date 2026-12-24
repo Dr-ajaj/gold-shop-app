@@ -131,7 +131,7 @@ void main() {
     await t.pump();
     c.read(mainSegmentProvider.notifier).set(MainSegment.exchange);
     await _settle(t);
-    expect(find.text('تبديل دهب'), findsOneWidget);
+    expect(find.text('تبديل ذهب'), findsOneWidget);
 
     // Pick an existing customer first.
     await t.tap(find.byKey(const ValueKey('customerPicker')));

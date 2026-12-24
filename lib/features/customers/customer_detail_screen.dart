@@ -147,7 +147,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                 onEdit: (role?.canEditSales ?? false) ? () => showEditSaleRecord(context, s) : null,
               ),
           if (purchases.isNotEmpty) ...[
-            Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 8), child: Text(tx('دهب اشتريناه منه', 'مشتريات من العميل'), style: TextStyle(fontWeight: FontWeight.w700, color: c.label))),
+            Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 8), child: Text(tx('ذهب اشتريناه منه', 'مشتريات من العميل'), style: TextStyle(fontWeight: FontWeight.w700, color: c.label))),
             ListCard(
               children: [
                 for (final p in purchases)
