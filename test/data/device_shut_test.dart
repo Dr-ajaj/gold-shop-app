@@ -37,7 +37,7 @@ void main() {
         calls.add(fn);
         if (states.isEmpty) throw http.ClientException('offline');
         final state = states[i.clamp(0, states.length - 1)];
-        Object? body = <String, Object?>{};
+        Object? body = fn == 'token' ? jsonDecode(session) : <String, Object?>{};
         if (fn == 'access_status') {
           i++;
           body = {
@@ -76,5 +76,19 @@ void main() {
     final (b, calls) = await start(MemoryStore(), ['unregistered', 'ok']);
     expect(b.local.auth.current.status, AuthStatus.signedIn);
     expect(calls.where((c) => c == 'register_device').length, greaterThanOrEqualTo(2));
+  });
+
+  test('signing in on a waiting or blocked device keeps the session for its screen', () async {
+    for (final state in ['pending', 'blocked']) {
+      final (b, _) = await start(MemoryStore(), [state]);
+      await expectLater(b.auth.signInWithEmail('s@x.com', 'x'), throwsA(isA<AuthException>().having((e) => e.kind, 'kind', AuthErrorKind.pendingApproval)));
+      expect((b.local.auth.current.status, b.local.auth.current.deviceState), (AuthStatus.blocked, state));
+    }
+  });
+
+  test('only the developer’s own words are shown as the reason', () {
+    expect(deviceBlockReason('هالجهاز محظور'), '');
+    expect(deviceBlockReason('هالجهاز محظور من المطوّر (سرقة)'), 'سرقة');
+    expect(deviceBlockReason('r'), 'r');
   });
 }

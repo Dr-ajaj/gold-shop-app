@@ -83,6 +83,9 @@ class AuthState {
       o.status == status && o.user?.id == user?.id && o.user?.role == user?.role && o.user?.isDeveloper == user?.isDeveloper &&
       o.email == email && o.reason == reason && o.deviceState == deviceState && o.joinShop == joinShop && o.joinRejected == joinRejected && o.rejected == rejected;
   Role? get role => user?.role;
+
+  /// Shut by the server's device rules, not by the developer's member block.
+  bool get deviceShut => status == AuthStatus.blocked && deviceState != 'ok';
 }
 
 /// Why a sign-in failed.
@@ -114,6 +117,13 @@ const pendingApprovalAr = 'حسابك بانتظار الموافقة';
 
 /// Shown to members blocked by the developer.
 const blockedMessageAr = 'حسابك موقوف — تواصل مع المطوّر';
+
+/// The developer's own words in the server's «هالجهاز محظور (…)»; empty when
+/// there are none (the screen's title already says the device is blocked).
+String deviceBlockReason(String reason) {
+  final m = RegExp(r'^هالجهاز محظور[^(]*(?:\((.*)\))?$', dotAll: true).firstMatch(reason.trim());
+  return m == null ? reason : (m[1] ?? '').trim();
+}
 
 /// Title and text of the block screen for [AuthState.deviceState].
 (String, String?) blockedTexts(AuthState? a) => switch (a?.deviceState) {
