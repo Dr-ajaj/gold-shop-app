@@ -49,7 +49,7 @@ String statementText({
     '—————————',
     ...sales.map((s) => tx('${s.date} · ${s.note.isEmpty ? 'قطعة' : s.note} · ${fw(s.weight)} غ · ${DispCur.money(s.receivedUsd)}', '${s.date} · ${s.note.isEmpty ? 'قطعة' : s.note} · ${fw(s.weight)} جم · ${DispCur.money(s.receivedUsd)}')),
     '—————————',
-    open.isNotEmpty ? tx('إجمالي الباقي عليك: ${DispCur.money(owed)}', 'إجمالي المتبقي عليك: ${DispCur.money(owed)}') : tx('ما في عليك شي، شكراً ✦', 'لا توجد عليك مستحقات، شكراً ✦'),
+    open.isNotEmpty ? tx('إجمالي الباقي عليك: ${DispCur.money(owed)}', 'إجمالي المتبقي عليك: ${DispCur.money(owed)}') : tx('لا توجد عليك مستحقات، شكراً ✦', 'لا توجد عليك مستحقات، شكراً ✦'),
     shopName,
   ].join('\n');
 }
