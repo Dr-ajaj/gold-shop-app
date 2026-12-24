@@ -14,7 +14,9 @@ import 'package:gold_shop_app/features/sales/widgets/ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'piece_code.dart';
 import 'piece_logic.dart';
+import 'piece_scan.dart';
 import 'piece_widgets.dart';
 
 /// Returns the encoded image, or null when cancelled (tests override it).
@@ -36,28 +38,34 @@ final piecePhotoPickerProvider = Provider<Future<Uint8List?> Function({required 
 final _cameraAvailableProvider = Provider<bool>((ref) => ImagePicker().supportsImageSource(ImageSource.camera));
 
 /// Opens the form; returns the saved piece (null = cancelled or deleted).
-Future<ShopPiece?> showPieceForm(BuildContext context, {ShopPiece? piece}) =>
-    showAppSheet<ShopPiece>(context, title: piece == null ? 'إضافة قطعة جديدة' : 'تعديل القطعة رقم ${piece.number}', builder: (_) => _PieceForm(piece));
+/// [code], [data]: what was read from the tag of a new piece.
+Future<ShopPiece?> showPieceForm(BuildContext context, {ShopPiece? piece, String? code, TagData? data}) =>
+    showAppSheet<ShopPiece>(context, title: piece == null ? 'إضافة قطعة جديدة' : 'تعديل القطعة رقم ${piece.number}', builder: (_) => _PieceForm(piece, code, data));
 
 class _PieceForm extends ConsumerStatefulWidget {
-  const _PieceForm(this.piece);
+  const _PieceForm(this.piece, this.code, this.data);
   final ShopPiece? piece;
+  final String? code;
+  final TagData? data;
 
   @override
   ConsumerState<_PieceForm> createState() => _PieceFormState();
 }
 
 class _PieceFormState extends ConsumerState<_PieceForm> {
-  late final _name = TextEditingController(text: widget.piece?.name);
-  late final _weight = TextEditingController(text: widget.piece == null ? '' : jsNum(widget.piece!.weight));
+  late final _code = TextEditingController(text: widget.piece?.barcode ?? widget.code);
+  late final _name = TextEditingController(text: widget.piece?.name ?? widget.data?.name);
+  late final _weight = TextEditingController(text: _num(widget.piece?.weight ?? widget.data?.weight));
   late final _making = TextEditingController(text: _makingText());
   late PieceCategory _category = widget.piece?.category ?? PieceCategory.rings;
-  late int _karat = widget.piece?.karat ?? ref.read(shopSettingsProvider).value?.selKarat ?? 21;
+  late int _karat = widget.piece?.karat ?? widget.data?.karat ?? ref.read(shopSettingsProvider).value?.selKarat ?? 21;
   late Uint8List? _photo = widget.piece?.photo;
   String _err = '';
   bool _busy = false;
 
   double get _rate => DispCur.rate > 0 ? DispCur.rate : 1;
+
+  static String _num(double? v) => v == null ? '' : jsNum(v);
 
   String _makingText() {
     final m = widget.piece?.makingUsd ?? 0;
@@ -66,6 +74,7 @@ class _PieceFormState extends ConsumerState<_PieceForm> {
 
   @override
   void dispose() {
+    _code.dispose();
     _name.dispose();
     _weight.dispose();
     _making.dispose();
@@ -81,6 +90,7 @@ class _PieceFormState extends ConsumerState<_PieceForm> {
     final okWeight = weight.isFinite && weight > 0;
     final okMaking = making.isFinite && making >= 0;
     final old = widget.piece;
+    final code = cleanCode(_code.text);
     final p = ShopPiece(
       id: old?.id ?? 'new',
       number: old?.number ?? 0,
@@ -89,6 +99,7 @@ class _PieceFormState extends ConsumerState<_PieceForm> {
       karat: _karat,
       weight: okWeight ? weight : 0,
       makingUsd: okMaking ? making : 0,
+      barcode: code.isEmpty ? null : code,
       photo: _photo,
       // Kept unless a new photo was picked.
       photoPath: _photo == null ? old?.photoPath : null,
@@ -118,6 +129,19 @@ class _PieceFormState extends ConsumerState<_PieceForm> {
     }
   }
 
+  /// Reads the tag; what it says fills only what is still empty.
+  Future<void> _readCode() async {
+    final raw = await readCode(context);
+    if (raw == null || !mounted) return;
+    final d = readTagData(raw);
+    setState(() {
+      _code.text = cleanCode(raw);
+      if (_name.text.trim().isEmpty) _name.text = d?.name ?? '';
+      if (_weight.text.trim().isEmpty) _weight.text = _num(d?.weight);
+      if (widget.piece == null) _karat = d?.karat ?? _karat;
+    });
+  }
+
   Future<void> _save() async {
     if (_busy) return;
     final (p, err) = _read();
@@ -128,7 +152,7 @@ class _PieceFormState extends ConsumerState<_PieceForm> {
     setState(() => _busy = true);
     try {
       final piece = widget.piece == null
-          ? ShopPiece(id: newId(), number: 0, name: p.name, category: p.category, karat: p.karat, weight: p.weight, makingUsd: p.makingUsd, photo: p.photo)
+          ? ShopPiece(id: newId(), number: 0, name: p.name, category: p.category, karat: p.karat, weight: p.weight, makingUsd: p.makingUsd, barcode: p.barcode, photo: p.photo)
           : p;
       final saved = await ref.read(piecesRepoProvider)!.save(piece);
       if (!mounted) return;
@@ -179,6 +203,17 @@ class _PieceFormState extends ConsumerState<_PieceForm> {
         else
           PillButton(label: 'اختيار صورة', kind: BtnKind.ghost, small: true, onPressed: () => _pick(camera: false)),
         const SizedBox(height: 12),
+        if (ref.watch(pieceCodeOpenProvider))
+          Field(
+            label: 'الباركود (اختياري)',
+            child: Row(
+              children: [
+                Expanded(child: AppInput(key: const ValueKey('pieceCode'), controller: _code, ltr: true, semanticsLabel: 'الباركود')),
+                const SizedBox(width: 8),
+                CodeButton(key: const ValueKey('pieceReadCode'), onPressed: _readCode),
+              ],
+            ),
+          ),
         Field(
           label: 'اسم القطعة',
           child: AppInput(key: const ValueKey('pieceName'), controller: _name, semanticsLabel: 'اسم القطعة'),

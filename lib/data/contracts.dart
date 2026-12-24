@@ -160,6 +160,10 @@ abstract interface class PiecesRepository {
 
   /// [saleId] took the piece; deleting or returning that sale frees it.
   Future<void> markSold(String id, String saleId);
+
+  /// A piece with this tag code or number exists but can't be sold now (sold,
+  /// or in another branch).
+  Future<bool> isGone(String code);
 }
 
 /// «المسودات»: sales typed but not issued, as the form saved them.

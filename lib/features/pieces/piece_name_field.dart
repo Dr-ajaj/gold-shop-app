@@ -9,13 +9,18 @@ import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'piece_code.dart';
 import 'piece_form.dart';
 import 'piece_logic.dart';
+import 'piece_scan.dart';
 import 'piece_widgets.dart';
 
 class PieceNameField extends ConsumerWidget {
-  const PieceNameField({super.key, required this.controller, required this.selected, required this.taken, required this.onPick, required this.onClear});
+  const PieceNameField({super.key, required this.controller, required this.selected, required this.taken, required this.onPick, required this.onClear, required this.onTag});
   final TextEditingController controller;
+
+  /// Details written on the tag of a piece that is not on display.
+  final ValueChanged<TagData> onTag;
 
   /// Piece the form is filled from (null = typed by hand).
   final ShopPiece? selected;
@@ -30,8 +35,21 @@ class PieceNameField extends ConsumerWidget {
     if (p != null && context.mounted) onPick(p);
   }
 
+  void _use(BuildContext context, WidgetRef ref, String raw) => useCodeInSale(context, ref, raw, taken: taken, onPick: onPick, onTag: onTag);
+
+  Future<void> _read(BuildContext context, WidgetRef ref) async {
+    final raw = await readCode(context);
+    if (raw != null && context.mounted) _use(context, ref, raw);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final codes = ref.watch(pieceCodeOpenProvider);
+    final body = _body(context, ref, codes);
+    return codes ? ReaderListener(onCode: (raw) => _use(context, ref, raw), child: body) : body;
+  }
+
+  Widget _body(BuildContext context, WidgetRef ref, bool codes) {
     final c = context.shop;
     final all = [
       for (final p in ref.watch(availablePiecesProvider).value ?? const <ShopPiece>[])
@@ -42,7 +60,11 @@ class PieceNameField extends ConsumerWidget {
       children: [
         Row(
           children: [
-            Expanded(child: AppInput(key: const ValueKey('saleNote'), controller: controller, hint: 'اكتب الاسم أو اختر من المعروضات', semanticsLabel: 'اسم أو وصف القطعة')),
+            Expanded(child: AppInput(key: const ValueKey('saleNote'), controller: controller, hint: codes ? 'اكتب الاسم أو اختر قطعة' : 'اكتب الاسم أو اختر من المعروضات', semanticsLabel: 'اسم أو وصف القطعة')),
+            if (codes) ...[
+              const SizedBox(width: 8),
+              CodeButton(key: const ValueKey('saleReadCode'), onPressed: () => _read(context, ref)),
+            ],
             const SizedBox(width: 8),
             Tooltip(
               message: 'اختيار قطعة من المعروضات',
