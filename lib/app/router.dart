@@ -41,6 +41,7 @@ String? authRedirect(AuthState s, String location) {
     case AuthStatus.notMember:
     case AuthStatus.blocked:
     case AuthStatus.expired:
+    case AuthStatus.needsCode:
       return atLogin ? null : Routes.login;
     case AuthStatus.developer:
       return location == Routes.admin ? null : Routes.admin;

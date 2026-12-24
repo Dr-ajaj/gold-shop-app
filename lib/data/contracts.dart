@@ -243,6 +243,10 @@ abstract interface class AuthService {
   Future<void> changeEmail(String newEmail);
   Future<void> signOut();
 
+  /// Second sign-in code while [AuthStatus.needsCode]. Throws [AuthException]
+  /// ([AuthErrorKind.wrongCode]).
+  Future<void> verifyCode(String code);
+
   /// Asks the server again who this account is (e.g. «بانتظار الموافقة» →
   /// approved). Never throws.
   Future<void> recheck();

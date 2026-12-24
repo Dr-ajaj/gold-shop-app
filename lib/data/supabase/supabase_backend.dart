@@ -611,7 +611,7 @@ class SyncEngine implements SyncService {
 class SupabaseAuthService implements AuthService {
   SupabaseAuthService(this.b) {
     _sub = b.client.auth.onAuthStateChange.listen((e) {
-      if (e.event == sb.AuthChangeEvent.signedIn || e.event == sb.AuthChangeEvent.tokenRefreshed) {
+      if (e.event == sb.AuthChangeEvent.signedIn || e.event == sb.AuthChangeEvent.tokenRefreshed || e.event == sb.AuthChangeEvent.mfaChallengeVerified) {
         unawaited(_resolve());
       } else if (e.event == sb.AuthChangeEvent.signedOut) {
         b.local.auth.publish(const AuthState.signedOut());
@@ -662,6 +662,13 @@ class SupabaseAuthService implements AuthService {
         acc = AccessStatus.fromJson((await b.client.rpc('access_status') as Map).cast());
       }
     } catch (_) {}
+    if (await _needsCode(ask: acc != null && !acc.developer && acc.member == null)) {
+      final next = AuthState(AuthStatus.needsCode, email: u.email);
+      if (!b.local.auth.current.sameAs(next)) b.local.auth.publish(next);
+      _oauth?.completeError(const AuthException(AuthErrorKind.pendingApproval));
+      _oauth = null;
+      return null;
+    }
     Member? m;
     var dev = false;
     String? shut; // why the account or device is shut (null = open)
@@ -748,6 +755,51 @@ class SupabaseAuthService implements AuthService {
     return user;
   }
 
+  /// The account turned on a second sign-in code and this session has not
+  /// passed it. The server refuses such a session's developer rights (v161);
+  /// [ask] also asks it for codes turned on after this session began.
+  Future<bool> _needsCode({bool ask = false}) async {
+    final auth = b.client.auth;
+    final level = auth.mfa.getAuthenticatorAssuranceLevel();
+    if (level.currentLevel == sb.AuthenticatorAssuranceLevels.aal2) return false;
+    if (level.nextLevel == sb.AuthenticatorAssuranceLevels.aal2) return true;
+    if (!ask) return false;
+    try {
+      return _codes((await auth.getUser()).user).isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static List<sb.Factor> _codes(sb.User? u) => [
+    for (final f in u?.factors ?? const <sb.Factor>[])
+      if (f.factorType == sb.FactorType.totp && f.status == sb.FactorStatus.verified) f,
+  ];
+
+  /// Each phone has its own code, so every one of the account's is tried.
+  @override
+  Future<void> verifyCode(String code) async {
+    final auth = b.client.auth;
+    try {
+      for (final f in _codes((await auth.getUser()).user)) {
+        try {
+          await auth.mfa.challengeAndVerify(factorId: f.id, code: code.trim());
+          await _resolve();
+          return;
+        } on sb.AuthException catch (e) {
+          if (e.code != 'mfa_verification_failed') rethrow;
+        }
+      }
+    } on sb.AuthRetryableFetchException {
+      throw const AuthException(AuthErrorKind.network);
+    } on sb.AuthException catch (e) {
+      throw AuthException(AuthErrorKind.other, e.statusCode == '429' ? 'محاولات كثيرة، انتظر قليلاً ثم حاول مرة أخرى' : '');
+    } catch (_) {
+      throw const AuthException(AuthErrorKind.network);
+    }
+    throw const AuthException(AuthErrorKind.wrongCode);
+  }
+
   final _logged = <String>{};
 
   /// Records each real sign-in once (keyed by Supabase's `last_sign_in_at`,
@@ -790,7 +842,7 @@ class SupabaseAuthService implements AuthService {
     if (u == null) {
       // No shop yet: keep the session, the «بانتظار الموافقة» screen shows
       // (the developer or the owner of an invite code approves it).
-      if (current.status == AuthStatus.notMember) throw const AuthException(AuthErrorKind.pendingApproval);
+      if (current.status == AuthStatus.notMember || current.status == AuthStatus.needsCode) throw const AuthException(AuthErrorKind.pendingApproval);
       final kind = switch (current.status) {
         AuthStatus.blocked => AuthErrorKind.blocked,
         AuthStatus.expired => AuthErrorKind.expired,

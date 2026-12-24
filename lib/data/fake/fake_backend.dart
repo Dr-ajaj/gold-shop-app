@@ -1008,6 +1008,10 @@ class FakeAuthService implements AuthService {
     if (_state.status == AuthStatus.notMember && _state.email != null) _set(_pendingState(_state.email!));
   }
 
+  /// Demo accounts have no second code.
+  @override
+  Future<void> verifyCode(String code) async {}
+
   @override
   Future<void> recheck() async {
     final e = _state.email;
