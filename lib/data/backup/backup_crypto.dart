@@ -92,8 +92,27 @@ class OpenedBackup {
   int count(String table) => (data[table] as List?)?.length ?? 0;
 }
 
+const developerKeyFormat = 'gold-shop-developer-key';
+
+/// A new developer key pair: the public half goes into [developerBackupKey],
+/// [privateFile] stays with the developer only.
+Future<({String publicKey, String privateFile})> newDeveloperKey() async {
+  final pair = await _x25519.newKeyPair();
+  final pub = base64Encode((await pair.extractPublicKey()).bytes);
+  final priv = base64Encode(await pair.extractPrivateKeyBytes());
+  return (publicKey: pub, privateFile: jsonEncode({'format': developerKeyFormat, 'public': pub, 'private': priv}));
+}
+
 /// Opens a file with the owner's recovery password.
-Future<OpenedBackup> openBackup(String file, String password) async {
+Future<OpenedBackup> openBackup(String file, String password) => _open(file, 'owner', (j) => _passwordPair(password, base64Decode(j['salt'] as String), (j['iterations'] as num).toInt()));
+
+/// Opens a file with the developer's key file.
+Future<OpenedBackup> openBackupAsDeveloper(String file, String privateFile) => _open(file, 'developer', (_) async {
+  final k = (jsonDecode(privateFile) as Map).cast<String, Object?>();
+  return _x25519.newKeyPairFromSeed(base64Decode(k['private'] as String));
+});
+
+Future<OpenedBackup> _open(String file, String who, Future<SimpleKeyPair> Function(Map<String, Object?> header) keyPair) async {
   final Map<String, Object?> j;
   try {
     j = (jsonDecode(file) as Map).cast<String, Object?>();
@@ -103,8 +122,8 @@ Future<OpenedBackup> openBackup(String file, String password) async {
   }
   final List<int> raw;
   try {
-    final entry = (j['keys'] as List).cast<Map<String, dynamic>>().firstWhere((k) => k['who'] == 'owner');
-    final pair = await _passwordPair(password, base64Decode(j['salt'] as String), (j['iterations'] as num).toInt());
+    final entry = (j['keys'] as List).cast<Map<String, dynamic>>().firstWhere((k) => k['who'] == who);
+    final pair = await keyPair(j);
     final shared = await _x25519.sharedSecretKey(
       keyPair: pair,
       remotePublicKey: SimplePublicKey(base64Decode(entry['epk'] as String), type: KeyPairType.x25519),

@@ -88,6 +88,16 @@ void main() {
     expect((await b.copies()).single.name, first);
   });
 
+  test('the developer key opens the copy, another key does not', () async {
+    final mine = await newDeveloperKey(), other = await newDeveloperKey();
+    final b = DeviceBackup(vault: MemoryVault(), shopId: 'shop', snapshot: () => data, now: () => clock, iterations: 10, developerKey: mine.publicKey);
+    await b.enable('pw-123456');
+    final file = (await b.read((await b.copies()).single.name))!;
+    expect((await openBackupAsDeveloper(file, mine.privateFile)).data, data);
+    await expectLater(openBackupAsDeveloper(file, other.privateFile), throwsA(isA<BackupException>()));
+    expect(file, isNot(contains((jsonDecode(mine.privateFile) as Map)['private'])));
+  });
+
   test('off until a password is set', () async {
     final b = make(MemoryVault());
     expect(await b.run(), isFalse);
