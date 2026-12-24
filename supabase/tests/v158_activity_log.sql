@@ -1,4 +1,4 @@
--- Scenario test for 20261226000000_v157_activity_log.sql (run with supabase/tests/run.sh).
+-- Scenario test for 20261227000000_v158_activity_log.sql (run with supabase/tests/run.sh).
 \set ON_ERROR_STOP 1
 -- created by a migration the local server may skip (needs the http extension)
 create table if not exists public.price_fetch_log (shop_id uuid, at timestamptz);
@@ -75,4 +75,4 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1','10000000-0000-000
 select public.storage_reset(:'shop', 'RESET') \g /dev/null
 select pg_temp.reset();
 select pg_temp.check((select count(*) <= 1 from public.activity_log where shop_id = :'shop'), 'developer reset clears the log');
-select 'ALL OK v157';
+select 'ALL OK v158';

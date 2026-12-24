@@ -1,4 +1,4 @@
--- v157: the change log («من غيّر شو») also covers sale payments, the cash
+-- v158: the change log («من غيّر شو») also covers sale payments, the cash
 -- close, the settings and the opening stock; and the owner's «تنظيف» and
 -- «تصفير» no longer touch it (the developer's calls still do).
 

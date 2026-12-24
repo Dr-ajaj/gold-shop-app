@@ -79,7 +79,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     return ok || !mounted ? ok : await confirmDialog(context, title: tx('ما نزلت النسخة', 'لم يتم تنزيل النسخة'), message: tx('بدك تكمّل المسح بلا نسخة احتياطية؟', 'هل تريد متابعة المسح دون نسخة احتياطية؟'), confirmLabel: tx('كمّل', 'متابعة'), danger: true);
   }
 
-  /// Only the developer's cleanup touches the activity log (v157).
+  /// Only the developer's cleanup touches the activity log (v158).
   bool get _developer => ref.read(currentUserProvider)?.isDeveloper ?? false;
 
   Future<void> _prune() async {
