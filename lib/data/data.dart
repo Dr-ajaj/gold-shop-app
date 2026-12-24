@@ -2,6 +2,7 @@
 library;
 
 export 'backup/device_backup.dart';
+export 'backup/shop_restore.dart' show ShopRestore;
 export 'contracts.dart';
 export 'fake/fake_admin.dart' show FakeAdminRepository, FakeInvitesRepository, FakeLicenseService, fakeUserId;
 export 'fake/fake_devices.dart' show FakeDevices;
