@@ -40,6 +40,9 @@ class _LicenseGateState extends ConsumerState<LicenseGate> with WidgetsBindingOb
   /// Developer message the owner closed (shown again only when it changes).
   String? _dismissedMsg;
 
+  /// The member chose «افتح للقراءة فقط» on the offline screen.
+  bool _readOnly = false;
+
   @override
   void initState() {
     super.initState();
@@ -66,8 +69,23 @@ class _LicenseGateState extends ConsumerState<LicenseGate> with WidgetsBindingOb
     ref.watch(todayProvider); // re-check expiry when the day changes
     ref.watch(writeLockReasonProvider); // re-check when the grace changes
     final chk = lic.check(ref.watch(clockProvider).now(), graceUntil: ref.watch(writeLockProvider)?.activeGraceUntil);
-    if (chk.locked) {
+    // Only the «no internet» lock has a read-only way in; a suspended, paused
+    // or expired license stays fully locked.
+    final offline = chk.verdict == LicenseVerdict.needsCheck;
+    final viewOnly = offline && _readOnly;
+    final lock = ref.watch(writeLockProvider);
+    if (lock != null && lock.viewOnly != viewOnly) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => lock.setViewOnly(viewOnly));
+    }
+    if (!offline) _readOnly = false;
+    if (chk.locked && !viewOnly) {
       return LicenseLockedView(
+        onReadOnly: offline
+            ? () {
+                lock?.setViewOnly(true);
+                setState(() => _readOnly = true);
+              }
+            : null,
         check: chk,
         info: lic.info ?? LicenseInfo.permanent,
         checking: lic.checking,
@@ -144,12 +162,15 @@ class _LicenseGateState extends ConsumerState<LicenseGate> with WidgetsBindingOb
 
 /// Full-screen «الترخيص موقوف — تواصل مع المطوّر».
 class LicenseLockedView extends StatelessWidget {
-  const LicenseLockedView({super.key, required this.check, required this.info, required this.onRetry, required this.onSignOut, this.checking = false});
+  const LicenseLockedView({super.key, required this.check, required this.info, required this.onRetry, required this.onSignOut, this.onReadOnly, this.checking = false});
   final LicenseCheck check;
   final LicenseInfo info;
   final bool checking;
   final VoidCallback onRetry;
   final VoidCallback onSignOut;
+
+  /// Offline lock only: open the app without saving anything.
+  final VoidCallback? onReadOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -183,6 +204,10 @@ class LicenseLockedView extends StatelessWidget {
                   Text('$sub\nبيانات المحل محفوظة وما انمسح منها شي.', textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 14, height: 1.7)),
                   const SizedBox(height: 22),
                   PillButton(checking ? 'عم نتحقق…' : 'إعادة المحاولة', block: true, onPressed: checking ? null : onRetry),
+                  if (onReadOnly != null) ...[
+                    const SizedBox(height: 10),
+                    PillButton(tx('افتح للقراءة فقط', 'فتح للقراءة فقط'), key: const ValueKey('licenseReadOnly'), kind: BtnKind.ghost, block: true, onPressed: onReadOnly),
+                  ],
                   const SizedBox(height: 10),
                   PillButton('تسجيل الخروج', kind: BtnKind.ghost, block: true, onPressed: onSignOut),
                 ],

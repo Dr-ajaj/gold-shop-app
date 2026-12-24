@@ -167,7 +167,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   Text(shop.taglineAr, textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 14)),
                   const SizedBox(height: 28),
                   if (blocked || expired) ...[
-                    Text(blocked ? blockedMessageAr : accessExpiredAr, key: ValueKey(blocked ? 'blockedTitle' : 'expiredTitle'), textAlign: TextAlign.center, style: h2),
+                    Text(blocked ? blockedTexts(auth).$1 : accessExpiredAr, key: ValueKey(blocked ? 'blockedTitle' : 'expiredTitle'), textAlign: TextAlign.center, style: h2),
+                    if (blocked && blockedTexts(auth).$2 != null) ...[
+                      const SizedBox(height: 10),
+                      Text(blockedTexts(auth).$2!, key: const ValueKey('blockedText'), textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 14, height: 1.6)),
+                    ],
                     if ((auth?.reason ?? '').isNotEmpty || auth?.email != null) ...[
                       const SizedBox(height: 10),
                       Text(
@@ -177,6 +181,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ],
                     const SizedBox(height: 16),
+                    if (blocked && (auth?.deviceState ?? 'ok') != 'ok') ...[
+                      PillButton(
+                        key: const ValueKey('blockedRecheck'),
+                        label: 'تحديث',
+                        expand: true,
+                        busy: _busy,
+                        onPressed: _busy ? null : () => _run(() => ref.read(authServiceProvider).recheck()),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
                     PillButton(
                       label: 'رجوع',
                       kind: PillKind.ghost,

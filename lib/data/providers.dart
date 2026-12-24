@@ -43,6 +43,7 @@ class DataBackend {
     this.whatsNew,
     this.storage,
     this.supportChat,
+    this.devices,
     this.push,
     this.deviceBackup,
     this.developerEmails = const {},
@@ -79,6 +80,7 @@ class DataBackend {
     whatsNew: f.whatsNew,
     storage: f.storage,
     supportChat: f.supportChat,
+    devices: f.devices,
     push: f.push,
     developerEmails: f.developerEmails,
     demo: true,
@@ -135,6 +137,7 @@ class DataBackend {
 
   /// «راسل الدعم» (owner ↔ developer); null = not offered.
   final SupportChatService? supportChat;
+  final DevicesService? devices;
 
   /// The daily encrypted copy kept on this device.
   final DeviceBackup? deviceBackup;
@@ -243,6 +246,17 @@ class TodayNotifier extends Notifier<String> {
 final todayProvider = NotifierProvider<TodayNotifier, String>(TodayNotifier.new);
 
 /// Server space of the shop (null when the backend has none).
+/// Devices of the shop for its owner; an error or a server without v157 = off.
+final shopDevicesProvider = FutureProvider.autoDispose<ShopDevices>((ref) async {
+  final svc = ref.watch(dataBackendProvider).devices;
+  if (svc == null) return const ShopDevices();
+  try {
+    return await svc.load();
+  } catch (_) {
+    return const ShopDevices();
+  }
+});
+
 final supportChatProvider = Provider<SupportChatService?>((ref) => ref.watch(dataBackendProvider).supportChat);
 final pushServiceProvider = Provider<PushService?>((ref) => ref.watch(dataBackendProvider).push);
 final deviceBackupProvider = Provider<DeviceBackup?>((ref) => ref.watch(dataBackendProvider).deviceBackup);

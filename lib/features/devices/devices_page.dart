@@ -1,0 +1,145 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/settings/widgets/kit.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Owner's page «الأجهزة»: devices waiting for approval, the known ones, and
+/// locking an employee's account on every device.
+class DevicesPage extends ConsumerStatefulWidget {
+  const DevicesPage({super.key});
+
+  @override
+  ConsumerState<DevicesPage> createState() => _DevicesPageState();
+}
+
+class _DevicesPageState extends ConsumerState<DevicesPage> {
+  ShopDevices? _data;
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _run((s) => s.load(), first: true);
+  }
+
+  Future<void> _run(Future<ShopDevices> Function(DevicesService s) f, {bool first = false}) async {
+    final svc = ref.read(dataBackendProvider).devices;
+    if (svc == null || _busy) return;
+    _busy = true;
+    try {
+      final d = await f(svc);
+      if (!mounted) return;
+      setState(() {
+        _data = d;
+        _error = null;
+      });
+      if (!first) ref.invalidate(shopDevicesProvider);
+    } on DataException catch (e) {
+      if (!mounted) return;
+      first ? setState(() => _error = e.messageAr) : showToast(context, e.messageAr);
+    } finally {
+      _busy = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = _data;
+    return SubPage(
+      title: 'الأجهزة',
+      child: a == null
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: _error == null
+                    ? const CircularProgressIndicator()
+                    : Column(children: [
+                        Text(_error!, textAlign: TextAlign.center),
+                        const SizedBox(height: 12),
+                        PillButton('إعادة المحاولة', kind: BtnKind.ghost, onPressed: () => _run((s) => s.load(), first: true)),
+                      ]),
+              ),
+            )
+          : _body(context, a),
+    );
+  }
+
+  Widget _body(BuildContext context, ShopDevices a) {
+    final c = context.shop;
+    final known = [for (final d in a.devices) if (d.status != DeviceStatus.pending) d];
+    void decide(ShopDevice d, bool approve) => _run((s) => s.decide(d.id, approve: approve));
+
+    Widget row(ShopDevice d, List<Widget> actions) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Row(
+        children: [
+          IconBox(d.label.contains('Windows') || d.label.contains('ويندوز') ? Icons.computer_rounded : Icons.smartphone_rounded, soft: true),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(d.person, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16)),
+                Text(d.label, style: TextStyle(fontSize: 12, color: c.label)),
+              ],
+            ),
+          ),
+          for (final w in actions) Padding(padding: const EdgeInsetsDirectional.only(start: 8), child: w),
+        ],
+      ),
+    );
+
+    PillButton button(String label, VoidCallback onTap, {BtnKind kind = BtnKind.ghost, Key? key}) =>
+        PillButton(label, key: key, size: BtnSize.xs, kind: kind, onPressed: onTap);
+
+    final count = a.shopLimit == null ? '${a.approvedCount}' : '${a.approvedCount} من ${a.shopLimit}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (a.waiting.isNotEmpty) ...[
+          const CardTitle('بانتظار الموافقة'),
+          ListCard(children: [
+            for (final d in a.waiting)
+              row(d, [
+                button('موافقة', () => decide(d, true), kind: BtnKind.primary, key: ValueKey('approve${d.id}')),
+                button('رفض', () => decide(d, false), kind: BtnKind.danger, key: ValueKey('refuse${d.id}')),
+              ]),
+          ]),
+        ],
+        CardTitle('الأجهزة · $count'),
+        ListCard(children: [
+          for (final d in known)
+            row(d, [
+              if (d.byDeveloper)
+                TagPill(tx('محظور من المطوّر', 'محظور من المطوّر'))
+              else if (d.status == DeviceStatus.blocked)
+                button(tx('فك الحظر', 'إلغاء الحظر'), () => decide(d, true), key: ValueKey('unblock${d.id}'))
+              else if (d.current)
+                TagPill(tx('هالجهاز', 'هذا الجهاز'))
+              else
+                button('حظر', () => decide(d, false), kind: BtnKind.danger, key: ValueKey('block${d.id}')),
+            ]),
+        ]),
+        if (a.staff.isNotEmpty) ...[
+          const CardTitle('قفل الحساب'),
+          ListCard(children: [
+            for (final p in a.staff)
+              ToggleRow(
+                key: ValueKey('lock${p.memberId}'),
+                title: p.person,
+                subtitle: p.byDeveloper
+                    ? tx('مقفول من المطوّر', 'مقفل من المطوّر')
+                    : p.locked
+                    ? tx('مقفول', 'مقفل')
+                    : tx('شغّال', 'يعمل'),
+                value: p.locked,
+                onChanged: p.byDeveloper ? null : (v) => _run((s) => s.lockMember(p.memberId, locked: v)),
+              ),
+          ]),
+        ],
+      ],
+    );
+  }
+}
