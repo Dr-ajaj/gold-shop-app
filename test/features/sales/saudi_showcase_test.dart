@@ -88,11 +88,14 @@ void main() {
     late FakeBackend fake;
     final shop = ShopConfig.fromJson('dar_dahab', (jsonDecode(File('shops/dar_dahab/shop.json').readAsStringSync()) as Map).cast<String, Object?>());
 
+    var seeded = <String>{};
+
     Future<ProviderContainer> open(WidgetTester tester, {bool showcase = true}) async {
       tester.view.physicalSize = const Size(500, 3200);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       fake = FakeBackend(signedInAs: Role.owner, showcase: showcase);
+      seeded = fake.salesT.keys.toSet();
       await tester.pumpWidget(
         ProviderScope(
           overrides: [shopConfigProvider.overrideWithValue(shop), dataBackendProvider.overrideWithValue(DataBackend.fake(fake))],
@@ -120,7 +123,9 @@ void main() {
     Finder inForm(Finder f) => find.descendant(of: find.byType(SaleFormCard), matching: f);
     Finder amount([int i = 0]) => find.descendant(of: find.byType(PayLineRow).at(i), matching: find.byType(TextField));
     Finder total() => find.descendant(of: find.byKey(const ValueKey('saleTotal')), matching: find.byType(TextField));
-    Sale newest() => fake.salesT.values.reduce((a, b) => (a.createdAt!.isAfter(b.createdAt!)) ? a : b);
+    // The sale the form just added. Not by createdAt: the fake clock takes the real
+    // time of day, so before 08:00 UTC the seeded sales look newer.
+    Sale newest() => fake.salesT.values.singleWhere((x) => !seeded.contains(x.id));
     Future<void> save(WidgetTester tester) async {
       await tester.tap(inForm(find.text('حفظ')));
       await tester.pumpAndSettle();
