@@ -79,6 +79,7 @@ class _PieceFormState extends ConsumerState<_PieceForm> {
       karat: _karat,
       weight: okWeight ? weight : 0,
       makingUsd: okMaking ? making : 0,
+      barcode: old?.barcode,
       photo: _photo,
       // Kept unless a new photo was picked.
       photoPath: _photo == null ? old?.photoPath : null,

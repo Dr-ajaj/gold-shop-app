@@ -170,6 +170,9 @@ abstract final class Features {
   /// «المعروضات» (v160, Saudi shops).
   static const displayPieces = 'display_pieces';
 
+  /// Reading a piece's barcode (v162); needs [displayPieces] too.
+  static const pieceBarcode = 'piece_barcode';
+
   /// «المسودات» (v160, Saudi shops).
   static const saleDrafts = 'sale_drafts';
 

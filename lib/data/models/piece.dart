@@ -34,6 +34,7 @@ class ShopPiece {
     required this.karat,
     required this.weight,
     this.makingUsd = 0,
+    this.barcode,
     this.photo,
     this.photoPath,
     this.saleId,
@@ -54,6 +55,10 @@ class ShopPiece {
 
   /// Making charge (المصنعية), USD per gram.
   final double makingUsd;
+
+  /// Code on the piece's own tag (the supplier's or the shop's), as read;
+  /// null = none. Several pieces of one model may share it.
+  final String? barcode;
 
   /// Encoded image (JPEG / PNG): just picked, or kept in memory (showcase).
   /// A saved piece of a real shop has [photoPath] instead. Neither = the
@@ -76,6 +81,7 @@ class ShopPiece {
     int? karat,
     double? weight,
     double? makingUsd,
+    String? Function()? barcode,
     Uint8List? Function()? photo,
     String? Function()? photoPath,
     String? Function()? saleId,
@@ -89,6 +95,7 @@ class ShopPiece {
     karat: karat ?? this.karat,
     weight: weight ?? this.weight,
     makingUsd: makingUsd ?? this.makingUsd,
+    barcode: barcode != null ? barcode() : this.barcode,
     photo: photo != null ? photo() : this.photo,
     photoPath: photoPath != null ? photoPath() : this.photoPath,
     saleId: saleId != null ? saleId() : this.saleId,
@@ -106,6 +113,7 @@ class ShopPiece {
     'karat': karat,
     'weight': weight,
     'making_usd': makingUsd,
+    'barcode': barcode,
     'photo_path': photoPath,
     'deleted_at': deletedAt?.toUtc().toIso8601String(),
   };
@@ -121,6 +129,7 @@ class ShopPiece {
     karat: (r['karat'] as num).toInt(),
     weight: numOr0(r['weight']),
     makingUsd: numOr0(r['making_usd']),
+    barcode: r['barcode'] as String?,
     photoPath: r['photo_path'] as String?,
     saleId: r['sale_id'] as String?,
     createdAt: DateTime.tryParse('${r['created_at']}')?.toLocal(),

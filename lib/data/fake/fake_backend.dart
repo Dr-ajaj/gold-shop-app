@@ -222,7 +222,7 @@ class FakeBackend {
 
   /// Sample data for the tools preview (all five tools open).
   void _seedTools() {
-    features.openForDemo({Features.scrap, Features.workshop, Features.customOrders, Features.repairs, Features.priceAlerts, Features.displayPieces, Features.saleDrafts});
+    features.openForDemo({Features.scrap, Features.workshop, Features.customOrders, Features.repairs, Features.priceAlerts, Features.displayPieces, Features.pieceBarcode, Features.saleDrafts});
     if (!showcase) whatsNew.seedForDemo([WhatsNewItem(version: '1.3.19', build: 33, titleAr: tx('أدوات جديدة: الكسر والورشة والتفصيل والتصليح وتنبيه السعر', 'أدوات جديدة: الكسر والورشة والتفصيل والإصلاح وتنبيه السعر'))]);
     final t = _dt(DateTime.utc(2026, 11, 1, 9));
     DateTime at(int h) => t.add(Duration(hours: h));
