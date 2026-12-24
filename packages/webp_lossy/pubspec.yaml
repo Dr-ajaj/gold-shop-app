@@ -1,0 +1,7 @@
+name: webp_lossy
+description: Lossy WebP encoder in plain Dart (taken from the image package 4.14.0, see lib/webp_lossy.dart).
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
