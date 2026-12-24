@@ -166,7 +166,7 @@ void main() {
       expect(find.text('wait@x.com'), findsOneWidget);
       expect(find.byKey(const ValueKey('joinCode')), findsOneWidget);
       expect(find.text('تحديث'), findsOneWidget);
-      expect(find.textContaining('مو مسجّل'), findsNothing); // no error, a status screen
+      expect(find.textContaining('غير مسجّل'), findsNothing); // no error, a status screen
       expect(find.textContaining('المطوّر'), findsNothing);
       expect(find.text('الرئيسية'), findsNothing);
 
@@ -246,7 +246,7 @@ void main() {
       await t.tap(find.text('إرسال الرمز'));
       await t.pump();
       await t.pump(const Duration(milliseconds: 100));
-      expect(find.textContaining('طلبك وصل لصاحب محل دار دهب'), findsOneWidget);
+      expect(find.textContaining('وصل طلبك إلى صاحب محل دار دهب'), findsOneWidget);
     });
 
     testWidgets('owner staff screen: «طلبات الانضمام» → approve with a role', (t) async {

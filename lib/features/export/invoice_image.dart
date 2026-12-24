@@ -168,7 +168,7 @@ DocImageSpec buildStatementSpec({
     title: 'كشف حساب',
     sub: '$customerName · $today',
     rows: sales.isEmpty
-        ? [('—', tx('ما في عمليات', 'لا توجد عمليات'))]
+        ? [('—', tx('لا توجد عمليات', 'لا توجد عمليات'))]
         : [
             for (final s in sales)
               (tx('${s.date} · ${s.itemLabel} · ${fw(s.weight)} غ', '${s.date} · ${s.itemLabel} · ${fw(s.weight)} جم'), LocalCur.money(s.receivedUsd)),

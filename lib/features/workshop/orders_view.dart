@@ -19,8 +19,8 @@ import 'workshop_providers.dart';
 /// Button that moves an order to its next status.
 String nextStepLabel(OrderStatus s) => switch (s) {
   OrderStatus.fresh => tx('بعتو للورشة', 'إرسال إلى الورشة'),
-  OrderStatus.atWorkshop => tx('صار جاهز', 'أصبح جاهزاً'),
-  OrderStatus.ready => tx('تسلّمو الزبون', 'تسليم للعميل'),
+  OrderStatus.atWorkshop => tx('أصبح جاهزاً', 'أصبح جاهزاً'),
+  OrderStatus.ready => tx('تسليم للزبون', 'تسليم للعميل'),
   OrderStatus.delivered => '',
 };
 
@@ -53,7 +53,7 @@ class _OrdersViewState extends ConsumerState<OrdersView> {
       final ok = await askConfirm(
         context,
         title: _repair ? tx('تسليم التصليح', 'تسليم الإصلاح') : 'تسليم الطلب',
-        message: tx('الزبون استلم «${o.title}»؟\nالتسليم ما بيسجّل بيعة. سجّل البيعة من المبيعات إذا لزم', 'هل استلم العميل «${o.title}»؟\nلا يُسجَّل التسليم كعملية بيع. سجّل عملية البيع من المبيعات عند الحاجة'),
+        message: tx('هل استلم الزبون «${o.title}»؟\nلا يُسجَّل التسليم كعملية بيع. سجّل عملية البيع من المبيعات عند الحاجة', 'هل استلم العميل «${o.title}»؟\nلا يُسجَّل التسليم كعملية بيع. سجّل عملية البيع من المبيعات عند الحاجة'),
         okText: tx('تسلّم', 'تم التسليم'),
       );
       if (!ok || !mounted) return;
@@ -71,7 +71,7 @@ class _OrdersViewState extends ConsumerState<OrdersView> {
     final ok = await askConfirm(
       context,
       title: _repair ? tx('حذف التصليح', 'حذف الإصلاح') : 'حذف الطلب',
-      message: tx('بدك تحذف «${o.title}»؟', 'هل تريد حذف «${o.title}»؟'),
+      message: tx('هل تريد حذف «${o.title}»؟', 'هل تريد حذف «${o.title}»؟'),
       okText: 'حذف',
       danger: true,
     );
@@ -101,7 +101,7 @@ class _OrdersViewState extends ConsumerState<OrdersView> {
       children: [
         StatGrid(tiles: [
           StatTile(label: _repair ? tx('تصليحات مفتوحة', 'طلبات إصلاح مفتوحة') : 'طلبات مفتوحة', value: fCount(open.length)),
-          StatTile(label: tx('باقي عالزبائن ${DispCur.sym}', 'المتبقي على العملاء ${DispCur.sym}'), value: DispCur.amt(open.fold<double>(0, (a, o) => a + o.remaining))),
+          StatTile(label: tx('المتبقي على الزبائن ${DispCur.sym}', 'المتبقي على العملاء ${DispCur.sym}'), value: DispCur.amt(open.fold<double>(0, (a, o) => a + o.remaining))),
         ]),
         const SizedBox(height: 12),
         if (f == null)
@@ -124,7 +124,7 @@ class _OrdersViewState extends ConsumerState<OrdersView> {
         if (list.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
-            child: Center(child: SmallText(_repair ? tx('ما في تصليحات', 'لا توجد طلبات إصلاح') : tx('ما في طلبات تفصيل', 'لا توجد طلبات تفصيل'), size: 16)),
+            child: Center(child: SmallText(_repair ? tx('لا توجد تصليحات', 'لا توجد طلبات إصلاح') : tx('لا توجد طلبات تفصيل', 'لا توجد طلبات تفصيل'), size: 16)),
           ),
         for (final o in [...open, ...done])
           OrderCard(
@@ -294,11 +294,11 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
     final weight = _opt(_weight), deposit = _opt(_deposit) / LocalCur.value(1), price = _opt(_price) / LocalCur.value(1);
     String? e;
     if (_title.text.trim().isEmpty) {
-      e = _repair ? tx('اكتب شو القطعة', 'أدخل اسم القطعة') : tx('اكتب شو بدو الزبون', 'أدخل تفاصيل الطلب');
+      e = _repair ? tx('اكتب اسم القطعة', 'أدخل اسم القطعة') : tx('اكتب طلب الزبون', 'أدخل تفاصيل الطلب');
     } else if (!(weight >= 0)) {
-      e = tx('الوزن لازم يكون رقم', 'يجب أن يكون الوزن رقماً');
+      e = tx('يجب أن يكون الوزن رقماً', 'يجب أن يكون الوزن رقماً');
     } else if (!(deposit >= 0) || !(price >= 0)) {
-      e = tx('المبالغ لازم تكون أرقام', 'يجب أن تكون المبالغ أرقاماً');
+      e = tx('يجب أن تكون المبالغ أرقاماً', 'يجب أن تكون المبالغ أرقاماً');
     } else if (price > 0 && deposit > price) {
       e = _repair ? tx('المدفوع سلف أكبر من الأجرة', 'المدفوع مقدماً أكبر من الأجرة') : 'العربون أكبر من السعر';
     }
@@ -378,8 +378,8 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
             child: CustomerPickerField(value: _customerId, onChanged: (v) => setState(() => _customerId = v)),
           ),
           Field(
-            label: r ? 'القطعة' : tx('شو بدو', 'تفاصيل الطلب'),
-            child: AppInput(key: const ValueKey('orderTitle'), controller: _title, semanticsLabel: r ? 'القطعة' : tx('شو بدو الزبون', 'تفاصيل طلب العميل')),
+            label: r ? 'القطعة' : tx('المطلوب', 'تفاصيل الطلب'),
+            child: AppInput(key: const ValueKey('orderTitle'), controller: _title, semanticsLabel: r ? 'القطعة' : tx('طلب الزبون', 'تفاصيل طلب العميل')),
           ),
           TwoCols(
             Field(
@@ -474,7 +474,7 @@ class OrdersLook extends StatelessWidget {
       children: [
         StatGrid(tiles: [
           StatTile(label: r ? tx('تصليحات مفتوحة', 'طلبات إصلاح مفتوحة') : 'طلبات مفتوحة', value: '2'),
-          StatTile(label: tx('باقي عالزبائن ${DispCur.sym}', 'المتبقي على العملاء ${DispCur.sym}'), value: DispCur.amt(r ? 6 : 350)),
+          StatTile(label: tx('المتبقي على الزبائن ${DispCur.sym}', 'المتبقي على العملاء ${DispCur.sym}'), value: DispCur.amt(r ? 6 : 350)),
         ]),
         const SizedBox(height: 12),
         Padding(

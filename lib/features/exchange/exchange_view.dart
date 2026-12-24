@@ -76,7 +76,7 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
     final calc = _calc();
     String? e;
     if (!_screenBuy.isFinite) {
-      e = tx('ما في سعر شراء لعيار $_oldKarat — حدّث الأسعار أو أدخلها يدوي', 'لا يوجد سعر شراء لعيار $_oldKarat — حدّث الأسعار أو أدخلها يدوياً');
+      e = tx('لا يوجد سعر شراء لعيار $_oldKarat — حدّث الأسعار أو أدخله يدوياً', 'لا يوجد سعر شراء لعيار $_oldKarat — حدّث الأسعار أو أدخلها يدوياً');
     } else if (!(parseNum(_oldW.text) > 0)) {
       e = tx('أدخل وزن الدهب القديم', 'أدخل وزن الذهب القديم');
     } else if (!(parseNum(_newW.text) > 0)) {
@@ -117,7 +117,7 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
       if (mounted) setState(() => _busy = false);
     }
     if (!mounted) return;
-    showToast(context, tx('انحفظ التبديل ✓', 'تم حفظ الاستبدال ✓'));
+    showToast(context, tx('حُفظ التبديل ✓', 'تم حفظ الاستبدال ✓'));
     setState(() {
       for (final c in [_oldW, _newW, _excess, _note]) {
         c.clear();
@@ -149,7 +149,7 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
     final excess = calc?.hasExcess ?? (parseNum(_oldW.text) > parseNum(_newW.text) && parseNum(_newW.text) > 0);
     return GCard(
       semanticsLabel: tx('تبديل', 'استبدال'),
-      title: tx('تبديل دهب', 'استبدال الذهب'),
+      title: tx('تبديل ذهب', 'استبدال الذهب'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -190,7 +190,7 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
               child: AppInput(key: const ValueKey('exOldW'), controller: _oldW, numeric: true, semanticsLabel: tx('وزن الدهب القديم', 'وزن الذهب القديم')),
             ),
           ),
-          SmallText(buy.isFinite ? tx('سعر الشراء عالشاشة: ${LocalCur.money(buy)}/غ', 'سعر الشراء المعروض: ${LocalCur.money(buy)}/جم') : tx('ما في سعر شراء لهالعيار', 'لا يوجد سعر شراء لهذا العيار'), color: c.label),
+          SmallText(buy.isFinite ? tx('سعر الشراء على الشاشة: ${LocalCur.money(buy)}/غ', 'سعر الشراء المعروض: ${LocalCur.money(buy)}/جم') : tx('لا يوجد سعر شراء لهذا العيار', 'لا يوجد سعر شراء لهذا العيار'), color: c.label),
           const SizedBox(height: 10),
           const CardTitle('القطعة الجديدة (من المخزون)'),
           TwoCols(
@@ -251,7 +251,7 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
                   ),
           ),
           ErrText(_err),
-          PillButton(label: _busy ? tx('عم نحفظ…', 'جارٍ الحفظ…') : tx('حفظ التبديل', 'حفظ الاستبدال'), onPressed: _busy ? null : _save),
+          PillButton(label: _busy ? tx('جارٍ الحفظ…', 'جارٍ الحفظ…') : tx('حفظ التبديل', 'حفظ الاستبدال'), onPressed: _busy ? null : _save),
         ],
       ),
     );

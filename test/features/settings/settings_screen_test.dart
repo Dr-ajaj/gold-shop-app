@@ -101,7 +101,7 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 50));
     expect(find.byKey(const ValueKey('aboutUpToDate')), findsOneWidget);
-    expect(find.text('عم ننضّف ميزات جديدة، بتنزل قريباً:'), findsOneWidget);
+    expect(find.text('نعمل على ميزات جديدة ستتوفر قريباً:'), findsOneWidget);
     expect(find.text('• ميزة س'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
 

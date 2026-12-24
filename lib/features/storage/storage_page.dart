@@ -31,7 +31,7 @@ Future<(String, bool)> downloadFullBackup(WidgetRef ref) async {
     return (r.message, !r.cancelled);
   } catch (e, st) {
     debugPrint('backup failed: $e\n$st');
-    return (tx('صار خطأ بإنشاء النسخة الاحتياطية ($e)', 'حدث خطأ أثناء إنشاء النسخة الاحتياطية ($e)'), false);
+    return (tx('حدث خطأ أثناء إنشاء النسخة الاحتياطية ($e)', 'حدث خطأ أثناء إنشاء النسخة الاحتياطية ($e)'), false);
   }
 }
 
@@ -66,7 +66,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     final want = await confirmDialog(
       context,
       title: 'قبل المسح',
-      message: tx('بتنصح تنزّل نسخة احتياطية كاملة (ملف واحد فيه PDF و Excel و Word) قبل ما نمسح شي. بدك تنزّلها هلّق؟', 'ننصح بتنزيل نسخة احتياطية كاملة (ملف واحد يضم PDF و Excel و Word) قبل المسح. هل تريد تنزيلها الآن؟'),
+      message: tx('ننصح بتنزيل نسخة احتياطية كاملة (ملف واحد يضم PDF و Excel و Word) قبل المسح. هل تريد تنزيلها الآن؟', 'ننصح بتنزيل نسخة احتياطية كاملة (ملف واحد يضم PDF و Excel و Word) قبل المسح. هل تريد تنزيلها الآن؟'),
       confirmLabel: tx('نزّل النسخة', 'تنزيل النسخة'),
     );
     if (!want) return true;
@@ -76,7 +76,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
       setState(() => _busy = false);
       showToast(context, msg);
     }
-    return ok || !mounted ? ok : await confirmDialog(context, title: tx('ما نزلت النسخة', 'لم يتم تنزيل النسخة'), message: tx('بدك تكمّل المسح بلا نسخة احتياطية؟', 'هل تريد متابعة المسح دون نسخة احتياطية؟'), confirmLabel: tx('كمّل', 'متابعة'), danger: true);
+    return ok || !mounted ? ok : await confirmDialog(context, title: tx('ما نزلت النسخة', 'لم يتم تنزيل النسخة'), message: tx('هل تريد متابعة المسح دون نسخة احتياطية؟', 'هل تريد متابعة المسح دون نسخة احتياطية؟'), confirmLabel: tx('كمّل', 'متابعة'), danger: true);
   }
 
   /// Only the developer's cleanup touches the activity log (v158).
@@ -105,15 +105,15 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     final first = await confirmDialog(
       context,
       title: 'تصفير كامل',
-      message: tx('رح تنمسح كل المبيعات والمشتريات والزبائن والمستحقات والمصاريف والمخزون نهائياً.\nالمحل والموظفين والإعدادات بيضلّوا.', 'سيتم مسح جميع المبيعات والمشتريات والعملاء والمستحقات والمصروفات والمخزون نهائياً.\nتبقى بيانات المحل والموظفين والإعدادات كما هي.'),
+      message: tx('ستُمسح جميع المبيعات والمشتريات والزبائن والمستحقات والمصاريف والمخزون نهائياً.\nتبقى بيانات المحل والموظفين والإعدادات.', 'سيتم مسح جميع المبيعات والمشتريات والعملاء والمستحقات والمصروفات والمخزون نهائياً.\nتبقى بيانات المحل والموظفين والإعدادات كما هي.'),
       confirmLabel: 'متابعة',
       danger: true,
     );
     if (!first || !mounted) return;
     final second = await confirmDialog(
       context,
-      title: tx('متأكد؟', 'هل أنت متأكد؟'),
-      message: tx('ما في رجعة بعد التصفير. البيانات ما بترجع إلا من النسخة الاحتياطية.', 'لا يمكن التراجع بعد التصفير. لا تُستعاد البيانات إلا من النسخة الاحتياطية.'),
+      title: tx('هل أنت متأكد؟', 'هل أنت متأكد؟'),
+      message: tx('لا رجوع بعد التصفير. لا تُستعاد البيانات إلا من النسخة الاحتياطية.', 'لا يمكن التراجع بعد التصفير. لا تُستعاد البيانات إلا من النسخة الاحتياطية.'),
       confirmLabel: tx('صفّر البرنامج', 'تصفير التطبيق'),
       danger: true,
     );
@@ -142,7 +142,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
               loading: () => const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
               error: (_, _) => const Text('تعذّر الاتصال بالسيرفر'),
               data: (s) => s == null
-                  ? Text(tx('تعذّر قراءة المساحة. تأكد من النت وجرّب كمان مرة.', 'تعذّر قراءة المساحة. تأكد من الاتصال بالإنترنت ثم حاول مرة أخرى.'), style: TextStyle(color: c.label))
+                  ? Text(tx('تعذّرت قراءة المساحة. تأكد من الاتصال ثم حاول مرة أخرى.', 'تعذّر قراءة المساحة. تأكد من الاتصال بالإنترنت ثم حاول مرة أخرى.'), style: TextStyle(color: c.label))
                   : _Usage(s),
             ),
           ),
@@ -195,7 +195,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const CardTitle('تصفير كامل'),
-                Text(tx('بيرجّع البرنامج فاضي. للمالك بس، وبعد تأكيدين.', 'يعيد التطبيق فارغاً. للمالك فقط، وبعد تأكيدين.'), style: TextStyle(color: c.label, fontSize: 13)),
+                Text(tx('يعيد التطبيق فارغاً. للمالك فقط، وبعد تأكيدين.', 'يعيد التطبيق فارغاً. للمالك فقط، وبعد تأكيدين.'), style: TextStyle(color: c.label, fontSize: 13)),
                 const SizedBox(height: 10),
                 PillButton(tx('صفّر البرنامج', 'تصفير التطبيق'), key: const ValueKey('stReset'), kind: BtnKind.danger, block: true, onPressed: _busy || !isOwner ? null : _reset),
               ],
@@ -245,7 +245,7 @@ class _Usage extends StatelessWidget {
           Text(
             s.level == StorageLevel.critical
                 ? tx('المساحة شبه ممتلئة. نزّل نسخة احتياطية ونظّف السجلات القديمة.', 'المساحة شبه ممتلئة. نزّل نسخة احتياطية ثم نظّف السجلات القديمة.')
-                : tx('المساحة قربت تمتلي. بتنصح تنظّف السجلات القديمة.', 'أوشكت المساحة على الامتلاء. ننصح بتنظيف السجلات القديمة.'),
+                : tx('أوشكت المساحة على الامتلاء. ننصح بتنظيف السجلات القديمة.', 'أوشكت المساحة على الامتلاء. ننصح بتنظيف السجلات القديمة.'),
             style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13),
           ),
         ],

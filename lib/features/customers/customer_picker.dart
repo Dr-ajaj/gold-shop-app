@@ -129,7 +129,7 @@ class _PickerSheetState extends ConsumerState<_PickerSheet> {
         if (q.isNotEmpty && hits.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Text(tx('ما في زبون بهالاسم', 'لا يوجد عميل بهذا الاسم'), textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 14)),
+            child: Text(tx('لا يوجد زبون بهذا الاسم', 'لا يوجد عميل بهذا الاسم'), textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 14)),
           ),
       ],
     );

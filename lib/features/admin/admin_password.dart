@@ -84,7 +84,7 @@ class _SetPasswordDialogState extends ConsumerState<_SetPasswordDialog> {
   Future<void> _save() async {
     final p = _p1.text;
     if (p.length < adminMinPasswordLength) return setState(() => _error = weakPasswordError.messageAr);
-    if (p != _p2.text) return setState(() => _error = 'التأكيد ما بيطابق كلمة السر');
+    if (p != _p2.text) return setState(() => _error = 'التأكيد لا يطابق كلمة السر');
     setState(() {
       _busy = true;
       _error = null;
@@ -104,7 +104,7 @@ class _SetPasswordDialogState extends ConsumerState<_SetPasswordDialog> {
     } on DataException catch (e) {
       if (mounted) setState(() => _error = e.messageAr);
     } catch (_) {
-      if (mounted) setState(() => _error = 'صار خطأ، جرّب مرة تانية');
+      if (mounted) setState(() => _error = 'حدث خطأ، حاول مرة أخرى');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -143,7 +143,7 @@ class _SetPasswordDialogState extends ConsumerState<_SetPasswordDialog> {
               Padding(
                 padding: const EdgeInsets.only(top: 4, bottom: 14),
                 child: Text(
-                  'كلمة السر القديمة ما بتنعرض لحدا — بتحط وحدة جديدة وبتبعتلو ياها، وبيطلع من الأجهزة التانية.',
+                  'لا تُعرض كلمة السر القديمة لأحد — ضع كلمة جديدة وأرسلها إليه، وسيخرج من الأجهزة الأخرى.',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12, color: c.label, height: 1.6),
                 ),
@@ -158,7 +158,7 @@ class _SetPasswordDialogState extends ConsumerState<_SetPasswordDialog> {
                   child: Row(
                     children: [
                       Checkbox(value: _confirm, onChanged: _busy ? null : (v) => setState(() => _confirm = v ?? false), activeColor: c.primary),
-                      const Text('تأكيد الإيميل كمان'),
+                      const Text('تأكيد البريد أيضاً'),
                     ],
                   ),
                 ),
@@ -176,7 +176,7 @@ class _SetPasswordDialogState extends ConsumerState<_SetPasswordDialog> {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: PillButton(_busy ? 'عم نحفظ…' : 'تغيير', key: const ValueKey('pwSave'), size: BtnSize.sm, onPressed: _busy ? null : _save),
+              child: PillButton(_busy ? 'جارٍ الحفظ…' : 'تغيير', key: const ValueKey('pwSave'), size: BtnSize.sm, onPressed: _busy ? null : _save),
             ),
           ],
         ),

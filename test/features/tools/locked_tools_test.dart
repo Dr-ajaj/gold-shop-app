@@ -60,14 +60,14 @@ void main() {
     final c = _container();
     addTearDown(c.dispose);
     await _openBuyForm(t, c);
-    expect(find.text('دهب عادي'), findsOneWidget);
+    expect(find.text('ذهب عادي'), findsOneWidget);
     expect(find.text('كسر'), findsOneWidget);
     expect(find.byKey(const ValueKey('lockBadge')), findsOneWidget);
     expect(find.byKey(const ValueKey('lockedToolNote')), findsNothing);
     await t.tap(find.text('كسر'));
     await _settle(t);
     expect(find.byKey(const ValueKey('lockedToolNote')), findsOneWidget);
-    expect(find.text('الكسر مقفول لهالمحل. هاد شكلو بس.'), findsOneWidget);
+    expect(find.text('الكسر مقفل لهذا المحل. هذا شكله فقط.'), findsOneWidget);
     // Its look shows (faded) but takes no taps or typing.
     expect(find.byKey(const ValueKey('lockedLook')), findsOneWidget);
     expect(find.descendant(of: find.byType(AbsorbPointer), matching: find.text('سعر غرام الكسر \$')), findsOneWidget);
@@ -90,12 +90,12 @@ void main() {
     addTearDown(c.dispose);
     await t.pumpWidget(_app(c, const WorkshopScreen()));
     await _settle(t);
-    expect(find.text('الورشة مقفولة لهالمحل. هاد شكلها بس، والأرقام أمثلة.'), findsOneWidget);
+    expect(find.text('الورشة مقفلة لهذا المحل. هذا شكلها فقط، والأرقام أمثلة.'), findsOneWidget);
     expect(find.byKey(const ValueKey('lockedLook')), findsOneWidget);
     expect(find.descendant(of: find.byType(AbsorbPointer), matching: find.text('+ حركة')), findsOneWidget);
     expect(find.descendant(of: find.byType(AbsorbPointer), matching: find.text('حركة ورشة')), findsOneWidget);
     await t.tap(find.text('+ حركة'), warnIfMissed: false);
     await t.pump();
-    expect(find.text('الورشة مقفولة لهالمحل'), findsOneWidget); // the toast
+    expect(find.text('الورشة مقفلة لهذا المحل'), findsOneWidget); // the toast
   });
 }

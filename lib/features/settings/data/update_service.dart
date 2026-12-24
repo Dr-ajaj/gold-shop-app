@@ -191,7 +191,7 @@ class UpdateChecker {
       final minBuild = minBuildOf(platformMin: mine['min_build'], topMin: j['min_build'], build: build);
       final url = (mine['installer_url'] ?? mine['url']) as String?;
       final size = buildOf(mine['size']);
-      if (version == '0.0.0') return UpdateUnknown(tx('ما في إصدار منشور بعد', 'لا يوجد إصدار منشور بعد'));
+      if (version == '0.0.0') return UpdateUnknown(tx('لا يوجد إصدار منشور بعد', 'لا يوجد إصدار منشور بعد'));
       if (!isNewerRelease(remoteBuild: build, currentBuild: currentBuild, remoteVersion: version, currentVersion: currentVersion)) {
         return UpToDate(currentVersion, comingSoon: parseComingSoon(j['coming_soon']));
       }

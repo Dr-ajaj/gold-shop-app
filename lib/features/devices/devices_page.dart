@@ -117,7 +117,7 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
               else if (d.status == DeviceStatus.blocked)
                 button(tx('فك الحظر', 'إلغاء الحظر'), () => decide(d, true), key: ValueKey('unblock${d.id}'))
               else if (d.current)
-                TagPill(tx('هالجهاز', 'هذا الجهاز'))
+                TagPill(tx('هذا الجهاز', 'هذا الجهاز'))
               else
                 button('حظر', () => decide(d, false), kind: BtnKind.danger, key: ValueKey('block${d.id}')),
             ]),
@@ -130,10 +130,10 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
                 key: ValueKey('lock${p.memberId}'),
                 title: p.person,
                 subtitle: p.byDeveloper
-                    ? tx('مقفول من المطوّر', 'مقفل من المطوّر')
+                    ? tx('مقفل من المطوّر', 'مقفل من المطوّر')
                     : p.locked
-                    ? tx('مقفول', 'مقفل')
-                    : tx('شغّال', 'يعمل'),
+                    ? tx('مقفل', 'مقفل')
+                    : tx('يعمل', 'يعمل'),
                 value: p.locked,
                 onChanged: p.byDeveloper ? null : (v) => _run((s) => s.lockMember(p.memberId, locked: v)),
               ),

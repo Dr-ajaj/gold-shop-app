@@ -101,7 +101,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                 if (ref.watch(numbersMaskedProvider))
                   const HiddenDataCard()
                 else if (list.isEmpty)
-                  Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(tx('ما في زبائن', 'لا يوجد عملاء'), style: TextStyle(color: c.label))))
+                  Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(tx('لا يوجد زبائن', 'لا يوجد عملاء'), style: TextStyle(color: c.label))))
                 else if (grouped)
                   for (final e in BranchStore.names.entries) ...[
                     if (list.any((b) => branches.of(b.customer.id) == e.key)) ...[

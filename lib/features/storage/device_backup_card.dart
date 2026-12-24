@@ -48,7 +48,7 @@ class _DeviceBackupCardState extends ConsumerState<DeviceBackupCard> {
     try {
       msg = await f();
     } catch (_) {
-      msg = tx('صار خطأ، النسخ القديمة ما انلمست', 'حدث خطأ، لم تتأثر النسخ السابقة');
+      msg = tx('حدث خطأ، ولم تُمس النسخ القديمة', 'حدث خطأ، لم تتأثر النسخ السابقة');
     }
     await _load();
     if (!mounted) return;
@@ -61,15 +61,15 @@ class _DeviceBackupCardState extends ConsumerState<DeviceBackupCard> {
     if (pass == null) return;
     await _run(
       () async => await _backup.enable(pass)
-          ? tx('اشتغلت النسخة اليومية ✓', 'تم تفعيل النسخة اليومية ✓')
-          : tx('انحفظت كلمة السر. النسخة بتنكتب بعد أول مزامنة.', 'تم حفظ كلمة السر. ستُكتب النسخة بعد أول مزامنة.'),
+          ? tx('فُعّلت النسخة اليومية ✓', 'تم تفعيل النسخة اليومية ✓')
+          : tx('حُفظت كلمة السر. تُكتب النسخة بعد أول مزامنة.', 'تم حفظ كلمة السر. ستُكتب النسخة بعد أول مزامنة.'),
     );
   }
 
   /// Saves the newest copy outside the app (share sheet / download).
   Future<void> _export(BackupCopy copy) => _run(() async {
     final file = await _backup.read(copy.name);
-    if (file == null) return tx('النسخة مو موجودة', 'النسخة غير موجودة');
+    if (file == null) return tx('النسخة غير موجودة', 'النسخة غير موجودة');
     final r = await ref.read(fileDeliveryProvider).deliver(bytes: utf8.encode(file), filename: 'backup-${_when(copy.at).substring(0, 10)}.gsbackup', mime: 'application/octet-stream');
     if (!r.cancelled) await _backup.markExported();
     return r.message;
@@ -85,7 +85,7 @@ class _DeviceBackupCardState extends ConsumerState<DeviceBackupCard> {
         opened = await openBackup((await _backup.read(copy.name))!, pass);
         return null;
       } on BackupException catch (e) {
-        return e.error == BackupError.wrongPassword ? 'كلمة السر غلط' : tx('هالنسخة خربانة', 'هذه النسخة تالفة');
+        return e.error == BackupError.wrongPassword ? 'كلمة السر غلط' : tx('هذه النسخة تالفة', 'هذه النسخة تالفة');
       }
     });
     final o = opened;
@@ -127,7 +127,7 @@ class _DeviceBackupCardState extends ConsumerState<DeviceBackupCard> {
         children: [
           const CardTitle('النسخة اليومية على الجهاز'),
           Text(
-            tx('نسخة مشفرة من بيانات المحل بتنحفظ لحالها على هالجهاز كل يوم، وبنخلّي آخر 7 أيام.', 'نسخة مشفرة من بيانات المحل تُحفظ تلقائياً على هذا الجهاز كل يوم، ونحتفظ بآخر 7 أيام.'),
+            tx('تُحفظ نسخة مشفّرة من بيانات المحل تلقائياً على هذا الجهاز كل يوم، ونحتفظ بآخر 7 أيام.', 'نسخة مشفرة من بيانات المحل تُحفظ تلقائياً على هذا الجهاز كل يوم، ونحتفظ بآخر 7 أيام.'),
             style: note,
           ),
           const SizedBox(height: 10),
@@ -142,7 +142,7 @@ class _DeviceBackupCardState extends ConsumerState<DeviceBackupCard> {
             if (s.exportDue(DateTime.now())) ...[
               const SizedBox(height: 8),
               Text(
-                tx('احفظ نسخة برا التطبيق: إذا انمسح التطبيق أو تعطّل الجهاز بتروح النسخ معه.', 'احفظ نسخة خارج التطبيق: إذا حُذف التطبيق أو تعطّل الجهاز فُقدت النسخ معه.'),
+                tx('احفظ نسخة خارج التطبيق: إذا حُذف التطبيق أو تعطّل الجهاز ضاعت النسخ معه.', 'احفظ نسخة خارج التطبيق: إذا حُذف التطبيق أو تعطّل الجهاز فُقدت النسخ معه.'),
                 style: TextStyle(color: c.primaryPress, fontSize: 13, fontWeight: FontWeight.w700),
               ),
             ],
@@ -190,9 +190,9 @@ class _PasswordDialogState extends State<_PasswordDialog> {
     final e = !widget.isNew
         ? null
         : p.length < 8
-        ? tx('لازم 8 خانات على الأقل', 'يجب ألا تقل عن 8 خانات')
+        ? tx('يلزم 8 خانات على الأقل', 'يجب ألا تقل عن 8 خانات')
         : p != _b.text
-        ? 'الكلمتين مو متل بعض'
+        ? 'الكلمتان غير متطابقتين'
         : null;
     if (e != null) return setState(() => _error = e);
     if (p.isNotEmpty) Navigator.pop(context, p);
@@ -216,10 +216,10 @@ class _PasswordDialogState extends State<_PasswordDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (widget.isNew) Text(tx('اكتبها على ورقة وخبّيها. إذا نسيتها ما بتنفتح النسخ.', 'اكتبها واحفظها في مكان آمن. إذا نسيتها فلن تُفتح النسخ.'), style: TextStyle(color: c.label, fontSize: 13)),
+          if (widget.isNew) Text(tx('اكتبها على ورقة واحفظها. إذا نسيتها فلن تُفتح النسخ.', 'اكتبها واحفظها في مكان آمن. إذا نسيتها فلن تُفتح النسخ.'), style: TextStyle(color: c.label, fontSize: 13)),
           const SizedBox(height: 10),
           field(_a, 'كلمة السر', 'bkPass1'),
-          if (widget.isNew) ...[const SizedBox(height: 10), field(_b, 'كمان مرة', 'bkPass2')],
+          if (widget.isNew) ...[const SizedBox(height: 10), field(_b, 'مرة أخرى', 'bkPass2')],
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),

@@ -202,7 +202,7 @@ enum WageUnit {
   static WageUnit from(Object? v) => v == 'gold' ? gold : usd;
 }
 
-/// Which weight the wage per gram is counted on at «استلام شغل»: the weight
+/// Which weight the wage per gram is counted on at «استلام مشغولات»: the weight
 /// received, or the weight with the loss (الذهب المكسور) added.
 enum WageBasis {
   received('received', 'الوزن المستلم'),
@@ -221,7 +221,7 @@ double round4(double v) => (v * 10000).round() / 10000;
 /// USD rounded to cents.
 double round2(double v) => (v * 100).round() / 100;
 
-/// «استلام شغل» numbers (Abdulrahman's calculation): received 10 g at a loss
+/// «استلام مشغولات» numbers (Abdulrahman's calculation): received 10 g at a loss
 /// rate of 0.085 → loss 0.85 g, and the workshop gives back 10.85 g of the
 /// gold it holds. The wage is [wageRate] per gram of the [basis] weight, in
 /// [unit] (cents for USD, 1/10000 g for gold). NaN parts when an input is not
@@ -243,7 +243,7 @@ double round2(double v) => (v * 100).round() / 100;
 }
 
 /// One workshop (ورشة). [number] and [phone] are both optional.
-/// The rates are this workshop's defaults for «استلام شغل» and can be changed
+/// The rates are this workshop's defaults for «استلام مشغولات» and can be changed
 /// on any single move: [lossRate] grams of loss per gram received (e.g.
 /// 0.085), [wageRate] wage per gram in [wageUnit], counted on [wageBasis].
 /// [paidAtPickup]: the workshop takes its wages in full when the work is
@@ -378,11 +378,11 @@ Map<String, Object?>? workshopRowForOldServer(Map<String, Object?> row) {
 
 String? _blank(String? s) => (s == null || s.trim().isEmpty) ? null : s.trim();
 
-/// تسليم دهب (gold out to the workshop), استلام شغل (work back, with loss and
+/// تسليم ذهب (gold out to the workshop), استلام مشغولات (work back, with loss and
 /// wage), دفع أجور (wages paid).
 enum MoveKind {
-  goldOut('out', 'تسليم دهب', 'تسليم ذهب'),
-  workIn('in', 'استلام شغل', 'استلام مشغولات'),
+  goldOut('out', 'تسليم ذهب', 'تسليم ذهب'),
+  workIn('in', 'استلام مشغولات', 'استلام مشغولات'),
   wagePaid('pay', 'دفع أجور', 'دفع أجور');
 
   const MoveKind(this.code, this._label, this._saudi);

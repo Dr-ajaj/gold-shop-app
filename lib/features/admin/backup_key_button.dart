@@ -22,15 +22,15 @@ class BackupKeyButton extends ConsumerWidget {
       context,
       title: 'مفتاح فتح النسخ',
       message: developerBackupKey.isEmpty
-          ? 'رح ينعمل مفتاح جديد على هالجهاز. احفظ الملف بمكان آمن وما تبعتو لحدا: يلي معو الملف بيفتح نسخ كل المحلات.'
-          : 'في مفتاح مركّب بالتطبيق. المفتاح الجديد ما بيفتح النسخ القديمة. بدك تعمل واحد جديد؟',
+          ? 'سيُنشأ مفتاح جديد على هذا الجهاز. احفظ الملف في مكان آمن ولا ترسله لأحد: من يملك الملف يستطيع فتح نسخ جميع المحلات.'
+          : 'يوجد مفتاح مركّب في التطبيق. المفتاح الجديد لا يفتح النسخ القديمة. هل تريد إنشاء مفتاح جديد؟',
       confirmLabel: 'اعمل المفتاح',
     );
     if (!ok) return;
     final key = await newDeveloperKey();
     final r = await ref.read(fileDeliveryProvider).deliver(bytes: utf8.encode(key.privateFile), filename: 'gold-developer-key.json', mime: 'application/json');
     if (!context.mounted) return;
-    if (r.cancelled) return showToast(context, 'ما انحفظ المفتاح');
+    if (r.cancelled) return showToast(context, 'لم يُحفظ المفتاح');
     final c = context.shop;
     await showDialog<void>(
       context: context,
@@ -42,7 +42,7 @@ class BackupKeyButton extends ConsumerWidget {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('انسخ هالسطر وابعتو ليتركّب بالتطبيق. ما بيفتح شي لحالو.'),
+            const Text('انسخ هذا السطر وأرسله ليُركَّب في التطبيق. لا يفتح شيئاً وحده.'),
             const SizedBox(height: 10),
             SelectableText(key.publicKey, textDirection: TextDirection.ltr),
           ],

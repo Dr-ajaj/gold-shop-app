@@ -533,7 +533,7 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
           SegControl<bool>(
             small: true,
             semanticsLabel: 'نوع الشراء',
-            options: [(false, tx('دهب عادي', 'ذهب جديد')), (true, 'كسر')],
+            options: [(false, tx('ذهب عادي', 'ذهب جديد')), (true, 'كسر')],
             selected: scrapOpen && scrap,
             locked: {if (!scrapOpen) true},
             onLockedTap: (_) => setState(() => _scrapLockedTap = true),
@@ -547,8 +547,8 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
             },
           ),
           if (_scrapLockedTap) ...[
-            LockedToolNote(tx('الكسر مقفول لهالمحل. هاد شكلو بس.', 'شراء الكسر غير مفعّل لهذا المحل. هذا عرض توضيحي فقط.')),
-            LockedLook(message: tx('الكسر مقفول لهالمحل', 'شراء الكسر غير مفعّل لهذا المحل'), child: _ScrapLook()),
+            LockedToolNote(tx('الكسر مقفل لهذا المحل. هذا شكله فقط.', 'شراء الكسر غير مفعّل لهذا المحل. هذا عرض توضيحي فقط.')),
+            LockedLook(message: tx('الكسر مقفل لهذا المحل', 'شراء الكسر غير مفعّل لهذا المحل'), child: _ScrapLook()),
             const SizedBox(height: 12),
           ],
         ],

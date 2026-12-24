@@ -95,7 +95,7 @@ class ShopDevices {
 DataException deviceError(String message) => switch (message) {
   _ when message.contains('device_limit_person') => DataException('device_limit', tx('وصل لحد أجهزته — احظر جهازه القديم أول', 'بلغ حد أجهزته — احظر جهازه القديم أولاً')),
   _ when message.contains('device_limit_shop') => DataException('device_limit', tx('وصلت لحد أجهزة المحل', 'بلغت حد أجهزة المحل')),
-  _ when message.contains('this device') => DataException('device_self', tx('هاد الجهاز يلي عم تستعمله', 'هذا هو الجهاز الذي تستخدمه')),
-  _ when message.contains('decided by the developer') => DataException('device_dev', tx('هاد قرار المطوّر — تواصل معه', 'هذا قرار المطوّر — تواصل معه')),
+  _ when message.contains('this device') => DataException('device_self', tx('هذا الجهاز الذي تستخدمه', 'هذا هو الجهاز الذي تستخدمه')),
+  _ when message.contains('decided by the developer') => DataException('device_dev', tx('هذا قرار المطوّر — تواصل معه', 'هذا قرار المطوّر — تواصل معه')),
   _ => DataException.permission,
 };

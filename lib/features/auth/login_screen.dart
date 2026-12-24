@@ -116,7 +116,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final name = await ref.read(invitesRepoProvider).redeem(code);
       if (!mounted) return;
       _code.clear();
-      setState(() => _info = 'انبعت طلبك لصاحب محل $name ✓');
+      setState(() => _info = 'أُرسل طلبك إلى صاحب محل $name ✓');
     });
   }
 
@@ -134,11 +134,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   static (String, String) pendingTexts(AuthState? a) {
     final shop = a?.joinShop;
     if (a?.joinRejected ?? false) {
-      return ('ما انقبل طلبك', 'صاحب محل ${shop ?? ''} ما وافق على الطلب. إذا عندك رمز دعوة جديد اكتبه تحت.');
+      return ('لم يُقبل طلبك', 'صاحب محل ${shop ?? ''} ما وافق على الطلب. إذا عندك رمز دعوة جديد اكتبه تحت.');
     }
-    if (shop != null) return (pendingApprovalAr, 'طلبك وصل لصاحب محل $shop — أول ما يوافق بتقدر تدخل.');
-    if (a?.rejected ?? false) return ('ما انقبل طلبك', 'إذا صاحب المحل عطاك رمز دعوة اكتبه تحت.');
-    return (pendingApprovalAr, 'حسابك انعمل ✓ وناطر الموافقة. إذا صاحب المحل عطاك رمز دعوة اكتبه تحت.');
+    if (shop != null) return (pendingApprovalAr, 'وصل طلبك إلى صاحب محل $shop — يمكنك الدخول فور موافقته.');
+    if (a?.rejected ?? false) return ('لم يُقبل طلبك', 'إذا صاحب المحل عطاك رمز دعوة اكتبه تحت.');
+    return (pendingApprovalAr, 'أُنشئ حسابك ✓ وهو بانتظار الموافقة. إذا أعطاك صاحب المحل رمز دعوة فاكتبه أدناه.');
   }
 
   @override

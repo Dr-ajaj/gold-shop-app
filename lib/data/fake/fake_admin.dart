@@ -267,9 +267,9 @@ class FakeAdminRepository implements AdminRepository {
   Future<void> saveMember({required String shopId, String? memberId, required String email, required Role role, bool active = true}) async {
     _requireDev();
     final e = email.trim().toLowerCase();
-    if (b.developerEmails.contains(e)) throw const DataException('reserved', 'هالإيميل للمطوّر');
+    if (b.developerEmails.contains(e)) throw const DataException('reserved', 'هذا البريد خاص بالمطوّر');
     if (memberId == null) {
-      if (b.membersT.values.any((m) => m.email.toLowerCase() == e)) throw const DataException('conflict', 'هالإيميل مضاف من قبل');
+      if (b.membersT.values.any((m) => m.email.toLowerCase() == e)) throw const DataException('conflict', 'هذا البريد مضاف من قبل');
       final m = Member(id: newId(), email: e, role: role, active: active, createdAt: b.clock.now());
       b.membersT[m.id] = m;
       addedBy[m.id] = b.auth.current.user!.email;
@@ -380,7 +380,7 @@ class FakeInvitesRepository implements InvitesRepository {
     b.require((r) => r.canManageMembers);
     if (!ownerGrantableRoles.contains(role)) throw DataException.permission;
     final u = (await unconfirmed()).where((x) => x.userId == userId).firstOrNull;
-    if (u == null) throw const DataException('not_found', 'الحساب ما عاد ناطر تأكيد');
+    if (u == null) throw const DataException('not_found', 'الحساب لم يعد بانتظار التأكيد');
     b.admin.unconfirmed.removeWhere((x) => x.id == userId);
     final old = u.memberId == null ? null : b.membersT[u.memberId];
     final id = old?.id ?? newId();
@@ -403,7 +403,7 @@ class FakeInvitesRepository implements InvitesRepository {
     if (st.status != AuthStatus.notMember || email == null) throw DataException.permission;
     final c = code.trim().toUpperCase();
     final exp = codes[c];
-    if (exp == null || exp.isBefore(b.clock.now())) throw const DataException('invalid_code', 'رمز الدعوة غلط أو منتهي');
+    if (exp == null || exp.isBefore(b.clock.now())) throw const DataException('invalid_code', 'رمز الدعوة خاطئ أو منتهٍ');
     codes.remove(c);
     final uid = fakeUserId(email);
     open

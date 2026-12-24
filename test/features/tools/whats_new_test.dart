@@ -12,7 +12,7 @@ import 'package:gold_shop_app/features/settings/whats_new_providers.dart';
 import 'package:gold_shop_app/features/settings/widgets/whats_new_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// «شو الجديد»: the store, which entry is offered, and the header chip.
+/// «ما الجديد»: the store, which entry is offered, and the header chip.
 final _shop = ShopConfig.fromJson('dar_dahab', const {'name_ar': 'دار دهب'});
 
 Map<String, Object?> _row(String v, int b, {String? url}) => {'version': v, 'build': b, 'title_ar': 'جديد $v', 'video_url': url};
@@ -180,7 +180,7 @@ void main() {
       await t.pumpWidget(_app(c, const WhatsNewChip()));
       await _settle(t);
       expect(find.byKey(const ValueKey('whatsNewChip')), findsOneWidget);
-      expect(find.bySemanticsLabel('شو الجديد'), findsOneWidget);
+      expect(find.bySemanticsLabel('ما الجديد'), findsOneWidget);
 
       await t.tap(find.byKey(const ValueKey('whatsNewChip')));
       await _settle(t);
@@ -203,7 +203,7 @@ void main() {
         _app(c, WhatsNewVideo(url: 'https://x.test/v.mp4', controllerFor: (_) => throw UnsupportedError('no player'), videoExists: (_) async => null)),
       );
       await _settle(t);
-      expect(find.text('ما قدرت شغّل الفيديو هون'), findsOneWidget);
+      expect(find.text('تعذّر تشغيل الفيديو هنا'), findsOneWidget);
       expect(find.byKey(const ValueKey('whatsNewOpenVideo')), findsOneWidget);
     });
 
@@ -216,7 +216,7 @@ void main() {
       await _settle(t);
       expect(find.byKey(const ValueKey('whatsNewNoVideo')), findsOneWidget);
       expect(find.byKey(const ValueKey('whatsNewOpenVideo')), findsNothing);
-      expect(find.text('ما قدرت شغّل الفيديو هون'), findsNothing);
+      expect(find.text('تعذّر تشغيل الفيديو هنا'), findsNothing);
     });
   });
 }

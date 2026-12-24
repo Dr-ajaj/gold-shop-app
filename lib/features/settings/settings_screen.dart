@@ -92,7 +92,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _logout() async {
     final name = ref.read(currentUserProvider)?.displayName ?? '';
-    final ok = await confirmDialog(context, title: 'تسجيل الخروج', message: tx('بدك تطلع من حساب $name؟', 'هل تريد تسجيل الخروج من حساب $name؟'), confirmLabel: 'خروج', danger: true);
+    final ok = await confirmDialog(context, title: 'تسجيل الخروج', message: tx('هل تريد الخروج من حساب $name؟', 'هل تريد تسجيل الخروج من حساب $name؟'), confirmLabel: 'خروج', danger: true);
     if (ok) await ref.read(authServiceProvider).signOut();
   }
 
@@ -169,7 +169,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _Row(Icons.inventory_2_outlined, 'المخزون', stockSub, tool(const StockPage()), locked: !toolsOpen),
               if (ref.watch(piecesRepoProvider) != null)
                 _Row(Icons.diamond_outlined, 'المعروضات', () => 'القطع المتوفرة: ${fCount(ref.watch(availablePiecesProvider).value?.length ?? 0)}', () => _push(const PiecesPage())),
-              _Row(Icons.receipt_long_outlined, tx('المصاريف', 'المصروفات'), () => tx('هالشهر: ${LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))}', 'هذا الشهر: ${LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))}'), tool(const ExpensesPage()), locked: !toolsOpen),
+              _Row(Icons.receipt_long_outlined, tx('المصاريف', 'المصروفات'), () => tx('هذا الشهر: ${LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))}', 'هذا الشهر: ${LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))}'), tool(const ExpensesPage()), locked: !toolsOpen),
               _Row(Icons.payments_outlined, 'إغلاق الصندوق اليومي', () => 'مبيعات اليوم: ${LocalCur.money(sales.where((s) => s.date == today && s.counts).fold<double>(0, (a, s) => a + s.receivedUsd))}', tool(const CashClosePage()), locked: !toolsOpen),
               _Row(Icons.calculate_outlined, 'حاسبة زكاة الذهب', () => tx('النصاب والحول وموعد الزكاة', 'الحد الأدنى والحول وموعد الزكاة'), () => _push(const ZakatPage())),
             ]),
@@ -243,7 +243,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ShopCard(
                 child: Padding(
                   padding: const EdgeInsets.all(10),
-                  child: Text(tx('الإعدادات متاحة لحساب المدير بس.\nصلاحيتك: ${role?.labelAr ?? '—'}', 'الإعدادات متاحة لحساب المدير فقط.\nصلاحيتك: ${role?.labelAr ?? '—'}'), key: const ValueKey('noSettings'), textAlign: TextAlign.center, style: TextStyle(color: c.label)),
+                  child: Text(tx('الإعدادات متاحة لحساب المدير فقط.\nصلاحيتك: ${role?.labelAr ?? '—'}', 'الإعدادات متاحة لحساب المدير فقط.\nصلاحيتك: ${role?.labelAr ?? '—'}'), key: const ValueKey('noSettings'), textAlign: TextAlign.center, style: TextStyle(color: c.label)),
                 ),
               )
             else

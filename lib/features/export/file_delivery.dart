@@ -173,7 +173,7 @@ class WhatsAppDirectDelivery implements FileDelivery {
           if (open.exitCode != 0) {
             await Process.run('cmd', ['/c', 'start', '', 'https://wa.me/$phoneDigits']);
           }
-          return DeliveryResult(message: tx('انفتح واتساب على الزبون — اضغط Ctrl+V ثم إرسال', 'تم فتح محادثة العميل في واتساب — اضغط Ctrl+V ثم إرسال'), path: f.path);
+          return DeliveryResult(message: tx('فُتح واتساب على الزبون — اضغط Ctrl+V ثم إرسال', 'تم فتح محادثة العميل في واتساب — اضغط Ctrl+V ثم إرسال'), path: f.path);
         }
       } on Object {
         // fall back below

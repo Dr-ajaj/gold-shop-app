@@ -88,7 +88,7 @@ void main() {
       await fill(t, '12345', '12345');
       expect(find.text(weakPasswordError.messageAr), findsOneWidget);
       await fill(t, 'abcdef', 'abcdeg');
-      expect(find.text('التأكيد ما بيطابق كلمة السر'), findsOneWidget);
+      expect(find.text('التأكيد لا يطابق كلمة السر'), findsOneWidget);
       expect(f.admin.passwordSets, isEmpty);
 
       await fill(t, 'Dahab2026', 'Dahab2026');
@@ -97,7 +97,7 @@ void main() {
       expect(find.text('تغيّرت كلمة السر ✓'), findsOneWidget);
     });
 
-    testWidgets('unconfirmed sign-up: menu, «تأكيد الإيميل كمان» confirms too', (t) async {
+    testWidgets('unconfirmed sign-up: menu, «تأكيد البريد أيضاً» confirms too', (t) async {
       final f = await dev(
         t,
         seed: (f) => f.admin.unconfirmed.add(const UnconfirmedUser(id: 'u9', email: 'nine@x.com', createdAt: null)),

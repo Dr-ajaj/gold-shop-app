@@ -28,7 +28,7 @@ class SecurityPage extends ConsumerWidget {
             final ok = await lock.setBiometric(k, on);
             if (!context.mounted) return;
             if (!ok) {
-              showToast(context, tx('ما تم التحقق، ما انفعّل القفل', 'لم يتم التحقق، ولم يُفعّل القفل'));
+              showToast(context, tx('لم يتم التحقق، ولم يُفعَّل القفل', 'لم يتم التحقق، ولم يُفعّل القفل'));
             } else {
               showToast(context, on ? 'تم التشغيل ✓' : 'تم الإيقاف');
             }
@@ -82,7 +82,7 @@ class SecurityPage extends ConsumerWidget {
               PillButton(tx('جرّب شاشة القفل الآن', 'تجربة شاشة القفل الآن'), block: true, onPressed: cfg.any ? lock.lockNow : null),
               Padding(
                 padding: const EdgeInsets.only(top: 10),
-                child: Text(tx('بينقفل لحاله كل ما ترجع للتطبيق بعد ما يكون بالخلفية أكتر من ${lock.relockAfter.inSeconds} ثانية.', 'يُقفل التطبيق تلقائياً عند العودة إليه بعد بقائه في الخلفية أكثر من ${lock.relockAfter.inSeconds} ثانية.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
+                child: Text(tx('يُقفل تلقائياً عند العودة إلى التطبيق بعد بقائه في الخلفية أكثر من ${lock.relockAfter.inSeconds} ثانية.', 'يُقفل التطبيق تلقائياً عند العودة إليه بعد بقائه في الخلفية أكثر من ${lock.relockAfter.inSeconds} ثانية.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
               ),
             ],
           );
@@ -118,7 +118,7 @@ class _NewPinSheetState extends State<_NewPinSheet> {
       setState(() {
         _first = null;
         _err++;
-        _msg = tx('الرمزين مو متطابقين، ابدأ من جديد', 'الرمزان غير متطابقين، ابدأ من جديد');
+        _msg = tx('الرمزان غير متطابقين، ابدأ من جديد', 'الرمزان غير متطابقين، ابدأ من جديد');
       });
     }
   }

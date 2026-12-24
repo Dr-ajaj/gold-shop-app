@@ -75,7 +75,7 @@ class _AboutPageState extends ConsumerState<AboutPage> {
               ListRow(title: 'النوع', trailing: Text(paid ? 'نسخة مدفوعة' : 'نسخة مجانية (SideStore)', style: TextStyle(fontSize: 13, color: c.label))),
             ],
           ),
-          PillButton(_checking ? tx('عم نتحقق…', 'جارٍ التحقق…') : 'تحقق من التحديثات', key: const ValueKey('aboutCheck'), kind: BtnKind.ghost, block: true, onPressed: _checking ? null : _check),
+          PillButton(_checking ? tx('جارٍ التحقق…', 'جارٍ التحقق…') : 'تحقق من التحديثات', key: const ValueKey('aboutCheck'), kind: BtnKind.ghost, block: true, onPressed: _checking ? null : _check),
           if (_checking) const Padding(padding: EdgeInsets.all(12), child: Center(child: CircularProgressIndicator())),
           if (_result != null) _CheckResult(result: _result!, version: version),
           ShopCard(
@@ -132,7 +132,7 @@ class _CheckResult extends StatelessWidget {
           children: [
             Row(children: [Icon(Icons.check_circle_outline, color: c.ok), const SizedBox(width: 8), Text(tx('عندك آخر إصدار · v$version', 'لديك أحدث إصدار · v$version'), key: const ValueKey('aboutUpToDate'))]),
             const SizedBox(height: 10),
-            Text(tx('عم ننضّف ميزات جديدة، بتنزل قريباً:', 'نعمل على ميزات جديدة ستتوفر قريباً:'), key: const ValueKey('comingSoonTitle'), style: TextStyle(fontSize: 13, color: c.label)),
+            Text(tx('نعمل على ميزات جديدة ستتوفر قريباً:', 'نعمل على ميزات جديدة ستتوفر قريباً:'), key: const ValueKey('comingSoonTitle'), style: TextStyle(fontSize: 13, color: c.label)),
             const SizedBox(height: 4),
             for (final t in comingSoon) Padding(padding: const EdgeInsets.only(top: 2), child: Text('• $t', style: TextStyle(fontSize: 13, color: c.label))),
           ],

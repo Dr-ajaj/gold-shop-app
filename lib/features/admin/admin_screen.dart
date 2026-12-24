@@ -32,7 +32,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
   String? _shopId;
 
   Future<void> _logout() async {
-    final ok = await confirmDialog(context, title: 'تسجيل الخروج', message: 'بدك تطلع من لوحة المطوّر؟', confirmLabel: 'خروج', danger: true);
+    final ok = await confirmDialog(context, title: 'تسجيل الخروج', message: 'هل تريد الخروج من لوحة المطوّر؟', confirmLabel: 'خروج', danger: true);
     if (ok) await ref.read(authServiceProvider).signOut();
   }
 
@@ -77,7 +77,7 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                       loading: () => const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
                       error: (e, _) => ShopCard(child: _ErrorRetry(e, () => ref.invalidate(adminShopsProvider))),
                       data: (list) {
-                        if (list.isEmpty) return const ShopCard(child: Text('ما في محلات', textAlign: TextAlign.center));
+                        if (list.isEmpty) return const ShopCard(child: Text('لا توجد محلات', textAlign: TextAlign.center));
                         final shop = list.firstWhere((s) => s.shopId == _shopId, orElse: () => list.first);
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -163,7 +163,7 @@ Future<bool> adminRun(BuildContext context, Future<void> Function() f, {String d
   } on DataException catch (e) {
     if (context.mounted) showToast(context, e.messageAr);
   } catch (_) {
-    if (context.mounted) showToast(context, 'صار خطأ، جرّب مرة تانية');
+    if (context.mounted) showToast(context, 'حدث خطأ، حاول مرة أخرى');
   }
   return false;
 }
@@ -207,7 +207,7 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
       _error = null;
     });
     final repo = ref.read(adminRepoProvider);
-    final ok = await adminRun(context, () => repo.setLicense(widget.shop.shopId, next), done: active == null ? 'انحفظ الترخيص ✓' : (active ? 'تفعّل الترخيص ✓' : 'توقف الترخيص'));
+    final ok = await adminRun(context, () => repo.setLicense(widget.shop.shopId, next), done: active == null ? 'حُفظ الترخيص ✓' : (active ? 'تفعّل الترخيص ✓' : 'توقف الترخيص'));
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -246,8 +246,8 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
       context,
       title: pause ? 'إيقاف مؤقت' : 'استئناف',
       message: pause
-          ? 'موظفين ${widget.shop.nameAr} رح يشوفوا شاشة لطيفة «التطبيق متوقف مؤقتاً» لحد ما تضغط استئناف. البيانات ما بتنمسح.'
-          : 'المحل رح يرجع يشتغل طبيعي.',
+          ? 'سيرى موظفو ${widget.shop.nameAr} شاشة «التطبيق متوقف مؤقتاً» حتى تضغط استئناف. لن تُمسح البيانات.'
+          : 'سيعود المحل للعمل بشكل طبيعي.',
       confirmLabel: pause ? 'إيقاف مؤقت' : 'استئناف',
     );
     if (ok && await _run((r) => r.setPaused(widget.shop.shopId, paused: pause), pause ? 'توقف مؤقتاً' : 'رجع يشتغل ✓')) {
@@ -258,7 +258,7 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
   Future<void> _sendMessage({bool clear = false}) async {
     if (clear) _msg.clear();
     final text = _msg.text;
-    if (await _run((r) => r.setOwnerMessage(widget.shop.shopId, text), clear ? 'انمسحت الرسالة' : 'انبعتت الرسالة ✓') && !clear) {
+    if (await _run((r) => r.setOwnerMessage(widget.shop.shopId, text), clear ? 'مُسحت الرسالة' : 'أُرسلت الرسالة ✓') && !clear) {
       await _notifyIfOn('رسالة جديدة', text);
     }
   }
@@ -270,7 +270,7 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
     final repo = ref.read(adminRepoProvider);
     ShopLicense? res;
     final ok = await adminRun(context, () async => res = await repo.setLockGrace(widget.shop.shopId, until),
-        done: days == null ? 'انلغت المهلة' : 'انعطت مهلة $days ${days > 10 ? 'يوم' : 'أيام'} ✓');
+        done: days == null ? 'أُلغيت المهلة' : 'مُنحت مهلة $days ${days > 10 ? 'يوم' : 'أيام'} ✓');
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -286,7 +286,7 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
     final repo = ref.read(adminRepoProvider);
     ShopLicense? res;
     final ok = await adminRun(context, () async => res = await repo.setTheme(widget.shop.shopId, on ? t.id : null),
-        done: on ? 'اشتغل ${t.nameAr} ✓' : 'انطفى ${t.nameAr}');
+        done: on ? 'اشتغل ${t.nameAr} ✓' : 'أُوقف ${t.nameAr}');
     if (ok) await ref.read(seasonalThemeStoreProvider).setActive(res?.activeTheme);
     if (ok && on) await _notifyIfOn(widget.shop.nameAr, 'شكل جديد للتطبيق: ${t.nameAr}');
     if (!mounted) return;
@@ -303,8 +303,8 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
       context,
       title: suspend ? 'إيقاف الترخيص' : 'تفعيل الترخيص',
       message: suspend
-          ? 'كل موظفين ${widget.shop.nameAr} رح يشوفوا «$licenseStoppedAr» لحد ما تفعّله. البيانات ما بتنمسح.'
-          : 'المحل رح يرجع يشتغل طبيعي.',
+          ? 'سيرى جميع موظفي ${widget.shop.nameAr} «$licenseStoppedAr» حتى تفعّله. لن تُمسح البيانات.'
+          : 'سيعود المحل للعمل بشكل طبيعي.',
       confirmLabel: suspend ? 'إيقاف' : 'تفعيل',
       danger: suspend,
     );
@@ -344,9 +344,9 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
                   value: _l.until ?? _today,
                   onChanged: (v) => setState(() => _l = _l.copyWith(until: () => v)),
                 ),
-              LabeledField(label: 'ملاحظة داخلية', hint: 'للمطوّر فقط — المالك ما بيشوفها', controller: _note, fieldKey: const ValueKey('licNote')),
+              LabeledField(label: 'ملاحظة داخلية', hint: 'للمطوّر فقط — لا يراها المالك', controller: _note, fieldKey: const ValueKey('licNote')),
               ErrorLine(_error),
-              PillButton(_busy ? 'عم نحفظ…' : 'حفظ الترخيص', key: const ValueKey('licSave'), block: true, onPressed: _busy ? null : () => _save()),
+              PillButton(_busy ? 'جارٍ الحفظ…' : 'حفظ الترخيص', key: const ValueKey('licSave'), block: true, onPressed: _busy ? null : () => _save()),
             ],
           ),
         ),
@@ -356,7 +356,7 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
           child: ToggleRow(
             key: const ValueKey('notifyToggle'),
             title: 'إشعار للموبايل',
-            subtitle: _notify ? 'الرسالة والثيم والإيقاف بيوصلوا كمان كإشعار' : 'التغييرات بتبين جوّا التطبيق بس',
+            subtitle: _notify ? 'تصل الرسالة والثيم والإيقاف كإشعار أيضاً' : 'تظهر التغييرات داخل التطبيق فقط',
             value: _notify,
             onChanged: _busy ? null : (v) => setState(() => _notify = v),
           ),
@@ -366,7 +366,7 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const CardTitle('رسالة للمالك'),
-              LabeledField(label: 'الرسالة', hint: 'بتظهر للمالك كشريط فوق التطبيق، وفيه يسكّرها', controller: _msg, fieldKey: const ValueKey('licMsg')),
+              LabeledField(label: 'الرسالة', hint: 'تظهر للمالك كشريط أعلى التطبيق، ويمكنه إغلاقها', controller: _msg, fieldKey: const ValueKey('licMsg')),
               Row(
                 children: [
                   Expanded(child: PillButton('إرسال', key: const ValueKey('licMsgSend'), size: BtnSize.sm, onPressed: _busy ? null : () => _sendMessage())),
@@ -387,13 +387,13 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
               CardTitle(
                 'مهلة',
                 trailing: TagPill(
-                  _grace != null && now.isBefore(_grace!) ? 'لحد ${licenseDateAr(adminDate(_grace))}' : 'ما في',
+                  _grace != null && now.isBefore(_grace!) ? 'لحد ${licenseDateAr(adminDate(_grace))}' : 'لا يوجد',
                   key: const ValueKey('graceStatus'),
                   kind: _grace != null && now.isBefore(_grace!) ? TagKind.paid : TagKind.neutral,
                 ),
               ),
               Text(
-                'خلال المهلة تطبيقات المحل بتضل تسجّل حتى لو بلا نت أكتر من 10 أيام أو على نسخة قديمة. للمطوّر فقط — المالك والموظفين ما بيشوفوها.',
+                'خلال المهلة تستمر تطبيقات المحل بالتسجيل حتى دون اتصال أكثر من 10 أيام أو بإصدار قديم. للمطوّر فقط — لا يراها المالك والموظفون.',
                 style: TextStyle(fontSize: 12, color: c.label, height: 1.6),
               ),
               const SizedBox(height: 10),
@@ -425,7 +425,7 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
             children: [
               const CardTitle('الثيمات'),
               Text(
-                'ثيم موسمي لكل تطبيقات المحل، بيوصل خلال دقايق بلا تحديث. المالك والموظفين بس بيشوفوا زر «ثلج» يطفوه أو يشغّلوه عندهم.',
+                'ثيم موسمي لجميع تطبيقات المحل، يصل خلال دقائق دون تحديث. يرى المالك والموظفون زر «ثلج» فقط لإيقافه أو تشغيله لديهم.',
                 style: TextStyle(fontSize: 12, color: c.label, height: 1.6),
               ),
               for (final t in SeasonalTheme.values)
@@ -458,7 +458,7 @@ class _LicenseCardState extends ConsumerState<LicenseCard> {
         Padding(
           padding: const EdgeInsets.only(top: 8, bottom: 14),
           child: Text(
-            'التطبيق بيتحقق من الترخيص عند الفتح والرجوع، وبيكمل بدون نت لـ ${licenseOfflineGrace.inDays} أيام. صاحب المحل بيشوف تنبيه قبل الانتهاء بـ $licenseWarnDays أيام.',
+            'يتحقق التطبيق من الترخيص عند الفتح والعودة، ويستمر دون إنترنت لمدة ${licenseOfflineGrace.inDays} أيام. يرى صاحب المحل تنبيهاً قبل الانتهاء بـ $licenseWarnDays أيام.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: c.label, height: 1.6),
           ),

@@ -70,7 +70,7 @@ class _AuthEventsSectionState extends ConsumerState<AuthEventsSection> {
           error: (e, _) => ShopCard(child: Text(e is DataException ? e.messageAr : 'تعذّر الاتصال بالسيرفر', textAlign: TextAlign.center, style: TextStyle(color: c.danger))),
           data: (list) {
             if (list.isEmpty) {
-              return ShopCard(child: Text('ما في محاولات دخول بهالفترة', key: const ValueKey('evEmpty'), textAlign: TextAlign.center, style: TextStyle(color: c.label)));
+              return ShopCard(child: Text('لا توجد محاولات دخول في هذه الفترة', key: const ValueKey('evEmpty'), textAlign: TextAlign.center, style: TextStyle(color: c.label)));
             }
             final denied = list.where((e) => e.outcome.denied).length;
             return Column(

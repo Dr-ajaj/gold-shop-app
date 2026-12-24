@@ -293,8 +293,8 @@ class RealUpdatePlatformOps implements UpdatePlatformOps {
 /// User-facing reason of a failed download / install.
 String updateErrorAr(Object e) => switch (e) {
   UpdateDownloadException(:final messageAr) => 'تعذّر تنزيل التحديث: $messageAr',
-  SocketException() || HttpException() || TimeoutException() => tx('تعذّر تنزيل التحديث — تأكد من النت وجرّب مرة تانية', 'تعذّر تنزيل التحديث — تأكد من الاتصال بالإنترنت ثم حاول مرة أخرى'),
+  SocketException() || HttpException() || TimeoutException() => tx('تعذّر تنزيل التحديث — تأكد من الاتصال ثم حاول مرة أخرى', 'تعذّر تنزيل التحديث — تأكد من الاتصال بالإنترنت ثم حاول مرة أخرى'),
   FileSystemException() => 'تعذّر حفظ ملف التحديث على الجهاز',
   ProcessException() => 'تعذّر تشغيل المثبّت',
-  _ => tx('صار خطأ بالتحديث، جرّب مرة تانية', 'حدث خطأ أثناء التحديث، حاول مرة أخرى'),
+  _ => tx('حدث خطأ أثناء التحديث، حاول مرة أخرى', 'حدث خطأ أثناء التحديث، حاول مرة أخرى'),
 };
