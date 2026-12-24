@@ -141,7 +141,7 @@ function render(d){
   let h='';
   for(const k of KARATS){const p=gold[String(k)];if(!p)continue;h+=`<div class="row${k===21||k===18?' key':''}"><div class="k">عيار ${k}</div>${cell('مبيع',p.usd_sell,p.syp_sell)}${cell('شراء',p.usd_buy,p.syp_buy)}</div>`;}
   if(fx&&!SWAP)h+=`<div class="row"><div class="k">الدولار</div><div class="v"><div class="u">${liraNum(fx.sell,mode)}</div></div><div class="v"><div class="u">${liraNum(fx.buy,mode)}</div></div></div>`;
-  document.getElementById('rows').innerHTML=h||'<div class="muted" style="font-size:22px;padding:20px 0">ما في أسعار محفوظة بعد</div>';
+  document.getElementById('rows').innerHTML=h||'<div class="muted" style="font-size:22px;padding:20px 0">لا توجد أسعار محفوظة بعد</div>';
   const t=d.gold&&d.gold.taken_at?new Date(d.gold.taken_at).toLocaleTimeString('ar-SY',{timeZone:'Asia/Damascus',hour:'2-digit',minute:'2-digit'}):'';
   document.getElementById('foot').textContent=(SWAP?'الغرام بالليرة السورية':'الغرام بالدولار، وتحته بالليرة السورية')+(t?` · آخر تحديث ${t}`:'')+(DEMO?' · أرقام تجريبية':'');
 }

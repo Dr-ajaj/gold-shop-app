@@ -27,10 +27,10 @@ const _homeTarget = Offset(14 + 1 * 46 + 18, 44 + 1 * 66 + 18);
 
 const _steps = [
   _Step(caption: 'اضغط على أيقونة «دار دهب» بالشاشة الرئيسية', duration: Duration(milliseconds: 3200), target: _homeTarget),
-  _Step(caption: 'بيفتح التطبيق مباشرة وبيبيّن كم يوم باقي', duration: Duration(milliseconds: 2900), target: Offset(98, 133), tap: false),
-  _Step(caption: 'اضغط «تجديد» من جوّا التطبيق', duration: Duration(milliseconds: 3100), target: Offset(98, 319)),
-  _Step(caption: 'بيفتح SideStore وبيجدّد التطبيق لحاله', duration: Duration(milliseconds: 3600), hideFinger: true),
-  _Step(caption: 'برجع عالتطبيق: باقي 7 أيام ✓', duration: Duration(milliseconds: 3000), hideFinger: true),
+  _Step(caption: 'يفتح التطبيق مباشرة ويُظهر عدد الأيام المتبقية', duration: Duration(milliseconds: 2900), target: Offset(98, 133), tap: false),
+  _Step(caption: 'اضغط «تجديد» من داخل التطبيق', duration: Duration(milliseconds: 3100), target: Offset(98, 319)),
+  _Step(caption: 'يفتح SideStore ويجدّد التطبيق تلقائياً', duration: Duration(milliseconds: 3600), hideFinger: true),
+  _Step(caption: 'عدتَ إلى التطبيق: بقي 7 أيام ✓', duration: Duration(milliseconds: 3000), hideFinger: true),
 ];
 
 /// The 5-step animated explainer: a phone mock-up and a fingertip that taps

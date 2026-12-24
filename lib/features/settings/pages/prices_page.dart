@@ -18,7 +18,7 @@ String freshness(DateTime? at, DateTime now, {bool manual = false}) {
 }
 
 /// The one line of «الأسعار ومصدرها» when the plan has no automatic prices.
-String get manualOnlyLine => tx('الأسعار بتنكتبها بإيدك كل يوم. التحديث التلقائي بالنسخة الكاملة.', 'تُدخل الأسعار يدوياً كل يوم. التحديث التلقائي متاح في النسخة الكاملة.');
+String get manualOnlyLine => tx('تُدخل الأسعار يدوياً كل يوم. التحديث التلقائي متاح في النسخة الكاملة.', 'تُدخل الأسعار يدوياً كل يوم. التحديث التلقائي متاح في النسخة الكاملة.');
 
 /// الأسعار ومصدرها.
 class PricesPage extends ConsumerStatefulWidget {
@@ -118,7 +118,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'إذا تعذّر المصدر المختار، التطبيق بيجرّب التاني تلقائياً وبيعرض ملاحظة صغيرة.',
+                      'إذا تعذّر المصدر المختار، يجرّب التطبيق الآخر تلقائياً ويعرض ملاحظة صغيرة.',
                       style: TextStyle(fontSize: 12, color: c.label, height: 1.6),
                     ),
                   ],
@@ -162,7 +162,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    CardTitle(tx('سعر البيع الجديد بينعبّى من', 'سعر البيع الجديد يُعبّأ من')),
+                    CardTitle(tx('سعر البيع الجديد يُملأ من', 'سعر البيع الجديد يُعبّأ من')),
                     if (k21 != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
@@ -326,7 +326,7 @@ class _HowGroup extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Expanded(child: Text(tx('كيف بيقرأ التطبيق الأسعار', 'كيف يقرأ التطبيق الأسعار؟'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.value))),
+                    Expanded(child: Text(tx('كيف يقرأ التطبيق الأسعار', 'كيف يقرأ التطبيق الأسعار؟'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: c.value))),
                     AnimatedRotation(turns: open ? .5 : 0, duration: const Duration(milliseconds: 200), child: Icon(Icons.expand_more, color: c.label)),
                   ],
                 ),
@@ -350,16 +350,16 @@ class _HowGroup extends StatelessWidget {
                     const TextSpan(text: 'الذهب', style: b),
                     const TextSpan(
                       text:
-                          ' من موقع الليرة اليوم: صفحة لكل عيار (24، 22، 21، 18، 14)، بياخد منها سعر الغرام بالدولار (شراء ومبيع) وهو اللي بيدخل بالحسبة. قيمة الغرام بالليرة بيحسبها التطبيق = الدولار × سعر الصرف من قناة الليرة الآن (المبيع افتراضياً)، ونفس السعر بيحوّل دفعات الليرة لدولار.\n',
+                          ' من موقع الليرة اليوم: صفحة لكل عيار (24، 22، 21، 18، 14)، يأخذ منها سعر الغرام بالدولار (شراء ومبيع) وهو المعتمد في الحساب. قيمة الغرام بالليرة يحسبها التطبيق = الدولار × سعر الصرف من قناة الليرة الآن (المبيع افتراضياً)، وبالسعر نفسه تُحوَّل دفعات الليرة إلى دولار.\n',
                     ),
                     const TextSpan(text: 'الصرف', style: b),
                     const TextSpan(
                       text:
-                          ' من قناة «الليرة الآن» على تيليجرام: بيقرأ آخر المنشورات من الأحدث للأقدم، وبياخد أول منشور عنوانو «$fxPostTitle» وبيقرأ منو سطر «الدولار الأمريكي: شراء X | مبيع Y». باقي المنشورات (ذهب، محروقات…) بيتجاهلها.\n',
+                          ' من قناة «الليرة الآن» على تيليجرام: يقرأ آخر المنشورات من الأحدث إلى الأقدم، ويأخذ أول منشور عنوانه «$fxPostTitle» ويقرأ منه سطر «الدولار الأمريكي: شراء X | مبيع Y». يتجاهل باقي المنشورات (ذهب، محروقات…).\n',
                     ),
                     const TextSpan(
                       text:
-                          'إذا ما قدر يقرأ أي مصدر (تغيّر شكل الصفحة أو المنشور) بيضل على آخر سعر محفوظ، وبيطلع تحذير «تغيّر شكل المصدر — حدّث التطبيق»، وفيك تدخل السعر يدوي.',
+                          'إذا تعذّرت قراءة أي مصدر (تغيّر شكل الصفحة أو المنشور) يبقى على آخر سعر محفوظ، ويظهر تحذير «تغيّر شكل المصدر — حدّث التطبيق»، ويمكنك إدخال السعر يدوياً.',
                     ),
                   ],
                 ),
@@ -426,7 +426,7 @@ class _ManualPricesState extends State<_ManualPrices> {
     final ub = parseNum(_ctl['ub']?.text ?? ''), us = parseNum(_ctl['us']?.text ?? '');
     if (!(ub > 0 && us > 0)) bad = true;
     if (bad) {
-      setState(() => _error = tx('تأكد إنو كل الأسعار أرقام أكبر من صفر', 'تأكد من أن جميع الأسعار أرقام أكبر من صفر'));
+      setState(() => _error = tx('تأكد من أن جميع الأسعار أرقام أكبر من صفر', 'تأكد من أن جميع الأسعار أرقام أكبر من صفر'));
       return;
     }
     widget.onSave(byKarat, FxRate(buy: ub, sell: us));
@@ -511,11 +511,11 @@ class _PriceAlertsCardState extends State<_PriceAlertsCard> {
     for (final k in karats) {
       final up = read('u$k'), down = read('d$k');
       if ((up?.isNaN ?? false) || (down?.isNaN ?? false)) {
-        setState(() => _error = tx('الحدود لازم تكون أرقام أكبر من صفر', 'يجب أن تكون الحدود أرقاماً أكبر من صفر'));
+        setState(() => _error = tx('يجب أن تكون الحدود أرقاماً أكبر من صفر', 'يجب أن تكون الحدود أرقاماً أكبر من صفر'));
         return;
       }
       if (up != null && down != null && down >= up) {
-        setState(() => _error = tx('عيار $k: حد النزول لازم يكون أقل من حد الطلوع', 'عيار $k: يجب أن يكون الحد الأدنى أقل من الحد الأعلى'));
+        setState(() => _error = tx('عيار $k: يجب أن يكون حد الانخفاض أقل من حد الارتفاع', 'عيار $k: يجب أن يكون الحد الأدنى أقل من الحد الأعلى'));
         return;
       }
       final a = PriceAlert(above: up, below: down);
@@ -539,7 +539,7 @@ class _PriceAlertsCardState extends State<_PriceAlertsCard> {
           const CardTitle('تنبيه حركة السعر'),
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: Text(tx('التنبيه بيبين بالواجهة وإنت فاتح التطبيق', 'يظهر التنبيه في الواجهة أثناء فتح التطبيق'), style: TextStyle(fontSize: 12, color: c.label, height: 1.6)),
+            child: Text(tx('يظهر التنبيه في الواجهة أثناء فتح التطبيق', 'يظهر التنبيه في الواجهة أثناء فتح التطبيق'), style: TextStyle(fontSize: 12, color: c.label, height: 1.6)),
           ),
           for (final k in karats) ...[
             Padding(
@@ -572,9 +572,9 @@ class _PriceAlertsCardState extends State<_PriceAlertsCard> {
 /// One line under «عملة الواجهة»: what the rate is and that the calc is unchanged.
 String _rateNote(ShopSettings p) {
   final d = p.displayCurrency;
-  final tail = LocalCur.showcase ? '' : tx(' · عرض فقط، الحسبة والحفظ بالدولار متل ما هي', ' · للعرض فقط، ويبقى الحساب والحفظ بالدولار');
+  final tail = LocalCur.showcase ? '' : tx(' · للعرض فقط، ويبقى الحساب والحفظ بالدولار', ' · للعرض فقط، ويبقى الحساب والحفظ بالدولار');
   return switch (d) {
-    DisplayCurrency.usd => tx('الواجهة بالدولار متل اليوم', 'الواجهة بالدولار الأمريكي'),
+    DisplayCurrency.usd => tx('الواجهة بالدولار كما هي الآن', 'الواجهة بالدولار الأمريكي'),
     DisplayCurrency.syp => tx('بسعر صرف الدولار اليوم بالتطبيق$tail', 'حسب سعر صرف الدولار اليوم في التطبيق$tail'),
     _ => '1 \$ = ${p.currencyRate(d)} ${d.symbol} ${d.pegged ? '(سعر الربط الرسمي)' : '(سعر تقريبي، قابل للتعديل)'}$tail',
   };

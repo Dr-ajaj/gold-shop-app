@@ -84,7 +84,7 @@ class CustomerDetailScreen extends ConsumerWidget {
               Expanded(child: PillButton('كشف حساب', key: const ValueKey('cuState'), kind: BtnKind.wa, onPressed: NumMask.on ? null : () => _share(context, () => shareCustomerStatement(ref, cust)))),
               const SizedBox(width: 10),
               if (role?.canAddSales ?? false)
-                Expanded(child: PillButton(tx('+ بيع لهالزبون', '+ بيع جديد'), key: const ValueKey('cuSale'), onPressed: () {
+                Expanded(child: PillButton(tx('+ بيع لهذا الزبون', '+ بيع جديد'), key: const ValueKey('cuSale'), onPressed: () {
                   ref.read(mainSegmentProvider.notifier).set(MainSegment.sale);
                   ref.read(saleFormProvider.notifier).open(SaleFormRequest.create(customerId: cust.id));
                   Navigator.of(context).popUntil((r) => r.isFirst);
@@ -137,7 +137,7 @@ class CustomerDetailScreen extends ConsumerWidget {
           ),
           Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 8), child: Text('سجل المشتريات', style: TextStyle(fontWeight: FontWeight.w700, color: c.label))),
           if (sales.isEmpty)
-            Padding(padding: const EdgeInsets.all(16), child: Center(child: Text(tx('ما في عمليات لهالزبون', 'لا توجد عمليات لهذا العميل'), style: TextStyle(color: c.label))))
+            Padding(padding: const EdgeInsets.all(16), child: Center(child: Text(tx('لا توجد عمليات لهذا الزبون', 'لا توجد عمليات لهذا العميل'), style: TextStyle(color: c.label))))
           else
             for (final s in sales)
               _SaleTile(
@@ -170,7 +170,7 @@ class CustomerDetailScreen extends ConsumerWidget {
               onPressed: () async {
                 final allPurch = ref.read(customerPurchasesProvider(customerId)).value?.length ?? purchases.length;
                 if (await confirmDeleteCustomer(context, ref, cust, sales: sales.length, purchases: allPurch) && context.mounted) {
-                  showToast(context, tx('انحذف الزبون مع كل سجلاته', 'تم حذف العميل وجميع سجلاته'));
+                  showToast(context, tx('حُذف الزبون مع جميع سجلاته', 'تم حذف العميل وجميع سجلاته'));
                   Navigator.of(context).maybePop();
                 }
               },

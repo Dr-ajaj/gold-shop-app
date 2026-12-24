@@ -88,7 +88,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
           else
           ShopCard(
             child: list.isEmpty
-                ? Padding(padding: const EdgeInsets.all(10), child: Center(child: Text(tx('ما في نشاط', 'لا يوجد نشاط'), style: TextStyle(color: c.label))))
+                ? Padding(padding: const EdgeInsets.all(10), child: Center(child: Text(tx('لا يوجد نشاط', 'لا يوجد نشاط'), style: TextStyle(color: c.label))))
                 : Column(children: [for (var i = 0; i < list.length; i++) _LogLine(entry: list[i], when: _when(list[i].at), first: i == 0)]),
           ),
         ],

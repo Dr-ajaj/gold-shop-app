@@ -40,7 +40,7 @@ class WhatsNewSheet extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SheetTitle(tx('شو الجديد بـ \u2066${item.version}\u2069', 'ما الجديد في \u2066${item.version}\u2069')),
+        SheetTitle(tx('الجديد في \u2066${item.version}\u2069', 'ما الجديد في \u2066${item.version}\u2069')),
         if (item.titleAr.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
@@ -156,7 +156,7 @@ class _WhatsNewVideoState extends State<WhatsNewVideo> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            tx('ما قدرت شغّل الفيديو هون', 'تعذّر تشغيل الفيديو هنا'),
+            tx('تعذّر تشغيل الفيديو هنا', 'تعذّر تشغيل الفيديو هنا'),
             textAlign: TextAlign.center,
             style: TextStyle(fontFamily: AppFonts.body, fontSize: 13.5, height: 1.6, color: c.label),
           ),
@@ -239,7 +239,7 @@ class WhatsNewChip extends ConsumerWidget {
       padding: const EdgeInsetsDirectional.only(end: 8),
       child: Semantics(
         button: true,
-        label: tx('شو الجديد', 'ما الجديد'),
+        label: tx('ما الجديد', 'ما الجديد'),
         excludeSemantics: true,
         child: Material(
           key: const ValueKey('whatsNewChip'),

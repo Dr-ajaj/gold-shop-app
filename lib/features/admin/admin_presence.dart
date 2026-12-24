@@ -15,7 +15,7 @@ const presenceRefreshEvery = Duration(seconds: 60);
 
 /// `آخر ظهور: قبل X دقيقة/ساعة/يوم` (or never).
 String presenceLastSeenAr(DateTime? lastSeen, DateTime now) {
-  if (lastSeen == null) return 'ما فتح التطبيق لسا';
+  if (lastSeen == null) return 'لم يفتح التطبيق بعد';
   final d = now.difference(lastSeen);
   final String ago;
   if (d.inMinutes < 1) {
@@ -118,7 +118,7 @@ class _PresenceCardState extends ConsumerState<PresenceCard> with WidgetsBinding
             loading: () => const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator())),
             error: (e, _) => Text(e is DataException ? e.messageAr : 'تعذّر الاتصال بالسيرفر', textAlign: TextAlign.center, style: TextStyle(color: c.danger)),
             data: (list) => list.isEmpty
-                ? Text('ما في حسابات', key: const ValueKey('noPresence'), textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 13))
+                ? Text('لا توجد حسابات', key: const ValueKey('noPresence'), textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 13))
                 : Column(
                     children: [
                       for (final (i, e) in list.indexed) ...[
@@ -131,7 +131,7 @@ class _PresenceCardState extends ConsumerState<PresenceCard> with WidgetsBinding
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              'التطبيق المفتوح بيبلّغ السيرفر كل ~5 دقايق، فـ«متصل» يعني شافه السيرفر آخر 6 دقايق. بيتحدّث لحاله كل دقيقة.',
+              'يُبلّغ التطبيق المفتوح الخادم كل ~5 دقائق، فكلمة «متصل» تعني أن الخادم رآه خلال آخر 6 دقائق. تُحدَّث تلقائياً كل دقيقة.',
               style: TextStyle(fontSize: 12, color: c.label, height: 1.6),
             ),
           ),
@@ -176,7 +176,7 @@ class _PresenceRow extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(
-            e.online ? 'متصل هلق' : presenceLastSeenAr(e.lastSeen, now),
+            e.online ? 'متصل الآن' : presenceLastSeenAr(e.lastSeen, now),
             style: TextStyle(fontSize: 12, color: e.online ? c.ok : c.label, fontWeight: e.online ? FontWeight.w600 : FontWeight.w400),
           ),
           // A pending account here is always confirmed; a member's state is unknown.

@@ -87,7 +87,7 @@ class ConfigErrorApp extends StatelessWidget {
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text(
-              'إعدادات الاتصال بالسيرفر ناقصة.\nالتطبيق ما بيشتغل بدونها — تواصل مع الدعم.',
+              'إعدادات الاتصال بالخادم ناقصة.\nلا يعمل التطبيق دونها — تواصل مع الدعم.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 16, height: 1.8),
             ),

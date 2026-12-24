@@ -224,7 +224,7 @@ class AdminMember {
 
 enum AuthOutcome {
   success('success', 'دخول ناجح'),
-  notMember('denied_not_member', 'مرفوض — مو موظف'),
+  notMember('denied_not_member', 'مرفوض — ليس موظفاً'),
   blocked('denied_blocked', 'مرفوض — موقوف'),
   license('denied_license', 'مرفوض — الترخيص');
 

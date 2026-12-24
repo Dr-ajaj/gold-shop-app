@@ -47,7 +47,7 @@ class _WorkshopsViewState extends ConsumerState<WorkshopsView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         StatGrid(tiles: [
-          StatTile(label: tx('دهب عند الورشات (غ)', 'الذهب لدى الورش (جم)'), value: f4(gold)),
+          StatTile(label: tx('ذهب عند الورشات (غ)', 'الذهب لدى الورش (جم)'), value: f4(gold)),
           StatTile(label: 'أجور مستحقة', value: wagesText(wages)),
         ]),
         const SizedBox(height: 12),
@@ -59,7 +59,7 @@ class _WorkshopsViewState extends ConsumerState<WorkshopsView> {
               label: '+ حركة',
               onPressed: () {
                 if (shops.isEmpty) {
-                  showToast(context, tx('ضيف ورشة أول', 'أضف ورشة أولاً'));
+                  showToast(context, tx('أضف ورشة أولاً', 'أضف ورشة أولاً'));
                   return;
                 }
                 _openForm();
@@ -76,7 +76,7 @@ class _WorkshopsViewState extends ConsumerState<WorkshopsView> {
         if (shops.isEmpty)
           Padding(
             padding: EdgeInsets.symmetric(vertical: 24, horizontal: 8),
-            child: Center(child: SmallText(tx('ما في ورشات لسا. ضيف ورشة من «+ ورشة»', 'لا توجد ورش بعد. أضف ورشة من «+ ورشة»'), size: 16)),
+            child: Center(child: SmallText(tx('لا توجد ورشات بعد. أضف ورشة من «+ ورشة»', 'لا توجد ورش بعد. أضف ورشة من «+ ورشة»'), size: 16)),
           ),
         for (final w in shops)
           _WorkshopCard(
@@ -105,7 +105,7 @@ class _WorkshopsViewState extends ConsumerState<WorkshopsView> {
 }
 
 /// Last move line under a workshop card: «استلام شغل · 2026-11-04».
-String lastMoveLine(WorkshopMove? m) => m == null ? tx('ما في حركات', 'لا توجد حركات') : '${m.kind.label} · ${m.date}';
+String lastMoveLine(WorkshopMove? m) => m == null ? tx('لا توجد حركات', 'لا توجد حركات') : '${m.kind.label} · ${m.date}';
 
 class _WorkshopCard extends StatelessWidget {
   const _WorkshopCard({required this.w, required this.bal, required this.last, required this.onTap});
@@ -440,7 +440,7 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
               child: SegControl<bool>(
                 small: true,
                 semanticsLabel: 'الأجور',
-                options: [(false, tx('بتضل عليّ', 'تبقى مستحقة')), (true, tx('انقبضت كاملة', 'دُفعت كاملة'))],
+                options: [(false, tx('المتبقي عليّ', 'تبقى مستحقة')), (true, tx('قُبضت كاملة', 'دُفعت كاملة'))],
                 selected: _paidNow,
                 onChanged: (v) => _redraw(() => _paidNow = v),
               ),
@@ -469,7 +469,7 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
                 final v = _unit == WageUnit.usd ? after.wage : after.wageGold;
                 return ResultBox(
                   child: HeroBox(
-                    label: _unit == WageUnit.usd ? tx('بيضل عليك أجور ${LocalCur.sym}', 'الأجور المتبقية عليك ${LocalCur.sym}') : tx('بيضل عليك أجور (غ)', 'الأجور المتبقية عليك (جم)'),
+                    label: _unit == WageUnit.usd ? tx('المتبقي عليك أجور ${LocalCur.sym}', 'الأجور المتبقية عليك ${LocalCur.sym}') : tx('المتبقي عليك أجور (غ)', 'الأجور المتبقية عليك (جم)'),
                     child: NetText(v, text: _unit == WageUnit.usd ? LocalCur.n2(v) : f4(v), suffix: ''),
                   ),
                 );
@@ -477,11 +477,11 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
               final g = after.gold;
               return ResultBox(
                 child: HeroBox(
-                  label: tx('بيضل عند الورشة بعد هالحركة (غ)', 'المتبقي لدى الورشة بعد هذه الحركة (جم)'),
+                  label: tx('المتبقي عند الورشة بعد هذه الحركة (غ)', 'المتبقي لدى الورشة بعد هذه الحركة (جم)'),
                   footer: _kind == MoveKind.workIn
                       ? Padding(
                           padding: const EdgeInsets.only(top: 4),
-                          child: SmallText(tx('وبيضل عليك أجور: ${wagesText(after)}', 'والأجور المتبقية عليك: ${wagesText(after)}'), size: 12),
+                          child: SmallText(tx('والمتبقي عليك أجور: ${wagesText(after)}', 'والأجور المتبقية عليك: ${wagesText(after)}'), size: 12),
                         )
                       : null,
                   child: NetText(g, text: f4(g), suffix: ''),
@@ -545,7 +545,7 @@ class _WorkshopFormState extends ConsumerState<_WorkshopForm> {
     }
     final lr = _opt(_lossRate), wr = wageInUsd(_opt(_wageRate), _unit);
     if (!(lr >= 0) || !(wr >= 0)) {
-      setState(() => _err = tx('نسبة الذهب المكسور والأجرة لازم يكونوا أرقام', 'يجب أن تكون نسبة الذهب المكسور والأجرة أرقاماً'));
+      setState(() => _err = tx('يجب أن تكون نسبة الذهب المكسور والأجرة أرقاماً', 'يجب أن تكون نسبة الذهب المكسور والأجرة أرقاماً'));
       return;
     }
     final old = widget.editing;
@@ -592,7 +592,7 @@ class _WorkshopFormState extends ConsumerState<_WorkshopForm> {
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
-        child: SmallText(tx('حسبة الورشة (بتنعبى لحالها بكل حركة، وبتتغير للحركة لحالها)', 'حساب الورشة (يُعبّأ تلقائياً في كل حركة، ويمكن تعديله لكل حركة على حدة)'), size: 12, bold: true),
+        child: SmallText(tx('حساب الورشة (يُملأ تلقائياً مع كل حركة، ويمكن تغييره للحركة وحدها)', 'حساب الورشة (يُعبّأ تلقائياً في كل حركة، ويمكن تعديله لكل حركة على حدة)'), size: 12, bold: true),
       ),
       Field(
         label: tx('نسبة الذهب المكسور لكل غرام (اختياري)', 'نسبة الذهب المكسور لكل جرام (اختياري)'),
@@ -623,7 +623,7 @@ class _WorkshopFormState extends ConsumerState<_WorkshopForm> {
         child: SegControl<bool>(
           small: true,
           semanticsLabel: tx('الأجور وقت الاستلام', 'الأجور عند الاستلام'),
-          options: [(false, tx('بتضل عليّ', 'تبقى مستحقة')), (true, tx('بتنقبض كاملة', 'تُدفع كاملة'))],
+          options: [(false, tx('المتبقي عليّ', 'تبقى مستحقة')), (true, tx('تُقبض كاملة', 'تُدفع كاملة'))],
           selected: _paidNow,
           onChanged: (v) => setState(() => _paidNow = v),
         ),

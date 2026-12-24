@@ -781,10 +781,10 @@ class _FakeMembers implements MembersRepository {
     b.require((r) => r.canManageMembers);
     final e = email.trim().toLowerCase();
     if (b.membersT.values.any((m) => m.email.toLowerCase() == e)) {
-      throw DataException('conflict', tx('هالإيميل مضاف من قبل', 'هذا البريد الإلكتروني مضاف مسبقاً'));
+      throw DataException('conflict', tx('هذا البريد مضاف من قبل', 'هذا البريد الإلكتروني مضاف مسبقاً'));
     }
     if (role == Role.owner) throw DataException.permission; // owner comes from the developer only
-    if (b.developerEmails.contains(e)) throw DataException('reserved', tx('هالإيميل محجوز', 'هذا البريد الإلكتروني محجوز'));
+    if (b.developerEmails.contains(e)) throw DataException('reserved', tx('هذا البريد محجوز', 'هذا البريد الإلكتروني محجوز'));
     final m = Member(id: newId(), email: e, role: role, displayName: displayName, createdAt: b.clock.now(), accessUntil: accessUntil);
     b.membersT[m.id] = m;
     b.wrote('members', 'upsert', {'id': m.id, 'email': m.email, 'role': m.role.key, 'access_until': accessUntil});
@@ -803,7 +803,7 @@ class _FakeMembers implements MembersRepository {
     final stillOwner = next != null && next.role == Role.owner && next.active;
     if (old.role == Role.owner && old.active && !stillOwner &&
         !b.membersT.values.any((m) => m.id != old.id && m.role == Role.owner && m.active)) {
-      throw DataException('last_owner', tx('لازم يضل في مالك واحد عالأقل', 'يجب أن يبقى مالك واحد على الأقل'));
+      throw DataException('last_owner', tx('يجب أن يبقى مالك واحد على الأقل', 'يجب أن يبقى مالك واحد على الأقل'));
     }
   }
 
@@ -1170,7 +1170,7 @@ class FakeStorageService implements StorageService {
   @override
   Future<int> prune({required int keepDays}) async {
     _check();
-    if (keepDays < storageMinKeepDays) throw DataException('validation', tx('لازم يضل آخر 30 يوم عالأقل', 'يجب الاحتفاظ بآخر 30 يوماً على الأقل'));
+    if (keepDays < storageMinKeepDays) throw DataException('validation', tx('يجب أن تبقى آخر 30 يوماً على الأقل', 'يجب الاحتفاظ بآخر 30 يوماً على الأقل'));
     final cut = b.clock.now().subtract(Duration(days: keepDays));
     final before = b.snapshotsT.length + b.activityT.length;
     b.snapshotsT.removeWhere((s) => s.takenAt.isBefore(cut));
@@ -1226,11 +1226,11 @@ class FakeSupportChat implements SupportChatService {
   Future<void> send(String body) async {
     _check();
     final t = body.trim();
-    if (t.isEmpty || t.length > supportMaxLength) throw DataException('invalid', tx('الرسالة فاضية أو طويلة كتير', 'الرسالة فارغة أو طويلة جداً'));
+    if (t.isEmpty || t.length > supportMaxLength) throw DataException('invalid', tx('الرسالة فارغة أو طويلة جداً', 'الرسالة فارغة أو طويلة جداً'));
     final now = b.clock.now();
     messages
       ..add(SupportMessage(id: 'm${messages.length}', body: t, fromDeveloper: false, at: now))
-      ..add(SupportMessage(id: 'm${messages.length + 1}', body: tx('وصلت رسالتك، منرد عليك بأقرب وقت.', 'وصلت رسالتك، وسنرد عليك في أقرب وقت.'), fromDeveloper: true, at: now));
+      ..add(SupportMessage(id: 'm${messages.length + 1}', body: tx('وصلت رسالتك، وسنرد عليك في أقرب وقت.', 'وصلت رسالتك، وسنرد عليك في أقرب وقت.'), fromDeveloper: true, at: now));
   }
 }
 

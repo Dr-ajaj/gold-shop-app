@@ -43,7 +43,7 @@ class AdminMembersSection extends ConsumerWidget {
                 loading: () => const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator())),
                 error: (e, _) => Text(e is DataException ? e.messageAr : 'تعذّر الاتصال بالسيرفر', style: TextStyle(color: c.danger)),
                 data: (list) => list.isEmpty
-                    ? Text('ما في حسابات جديدة ناطرة موافقة', key: const ValueKey('noPending'), textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 13))
+                    ? Text('لا توجد حسابات جديدة بانتظار الموافقة', key: const ValueKey('noPending'), textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 13))
                     : Column(
                         children: [
                           for (final u in list)
@@ -69,9 +69,9 @@ class AdminMembersSection extends ConsumerWidget {
                                     kind: BtnKind.danger,
                                     size: BtnSize.xs,
                                     onPressed: () async {
-                                      final ok = await confirmDialog(context, title: 'رفض الحساب', message: 'رفض ${u.email}؟ ما رح يقدر يدخل على أي محل.', confirmLabel: 'رفض', danger: true);
+                                      final ok = await confirmDialog(context, title: 'رفض الحساب', message: 'رفض ${u.email}؟ لن يتمكن من الدخول إلى أي محل.', confirmLabel: 'رفض', danger: true);
                                       if (!ok || !context.mounted) return;
-                                      if (await adminRun(context, () => ref.read(adminRepoProvider).rejectUser(u.id), done: 'انرفض')) _refresh(ref);
+                                      if (await adminRun(context, () => ref.read(adminRepoProvider).rejectUser(u.id), done: 'رُفض')) _refresh(ref);
                                     },
                                   ),
                                   AdminAccountMenu(userId: u.id, email: u.email, confirmed: true),
@@ -88,7 +88,7 @@ class AdminMembersSection extends ConsumerWidget {
           loading: () => const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator())),
           error: (e, _) => ShopCard(child: Text(e is DataException ? e.messageAr : 'تعذّر الاتصال بالسيرفر', textAlign: TextAlign.center, style: TextStyle(color: c.danger))),
           data: (list) => list.isEmpty
-              ? const ShopCard(child: Text('ما في موظفين', textAlign: TextAlign.center))
+              ? const ShopCard(child: Text('لا يوجد موظفون', textAlign: TextAlign.center))
               : ListCard(
                   children: [
                     for (final m in list)
@@ -98,7 +98,7 @@ class AdminMembersSection extends ConsumerWidget {
                         title: m.member.email,
                         subtitle: [
                           '${m.member.role.labelAr} · أضافه: ${m.addedByEmail ?? '—'} · ${adminDate(m.member.createdAt)}',
-                          'آخر دخول: ${m.lastLoginAt == null ? 'ما دخل لسا' : adminDateTime(m.lastLoginAt)}',
+                          'آخر دخول: ${m.lastLoginAt == null ? 'لم يدخل بعد' : adminDateTime(m.lastLoginAt)}',
                           if (m.member.accessUntil != null) 'صلاحية لحد ${m.member.accessUntil} (من صاحب المحل)',
                           if (m.blocked && m.member.blockedReason.isNotEmpty) 'سبب الإيقاف: ${m.member.blockedReason}',
                         ].join('\n'),
@@ -125,7 +125,7 @@ class AdminMembersSection extends ConsumerWidget {
                 loading: () => const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator())),
                 error: (e, _) => Text(e is DataException ? e.messageAr : 'تعذّر الاتصال بالسيرفر', style: TextStyle(color: c.danger)),
                 data: (list) => list.isEmpty
-                    ? Text('ما في حسابات ناطرة تأكيد', key: const ValueKey('noUnconfirmed'), textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 13))
+                    ? Text('لا توجد حسابات بانتظار التأكيد', key: const ValueKey('noUnconfirmed'), textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 13))
                     : Column(
                         children: [
                           for (final u in list)
@@ -139,7 +139,7 @@ class AdminMembersSection extends ConsumerWidget {
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         Text(u.email, textDirection: TextDirection.ltr, style: const TextStyle(fontWeight: FontWeight.w500)),
-                                        Text('${adminDateTime(u.createdAt)} · ${u.invited ? 'مضاف بمحل' : 'مو مضاف بأي محل'}', style: TextStyle(fontSize: 12, color: c.label)),
+                                        Text('${adminDateTime(u.createdAt)} · ${u.invited ? 'مضاف إلى محل' : 'غير مضاف إلى أي محل'}', style: TextStyle(fontSize: 12, color: c.label)),
                                       ],
                                     ),
                                   ),
@@ -222,11 +222,11 @@ class _ApproveSheetState extends ConsumerState<_ApproveSheet> {
             padding: const EdgeInsets.only(bottom: 12),
             child: Row(children: [const Text('الصلاحية'), const Spacer(), RoleSelect(value: _role, roles: ownerGrantableRoles, onChanged: (r) => setState(() => _role = r))]),
           ),
-        PillButton(_busy ? 'عم نحفظ…' : 'موافقة', key: const ValueKey('apSave'), block: true, onPressed: _busy
+        PillButton(_busy ? 'جارٍ الحفظ…' : 'موافقة', key: const ValueKey('apSave'), block: true, onPressed: _busy
             ? null
             : () async {
                 setState(() => _busy = true);
-                final ok = await adminRun(context, () => ref.read(adminRepoProvider).approveUser(userId: widget.user.id, shopId: _shopId, role: _role), done: 'انقبل ✓ — صار فيه يدخل');
+                final ok = await adminRun(context, () => ref.read(adminRepoProvider).approveUser(userId: widget.user.id, shopId: _shopId, role: _role), done: 'تم القبول ✓ — يمكنه الدخول الآن');
                 if (!mounted) return;
                 setState(() => _busy = false);
                 if (ok) {
@@ -275,7 +275,7 @@ class _AddMemberSheetState extends ConsumerState<_AddMemberSheet> {
           setState(() => _error = 'الإيميل غير صحيح');
           return;
         }
-        if (await adminRun(context, () => ref.read(adminRepoProvider).saveMember(shopId: widget.shop.shopId, email: e, role: _role), done: 'انضاف ✓')) {
+        if (await adminRun(context, () => ref.read(adminRepoProvider).saveMember(shopId: widget.shop.shopId, email: e, role: _role), done: 'تمت الإضافة ✓')) {
           widget.onDone();
           if (context.mounted) Navigator.pop(context);
         }
@@ -321,17 +321,17 @@ class _MemberSheetState extends ConsumerState<_MemberSheet> {
         KvRow('الصلاحية', mm.role.labelAr),
         KvRow('أضافه', m.addedByEmail ?? '—'),
         KvRow('تاريخ الإضافة', adminDateTime(mm.createdAt)),
-        KvRow('آخر دخول', m.lastLoginAt == null ? 'ما دخل لسا' : adminDateTime(m.lastLoginAt)),
+        KvRow('آخر دخول', m.lastLoginAt == null ? 'لم يدخل بعد' : adminDateTime(m.lastLoginAt)),
         if (mm.accessUntil != null) KvRow('صلاحية لحد', mm.accessUntil!),
         if (m.blocked) KvRow('موقوف من', adminDateTime(mm.blockedAt), valueColor: c.danger),
         const SizedBox(height: 12),
         if (m.blocked) ...[
           if (mm.blockedReason.isNotEmpty)
             Padding(padding: const EdgeInsets.only(bottom: 10), child: Text('السبب: ${mm.blockedReason}', style: TextStyle(color: c.danger))),
-          PillButton('رفع الإيقاف', key: const ValueKey('amUnblock'), block: true, onPressed: () => _act(() => repo.setBlocked(mm.id, blocked: false), 'انرفع الإيقاف ✓')),
+          PillButton('رفع الإيقاف', key: const ValueKey('amUnblock'), block: true, onPressed: () => _act(() => repo.setBlocked(mm.id, blocked: false), 'رُفع الإيقاف ✓')),
         ] else ...[
           LabeledField(label: 'سبب الإيقاف (اختياري)', controller: _reason, fieldKey: const ValueKey('amReason')),
-          PillButton('إيقاف الحساب', key: const ValueKey('amBlock'), kind: BtnKind.danger, block: true, onPressed: () => _act(() => repo.setBlocked(mm.id, blocked: true, reason: _reason.text), 'انوقف الحساب')),
+          PillButton('إيقاف الحساب', key: const ValueKey('amBlock'), kind: BtnKind.danger, block: true, onPressed: () => _act(() => repo.setBlocked(mm.id, blocked: true, reason: _reason.text), 'أُوقف الحساب')),
         ],
         const SizedBox(height: 14),
         Row(

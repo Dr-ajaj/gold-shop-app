@@ -99,7 +99,7 @@ void main() {
     expect(find.descendant(of: find.byType(BottomNav), matching: find.byKey(const ValueKey('lockBadge'))), findsOneWidget);
     await tester.tap(find.text('الورشة'));
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('الورشة مقفولة لهالمحل. هاد شكلها بس، والأرقام أمثلة.'), findsOneWidget);
+    expect(find.text('الورشة مقفلة لهذا المحل. هاد شكلها بس، والأرقام أمثلة.'), findsOneWidget);
   });
 
   group('tab bar (RTL)', () {

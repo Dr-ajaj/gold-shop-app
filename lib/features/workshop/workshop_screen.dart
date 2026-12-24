@@ -54,8 +54,8 @@ class _WorkshopScreenState extends ConsumerState<WorkshopScreen> {
                 const SizedBox(height: 12),
                 // Nothing opened for the shop: the workshop's faded look, as before.
                 if (!anyOpen) ...[
-                  LockedToolNote(tx('الورشة مقفولة لهالمحل. هاد شكلها بس، والأرقام أمثلة.', 'الورشة غير مفعّلة لهذا المحل. هذا عرض توضيحي فقط، والأرقام أمثلة.')),
-                  LockedLook(message: tx('الورشة مقفولة لهالمحل', 'الورشة غير مفعّلة لهذا المحل'), child: WorkshopLook()),
+                  LockedToolNote(tx('الورشة مقفلة لهذا المحل. هذا شكلها فقط، والأرقام أمثلة.', 'الورشة غير مفعّلة لهذا المحل. هذا عرض توضيحي فقط، والأرقام أمثلة.')),
+                  LockedLook(message: tx('الورشة مقفلة لهذا المحل', 'الورشة غير مفعّلة لهذا المحل'), child: WorkshopLook()),
                 ] else ...[
                   SegControl<_Seg>(
                     semanticsLabel: 'أقسام الورشة',
@@ -85,16 +85,16 @@ class _WorkshopScreenState extends ConsumerState<WorkshopScreen> {
 
   List<Widget> _locked(_Seg s) => switch (s) {
     _Seg.workshops => [
-      LockedToolNote(tx('الورشات مقفولة لهالمحل. هاد شكلها بس، والأرقام أمثلة.', 'الورش غير مفعّلة لهذا المحل. هذا عرض توضيحي فقط، والأرقام أمثلة.')),
-      LockedLook(message: tx('الورشات مقفولة لهالمحل', 'الورش غير مفعّلة لهذا المحل'), child: WorkshopLook()),
+      LockedToolNote(tx('الورشات مقفلة لهذا المحل. هذا شكلها فقط، والأرقام أمثلة.', 'الورش غير مفعّلة لهذا المحل. هذا عرض توضيحي فقط، والأرقام أمثلة.')),
+      LockedLook(message: tx('الورشات مقفلة لهذا المحل', 'الورش غير مفعّلة لهذا المحل'), child: WorkshopLook()),
     ],
     _Seg.custom => [
-      LockedToolNote(tx('التفصيل مقفول لهالمحل. هاد شكلو بس، والأرقام أمثلة.', 'التفصيل غير مفعّل لهذا المحل. هذا عرض توضيحي فقط، والأرقام أمثلة.')),
-      LockedLook(message: tx('التفصيل مقفول لهالمحل', 'التفصيل غير مفعّل لهذا المحل'), child: OrdersLook(kind: OrderKind.custom)),
+      LockedToolNote(tx('التفصيل مقفل لهذا المحل. هذا شكله فقط، والأرقام أمثلة.', 'التفصيل غير مفعّل لهذا المحل. هذا عرض توضيحي فقط، والأرقام أمثلة.')),
+      LockedLook(message: tx('التفصيل مقفل لهذا المحل', 'التفصيل غير مفعّل لهذا المحل'), child: OrdersLook(kind: OrderKind.custom)),
     ],
     _Seg.repairs => [
-      LockedToolNote(tx('التصليح مقفول لهالمحل. هاد شكلو بس، والأرقام أمثلة.', 'الإصلاح غير مفعّل لهذا المحل. هذا عرض توضيحي فقط، والأرقام أمثلة.')),
-      LockedLook(message: tx('التصليح مقفول لهالمحل', 'الإصلاح غير مفعّل لهذا المحل'), child: OrdersLook(kind: OrderKind.repair)),
+      LockedToolNote(tx('التصليح مقفل لهذا المحل. هذا شكله فقط، والأرقام أمثلة.', 'الإصلاح غير مفعّل لهذا المحل. هذا عرض توضيحي فقط، والأرقام أمثلة.')),
+      LockedLook(message: tx('التصليح مقفل لهذا المحل', 'الإصلاح غير مفعّل لهذا المحل'), child: OrdersLook(kind: OrderKind.repair)),
     ],
   };
 }
@@ -126,7 +126,7 @@ class WorkshopLook extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         StatGrid(tiles: [
-          StatTile(label: tx('دهب عند الورشات (غ)', 'الذهب لدى الورش (جم)'), value: f4(gold)),
+          StatTile(label: tx('ذهب عند الورشات (غ)', 'الذهب لدى الورش (جم)'), value: f4(gold)),
           StatTile(label: 'أجور مستحقة ${DispCur.sym}', value: DispCur.amt(wage)),
         ]),
         const SizedBox(height: 12),
@@ -185,7 +185,7 @@ class _MoveLook extends StatelessWidget {
               Field(label: tx('الذهب المكسور (غ)', 'الذهب المكسور (جم)'), child: ReadOnlyBox('0.35')),
             ),
             const Field(label: r'أجرة الورشة $', child: ReadOnlyBox('30')),
-            ResultBox(child: HeroBox(label: tx('بيضل عند الورشة بعد هالحركة (غ)', 'المتبقي لدى الورشة بعد هذه الحركة (جم)'), child: NetText(21.60, text: f4(21.60)))),
+            ResultBox(child: HeroBox(label: tx('المتبقي عند الورشة بعد هذه الحركة (غ)', 'المتبقي لدى الورشة بعد هذه الحركة (جم)'), child: NetText(21.60, text: f4(21.60)))),
             const SizedBox(height: 12),
             TwoCols(PillButton(label: 'حفظ', onPressed: () {}), PillButton(label: 'إلغاء', kind: BtnKind.ghost, onPressed: () {})),
           ],

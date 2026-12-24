@@ -162,7 +162,7 @@ Future<void> _returnSale(BuildContext context, WidgetRef ref, Sale sale) async {
   final ok = await askConfirm(
     context,
     title: 'مرتجع',
-    message: tx('رجّع «$name» (${fw(sale.weight)} غ عيار ${sale.karat}) للمخزون؟\nالعملية بتضل بالسجل معلّمة «مرتجع» وما بتنحسب بالمجاميع والتقارير.', 'هل تريد إرجاع «$name» (${fw(sale.weight)} جم عيار ${sale.karat}) إلى المخزون؟\nتبقى العملية في السجل بعلامة «مرتجع» ولا تُحتسب في المجاميع والتقارير.'),
+    message: tx('إرجاع «$name» (${fw(sale.weight)} غ عيار ${sale.karat}) إلى المخزون؟\nتبقى العملية في السجل بعلامة «مرتجع» ولا تُحتسب في المجاميع والتقارير.', 'هل تريد إرجاع «$name» (${fw(sale.weight)} جم عيار ${sale.karat}) إلى المخزون؟\nتبقى العملية في السجل بعلامة «مرتجع» ولا تُحتسب في المجاميع والتقارير.'),
     okText: 'تأكيد المرتجع',
   );
   if (!ok) return;

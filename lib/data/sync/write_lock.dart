@@ -73,10 +73,10 @@ class WriteLock {
   /// Offline limit (decision 2026-12-09, REFERENCE §19: 10 days, was 3).
   static const maxOffline = Duration(days: 10);
   static const clockSkew = Duration(hours: 1);
-  static String get offlineMessageAr => tx('ما في اتصال من أكتر من 10 أيام — وصّل النت لتقدر تسجّل', 'لا يوجد اتصال منذ أكثر من 10 أيام — اتصل بالإنترنت لتتمكن من التسجيل');
-  static String get outdatedMessageAr => tx('في نسخة أحدث — لازم تحدّث البرنامج لتقدر تسجّل', 'توجد نسخة أحدث — يجب تحديث التطبيق لتتمكن من التسجيل');
-  static String get clockMessageAr => tx('ساعة الجهاز مو مزبوطة — ظبّطها ووصّل النت لتقدر تسجّل', 'ساعة الجهاز غير صحيحة — اضبطها واتصل بالإنترنت لتتمكن من التسجيل');
-  static String get devAccessMessageAr => tx('البرنامج للقراءة بس — وصول المطوّر للسيرفر انشال، تواصل مع المطوّر', 'التطبيق للقراءة فقط — أُلغي وصول المطوّر إلى الخادم، تواصل مع المطوّر');
+  static String get offlineMessageAr => tx('لا يوجد اتصال منذ أكثر من 10 أيام — اتصل بالإنترنت لتتمكن من التسجيل', 'لا يوجد اتصال منذ أكثر من 10 أيام — اتصل بالإنترنت لتتمكن من التسجيل');
+  static String get outdatedMessageAr => tx('يتوفر إصدار أحدث — حدّث التطبيق لتتمكن من التسجيل', 'توجد نسخة أحدث — يجب تحديث التطبيق لتتمكن من التسجيل');
+  static String get clockMessageAr => tx('ساعة الجهاز غير صحيحة — اضبطها واتصل بالإنترنت لتتمكن من التسجيل', 'ساعة الجهاز غير صحيحة — اضبطها واتصل بالإنترنت لتتمكن من التسجيل');
+  static String get devAccessMessageAr => tx('التطبيق للقراءة فقط — أُزيل وصول المطوّر إلى الخادم، تواصل مع المطوّر', 'التطبيق للقراءة فقط — أُلغي وصول المطوّر إلى الخادم، تواصل مع المطوّر');
   static const _key = 'write_lock';
 
   DateTime? _verifiedAt;

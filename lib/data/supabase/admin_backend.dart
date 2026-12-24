@@ -77,8 +77,8 @@ class SupabaseAdminRepository implements AdminRepository {
     } on sb.PostgrestException catch (e) {
       if (isStaffLimitMessage(e.message)) throw staffLimitError(null);
       throw switch (e.code) {
-        '42501' => e.message.contains('reserved') ? const DataException('reserved', 'هالإيميل للمطوّر') : DataException.permission,
-        '23505' => const DataException('conflict', 'هالإيميل مضاف من قبل'),
+        '42501' => e.message.contains('reserved') ? const DataException('reserved', 'هذا البريد خاص بالمطوّر') : DataException.permission,
+        '23505' => const DataException('conflict', 'هذا البريد مضاف من قبل'),
         '22023' when e.message.contains('weak_password') => weakPasswordError,
         'P0002' => DataException.notFound,
         _ => DataException('server', e.message),
@@ -86,7 +86,7 @@ class SupabaseAdminRepository implements AdminRepository {
     } on DataException {
       rethrow;
     } catch (_) {
-      throw const DataException('network', 'ما في نت — جرّب كمان شوي');
+      throw const DataException('network', 'لا يوجد اتصال — حاول بعد قليل');
     }
   }
 

@@ -109,7 +109,7 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
         _error = null;
         _until = null;
       });
-      showToast(context, tx('انبعتت الدعوة ✓', 'تم إرسال الدعوة ✓'));
+      showToast(context, tx('أُرسلت الدعوة ✓', 'تم إرسال الدعوة ✓'));
     } on DataException catch (e) {
       if (mounted) setState(() => _error = e.messageAr);
     }
@@ -236,7 +236,7 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
                   PillButton('إرسال دعوة', block: true, onPressed: _invite),
                   if (!Terms.saudi) Padding(
                     padding: const EdgeInsets.only(top: 10),
-                    child: Text('الموظف بيدخل بنفس الإيميل (Google أو إيميل وكلمة سر) وبيشوف بس اللي بتسمحلو فيه.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
+                    child: Text('يدخل الموظف بالبريد نفسه (Google أو بريد وكلمة سر) ولا يرى إلا ما تسمح له به.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
                   ),
                 ],
               ),
@@ -319,7 +319,7 @@ Future<void> showInviteQr(BuildContext context, WidgetRef ref) async {
         PillButton('إغلاق', kind: BtnKind.ghost, block: true, onPressed: () => Navigator.pop(ctx)),
         Padding(
           padding: const EdgeInsets.only(top: 10),
-          child: Text(tx('الرمز لمرة وحدة ولمدة 7 أيام. الموظف بينزّل التطبيق، بيعمل حساب، وبيكتب الرمز — وبعدها بتوافق عليه من «طلبات الانضمام».', 'الرمز صالح لاستخدام واحد ولمدة 7 أيام. يحمّل الموظف التطبيق وينشئ حساباً ثم يُدخل الرمز، وبعدها توافق عليه من «طلبات الانضمام».'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
+          child: Text(tx('الرمز لمرة واحدة ولمدة 7 أيام. يُنزّل الموظف التطبيق وينشئ حساباً ويكتب الرمز — ثم توافق عليه من «طلبات الانضمام».', 'الرمز صالح لاستخدام واحد ولمدة 7 أيام. يحمّل الموظف التطبيق وينشئ حساباً ثم يُدخل الرمز، وبعدها توافق عليه من «طلبات الانضمام».'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
         ),
       ],
     );
@@ -378,7 +378,7 @@ class JoinRequestsCard extends ConsumerWidget {
                       try {
                         await ref.read(invitesRepoProvider).reject(r.userId);
                         ref.invalidate(joinRequestsProvider);
-                        if (context.mounted) showToast(context, tx('انرفض', 'تم الرفض'));
+                        if (context.mounted) showToast(context, tx('رُفض', 'تم الرفض'));
                       } on DataException catch (e) {
                         if (context.mounted) showToast(context, e.messageAr);
                       }
@@ -417,7 +417,7 @@ class _ApproveJoinSheetState extends ConsumerState<_ApproveJoinSheet> {
       await ref.read(invitesRepoProvider).approve(widget.request.userId, _role, accessUntil: _until);
       ref.invalidate(joinRequestsProvider);
       if (!mounted) return;
-      showToast(context, tx('انقبل ✓ — صار فيه يدخل', 'تم القبول ✓ — يمكنه الدخول الآن'));
+      showToast(context, tx('تم القبول ✓ — يمكنه الدخول الآن', 'تم القبول ✓ — يمكنه الدخول الآن'));
       Navigator.pop(context);
     } on DataException catch (e) {
       if (mounted) setState(() => _error = e.messageAr);
@@ -443,7 +443,7 @@ class _ApproveJoinSheetState extends ConsumerState<_ApproveJoinSheet> {
         ),
         AccessUntilPicker(value: _until, today: ref.watch(todayProvider), onChanged: (v) => setState(() => _until = v)),
         ErrorLine(_error),
-        PillButton(_busy ? tx('عم نحفظ…', 'جارٍ الحفظ…') : 'موافقة', key: const ValueKey('jrSave'), block: true, onPressed: _busy ? null : _save),
+        PillButton(_busy ? tx('جارٍ الحفظ…', 'جارٍ الحفظ…') : 'موافقة', key: const ValueKey('jrSave'), block: true, onPressed: _busy ? null : _save),
       ],
     );
   }
@@ -471,7 +471,7 @@ class UnconfirmedStaffCard extends ConsumerWidget {
           if (list.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Text(tx('ما في حسابات ناطرة تأكيد', 'لا توجد حسابات بانتظار التأكيد'), key: const ValueKey('ucEmpty'), style: TextStyle(fontSize: 12, color: c.label)),
+              child: Text(tx('لا توجد حسابات بانتظار التأكيد', 'لا توجد حسابات بانتظار التأكيد'), key: const ValueKey('ucEmpty'), style: TextStyle(fontSize: 12, color: c.label)),
             ),
           for (final u in list)
             Padding(
@@ -527,7 +527,7 @@ class _ConfirmAccountSheetState extends ConsumerState<_ConfirmAccountSheet> {
       ref.invalidate(unconfirmedStaffProvider);
       ref.invalidate(joinRequestsProvider);
       if (!mounted) return;
-      showToast(context, tx('تأكّد ✓ — صار فيه يدخل', 'تم التأكيد ✓ — يمكنه الدخول الآن'));
+      showToast(context, tx('تم التأكيد ✓ — يمكنه الدخول الآن', 'تم التأكيد ✓ — يمكنه الدخول الآن'));
       Navigator.pop(context);
     } on DataException catch (e) {
       if (mounted) setState(() => _error = e.messageAr);
@@ -549,7 +549,7 @@ class _ConfirmAccountSheetState extends ConsumerState<_ConfirmAccountSheet> {
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Text(tx('أكّد بس إذا بتعرف صاحب هالإيميل — التأكيد من عندك بيغني عن رسالة التفعيل.', 'أكّد الحساب فقط إذا كنت تعرف صاحب هذا البريد — تأكيدك يُغني عن رسالة التفعيل.'), key: const ValueKey('ucWarn'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
+          child: Text(tx('أكّد فقط إذا كنت تعرف صاحب هذا البريد — تأكيدك يُغني عن رسالة التفعيل.', 'أكّد الحساب فقط إذا كنت تعرف صاحب هذا البريد — تأكيدك يُغني عن رسالة التفعيل.'), key: const ValueKey('ucWarn'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
@@ -557,7 +557,7 @@ class _ConfirmAccountSheetState extends ConsumerState<_ConfirmAccountSheet> {
         ),
         AccessUntilPicker(value: _until, today: ref.watch(todayProvider), onChanged: (v) => setState(() => _until = v)),
         ErrorLine(_error),
-        PillButton(_busy ? tx('عم نحفظ…', 'جارٍ الحفظ…') : 'تأكيد', key: const ValueKey('ucSave'), block: true, onPressed: _busy ? null : _save),
+        PillButton(_busy ? tx('جارٍ الحفظ…', 'جارٍ الحفظ…') : 'تأكيد', key: const ValueKey('ucSave'), block: true, onPressed: _busy ? null : _save),
       ],
     );
   }

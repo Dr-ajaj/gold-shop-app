@@ -113,14 +113,14 @@ const blockedMessageAr = 'حسابك موقوف — تواصل مع المطوّ
 (String, String?) blockedTexts(AuthState? a) => switch (a?.deviceState) {
   'pending' => (
     tx('جهاز جديد بانتظار الموافقة', 'جهاز جديد بانتظار الموافقة'),
-    tx('صاحب المحل أو المطوّر لازم يوافق على هالجهاز، وبعدها اضغط «تحديث».', 'يجب أن يوافق صاحب المحل أو المطوّر على هذا الجهاز، ثم اضغط «تحديث».'),
+    tx('يجب أن يوافق صاحب المحل أو المطوّر على هذا الجهاز، ثم اضغط «تحديث».', 'يجب أن يوافق صاحب المحل أو المطوّر على هذا الجهاز، ثم اضغط «تحديث».'),
   ),
   'unregistered' => (
-    tx('ما قدرنا نتعرّف على هالجهاز', 'تعذّر التعرّف على هذا الجهاز'),
+    tx('تعذّر التعرّف على هذا الجهاز', 'تعذّر التعرّف على هذا الجهاز'),
     tx('تأكد من النت واضغط «تحديث».', 'تأكد من الاتصال واضغط «تحديث».'),
   ),
-  'blocked' => (tx('هالجهاز محظور', 'هذا الجهاز محظور'), tx('تواصل مع صاحب المحل أو المطوّر.', 'تواصل مع صاحب المحل أو المطوّر.')),
-  'owner_locked' => (tx('حسابك مقفول', 'حسابك مقفل'), tx('صاحب المحل قفل هالحساب — تواصل معه.', 'أقفل صاحب المحل هذا الحساب — تواصل معه.')),
+  'blocked' => (tx('هذا الجهاز محظور', 'هذا الجهاز محظور'), tx('تواصل مع صاحب المحل أو المطوّر.', 'تواصل مع صاحب المحل أو المطوّر.')),
+  'owner_locked' => (tx('حسابك مقفول', 'حسابك مقفل'), tx('أقفل صاحب المحل هذا الحساب — تواصل معه.', 'أقفل صاحب المحل هذا الحساب — تواصل معه.')),
   _ => (blockedMessageAr, null),
 };
 
@@ -136,16 +136,16 @@ class AuthException implements Exception {
   final String detail;
 
   String get messageAr => switch (kind) {
-    AuthErrorKind.unknownEmail => tx('هالإيميل مو مسجّل بالمحل — اطلب من صاحب المحل يضيفك', 'هذا البريد الإلكتروني غير مسجّل في المحل — اطلب من صاحب المحل إضافتك'),
+    AuthErrorKind.unknownEmail => tx('هذا البريد غير مسجّل في المحل — اطلب من صاحب المحل إضافتك', 'هذا البريد الإلكتروني غير مسجّل في المحل — اطلب من صاحب المحل إضافتك'),
     AuthErrorKind.pendingApproval => pendingApprovalAr,
     AuthErrorKind.blocked => blockedMessageAr,
     AuthErrorKind.expired => accessExpiredAr,
     AuthErrorKind.wrongPassword => tx('كلمة السر غلط', 'كلمة المرور غير صحيحة'),
-    AuthErrorKind.emailNotConfirmed => tx('أكّد إيميلك من الرسالة يلي وصلتك وارجع جرّب', 'أكّد بريدك الإلكتروني من الرسالة التي وصلتك ثم حاول مرة أخرى'),
-    AuthErrorKind.network => tx('ما في نت — جرّب كمان شوي', 'لا يوجد اتصال بالإنترنت — حاول بعد قليل'),
-    AuthErrorKind.cancelled => tx('انلغى تسجيل الدخول', 'أُلغي تسجيل الدخول'),
-    AuthErrorKind.notConfigured => tx('الدخول بحساب Google لسا ما تفعّل', 'الدخول بحساب Google غير مفعّل بعد'),
-    AuthErrorKind.other => detail.isNotEmpty ? detail : tx('صار خطأ، جرّب مرة تانية', 'حدث خطأ، حاول مرة أخرى'),
+    AuthErrorKind.emailNotConfirmed => tx('أكّد بريدك من الرسالة التي وصلتك ثم أعد المحاولة', 'أكّد بريدك الإلكتروني من الرسالة التي وصلتك ثم حاول مرة أخرى'),
+    AuthErrorKind.network => tx('لا يوجد اتصال — حاول بعد قليل', 'لا يوجد اتصال بالإنترنت — حاول بعد قليل'),
+    AuthErrorKind.cancelled => tx('أُلغي تسجيل الدخول', 'أُلغي تسجيل الدخول'),
+    AuthErrorKind.notConfigured => tx('الدخول بحساب Google لم يُفعَّل بعد', 'الدخول بحساب Google غير مفعّل بعد'),
+    AuthErrorKind.other => detail.isNotEmpty ? detail : tx('حدث خطأ، حاول مرة أخرى', 'حدث خطأ، حاول مرة أخرى'),
   };
 
   @override
@@ -187,7 +187,7 @@ class SyncState {
   bool get allSynced => pending == 0;
 
   /// «كل شي متزامن» / «N عمليات ناطرة النت».
-  String get labelAr => pending == 0 ? tx('كل شي متزامن', 'جميع البيانات متزامنة') : (pending == 1 ? tx('عملية وحدة ناطرة النت', 'عملية واحدة بانتظار الاتصال') : tx('$pending عمليات ناطرة النت', '$pending عمليات بانتظار الاتصال'));
+  String get labelAr => pending == 0 ? tx('جميع البيانات متزامنة', 'جميع البيانات متزامنة') : (pending == 1 ? tx('عملية واحدة بانتظار الاتصال', 'عملية واحدة بانتظار الاتصال') : tx('$pending عمليات بانتظار الاتصال', '$pending عمليات بانتظار الاتصال'));
 
   SyncState copyWith({int? pending, bool? online, bool? syncing, String? Function()? lastError, DateTime? lastSyncedAt}) =>
       SyncState(

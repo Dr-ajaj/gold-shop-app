@@ -9,7 +9,7 @@ import '../sync/feature_store.dart';
 import 'fake_backend.dart';
 
 /// Refusal while the tool is closed for this shop.
-const toolLocked = DataException('tool_locked', 'هالأداة مقفولة لهالمحل', 'هذه الأداة غير مفعّلة لهذا المحل');
+const toolLocked = DataException('tool_locked', 'هذه الأداة مقفلة لهذا المحل', 'هذه الأداة غير مفعّلة لهذا المحل');
 
 void _requireTool(FakeBackend b, String key) {
   b.require((r) => r.isAdmin);
@@ -113,7 +113,7 @@ class FakeWorkshops implements WorkshopRepository {
     final w = b.workshopsT[id];
     if (w == null) throw DataException.notFound;
     final bal = WorkshopBalance.of(b.workshopMovesT.values.where((m) => m.workshopId == id));
-    if (!bal.settled) throw DataException('not_settled', tx('الورشة إلها حساب مفتوح. سكّر الحساب أول', 'للورشة حساب مفتوح. أغلق الحساب أولاً'));
+    if (!bal.settled) throw DataException('not_settled', tx('للورشة حساب مفتوح. أغلق الحساب أولاً', 'للورشة حساب مفتوح. أغلق الحساب أولاً'));
     final x = w.copyWith(deletedAt: () => b.clock.now());
     b.workshopsT[id] = x;
     b.wrote('workshops', 'upsert', x.toRow(''));
@@ -186,7 +186,7 @@ class FakeOrders implements OrdersRepository {
   @override
   Future<ShopOrder> save(ShopOrder o) async {
     _requireTool(b, _key(o.kind));
-    if (o.title.trim().isEmpty) throw DataException('invalid', tx('اكتب شو الطلب', 'أدخل تفاصيل الطلب'));
+    if (o.title.trim().isEmpty) throw DataException('invalid', tx('اكتب تفاصيل الطلب', 'أدخل تفاصيل الطلب'));
     final old = b.ordersT[o.id];
     final x = old == null
         ? o.copyWith(createdAt: b.clock.now(), createdBy: b.auth.current.user?.id)

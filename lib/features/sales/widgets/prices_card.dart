@@ -70,7 +70,7 @@ class PricesCard extends ConsumerWidget {
               a: _FxValue(k: 'شراء ($unit)', v: saudi ? _sarBuy : fx?.buy, mode: mode, sar: saudi),
               b: _FxValue(k: tx('مبيع ($unit)', 'بيع ($unit)'), v: saudi ? _sarSell : fx?.sell, mode: mode, sar: saudi),
             ),
-            if (ps != null && !ps.hasPrices) SmallText(tx('ما في أسعار محفوظة بعد', 'لا توجد أسعار محفوظة بعد'), color: c.label),
+            if (ps != null && !ps.hasPrices) SmallText(tx('لا توجد أسعار محفوظة بعد', 'لا توجد أسعار محفوظة بعد'), color: c.label),
             if (ps?.fallbackNotice != null) SmallText(ps!.fallbackNotice!, key: const ValueKey('fxFallback'), color: c.label),
           ],
         ),
@@ -125,7 +125,7 @@ class _SiteWarnBannerState extends ConsumerState<SiteWarnBanner> {
                     ),
                     TextSpan(
                       text:
-                          tx('ما قدرنا نقرأ ${fails.join(' و')}، فضلنا على آخر سعر محفوظ. فيك تدخلها يدوي لحتى يوصل التحديث.', 'تعذّرت قراءة ${fails.join(' و')}، وتم الإبقاء على آخر سعر محفوظ. يمكنك إدخال الأسعار يدوياً إلى حين وصول التحديث.'),
+                          tx('تعذّرت قراءة ${fails.join(' و')}، وأبقينا على آخر سعر محفوظ. يمكنك إدخاله يدوياً حتى يصل التحديث.', 'تعذّرت قراءة ${fails.join(' و')}، وتم الإبقاء على آخر سعر محفوظ. يمكنك إدخال الأسعار يدوياً إلى حين وصول التحديث.'),
                     ),
                   ],
                 ),
@@ -201,7 +201,7 @@ class _RefreshButtonState extends ConsumerState<_RefreshButton> with SingleTicke
     if (!mounted) return;
     final s = svc.current;
     if (s.goldStatus == SourceStatus.offline || s.fxStatus == SourceStatus.offline) {
-      showToast(context, tx('ما في نت — بقيت آخر أسعار محفوظة', 'لا يوجد اتصال بالإنترنت — تم الإبقاء على آخر الأسعار المحفوظة'));
+      showToast(context, tx('لا يوجد اتصال — أبقينا على آخر أسعار محفوظة', 'لا يوجد اتصال بالإنترنت — تم الإبقاء على آخر الأسعار المحفوظة'));
     } else if (!s.formatChanged) {
       showToast(context, 'تم تحديث الأسعار ✓');
     }
@@ -210,7 +210,7 @@ class _RefreshButtonState extends ConsumerState<_RefreshButton> with SingleTicke
   @override
   Widget build(BuildContext context) => IconCircleButton(
     icon: Icons.refresh_rounded,
-    label: widget.loading ? tx('عم تتحدث الأسعار', 'جارٍ تحديث الأسعار') : 'تحديث الأسعار',
+    label: widget.loading ? tx('جارٍ تحديث الأسعار', 'جارٍ تحديث الأسعار') : 'تحديث الأسعار',
     onTap: _refresh,
     child: RotationTransition(
       turns: ReverseAnimation(_spin),
@@ -485,7 +485,7 @@ class _PriceEditFormState extends ConsumerState<_PriceEditForm> {
     final editFx = !LocalCur.saudi; // the riyal is pegged
     if (editFx && !(ub > 0 && us > 0)) bad = true;
     if (bad) {
-      setState(() => _err = tx('تأكد إنو كل الأسعار أرقام أكبر من صفر', 'تأكد من أن جميع الأسعار أرقام أكبر من صفر'));
+      setState(() => _err = tx('تأكد من أن جميع الأسعار أرقام أكبر من صفر', 'تأكد من أن جميع الأسعار أرقام أكبر من صفر'));
       return;
     }
     setState(() => _busy = true);

@@ -19,14 +19,14 @@ Future<bool> confirmDeleteCustomer(BuildContext context, WidgetRef ref, Customer
     context,
     title: tx('حذف الزبون نهائياً', 'حذف العميل نهائياً'),
     message:
-        tx('رح ينحذف «${cust.name}» مع كل سجلاته: ${fCount(sales)} عملية بيع، ${fCount(purchases)} عملية شراء، وكل مستحقاته ودفعاته.\n\nهالعملية ما بتترجع أبداً.', 'سيتم حذف «${cust.name}» وجميع سجلاته: ${fCount(sales)} عملية بيع، ${fCount(purchases)} عملية شراء، وجميع مستحقاته ودفعاته.\n\nلا يمكن التراجع عن هذه العملية.'),
+        tx('سيُحذف «${cust.name}» مع جميع سجلاته: ${fCount(sales)} عملية بيع، ${fCount(purchases)} عملية شراء، وكل مستحقاته ودفعاته.\n\nلا يمكن التراجع عن هذه العملية.', 'سيتم حذف «${cust.name}» وجميع سجلاته: ${fCount(sales)} عملية بيع، ${fCount(purchases)} عملية شراء، وجميع مستحقاته ودفعاته.\n\nلا يمكن التراجع عن هذه العملية.'),
     confirmLabel: tx('احذف نهائياً', 'حذف نهائي'),
     danger: true,
   );
   if (!ok || !context.mounted) return false;
   final again = await confirmDialog(
     context,
-    title: tx('متأكد؟', 'هل أنت متأكد؟'),
+    title: tx('هل أنت متأكد؟', 'هل أنت متأكد؟'),
     message: tx('آخر تأكيد: حذف ${cust.name} وكل سجلاته بدون رجعة.', 'التأكيد الأخير: حذف ${cust.name} وجميع سجلاته نهائياً دون إمكانية التراجع.'),
     confirmLabel: tx('نعم، احذف', 'نعم، حذف'),
     danger: true,
@@ -94,7 +94,7 @@ class _RecordFormState extends ConsumerState<_RecordForm> {
       }
       if (!mounted) return;
       Navigator.of(context).pop();
-      showToast(context, tx('انحفظ التعديل ✓', 'تم حفظ التعديل ✓'));
+      showToast(context, tx('حُفظ التعديل ✓', 'تم حفظ التعديل ✓'));
     } on DataException catch (e) {
       if (mounted) setState(() => _error = e.messageAr);
     } finally {
@@ -116,7 +116,7 @@ class _RecordFormState extends ConsumerState<_RecordForm> {
       DateField(label: 'التاريخ', value: _date, onChanged: (v) => setState(() => _date = v)),
       LabeledField(label: 'ملاحظة', controller: _note, fieldKey: const ValueKey('recNote')),
       ErrorLine(_error),
-      PillButton(_busy ? tx('عم نحفظ…', 'جارٍ الحفظ…') : 'حفظ', key: const ValueKey('recSave'), block: true, onPressed: _busy ? null : _save),
+      PillButton(_busy ? tx('جارٍ الحفظ…', 'جارٍ الحفظ…') : 'حفظ', key: const ValueKey('recSave'), block: true, onPressed: _busy ? null : _save),
     ],
   );
 }

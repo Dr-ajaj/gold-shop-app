@@ -676,12 +676,12 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
       final ok = await askConfirm(
         context,
         title: 'عملية مكررة؟',
-        message: tx('في عملية محفوظة بنفس التاريخ والوزن والمبلغ والسعر${dup.note.isNotEmpty ? ' (${dup.note})' : ''}. بدك تحفظها كمان مرة؟', 'توجد عملية محفوظة بنفس التاريخ والوزن والمبلغ والسعر${dup.note.isNotEmpty ? ' (${dup.note})' : ''}. هل تريد حفظها مرة أخرى؟'),
+        message: tx('توجد عملية محفوظة بنفس التاريخ والوزن والمبلغ والسعر${dup.note.isNotEmpty ? ' (${dup.note})' : ''}. هل تريد حفظها مرة أخرى؟', 'توجد عملية محفوظة بنفس التاريخ والوزن والمبلغ والسعر${dup.note.isNotEmpty ? ' (${dup.note})' : ''}. هل تريد حفظها مرة أخرى؟'),
         okText: tx('احفظها', 'حفظ'),
       );
       if (!mounted) return;
       if (!ok) {
-        setState(() => _err = tx('ما انحفظت — العملية مكررة', 'لم يتم الحفظ — العملية مكررة'));
+        setState(() => _err = tx('لم تُحفظ — العملية مكررة', 'لم يتم الحفظ — العملية مكررة'));
         return;
       }
     }
@@ -967,7 +967,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
             if (_pieces.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: SmallText(tx('الدفعات والمبلغ المتبقي للسلة كلها، وبتنقسم على القطع حسب قيمة كل قطعة.', 'الدفعات والمبلغ المتبقي للسلة كاملة، ويتم توزيعها على القطع حسب قيمة كل قطعة.'), size: 12),
+                child: SmallText(tx('الدفعات والمبلغ المتبقي للسلة كلها، وتُوزَّع على القطع حسب قيمة كل قطعة.', 'الدفعات والمبلغ المتبقي للسلة كاملة، ويتم توزيعها على القطع حسب قيمة كل قطعة.'), size: 12),
               ),
             const SizedBox(height: 10),
           ],

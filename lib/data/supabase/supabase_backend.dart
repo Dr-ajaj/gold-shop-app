@@ -440,7 +440,7 @@ class SyncEngine implements SyncService {
       _set(SyncState(pending: b.queue.pending, online: true, lastSyncedAt: DateTime.now(),
           lastError: staffLimit
               ? staffLimitMessage(b.local.features.staffLimit)
-              : b.queue.rejected.isEmpty ? null : '${b.queue.rejected.length} عمليات رفضها السيرفر'));
+              : b.queue.rejected.isEmpty ? null : '${b.queue.rejected.length} عمليات رفضها الخادم'));
     } catch (e) {
       // GS426: the server wants a newer build — lock writes here too (kept
       // offline until this build is updated).
@@ -863,15 +863,15 @@ class SupabaseInvitesRepository implements InvitesRepository {
       if (isStaffLimitMessage(e.message)) throw staffLimitError(b.local.features.staffLimit);
       throw switch (e.code) {
         '42501' => DataException.permission,
-        '23505' => const DataException('conflict', 'إنت مضاف بمحل من قبل'),
-        'P0002' => const DataException('invalid_code', 'رمز الدعوة غلط أو منتهي'),
-        'GS426' => const DataException('update', 'لازم تحدّث التطبيق'),
+        '23505' => const DataException('conflict', 'أنت مضاف إلى محل من قبل'),
+        'P0002' => const DataException('invalid_code', 'رمز الدعوة خاطئ أو منتهٍ'),
+        'GS426' => const DataException('update', 'يجب تحديث التطبيق'),
         _ => DataException('server', e.message),
       };
     } on DataException {
       rethrow;
     } catch (_) {
-      throw const DataException('network', 'ما في نت — جرّب كمان شوي');
+      throw const DataException('network', 'لا يوجد اتصال — حاول بعد قليل');
     }
   }
 
@@ -923,7 +923,7 @@ class SupabaseInvitesRepository implements InvitesRepository {
       });
     } on DataException catch (e) {
       // P0002 here = the account confirmed itself or joined elsewhere meanwhile.
-      if (e.code == 'invalid_code') throw const DataException('not_found', 'الحساب ما عاد ناطر تأكيد');
+      if (e.code == 'invalid_code') throw const DataException('not_found', 'الحساب لم يعد بانتظار التأكيد');
       rethrow;
     }
   }
@@ -959,7 +959,7 @@ class SupabaseSupportAccess implements SupportAccessService {
       throw e.code == '42501' ? DataException.permission : DataException('server', e.message);
     } catch (e) {
       if (e is DataException) rethrow;
-      throw const DataException('network', 'ما في نت — جرّب كمان شوي');
+      throw const DataException('network', 'لا يوجد اتصال — حاول بعد قليل');
     }
   }
 }
@@ -984,7 +984,7 @@ class SupabaseStorageService implements StorageService {
       throw e.code == '42501' ? DataException.permission : DataException('server', e.message);
     } catch (e) {
       if (e is DataException) rethrow;
-      throw const DataException('network', 'ما في نت — جرّب كمان شوي');
+      throw const DataException('network', 'لا يوجد اتصال — حاول بعد قليل');
     }
   }
 
@@ -1010,7 +1010,7 @@ class SupabaseStorageService implements StorageService {
         // removes them too), so nothing old comes back after the reset.
         await b.engine.syncNow();
         if (b.queue.pending > 0) {
-          throw const DataException('pending', 'في عمليات لسا ما انرفعت للسيرفر. اتصل بالنت وجرّب كمان مرة');
+          throw const DataException('pending', 'توجد عمليات لم تُرفع إلى الخادم بعد. اتصل بالإنترنت وأعد المحاولة');
         }
         final r = await b.client.rpc('storage_reset', params: {'p_shop': shop, 'p_confirm': storageResetWord});
         await b.engine.pull(); // the cache follows the (now empty) server
@@ -1046,13 +1046,13 @@ class SupabaseSupportChat implements SupportChatService {
     } on sb.PostgrestException catch (e) {
       throw switch (e.code) {
         '42501' => DataException.permission,
-        '54000' => const DataException('rate', 'بعتت رسائل كتير، جرّب بعد شوي'),
-        'PGRST202' || '42883' => const DataException('server', 'الخدمة لسا ما تفعّلت على السيرفر'),
+        '54000' => const DataException('rate', 'أرسلت رسائل كثيرة، حاول بعد قليل'),
+        'PGRST202' || '42883' => const DataException('server', 'الخدمة لم تُفعَّل على الخادم بعد'),
         _ => DataException('server', e.message),
       };
     } catch (e) {
       if (e is DataException) rethrow;
-      throw const DataException('network', 'ما في نت — جرّب كمان شوي');
+      throw const DataException('network', 'لا يوجد اتصال — حاول بعد قليل');
     }
   }
 
@@ -1065,7 +1065,7 @@ class SupabaseSupportChat implements SupportChatService {
   @override
   Future<void> send(String body) => _call(() async {
         final t = body.trim();
-        if (t.isEmpty || t.length > supportMaxLength) throw const DataException('invalid', 'الرسالة فاضية أو طويلة كتير');
+        if (t.isEmpty || t.length > supportMaxLength) throw const DataException('invalid', 'الرسالة فارغة أو طويلة جداً');
         unawaited(b.registerPush(ask: true)); // so the developer's reply can notify
         await b.client.rpc('support_send', params: {'p_shop': _shop(), 'p_body': t});
       });
@@ -1110,11 +1110,11 @@ class SupabaseDevices implements DevicesService {
       return ShopDevices.fromJson((await b.client.rpc(fn, params: params) as Map).cast());
     } on sb.PostgrestException catch (e) {
       throw switch (e.code) {
-        'PGRST202' || '42883' => const DataException('server', 'الخدمة لسا ما تفعّلت على السيرفر', 'الخدمة غير مفعّلة على الخادم بعد'),
+        'PGRST202' || '42883' => const DataException('server', 'الخدمة لم تُفعَّل على الخادم بعد', 'الخدمة غير مفعّلة على الخادم بعد'),
         _ => deviceError(e.message),
       };
     } catch (_) {
-      throw const DataException('network', 'ما في نت — جرّب كمان شوي', 'لا يوجد اتصال — حاول بعد قليل');
+      throw const DataException('network', 'لا يوجد اتصال — حاول بعد قليل', 'لا يوجد اتصال — حاول بعد قليل');
     }
   }
 

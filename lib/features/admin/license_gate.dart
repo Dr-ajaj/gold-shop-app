@@ -21,7 +21,7 @@ String expiryBannerAr(LicenseCheck chk, LicenseInfo info) {
     _ => 'بعد ${d <= 10 ? '$d أيام' : '$d يوم'}',
   };
   final date = info.until == null ? '' : ' (${licenseDateAr(info.until!)})';
-  return 'الترخيص بينتهي $when$date — تواصل مع المطوّر للتجديد';
+  return 'ينتهي الترخيص $when$date — تواصل مع المطوّر للتجديد';
 }
 
 /// Locks the app for a signed-in member when the shop license is suspended,
@@ -177,11 +177,11 @@ class LicenseLockedView extends StatelessWidget {
     final c = context.shop;
     final needsCheck = check.verdict == LicenseVerdict.needsCheck;
     final paused = check.verdict == LicenseVerdict.paused;
-    final title = needsCheck ? 'لازم نتأكد من الترخيص' : (paused ? 'التطبيق متوقف مؤقتاً' : licenseStoppedAr);
+    final title = needsCheck ? 'يجب التحقق من الترخيص' : (paused ? 'التطبيق متوقف مؤقتاً' : licenseStoppedAr);
     final sub = switch (check.verdict) {
       LicenseVerdict.expired => 'انتهى الترخيص${info.until == null ? '' : ' بتاريخ ${licenseDateAr(info.until!)}'}.',
-      LicenseVerdict.paused => 'نعتذر عن الإزعاج، التطبيق متوقف مؤقتاً من قبل المطوّر وبيرجع قريباً.',
-      LicenseVerdict.needsCheck => 'التطبيق ما اتصل بالسيرفر من أكتر من ${licenseOfflineGrace.inDays} أيام. اتصل بالإنترنت وجرّب مرة تانية.',
+      LicenseVerdict.paused => 'نعتذر عن الإزعاج، أوقف المطوّر التطبيق مؤقتاً وسيعود قريباً.',
+      LicenseVerdict.needsCheck => 'لم يتصل التطبيق بالخادم منذ أكثر من ${licenseOfflineGrace.inDays} أيام. اتصل بالإنترنت وحاول مرة أخرى.',
       _ => 'الترخيص متوقف حالياً.',
     };
     return Scaffold(
@@ -201,9 +201,9 @@ class LicenseLockedView extends StatelessWidget {
                   const SizedBox(height: 16),
                   Text(title, textAlign: TextAlign.center, style: TextStyle(fontFamily: AppFonts.heading, fontSize: 22, fontWeight: FontWeight.w700, color: c.value)),
                   const SizedBox(height: 10),
-                  Text('$sub\nبيانات المحل محفوظة وما انمسح منها شي.', textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 14, height: 1.7)),
+                  Text('$sub\nبيانات المحل محفوظة ولم يُمسح منها شيء.', textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 14, height: 1.7)),
                   const SizedBox(height: 22),
-                  PillButton(checking ? 'عم نتحقق…' : 'إعادة المحاولة', block: true, onPressed: checking ? null : onRetry),
+                  PillButton(checking ? 'جارٍ التحقق…' : 'إعادة المحاولة', block: true, onPressed: checking ? null : onRetry),
                   if (onReadOnly != null) ...[
                     const SizedBox(height: 10),
                     PillButton(tx('افتح للقراءة فقط', 'فتح للقراءة فقط'), key: const ValueKey('licenseReadOnly'), kind: BtnKind.ghost, block: true, onPressed: onReadOnly),

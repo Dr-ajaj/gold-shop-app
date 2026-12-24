@@ -37,7 +37,7 @@ String licenseStatusAr(LicenseInfo l, DateTime now) {
     LicenseVerdict.suspended => 'موقوف',
     LicenseVerdict.paused => 'موقوف مؤقتاً',
     LicenseVerdict.expired => 'منتهي',
-    LicenseVerdict.expiringSoon => 'بينتهي بعد ${chk.daysLeft} يوم',
+    LicenseVerdict.expiringSoon => 'ينتهي بعد ${chk.daysLeft} يوم',
     _ => 'فعّال',
   };
 }

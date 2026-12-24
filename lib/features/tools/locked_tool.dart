@@ -12,7 +12,7 @@ import 'package:gold_shop_app/features/support_chat/support_chat_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Tap on a settings tool the shop's plan keeps closed (`settings_tools`).
-String get settingsToolLockedMessage => tx('هالأداة بالنسخة الكاملة', 'هذه الأداة متاحة في النسخة الكاملة');
+String get settingsToolLockedMessage => tx('هذه الأداة متاحة في النسخة الكاملة', 'هذه الأداة متاحة في النسخة الكاملة');
 
 /// Tool keys (public.features.key on the server).
 abstract final class ToolKeys {
@@ -166,7 +166,7 @@ class LockedToolPage extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Text(tx('$title مقفولة لهالمحل', '$title غير مفعّلة لهذا المحل'), textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: c.value)),
+                  Text(tx('$title مقفلة لهذا المحل', '$title غير مفعّلة لهذا المحل'), textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: c.value)),
                   const SizedBox(height: 8),
                   Text(
                     support ? tx('$about لتفعيلها راسل الدعم.', '$about لتفعيلها تواصل مع الدعم.') : '$about لتفعيلها تواصل مع صاحب المحل.',

@@ -113,7 +113,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
               if (prev != null && !hidden)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
-                  child: Text(tx('انسكّر الصندوق ${prev.createdAt == null ? prev.date : '${prev.date} ${prev.createdAt!.hour.toString().padLeft(2, '0')}:${prev.createdAt!.minute.toString().padLeft(2, '0')}'}', 'تم إغلاق الصندوق ${prev.createdAt == null ? prev.date : '${prev.date} ${prev.createdAt!.hour.toString().padLeft(2, '0')}:${prev.createdAt!.minute.toString().padLeft(2, '0')}'}'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
+                  child: Text(tx('أُغلق الصندوق ${prev.createdAt == null ? prev.date : '${prev.date} ${prev.createdAt!.hour.toString().padLeft(2, '0')}:${prev.createdAt!.minute.toString().padLeft(2, '0')}'}', 'تم إغلاق الصندوق ${prev.createdAt == null ? prev.date : '${prev.date} ${prev.createdAt!.hour.toString().padLeft(2, '0')}:${prev.createdAt!.minute.toString().padLeft(2, '0')}'}'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
                 ),
             ],
           );

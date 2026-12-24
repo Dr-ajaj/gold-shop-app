@@ -83,8 +83,8 @@ class DataException implements Exception {
   final String? _saudi;
   String get messageAr => tx(_message, _saudi ?? _message);
 
-  static const permission = DataException('permission', 'ما عندك صلاحية لهالعملية', 'ليست لديك صلاحية لهذه العملية');
-  static const notFound = DataException('not_found', 'العنصر مو موجود', 'العنصر غير موجود');
+  static const permission = DataException('permission', 'ليست لديك صلاحية لهذه العملية', 'ليست لديك صلاحية لهذه العملية');
+  static const notFound = DataException('not_found', 'العنصر غير موجود', 'العنصر غير موجود');
 
   @override
   String toString() => 'DataException($code: $messageAr)';

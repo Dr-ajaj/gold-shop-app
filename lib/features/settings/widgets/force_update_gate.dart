@@ -125,7 +125,7 @@ class UpdateRequiredPage extends ConsumerWidget {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      tx('في إصدار جديد من التطبيق، ولازم تحدّث لتكمل الشغل.', 'يتوفر إصدار جديد من التطبيق، ويجب التحديث لمتابعة العمل.'),
+                      tx('يتوفر إصدار جديد من التطبيق، حدّثه لمتابعة العمل.', 'يتوفر إصدار جديد من التطبيق، ويجب التحديث لمتابعة العمل.'),
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 14, color: c.label, height: 1.5),
                     ),
