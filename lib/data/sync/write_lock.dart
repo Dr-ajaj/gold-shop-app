@@ -91,6 +91,17 @@ class WriteLock {
   int get requiredBuildSeen => _requiredBuild;
   DateTime? get graceUntil => _graceUntil;
   bool get devAccessLocked => _devAccessLocked;
+
+  bool _viewOnly = false;
+
+  /// «فتح للقراءة فقط» on the offline license screen: every write is refused
+  /// until a server check succeeds. Not persisted.
+  bool get viewOnly => _viewOnly;
+  void setViewOnly(bool on) {
+    if (on == _viewOnly) return;
+    _viewOnly = on;
+    _hub.notify();
+  }
   DateTime? get hubVerifiedAt => _hubVerifiedAt;
 
   /// Loads the saved state. The very first start (e.g. right after updating
@@ -140,6 +151,7 @@ class WriteLock {
   WriteLockReason get reason => reasonAt(clock.now());
 
   WriteLockReason reasonAt(DateTime now) {
+    if (_viewOnly) return WriteLockReason.offline;
     if (hubEnabled) {
       if (_devAccessLocked) return WriteLockReason.devAccess;
       final h = _hubVerifiedAt;

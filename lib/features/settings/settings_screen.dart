@@ -4,6 +4,7 @@ import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/devices/devices_page.dart';
 import 'package:gold_shop_app/features/admin/admin_screen.dart';
 import 'package:gold_shop_app/features/pieces/pieces_page.dart';
 import 'package:gold_shop_app/features/sales/widgets/ui.dart' show showAppSheet;
@@ -169,6 +170,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _Group('team', 'الأمان والفريق', [
               _Row(Icons.shield_outlined, 'الأمان', lockSub, () => _push(const SecurityPage())),
               _Row(Icons.group_outlined, 'الموظفون', () => '${fCount(members.length)} موظفين', () => _push(const EmployeesPage())),
+              // Demo stage only: no server behind it yet.
+              if (LocalCur.showcase && isOwner) _Row(Icons.devices_rounded, 'الأجهزة', () => tx('الموافقة على الأجهزة وقفلها', 'الموافقة على الأجهزة وقفلها'), () => _push(const DevicesPage())),
               if (role?.canSeeActivity ?? false)
                 _Row(Icons.format_list_bulleted, 'سجل النشاط', () => lastLog == null ? '—' : 'آخر نشاط: ${hmOf(lastLog.at)} · ${lastLog.who}', tool(const ActivityPage()), locked: !toolsOpen),
               if (isOwner && !Terms.saudi)

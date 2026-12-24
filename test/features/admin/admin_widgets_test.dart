@@ -69,6 +69,20 @@ void main() {
       expect(find.text('APP'), findsOneWidget);
     });
 
+    testWidgets('offline lock offers read-only; a suspended license does not', (t) async {
+      final f = FakeBackend(signedInAs: Role.owner);
+      f.license.set(LicenseState(info: LicenseInfo.permanent, checkedAt: f.clock.now().subtract(const Duration(days: 11))));
+      await pump(t, f, const Scaffold(body: Text('APP')), gate: true);
+      await t.tap(find.byKey(const ValueKey('licenseReadOnly')));
+      await t.pump();
+      expect(find.text('APP'), findsOneWidget);
+      f.license.set(LicenseState(info: const LicenseInfo(active: false), checkedAt: f.clock.now()));
+      await t.pump();
+      await t.pump();
+      expect(find.byKey(const ValueKey('licenseLocked')), findsOneWidget);
+      expect(find.byKey(const ValueKey('licenseReadOnly')), findsNothing);
+    });
+
     testWidgets('owner gets the expiry banner, sales does not; resume re-checks', (t) async {
       final f = FakeBackend(signedInAs: Role.owner);
       f.license.set(LicenseState(info: const LicenseInfo(type: LicenseType.until, until: '2026-11-08'), checkedAt: f.clock.now()));
