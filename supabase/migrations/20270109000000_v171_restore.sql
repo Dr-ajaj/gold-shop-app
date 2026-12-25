@@ -1,4 +1,4 @@
--- v165: put a shop's data back on a new server (REFERENCE §49).
+-- v171 (v165 on the Saudi base): put a shop's data back on a new server (REFERENCE §49).
 --
 -- restore_shop(shop, data): the owner of a shop that holds nothing yet sends
 -- the content of the encrypted copy, already as server rows. All of it goes
@@ -25,7 +25,7 @@ $$;
 create or replace function private.restore_shop(p_shop uuid, p_data jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
-  t text; v_rows jsonb; v_ids jsonb; v_bad text; v_cols text; v_vals text; v_conflict text; n integer; v_out jsonb := '{}';
+  t text; v_rows jsonb; v_ids jsonb; v_bad text; v_cols text; v_vals text; v_conflict text; n integer; v_out jsonb := '{}'; v_rev bigint;
   v_tables text[] := private.restore_tables();
 begin
   perform private.require_owner(p_shop);
@@ -99,6 +99,18 @@ begin
   foreach t in array v_tables loop
     execute format('alter table public.%I enable trigger user', t);
   end loop;
+  -- The triggers were off, so tell the other devices what came back (v169).
+  if to_regclass('private.sync_changes') is not null then
+    insert into private.sync_state as st (shop_id, rev) values (p_shop, 1)
+      on conflict (shop_id) do update set rev = st.rev + 1 returning st.rev into v_rev;
+    foreach t in array v_tables loop
+      continue when t = 'sale_payments'; -- read with their sale
+      execute format('insert into private.sync_changes (shop_id, tbl, row_id, rev) select distinct $1, %L, %s, $2 from public.%I where shop_id = $1
+          on conflict (shop_id, tbl, row_id) do update set rev = excluded.rev',
+        t, case when t in ('shop_settings', 'stock_opening') then quote_literal('00000000-0000-0000-0000-000000000000') || '::uuid' else 'id' end, t)
+        using p_shop, v_rev;
+    end loop;
+  end if;
   return v_out;
 end $$;
 
@@ -107,3 +119,6 @@ language sql security invoker set search_path = '' as $$ select private.restore_
 
 revoke execute on function private.restore_tables(), private.restore_shop(uuid, jsonb), public.restore_shop(uuid, jsonb) from public, anon;
 grant execute on function private.restore_shop(uuid, jsonb), public.restore_shop(uuid, jsonb) to authenticated;
+
+create or replace function public.server_version() returns int
+language sql immutable set search_path = '' as $$ select 171 $$;

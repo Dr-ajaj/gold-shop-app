@@ -1,4 +1,4 @@
--- Scenario test for 20270103000000_v165_restore.sql (run with supabase/tests/run.sh).
+-- Scenario test for 20270109000000_v171_restore.sql (run with supabase/tests/run.sh).
 -- Only the owner, only into an empty shop, all or nothing, and every row as it was.
 \set ON_ERROR_STOP 1
 create or replace function pg_temp.as_user(p_sub uuid, p_sess uuid) returns void language plpgsql as $$
@@ -24,8 +24,8 @@ begin
 end $$;
 
 
-\ir ../migrations/20270103000000_v165_restore.sql
-\ir ../migrations/20270103000000_v165_restore.sql
+\ir ../migrations/20270109000000_v171_restore.sql
+\ir ../migrations/20270109000000_v171_restore.sql
 insert into public.developers (email) values ('dev@example.com') on conflict do nothing;
 insert into auth.users (id, email, email_confirmed_at) values
  ('00000000-0000-0000-0000-0000000000d1','dev@example.com', now()),
@@ -89,6 +89,7 @@ select pg_temp.reset();
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1','10000000-0000-0000-0000-0000000000a1');
 select public.restore_shop(:'shop', :'d1') as r \gset
 select pg_temp.check((:'r'::jsonb ->> 'sales')::int = 2 and (:'r'::jsonb ->> 'customers')::int = 1 and (:'r'::jsonb ->> 'sale_payments')::int = 1, 'counts come back');
+select pg_temp.check(jsonb_array_length(public.sync_changes(:'shop', 0) -> 'ids' -> 'sales') = 2, 'other devices are told what came back');
 select pg_temp.expect_err(format('select public.restore_shop(%L, %L)', :'shop', :'d1'), 'GS409');
 select pg_temp.reset();
 select pg_temp.check(not exists (select 1 from pg_trigger where not tgisinternal and tgenabled = 'D'), 'every trigger is on again');
@@ -117,4 +118,4 @@ select clock_timestamp() as t0 \gset
 select pg_temp.check((public.restore_shop(:'shop2', (select d from big)) ->> 'sales')::int = 30000, '30000 sales');
 select pg_temp.check(clock_timestamp() - :'t0'::timestamptz < interval '8 seconds', 'within the server''s time for one call: ' || (clock_timestamp() - :'t0'::timestamptz));
 select pg_temp.reset();
-select 'ALL OK v165';
+select 'ALL OK v171';

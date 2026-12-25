@@ -391,7 +391,7 @@ class SupabaseBackend {
       ].every((t) => t.isEmpty) &&
       local.openingT.values.every((g) => g == 0);
 
-  /// Sends a copy's content (v165 `restore_shop`): all of it or nothing. The
+  /// Sends a copy's content (v171 `restore_shop`): all of it or nothing. The
   /// server refuses a shop that holds anything. Then the shop is read back.
   Future<void> restore(Map<String, Object?> data) async {
     final shop = shopId;

@@ -209,6 +209,7 @@ void main() {
     await _sql('''insert into auth.users (id, email, email_confirmed_at) values ('$_owner', 'owner@shop.co', now()), ('$_seller', 'seller@shop.co', now());
 update public.members set email = 'owner@shop.co', user_id = '$_owner' where email = 'owner@dardahab.local';
 insert into public.members (shop_id, email, role, user_id) select id, 'seller@shop.co', 'sales', '$_seller' from public.shops;
+insert into auth.sessions (id, user_id) values ('$_session', '$_owner') on conflict do nothing;
 -- The hub opens the shop's tools: the server hides the records of a closed one.
 update public.features set released = true;
 insert into public.shop_features (shop_id, feature, state) select s.id, f.key, 'on' from public.shops s, public.features f on conflict (shop_id, feature) do update set state = 'on';''');
