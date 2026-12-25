@@ -1,6 +1,7 @@
 import 'package:gold_core/gold_core.dart';
 
 import 'common.dart';
+import 'paid_by.dart';
 import 'sale.dart';
 
 /// A customer (table `customers`).
@@ -192,10 +193,10 @@ class CustomerBalance {
 
 /// Shop expense (table `expenses`).
 class Expense {
-  const Expense({required this.id, required this.date, required this.category, required this.amountUsd, this.note = '', this.createdAt});
+  const Expense({required this.id, required this.date, required this.category, required this.amountUsd, this.note = '', this.paidBy, this.createdAt});
 
-  factory Expense.create({required String date, required String category, required double amountUsd, String note = ''}) =>
-      Expense(id: newId(), date: date, category: category, amountUsd: amountUsd, note: note);
+  factory Expense.create({required String date, required String category, required double amountUsd, String note = '', PaidBy? paidBy}) =>
+      Expense(id: newId(), date: date, category: category, amountUsd: amountUsd, note: note, paidBy: paidBy);
 
   static const defaultCategories = ['إيجار', 'كهرباء', 'رواتب', 'أخرى'];
 
@@ -204,19 +205,23 @@ class Expense {
   final String category;
   final double amountUsd;
   final String note;
+
+  /// Drawer the money came out of (null = cash).
+  final PaidBy? paidBy;
   final DateTime? createdAt;
 
-  Expense copyWith({String? date, String? category, double? amountUsd, String? note}) => Expense(
+  Expense copyWith({String? date, String? category, double? amountUsd, String? note, PaidBy? paidBy}) => Expense(
     id: id,
     date: date ?? this.date,
     category: category ?? this.category,
     amountUsd: amountUsd ?? this.amountUsd,
     note: note ?? this.note,
+    paidBy: paidBy ?? this.paidBy,
     createdAt: createdAt,
   );
 
   Map<String, Object?> toRow(String shopId) =>
-      {'id': id, 'shop_id': shopId, 'date': date, 'category': category, 'amount_usd': amountUsd, 'note': note};
+      {'id': id, 'shop_id': shopId, 'date': date, 'category': category, 'amount_usd': amountUsd, 'note': note, ...PaidBy.toRow(paidBy)};
   Map<String, Object?> toJson() =>
       {...toRow(''), 'created_at': createdAt?.toUtc().toIso8601String()}..remove('shop_id');
   factory Expense.fromRow(Map<String, Object?> r) => Expense(
@@ -225,6 +230,7 @@ class Expense {
     category: r['category'] as String,
     amountUsd: numOr0(r['amount_usd']),
     note: (r['note'] as String?) ?? '',
+    paidBy: PaidBy.fromRow(r),
     createdAt: dtOrNull(r['created_at']),
   );
   factory Expense.fromJson(Map<String, Object?> j) => Expense.fromRow(j);

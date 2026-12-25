@@ -6,6 +6,7 @@ library;
 
 import 'package:gold_core/gold_core.dart' show tx;
 import 'common.dart';
+import 'paid_by.dart';
 
 // ---------------------------------------------------------------- الكسر
 
@@ -47,6 +48,7 @@ class ScrapPurchase {
     required this.total,
     this.note = '',
     this.customerId,
+    this.paidBy,
     this.createdBy,
     this.createdAt,
     this.updatedAt,
@@ -64,6 +66,7 @@ class ScrapPurchase {
     required double weight,
     String note = '',
     String? customerId,
+    PaidBy? paidBy,
   }) {
     final price = scrapPricePerGram(goldPrice, mode, discount);
     if (!price.isFinite || !(weight > 0)) throw ArgumentError('bad scrap input');
@@ -79,6 +82,7 @@ class ScrapPurchase {
       total: price * weight,
       note: note,
       customerId: customerId,
+      paidBy: paidBy,
     );
   }
 
@@ -101,6 +105,9 @@ class ScrapPurchase {
   final double total;
   final String note;
   final String? customerId;
+
+  /// Drawer the money came out of (null = cash).
+  final PaidBy? paidBy;
   final String? createdBy;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -118,6 +125,7 @@ class ScrapPurchase {
     total: total,
     note: note,
     customerId: customerId,
+    paidBy: paidBy,
     createdBy: createdBy ?? this.createdBy,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt,
@@ -137,6 +145,7 @@ class ScrapPurchase {
     total: n.total,
     note: n.note,
     customerId: n.customerId,
+    paidBy: n.paidBy,
     createdBy: createdBy,
     createdAt: createdAt,
     updatedAt: updatedAt,
@@ -156,6 +165,7 @@ class ScrapPurchase {
     'total': total,
     'note': note,
     'customer_id': customerId,
+    ...PaidBy.toRow(paidBy),
     if (deletedAt != null) 'deleted_at': deletedAt!.toUtc().toIso8601String(),
   };
 
@@ -179,6 +189,7 @@ class ScrapPurchase {
     total: numOr0(r['total']),
     note: (r['note'] as String?) ?? '',
     customerId: r['customer_id'] as String?,
+    paidBy: PaidBy.fromRow(r),
     createdBy: r['created_by'] as String?,
     createdAt: dtOrNull(r['created_at']),
     updatedAt: dtOrNull(r['updated_at']),

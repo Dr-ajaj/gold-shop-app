@@ -108,8 +108,7 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
       _err = '';
     });
     try {
-      await ref.read(salesRepoProvider).add(rec.sale);
-      await ref.read(purchasesRepoProvider).add(rec.purchase);
+      await ref.read(salesRepoProvider).addAll([rec.sale], oldGold: rec.purchase);
     } on DataException catch (x) {
       if (mounted) setState(() => _err = x.messageAr);
       return;

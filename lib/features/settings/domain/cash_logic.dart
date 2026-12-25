@@ -1,3 +1,4 @@
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
 
 /// One (method, currency) drawer of the daily cash close.
@@ -54,14 +55,32 @@ String bucketKeyOf(PayMethod method, Currency currency) {
   return _allBuckets.firstWhere((b) => b.method == m && b.currency == currency).key;
 }
 
+/// Records of one day that took money out.
+typedef MoneyOut = ({Iterable<Purchase> purchases, Iterable<ScrapPurchase> scrap, Iterable<Expense> expenses});
+
+/// Cash in the shop's own currency: the default way of paying.
+PaidBy get cashDrawer => LocalCur.saudi ? PaidBy(PayMethod.cash, Currency.sar, LocalCur.sarPerUsd) : const PaidBy(PayMethod.cash, Currency.usd);
+
+/// Drawers offered for «طريقة الدفع» of a purchase or an expense.
+List<CashBucket> get payOutBuckets => LocalCur.saudi
+    ? [for (final b in saudiBuckets) if (b.currency == Currency.sar && const {PayMethod.cash, PayMethod.mada, PayMethod.visa, PayMethod.mastercard}.contains(b.method)) b]
+    : [for (final b in cashBuckets) if (b.method == PayMethod.cash || b.currency == Currency.usd) b];
+
 /// Expected amount per bucket from the day's sale payments.
 ///
 /// The "الباقي للزبون" (change) line comes out of the cash drawer of its currency.
 /// The part of a sale left as a debt is not in the payment lines, so unpaid
 /// debts are never counted as money in the drawer; money paid back against a
 /// debt that day ([dayDebtPayments]) goes into the drawer of its method and
-/// currency.
-Map<String, double> expectedByBucket(Iterable<Sale> daySales, [Iterable<DebtPayment> dayDebtPayments = const []]) {
+/// currency. What the shop paid that day comes out of the drawer it was paid
+/// from: [purchases], [scrap] and [expenses]. The old gold of an exchange is
+/// not money out: only the difference passed through the drawer, and it is
+/// already in the sale's own lines.
+Map<String, double> expectedByBucket(
+  Iterable<Sale> daySales, [
+  Iterable<DebtPayment> dayDebtPayments = const [],
+  MoneyOut out = const (purchases: [], scrap: [], expenses: []),
+]) {
   final exp = {for (final b in cashBuckets) b.key: 0.0};
   for (final s in daySales.where((s) => s.counts)) {
     for (final l in s.lines) {
@@ -72,6 +91,23 @@ Map<String, double> expectedByBucket(Iterable<Sale> daySales, [Iterable<DebtPaym
   for (final p in dayDebtPayments) {
     final key = bucketKeyOf(p.method, p.currency);
     exp[key] = (exp[key] ?? 0) + p.amount;
+  }
+  void paid(PaidBy? by, double usd) {
+    final p = by ?? cashDrawer;
+    final amount = p.amount(usd);
+    if (!amount.isFinite) return;
+    final key = bucketKeyOf(p.method, p.currency);
+    exp[key] = (exp[key] ?? 0) - amount;
+  }
+
+  for (final p in out.purchases.where((p) => p.exchangeId == null)) {
+    paid(p.paidBy, p.total);
+  }
+  for (final s in out.scrap) {
+    paid(s.paidBy, s.total);
+  }
+  for (final e in out.expenses) {
+    paid(e.paidBy, e.amountUsd);
   }
   return exp;
 }

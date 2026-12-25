@@ -20,6 +20,7 @@ class CashClosePage extends ConsumerStatefulWidget {
 class _CashClosePageState extends ConsumerState<CashClosePage> {
   late String _date = ref.read(todayProvider);
   final _ctls = <String, TextEditingController>{};
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -51,11 +52,20 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
       showToast(context, tx('أدخل المعدود', 'أدخل المبلغ المعدود'));
       return;
     }
+    if (_busy) return;
+    _busy = true;
     try {
-      await ref.read(cashClosesRepoProvider).add(CashClose.create(date: _date, expected: expected, counted: counted));
+      // One close per day: closing again changes the one already there.
+      await ref.read(cashClosesRepoProvider).add(
+        prev == null
+            ? CashClose.create(date: _date, expected: expected, counted: counted)
+            : CashClose(id: prev.id, date: _date, expected: expected, counted: counted, note: prev.note),
+      );
       if (mounted) showToast(context, 'تم الإغلاق ✓');
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
+    } finally {
+      _busy = false;
     }
   }
 
@@ -68,13 +78,18 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
     });
     final day = ref.watch(salesOfDayProvider(_date)).value ?? const <Sale>[];
     final dayDebts = ref.watch(debtPaymentsOfDayProvider(_date)).value ?? const <DebtPayment>[];
+    final out = (
+      purchases: ref.watch(purchasesOfDayProvider(_date)).value ?? const <Purchase>[],
+      scrap: ref.watch(scrapOfDayProvider(_date)).value ?? const <ScrapPurchase>[],
+      expenses: ref.watch(expensesOfDayProvider(_date)).value ?? const <Expense>[],
+    );
     final prev = ref.watch(closeOfDayProvider(_date)).value;
     final hidden = ref.watch(numbersMaskedProvider);
     return SubPage(
       title: 'إغلاق الصندوق اليومي',
       child: Builder(
         builder: (context) {
-          final expected = expectedByBucket(day, dayDebts);
+          final expected = expectedByBucket(day, dayDebts, out);
           final shown = visibleBuckets(expected, saudi: LocalCur.saudi);
           final total = day.where((s) => s.counts).fold<double>(0, (a, s) => a + s.receivedUsd);
           return Column(
@@ -87,7 +102,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
                     DateField(label: 'اليوم', value: _date, onChanged: _setDate, last: DateTime.parse(ref.watch(todayProvider))),
                     Text('${dayNameAr(_date)} · ${fCount(day.length)} عملية · المجموع ${LocalCur.money(total)}', style: TextStyle(fontSize: 13, color: c.primaryPress, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
-                    Text(tx('المفروض لكل طريقة دفع وعملة (من دفعات مبيعات اليوم ودفعات السداد، بعد خصم الباقي للزبون)', 'المتوقع لكل طريقة دفع وعملة (من دفعات مبيعات اليوم ودفعات السداد، بعد خصم المبلغ المُعاد للعميل)'), style: TextStyle(fontSize: 13, color: c.label)),
+                    Text(tx('المفروض لكل طريقة دفع وعملة (من دفعات مبيعات اليوم ودفعات السداد، بعد خصم الباقي للزبون والمشتريات والمصاريف)', 'المتوقع لكل طريقة دفع وعملة (من دفعات مبيعات اليوم ودفعات السداد، بعد خصم المبلغ المُعاد للعميل والمشتريات والمصروفات)'), style: TextStyle(fontSize: 13, color: c.label)),
                   ],
                 ),
               ),

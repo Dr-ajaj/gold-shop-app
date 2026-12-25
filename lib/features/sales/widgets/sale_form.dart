@@ -601,12 +601,11 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
       _busy = true;
       _err = '';
     });
-    final repo = ref.read(salesRepoProvider);
     final saved = <Sale>[];
     try {
       for (var i = 0; i < pieces.length; i++) {
         final p = pieces[i];
-        final sale = Sale(
+        saved.add(Sale(
           id: newId(),
           date: _date,
           karat: p.karat,
@@ -619,10 +618,11 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
           debtUsd: split[i].owed,
           payments: split[i].payments,
           rate: pay.rate,
-        );
-        await repo.add(sale);
-        saved.add(sale);
-        await _markSold(shown[i], sale.id);
+        ));
+      }
+      await ref.read(salesRepoProvider).addAll(saved);
+      for (var i = 0; i < saved.length; i++) {
+        await _markSold(shown[i], saved[i].id);
       }
     } on DataException catch (e) {
       if (mounted) {
