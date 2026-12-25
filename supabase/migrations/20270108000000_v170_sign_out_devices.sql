@@ -39,4 +39,8 @@ create or replace function public.owner_sign_out_all(p_shop uuid) returns jsonb
 language sql security invoker set search_path = '' as $$ select private.owner_sign_out_all(p_shop); $$;
 revoke execute on function public.device_ping(), public.owner_sign_out_all(uuid) from public, anon;
 grant execute on function public.device_ping(), public.owner_sign_out_all(uuid) to authenticated;
+create or replace function public.server_version() returns int
+language sql immutable set search_path = '' as $$ select 170 $$;
+revoke all on function public.server_version() from public, anon;
+grant execute on function public.server_version() to authenticated;
 notify pgrst, 'reload schema';
