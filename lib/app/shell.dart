@@ -54,6 +54,13 @@ class AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(syncNoticesProvider, (_, n) {
+      final text = n.value?.text;
+      if (text == null) return;
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(text, textAlign: TextAlign.center), duration: const Duration(seconds: 8)));
+    });
     final tabs = tabsFor(ref.watch(currentRoleProvider));
     final locked = {if (!ref.watch(featureOpenProvider('workshop'))) workshopBranch};
     final selected = tabs.indexWhere((t) => t.branch == shell.currentIndex).clamp(0, tabs.length - 1);

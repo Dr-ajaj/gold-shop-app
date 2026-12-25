@@ -13,6 +13,7 @@ import 'package:gold_shop_app/features/customers/customer_picker.dart';
 import 'package:gold_shop_app/features/sales/sales_providers.dart';
 import 'package:gold_shop_app/features/sales/widgets/sale_form.dart' show formKarats;
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
+import 'package:gold_shop_app/features/settings/widgets/pay_out_field.dart';
 import 'package:gold_shop_app/features/tools/locked_tool.dart';
 import 'package:gold_shop_app/data/showcase.dart';
 import 'package:material_ui/material_ui.dart';
@@ -316,6 +317,8 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
   /// The locked «كسر» option was tapped: show its one-line note.
   bool _scrapLockedTap = false;
   String _err = '';
+  bool _busy = false;
+  late final _pay = PayOutController(ref, _editing?.paidBy ?? _editingScrap?.paidBy);
   final _tick = ValueNotifier(0);
 
   @override
@@ -353,6 +356,7 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
     _weight.dispose();
     _discount.dispose();
     _tick.dispose();
+    _pay.dispose();
     super.dispose();
   }
 
@@ -388,7 +392,7 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
   double get _discountValue => _mode == ScrapDiscount.percent ? parseNum(_discount.text) : LocalCur.parse(_discount.text);
 
   Future<void> _saveScrap() async {
-    if (refuseHiddenWrite(context)) return;
+    if (refuseHiddenWrite(context) || _busy) return;
     final gold = LocalCur.parse(_price.text), disc = _discountValue, weight = parseNum(_weight.text);
     String? e;
     if (_date.isEmpty) {
@@ -401,6 +405,8 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
       e = _mode == ScrapDiscount.percent ? tx('نسبة الخصم لازم تكون أقل من 100', 'يجب أن تكون نسبة الخصم أقل من 100') : tx('الخصم أكبر من سعر الغرام', 'الخصم أكبر من سعر الجرام');
     } else if (!(weight > 0)) {
       e = 'أدخل الوزن المشترى';
+    } else if (_pay.value == null) {
+      e = 'أدخل سعر السوق للّيرة';
     }
     if (e != null) {
       setState(() => _err = e!);
@@ -408,6 +414,7 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
     }
     final repo = ref.read(scrapRepoProvider);
     final old = _editingScrap;
+    _busy = true;
     try {
       final rec = ScrapPurchase.create(
         id: old?.id,
@@ -419,6 +426,7 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
         weight: weight,
         note: old?.note ?? '',
         customerId: _customerId,
+        paidBy: _pay.value,
       );
       if (old == null) {
         await repo.add(rec);
@@ -426,8 +434,10 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
         await repo.update(rec);
       }
     } on DataException catch (x) {
-      setState(() => _err = x.messageAr);
+      if (mounted) setState(() => _err = x.messageAr);
       return;
+    } finally {
+      _busy = false;
     }
     if (!mounted) return;
     ref.read(buyMonthProvider.notifier).set(_date.substring(0, 7));
@@ -458,7 +468,7 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
   }
 
   Future<void> _save() async {
-    if (refuseHiddenWrite(context)) return;
+    if (refuseHiddenWrite(context) || _busy) return;
     final price = LocalCur.parse(_price.text), weight = parseNum(_weight.text);
     String? e;
     if (_date.isEmpty) {
@@ -467,16 +477,19 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
       e = tx('أدخل سعر غرام الذهب', 'أدخل سعر جرام الذهب');
     } else if (!(weight > 0)) {
       e = 'أدخل الوزن المشترى';
+    } else if (_pay.value == null) {
+      e = 'أدخل سعر السوق للّيرة';
     }
     if (e != null) {
       setState(() => _err = e!);
       return;
     }
     final repo = ref.read(purchasesRepoProvider);
+    _busy = true;
     try {
       final old = _editing;
       if (old == null) {
-        await repo.add(Purchase.create(date: _date, karat: _karat, price: price, weight: weight, customerId: _customerId));
+        await repo.add(Purchase.create(date: _date, karat: _karat, price: price, weight: weight, customerId: _customerId, paidBy: _pay.value));
       } else {
         await repo.update(
           old.copyWith(
@@ -486,12 +499,15 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
             weight: weight,
             total: purchaseTotal(price, weight),
             customerId: () => _customerId,
+            paidBy: _pay.value,
           ),
         );
       }
     } on DataException catch (x) {
-      setState(() => _err = x.messageAr);
+      if (mounted) setState(() => _err = x.messageAr);
       return;
+    } finally {
+      _busy = false;
     }
     if (!mounted) return;
     ref.read(buyMonthProvider.notifier).set(_date.substring(0, 7));
@@ -645,6 +661,8 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
           label: tx('الزبون (اختياري)', 'العميل (اختياري)'),
           child: CustomerPickerField(value: _customerId, onChanged: (v) => setState(() => _customerId = v)),
         ),
+        // The old gold of an exchange was not paid from the drawer.
+        if (_editing?.exchangeId == null) PayOutField(controller: _pay, onChanged: () => setState(() {})),
         if (scrap)
           ValueListenableBuilder(
             valueListenable: _tick,

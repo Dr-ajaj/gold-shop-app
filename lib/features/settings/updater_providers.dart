@@ -117,6 +117,8 @@ class AppUpdater extends Notifier<UpdateFlow> {
             },
           );
       if (!_isCurrent(info)) return;
+      if (info.sha256 != null) await verifyDownload(file, info.sha256!);
+      if (!_isCurrent(info)) return;
       state = UpdateReady(info, file);
       if (autoInstall) await install();
     } on Object catch (e) {

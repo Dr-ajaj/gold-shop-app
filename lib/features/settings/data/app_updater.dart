@@ -15,6 +15,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:cryptography/cryptography.dart' show Sha256;
 import 'package:flutter/services.dart';
 import 'package:gold_core/gold_core.dart' show tx;
 import 'package:open_filex/open_filex.dart';
@@ -213,6 +214,19 @@ class HttpUpdateDownloader implements UpdateDownloader {
       client.close(force: true);
     }
   }
+}
+
+/// Deletes [file] and throws unless its SHA-256 is [expected] (hex).
+Future<void> verifyDownload(File file, String expected) async {
+  final sink = Sha256().newHashSink();
+  await for (final chunk in file.openRead()) {
+    sink.add(chunk);
+  }
+  sink.close();
+  final got = [for (final b in (await sink.hash()).bytes) b.toRadixString(16).padLeft(2, '0')].join();
+  if (got == expected.toLowerCase()) return;
+  file.deleteSync();
+  throw const UpdateDownloadException('الملف غير مطابق للإصدار المنشور');
 }
 
 // ---------------------------------------------------------------------------

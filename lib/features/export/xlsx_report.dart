@@ -14,10 +14,14 @@ import 'package:excel/excel.dart' as xl;
 
 import 'export_models.dart';
 import 'export_rows.dart';
+import 'stock_period.dart';
 
 const sheetLedger = 'السجل';
 const sheetPurchases = 'المشتريات';
 const sheetCompare = 'المقارنة الشهرية';
+const sheetStock = 'الجرد';
+const sheetMovements = 'حركة المخزون';
+const sheetClients = 'العملاء';
 
 xl.CellValue? _cell(Object? v) => switch (v) {
       null => null,
@@ -97,6 +101,7 @@ Uint8List buildLedgerXlsx({
   required String to,
   required String shopName,
   ExportOptions options = const ExportOptions(),
+  StockPeriod? stock,
 }) {
   final book = xl.Excel.createExcel();
   final blank = book.getDefaultSheet() ?? 'Sheet1';
@@ -146,9 +151,45 @@ Uint8List buildLedgerXlsx({
     widths: [for (var i = 0; i < compareHead.length; i++) i == 0 ? 12 : 22],
   );
 
+  if (stock != null) _stockSheets(book, stock, '$shopName — ${stock.branch}', 'من $from إلى $to');
+
   book.setDefaultSheet(sheetLedger);
   book.delete(blank);
   return _forceRtl(Uint8List.fromList(book.encode()!));
+}
+
+/// «الجرد»، «حركة المخزون» و«العملاء».
+void _stockSheets(xl.Excel book, StockPeriod stock, String title, String range) {
+  void table(String name, List<String> head, List<List<Object>> rows, List<double> widths) {
+    final sheet = book[name]..isRTL = true;
+    void put(int r, int c, Object v, [xl.CellStyle? style]) {
+      final value = _cell(v);
+      if (value != null) sheet.updateCell(xl.CellIndex.indexByColumnRow(columnIndex: c, rowIndex: r), value, cellStyle: style);
+    }
+
+    put(0, 0, title, _title);
+    put(1, 0, range);
+    for (var c = 0; c < head.length; c++) {
+      put(3, c, head[c], _head);
+      sheet.setColumnWidth(c, widths[c]);
+    }
+    for (var r = 0; r < rows.length; r++) {
+      for (var c = 0; c < rows[r].length; c++) {
+        put(4 + r, c, rows[r][c]);
+      }
+    }
+  }
+
+  table(sheetStock, ['العيار', 'أول المدة (جم)', 'الداخل (جم)', 'الخارج (جم)', 'آخر المدة (جم)'], [
+    for (final r in stock.rows) [r.karat, r.opening, r.added, r.removed, r.closing],
+  ], [10, 18, 16, 16, 18]);
+  table(sheetMovements, ['التاريخ', 'العملية', 'العيار', 'الوزن (جم)', 'بواسطة'], [
+    for (final m in stock.movements) [m.date, m.title, m.karat, m.grams, m.by],
+  ], [14, 26, 10, 14, 20]);
+  table(sheetClients, ['العميل', 'الهاتف', 'التاريخ', 'العيار', 'الوزن (جم)', 'القطعة'], [
+    for (final c in stock.clients)
+      for (final s in c.sales) [c.name, c.phone, s.date, s.karat, s.weight, s.note],
+  ], [24, 18, 14, 10, 14, 30]);
 }
 
 /// excel 4.0.6 only writes `rightToLeft` for the template's own sheet, not for

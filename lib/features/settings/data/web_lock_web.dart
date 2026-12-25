@@ -69,4 +69,10 @@ class WebLockStore implements LockStore {
 
   @override
   Future<void> savePinHash(String? hash) async => _s('pinHash', hash ?? '');
+
+  @override
+  Future<({int misses, DateTime? until})> loadMisses() async => missesOf(_g('misses'));
+
+  @override
+  Future<void> saveMisses(int misses, DateTime? until) async => _s('misses', missesText(misses, until));
 }

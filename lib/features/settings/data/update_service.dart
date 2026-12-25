@@ -32,6 +32,7 @@ class UpdateInfo {
     this.pageUrl,
     this.downloadUrl,
     this.size,
+    this.sha256,
   });
   final String version;
 
@@ -60,6 +61,10 @@ class UpdateInfo {
   /// Bytes of [downloadUrl] (`platforms.<p>.size`) when the manifest has it;
   /// the in-app updater checks the finished download against it.
   final int? size;
+
+  /// SHA-256 of [downloadUrl] (hex) when the manifest has it: a file that
+  /// does not match is thrown away and never installed.
+  final String? sha256;
 }
 
 sealed class UpdateResult {
@@ -205,6 +210,7 @@ class UpdateChecker {
           pageUrl: j['page_url'] as String?,
           downloadUrl: url,
           size: size > 0 ? size : null,
+          sha256: mine['sha256'] as String?,
         ),
       );
     } on Object {
