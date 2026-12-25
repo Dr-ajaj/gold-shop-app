@@ -1,3 +1,4 @@
+import 'package:gold_shop_app/features/branches/owner_panel.dart';
 import 'package:gold_shop_app/features/branches/transfer_page.dart';
 import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -168,6 +169,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           final groups = <_Group>[
             _Group('tools', 'أدوات المحل', [
+              if (branches != null && isOwner)
+                _Row(Icons.dashboard_outlined, 'لوحة المالك', () => BranchStore.names.values.join('، '), () => _push(const OwnerPanelPage())),
               if (branches != null && branches.canTransfer)
                 _Row(Icons.swap_horiz, 'نقل بضاعة', () => branches.incoming.isEmpty ? 'بين الأفرع' : 'بانتظار الاستلام: ${branches.incoming.length}', () => _push(const TransferPage())),
               _Row(Icons.inventory_2_outlined, 'المخزون', stockSub, tool(const StockPage()), locked: !toolsOpen),

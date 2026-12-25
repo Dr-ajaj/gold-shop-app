@@ -2,6 +2,7 @@
 @Tags(['screenshots'])
 library;
 
+import 'package:gold_shop_app/features/branches/owner_panel.dart';
 import 'package:gold_shop_app/features/customers/customers_screen.dart';
 import 'package:gold_shop_app/features/branches/transfer_page.dart';
 import 'package:gold_shop_app/features/settings/pages/stock_page.dart';
@@ -121,10 +122,12 @@ void main() {
     ('3_stock', const StockPage(), Role.owner),
     ('4_send', const TransferPage(), Role.owner),
     ('5_staff', const EmployeesPage(), Role.owner),
+    ('7_owner', const OwnerPanelPage(), Role.owner),
     ('6_settings', const Scaffold(body: SettingsScreen()), Role.owner),
   ]) {
     testWidgets(name, (t) async {
-      await pump(t, page, const Size(390, 844), FakeBackend(signedInAs: role, showcase: true, openTools: true));
+      await pump(t, page, Size(390, name == '7_owner' ? 1150 : 844), FakeBackend(signedInAs: role, showcase: true, openTools: true));
+      if (name == '6_settings') await t.tap(find.byKey(const ValueKey('groupHeader_tools')));
       if (name == '4_send') await t.tap(find.byType(CheckboxListTile).first);
       await save(t, name);
     });
