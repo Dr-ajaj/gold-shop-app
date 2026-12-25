@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/admin/admin_presence.dart' show presenceLastSeenAr;
 import 'package:gold_shop_app/features/settings/widgets/kit.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -44,6 +45,18 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
     }
   }
 
+  Future<void> _signOutOthers() async {
+    final ok = await confirmDialog(context, title: 'تسجيل الخروج من كل الأجهزة', message: 'هل تريد تسجيل خروج كل الأجهزة ما عدا هذا الجهاز؟', confirmLabel: 'خروج', danger: true);
+    if (!ok) return;
+    var done = false;
+    await _run((s) async {
+      final d = await s.signOutOthers();
+      done = true;
+      return d;
+    });
+    if (done && mounted) showToast(context, 'تم تسجيل الخروج');
+  }
+
   @override
   Widget build(BuildContext context) {
     final a = _data;
@@ -83,6 +96,11 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
               children: [
                 Text(d.person, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16)),
                 Text(d.label, style: TextStyle(fontSize: 12, color: c.label)),
+                if (d.status == DeviceStatus.approved && d.lastSeen != null)
+                  Text(
+                    presenceOnline(d.lastSeen, DateTime.now()) ? 'متصل الآن' : presenceLastSeenAr(d.lastSeen, DateTime.now()),
+                    style: TextStyle(fontSize: 12, color: c.label),
+                  ),
               ],
             ),
           ),
@@ -139,6 +157,8 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
               ),
           ]),
         ],
+        const SizedBox(height: 16),
+        PillButton('تسجيل الخروج من كل الأجهزة', key: const ValueKey('signOutAll'), kind: BtnKind.danger, block: true, onPressed: _signOutOthers),
       ],
     );
   }

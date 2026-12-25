@@ -766,6 +766,13 @@ class SupabaseAuthService implements AuthService {
     if (u == null) return null;
     await b._adoptUser(u.id);
     unawaited(b.checkHub());
+    // «تسجيل الخروج من كل الأجهزة» (v170); offline or an older server: stay.
+    try {
+      if (await b.client.rpc('device_ping') == false) {
+        await signOut();
+        return null;
+      }
+    } catch (_) {}
     await b.registerClient();
     AccessStatus? acc;
     try {
@@ -1358,4 +1365,7 @@ class SupabaseDevices implements DevicesService {
 
   @override
   Future<ShopDevices> lockMember(String memberId, {required bool locked}) => _call('owner_lock_member', {'p_member': memberId, 'p_locked': locked});
+
+  @override
+  Future<ShopDevices> signOutOthers() async => _call('owner_sign_out_all', {'p_shop': _shop()});
 }
