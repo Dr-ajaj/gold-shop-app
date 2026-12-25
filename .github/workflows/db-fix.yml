@@ -1,0 +1,41 @@
+name: DB fix v157 (temporary)
+
+# One-off: applies v157 to Dar Dahab, approved by the developer (2026-12-25).
+# Deploys tools/db-fix as a temporary Edge Function, calls it once, DELETES it.
+
+on:
+  push:
+    branches: [claude/project-thread-ruwuka]
+    paths: ['.github/workflows/db-fix.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TOKEN: ${{ secrets.SUPABASE_TOKEN_DAR_DAHAB || secrets.SUPABASE_TOKEN_DARDAHAB }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Apply once, then delete
+        run: |
+          [ -n "$TOKEN" ] || { echo "::error::no token"; exit 1; }
+          export SUPABASE_ACCESS_TOKEN="$TOKEN"
+          ref=$(python3 -c "import json,re; print(re.match(r'https://([a-z0-9]+)\.supabase\.co', json.load(open('shops/dar_dahab/shop.json'))['supabase_url']).group(1))")
+          key=$(openssl rand -hex 32); echo "::add-mask::$key"
+          hash=$(printf '%s' "$key" | sha256sum | cut -d' ' -f1)
+          work=$(mktemp -d); mkdir -p "$work/supabase/functions/db-fix"
+          sed "s/__KEY_HASH__/$hash/" tools/db-fix/index.ts > "$work/supabase/functions/db-fix/index.ts"
+          cd "$work"
+          supabase functions deploy db-fix --project-ref "$ref" --no-verify-jwt --use-api --yes || { echo "::error::deploy failed"; exit 1; }
+          sleep 12
+          res=$(curl -s -m 90 -X POST "https://$ref.supabase.co/functions/v1/db-fix" -H "x-probe-key: $key" | tr -d '\n')
+          supabase functions delete db-fix --project-ref "$ref" --yes && echo "::notice title=cleanup::function deleted" || echo "::error title=cleanup::function NOT deleted"
+          after=$(curl -s -m 30 -o /dev/null -w '%{http_code}' -X POST "https://$ref.supabase.co/functions/v1/db-fix")
+          echo "::notice title=result::$res after_delete=$after"
+          case "$res" in *'"applied"'*|*'already fixed'*) ;; *) exit 1 ;; esac
