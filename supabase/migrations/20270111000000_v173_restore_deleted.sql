@@ -1,4 +1,4 @@
--- v172: the owner can bring back a deleted record from «سجل النشاط» for three
+-- v173: the owner can bring back a deleted record from «سجل النشاط» for three
 -- days after it was deleted; after that it cannot be restored from the app.
 -- Safe to run twice. Not applied automatically. Needs v166.
 
@@ -83,4 +83,4 @@ revoke execute on function private.restore_deleted(uuid, uuid), public.restore_d
 grant execute on function private.restore_deleted(uuid, uuid), public.restore_deleted(uuid, uuid) to authenticated;
 
 create or replace function public.server_version() returns int
-language sql immutable set search_path = '' as $$ select 172 $$;
+language sql immutable set search_path = '' as $$ select 173 $$;
