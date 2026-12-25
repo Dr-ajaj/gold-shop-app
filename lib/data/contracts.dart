@@ -33,6 +33,7 @@ export 'models/common.dart';
 export 'models/devices.dart';
 export 'models/piece.dart';
 export 'models/prices.dart';
+export 'models/paid_by.dart';
 export 'models/records.dart';
 export 'models/sale.dart';
 export 'models/session.dart';
@@ -48,6 +49,10 @@ abstract interface class SalesRepository {
   /// Stores the sale and its payment lines. If `debtUsd > 0` and a customer is
   /// set, it shows up as a [Debt] of that customer.
   Future<Sale> add(Sale sale);
+
+  /// Several records that belong together (a basket, an exchange with its old
+  /// gold): the server saves all of them or none.
+  Future<void> addAll(List<Sale> sales, {Purchase? oldGold});
   Future<Sale> update(Sale sale);
 
   /// Soft delete (`deleted_at`).
@@ -293,6 +298,9 @@ extension AuthPermissions on AuthService {
 abstract interface class SyncService {
   Stream<SyncState> watch();
   SyncState get current;
+
+  /// Short messages about a write the server did not take.
+  Stream<String> get notices;
 
   /// Push queued writes and pull fresh data now.
   Future<void> syncNow();

@@ -420,6 +420,23 @@ class _FakeSales implements SalesRepository {
   @override
   Future<Sale> add(Sale sale) async {
     b.require((r) => r.canAddSales);
+    final s = _put(sale);
+    b.wrote('sales', 'sale', s.toJson());
+    b.changed();
+    return s;
+  }
+
+  @override
+  Future<void> addAll(List<Sale> sales, {Purchase? oldGold}) async {
+    b.require((r) => r.canAddSales);
+    if (oldGold != null) b.require((r) => r.canManagePurchases);
+    final saved = [for (final s in sales) _put(s)];
+    final p = oldGold == null ? null : _FakePurchases(b)._put(oldGold);
+    b.wrote('sales', 'records', {'sales': [for (final s in saved) s.toJson()], 'purchases': [if (p != null) p.toRow('')]});
+    b.changed();
+  }
+
+  Sale _put(Sale sale) {
     final u = b.auth.current.user!;
     final s = Sale(
       id: sale.id,
@@ -440,9 +457,7 @@ class _FakeSales implements SalesRepository {
       createdAt: b.clock.now(),
     );
     b.salesT[s.id] = s;
-    b.wrote('sales', 'sale', s.toJson());
     b.log(ActivityAction.add, 'sales', s.id, NumMask.raw(() => tx('بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ · ${b._logMoney(s.receivedUsd)}', 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} جم · ${b._logMoney(s.receivedUsd)}')));
-    b.changed();
     return s;
   }
 
@@ -487,6 +502,13 @@ class _FakePurchases implements PurchasesRepository {
   @override
   Future<Purchase> add(Purchase p) async {
     b.require((r) => r.canManagePurchases);
+    final x = _put(p);
+    b.wrote('purchases', 'upsert', x.toRow(''));
+    b.changed();
+    return x;
+  }
+
+  Purchase _put(Purchase p) {
     final x = Purchase(
       id: p.id,
       date: p.date,
@@ -497,13 +519,12 @@ class _FakePurchases implements PurchasesRepository {
       note: p.note,
       customerId: p.customerId,
       exchangeId: p.exchangeId,
+      paidBy: p.paidBy,
       createdAt: b.clock.now(),
       createdBy: b.auth.current.user?.id,
     );
     b.purchasesT[x.id] = x;
-    b.wrote('purchases', 'upsert', x.toRow(''));
     b.log(ActivityAction.add, 'purchases', x.id, NumMask.raw(() => tx('شراء: ${f2(x.weight)} غ عيار ${x.karat} · ${b._logMoney(x.price)}/غ', 'شراء: ${f2(x.weight)} جم عيار ${x.karat} · ${b._logMoney(x.price)}/جم')));
-    b.changed();
     return x;
   }
 
@@ -648,26 +669,28 @@ class _FakeCustomers implements CustomersRepository {
     b.require((r) => r.canEditCustomers);
     final c = b.customersT[id];
     if (c == null) throw DataException.notFound;
-    // Children first (foreign keys), in the order the sync queue replays them.
+    // Children first (foreign keys): the order an older server needs.
+    final children = <Map<String, Object?>>[];
+    void gone(String table, String id) => children.add({'table': table, 'id': id});
     final saleIds = {for (final s in b.salesT.values) if (s.customerId == id) s.id};
     for (final p in b.debtPaymentsT.values.where((p) => p.customerId == id || saleIds.contains(p.saleId)).toList()) {
       b.debtPaymentsT.remove(p.id);
-      b.wrote('debt_payments', 'delete', {'id': p.id});
+      gone('debt_payments', p.id);
     }
     for (final d in b.customerDebtsT.values.where((d) => d.customerId == id).toList()) {
       b.customerDebtsT.remove(d.id);
-      b.wrote('customer_debts', 'delete', {'id': d.id});
+      gone('customer_debts', d.id);
     }
     for (final sid in saleIds) {
       b.salesT.remove(sid);
-      b.wrote('sales', 'delete', {'id': sid});
+      gone('sales', sid);
     }
     for (final p in b.purchasesT.values.where((p) => p.customerId == id).toList()) {
       b.purchasesT.remove(p.id);
-      b.wrote('purchases', 'delete', {'id': p.id});
+      gone('purchases', p.id);
     }
     b.customersT.remove(id);
-    b.wrote('customers', 'delete', {'id': id});
+    b.wrote('customers', 'customer_delete', {'id': id, 'children': children});
     b.log(ActivityAction.delete, 'customers', id, tx('زبون مع كل سجلاته: ${c.name}', 'عميل مع جميع سجلاته: ${c.name}'));
     b.changed();
   }
@@ -1120,6 +1143,8 @@ class FakeSyncService implements SyncService {
   SyncState _s = const SyncState();
   final _hub = ChangeHub();
 
+  @override
+  Stream<String> get notices => const Stream.empty();
   @override
   SyncState get current => _s;
 
