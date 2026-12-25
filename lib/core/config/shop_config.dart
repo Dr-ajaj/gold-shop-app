@@ -90,7 +90,8 @@ class ShopColors {
   static final ivory = ShopColors.fromJson(const {});
 }
 
-/// White-label config loaded from `shops/<SHOP>/shop.json`.
+/// White-label config loaded from `shops/<SHOP>/shop.json`, or from
+/// `saudi/<SHOP>/shop.json` for a Saudi shop.
 @immutable
 class ShopConfig {
   const ShopConfig({
@@ -143,7 +144,7 @@ class ShopConfig {
   final int customerNo;
   final ShopColors colors;
 
-  /// Asset paths, e.g. `shops/dar_dahab/logo.png`.
+  /// Asset paths, e.g. `shops/dar_dahab/logo.png` or `saudi/<id>/logo.png`.
   final String logoAsset, logoMaskAsset;
   final String supabaseUrl;
 
@@ -161,8 +162,8 @@ class ShopConfig {
   final String hubUrl, hubKey;
   bool get hasHub => hubUrl.isNotEmpty && hubKey.isNotEmpty;
 
-  factory ShopConfig.fromJson(String shopId, Map<String, Object?> j) {
-    final dir = 'shops/$shopId';
+  factory ShopConfig.fromJson(String shopId, Map<String, Object?> j, {String? dir}) {
+    dir ??= 'shops/$shopId';
     return ShopConfig(
       shopId: shopId,
       nameAr: j['name_ar'] as String,
@@ -191,7 +192,16 @@ class ShopConfig {
   }
 
   static Future<ShopConfig> load({AssetBundle? bundle, String shopId = Env.shop}) async {
-    final raw = await (bundle ?? rootBundle).loadString('shops/$shopId/shop.json');
-    return ShopConfig.fromJson(shopId, (jsonDecode(raw) as Map).cast<String, Object?>());
+    final b = bundle ?? rootBundle;
+    var dir = 'shops/$shopId';
+    String raw;
+    try {
+      raw = await b.loadString('$dir/shop.json');
+    } on FlutterError {
+      // Only the shop's own folder is in its app: a Saudi one is in saudi/.
+      dir = 'saudi/$shopId';
+      raw = await b.loadString('$dir/shop.json');
+    }
+    return ShopConfig.fromJson(shopId, (jsonDecode(raw) as Map).cast<String, Object?>(), dir: dir);
   }
 }

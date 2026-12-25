@@ -4,10 +4,14 @@ import java.util.Properties
 
 import groovy.json.JsonSlurper
 
-// Shop identity: shops/<SHOP>/shop.json (SHOP env as in release.yml, default dar_dahab).
+// Shop identity: shops/<SHOP>/shop.json, or saudi/<SHOP>/shop.json for a Saudi shop
+// (SHOP env as in release.yml, default dar_dahab).
 val shopId: String = System.getenv("SHOP") ?: (project.findProperty("shop") as String?) ?: "dar_dahab"
 @Suppress("UNCHECKED_CAST")
-val shopJson = JsonSlurper().parse(file("../../shops/$shopId/shop.json")) as Map<String, Any?>
+val shopJson = JsonSlurper().parse(
+    listOf("shops", "saudi").map { file("../../$it/$shopId/shop.json") }.firstOrNull { it.exists() }
+        ?: error("no shop.json for $shopId in shops/ or saudi/"),
+) as Map<String, Any?>
 val shopAppId = (shopJson["app_id"] as String?) ?: "app.goldshop.$shopId"
 val shopLabel = (shopJson["display_name"] as String?) ?: (shopJson["name_ar"] as String)
 

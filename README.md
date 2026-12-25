@@ -4,7 +4,7 @@
 عربي من اليمين لليسار، لـ iPhone وiPad وAndroid وWindows. الزبون رقم 1: **دار دهب** (عبد الرحمن).
 
 White-label accounts app for gold shops (Arabic, RTL) built with Flutter for iOS, iPadOS,
-Android and Windows. One codebase; each shop is a folder under `shops/` selected at build
+Android and Windows. One codebase; each shop is a folder under `shops/` (Syria) or `saudi/` (Saudi Arabia) selected at build
 time with `--dart-define=SHOP=<shop_id>`. Customer #1: Dar Dahab.
 
 ## Folder map
@@ -13,7 +13,9 @@ time with `--dart-define=SHOP=<shop_id>`. Customer #1: Dar Dahab.
 |---|---|
 | `lib/` | Flutter app: entry (`main.dart`), shop config, theme, router, screens (`lib/src/features/*`) |
 | `packages/gold_core/` | Pure Dart core (no Flutter): sale formulas, totals, Arabic weight reading, `parseNum`, payments, SYP display, price model, Telegram FX parser, sp-today parser interface. Ported exactly from the owner's original page. |
-| `shops/<shop_id>/` | Per-shop config: `shop.json`, `logo.png`, `logo_mask.png` (mask for the gold shimmer) |
+| `shops/<shop_id>/` | A Syrian shop (Dar Dahab): `shop.json`, `logo.png`, `logo_mask.png` (mask for the gold shimmer) |
+| `saudi/saudi_base/` | The Saudi base: the program to go back to, no customer's ([saudi/README.md](saudi/README.md)) |
+| `saudi/<shop_id>/` | One folder per Saudi customer, same files as above |
 | `assets/fonts/` | Bundled fonts: IBM Plex Sans Arabic, Noto Naskh Arabic, Montserrat (OFL) |
 | `supabase/` | Database schema, RLS, triggers, seed |
 | `.github/` , `distribution/` | CI, release builds, download site |
@@ -29,7 +31,7 @@ dart test packages/gold_core      # core formulas (incl. the reference PDF figur
 flutter test                      # app tests
 ```
 
-- `SHOP` — folder under `shops/` (default `dar_dahab`).
+- `SHOP` — folder under `shops/` or `saudi/` (default `dar_dahab`).
 - `SUPABASE_URL` — optional override of `supabase_url` in shop.json.
 - `SUPABASE_ANON_KEY` — never committed; passed at build time (CI secret). Without it the app starts without a backend.
 - Android release signing reads `android/key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) when present, otherwise debug signing. Never commit it.
@@ -46,7 +48,7 @@ dart tool/shop_identity.dart my_shop   # before a local build; the release workf
 flutter build apk --dart-define=SHOP=my_shop      # with SHOP=my_shop in the environment too
 ```
 
-The first command writes `shops/my_shop/`; colours that would be hard to read are refused. `country` is `SA` (riyals, Saudi payment methods, drafts, display pieces) or `SY`. The app opens only after `supabase_url` and `supabase_anon_key` are filled in with the customer's own server. After running `shop_identity.dart` for another shop, run it for `dar_dahab` again before committing.
+The first command writes `saudi/my_shop/`, or `shops/my_shop/` with `--country SY`; colours that would be hard to read are refused. `country` is `SA` (the default: riyals, Saudi payment methods, drafts, display pieces) or `SY`. The app opens only after `supabase_url` and `supabase_anon_key` are filled in with the customer's own server. After running `shop_identity.dart` for another shop, run it for `dar_dahab` again before committing.
 
 **Its server**
 
@@ -54,10 +56,10 @@ The first command writes `shops/my_shop/`; colours that would be hard to read ar
 
 **Trial copy (Android)**
 
-`--dart-define=TRIAL=true` builds a shop's app on sample data with no server; `.github/workflows/trial-apk.yml` makes one with its own name and id.
+`--dart-define=TRIAL=true` builds a shop's app on sample data with no server; `.github/workflows/trial-apk.yml` makes one of `saudi/saudi_base`.
 
 **Deep: a different interface for one customer**
 
-Put the customer's screens in `lib/shops/my_shop/` and add one line to `lib/shops/registry.dart`. Any of login, home, reports, customers, settings, workshop and the bottom bar can be replaced; the rest stay the template's. Data and the calculation (`gold_core`) are shared, and other customers' apps are not affected.
+Put the customer's screens in `lib/shops/my_shop/` (a Saudi one: `lib/shops/saudi/my_shop/`) and add one line to `lib/shops/registry.dart`. Any of login, home, reports, customers, settings, workshop and the bottom bar can be replaced; the rest stay the template's. Data and the calculation (`gold_core`) are shared, and other customers' apps are not affected.
 
-بالعربي: أمر واحد يصنع مجلد المحل من الاسم والشعار والألوان. ومن يريد واجهة مختلفة تُكتب شاشاته في `lib/shops/<المحل>/` ويُضاف سطر واحد في `registry.dart`، ويبقى الباقي والحسبة كما هي.
+بالعربي: أمر واحد يصنع مجلد المحل من الاسم والشعار والألوان، والسعودي منها في `saudi/` بعيداً عن دار دهب. ومن يريد واجهة مختلفة تُكتب شاشاته في `lib/shops/<المحل>/` ويُضاف سطر واحد في `registry.dart`، ويبقى الباقي والحسبة كما هي.

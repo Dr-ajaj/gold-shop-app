@@ -1,7 +1,7 @@
-# An Android trial copy of the Saudi base: a made-up shop with its own app id,
-# name and icon (tool/trial/), on sample data, with no server (Env.trial).
+# An Android trial copy of the Saudi base (saudi/saudi_base: its own app id,
+# name and icon), on sample data, with no server (Env.trial).
 # Uses no secret and publishes nothing: the APK waits one day as a file of the
-# run. Raise the number below to build again: trial 1
+# run. Raise the number below to build again: trial 2
 name: Trial APK
 
 on:
@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 env:
-  SHOP: trial_sa
+  SHOP: saudi_base
 
 jobs:
   android:
@@ -30,12 +30,6 @@ jobs:
         with:
           channel: stable
           cache: true
-      - name: Make the trial shop from the template
-        run: |
-          python3 -m pip install --quiet --break-system-packages pillow numpy
-          python3 tool/new_shop.py "$SHOP" --name 'المحل الأول' --name-en 'Saudi Trial' --short 'تجربة السعودية' \
-            --logo tool/trial/logo.png --icon tool/trial/icon.png --icon-color '#F3E0A6' --keep-logo-colors \
-            --color bg='#F3F6F2' --color text='#12241D' --color primary='#1F7A5F' --color icon_bg='#0B3D30'
       - run: dart tool/shop_identity.dart
       # The sign-in link of a real shop's app on the same phone must not open this one.
       - run: sed -i 's/android:scheme="app\.goldshop"/android:scheme="app.goldshop.trial"/' android/app/src/main/AndroidManifest.xml && grep -q 'app.goldshop.trial' android/app/src/main/AndroidManifest.xml
@@ -49,6 +43,7 @@ jobs:
           "$aapt" dump badging "$apk" | grep -E "^package|^application:|sdkVersion|^targetSdk"
           "$aapt" dump badging "$apk" | grep -q "name='app.goldshop.trialsa'"
           "$aapt" dump badging "$apk" | grep -q "application-label:'تجربة السعودية'"
+          unzip -l "$apk" | grep -q 'saudi/saudi_base/shop.json'
           if unzip -l "$apk" | grep -i 'dar_\?dahab'; then echo "Dar Dahab files inside"; exit 1; fi
           mkdir -p out && cp "$apk" out/saudi-trial.apk && ls -l out && sha256sum out/*
       - uses: actions/upload-artifact@v4

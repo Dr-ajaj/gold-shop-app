@@ -5,7 +5,7 @@
 ///   --dart-define=SUPABASE_ANON_KEY=... [--dart-define=SUPABASE_URL=...]
 /// ```
 abstract final class Env {
-  /// Folder name under `shops/`.
+  /// Folder name under `shops/` (or under `saudi/` for a Saudi shop).
   static const shop = String.fromEnvironment('SHOP', defaultValue: 'dar_dahab');
 
   /// Overrides `supabase_url` from shop.json when given.

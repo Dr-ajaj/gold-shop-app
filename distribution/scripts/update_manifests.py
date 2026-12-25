@@ -106,7 +106,7 @@ required = release_required(a.shop, a.required, root)
 # previous latest.json: optional releases keep its min_build
 _prev = load(os.path.join(ddir, "latest.json"), {})
 
-shop_json = load(os.path.join(root, "shops", a.shop, "shop.json"), {})
+shop_json = load(os.path.join(root, "shops", a.shop, "shop.json"), None) or load(os.path.join(root, "saudi", a.shop, "shop.json"), {})
 name_ar = shop_json.get("name_ar", a.shop)
 name_en = shop_json.get("name_en", a.shop)
 

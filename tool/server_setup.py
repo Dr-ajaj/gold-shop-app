@@ -3,7 +3,7 @@
 
   python3 tool/server_setup.py <id> --owner owner@example.com [--out FILE]
 
-The shop comes from shops/<id>/shop.json (tool/new_shop.py). The file holds
+The shop comes from shops/<id>/shop.json, or saudi/<id>/shop.json (tool/new_shop.py). The file holds
 every migration in order and then the shop's own name, number, owner and
 update link, in one transaction: either all of it is there or nothing is.
 Paste it once in the SQL editor of the customer's own new project. It refuses
@@ -113,9 +113,9 @@ def main(argv=None):
     p.add_argument("--owner", required=True, help="the owner's e-mail: the account that opens the shop")
     p.add_argument("--out")
     a = p.parse_args(argv)
-    path = os.path.join(ROOT, "shops", a.id, "shop.json")
-    if not os.path.exists(path):
-        sys.exit(f"shops/{a.id} is not there: make it with tool/new_shop.py first")
+    path = next((p for p in (os.path.join(ROOT, d, a.id, "shop.json") for d in ("shops", "saudi")) if os.path.exists(p)), None)
+    if path is None:
+        sys.exit(f"{a.id} is not in shops/ or saudi/: make it with tool/new_shop.py first")
     with open(path, encoding="utf-8") as f:
         sql = build(json.load(f), a.owner, migrations())
     out = a.out or os.path.join(ROOT, "build", "server", f"{a.id}.sql")

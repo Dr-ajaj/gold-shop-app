@@ -38,6 +38,21 @@ void main() {
     expect(dar.indexHtml(html), read('web/index.html'));
   });
 
+  test('the Saudi base: its own folder, and back to dar_dahab', () {
+    expect(shopDir('dar_dahab'), 'shops/dar_dahab');
+    final dir = shopDir('saudi_base');
+    expect(dir, 'saudi/saudi_base');
+    final id = ShopIdentity.fromJson('saudi_base', jsonDecode(read('$dir/shop.json')) as Map<String, dynamic>, dir: dir);
+    final pub = id.pubspec(read('pubspec.yaml'));
+    expect(pub, allOf(contains('    - saudi/saudi_base/\n'), isNot(contains('dar_dahab'))));
+    expect('saudi/saudi_base/app_icon'.allMatches(pub).length, 3);
+    for (final f in ['app_icon.png', 'app_icon_foreground.png', 'logo.png', 'logo_mask.png', for (final n in webIcons) 'web/$n']) {
+      expect(File('$dir/$f').existsSync(), isTrue, reason: f);
+    }
+    final dar = of('dar_dahab', jsonDecode(read('shops/dar_dahab/shop.json')) as Map<String, dynamic>);
+    expect(dar.pubspec(pub), read('pubspec.yaml'));
+  });
+
   test('a file that changed shape fails instead of keeping the old name', () {
     expect(() => of('x', {'name_ar': 'س'}).indexHtml('<html></html>'), throwsStateError);
   });

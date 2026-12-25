@@ -11,13 +11,14 @@ Usage: python3 tool/make_app_icon.py dar_dahab [--preview out.png]
        python3 tool/make_app_icon.py dar_dahab --ico-only   (Pillow only; CI
        runs this after `dart run flutter_launcher_icons`, which writes a
        single 256 px .ico)
+A Saudi shop's folder is saudi/<shop> instead of shops/<shop>.
 """
 import json, os, sys
 from PIL import Image, ImageFilter
 
 shop = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else "dar_dahab"
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sdir = os.path.join(root, "shops", shop)
+sdir = next((d for d in (os.path.join(root, p, shop) for p in ("shops", "saudi")) if os.path.isdir(d)), os.path.join(root, "shops", shop))
 ICO_SIZES = (16, 24, 32, 48, 64, 128, 256)
 ICO_PATH = os.path.join(root, "windows", "runner", "resources", "app_icon.ico")
 

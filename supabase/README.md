@@ -17,14 +17,14 @@ publishable:        sb_publishable_sQ3bHS7aeIIlDioLahwEWQ_iJ3c8Qw_
 
 One file sets it up, in the customer's **own** Supabase project (never ours, never one that already holds a shop):
 
-1. `python3 tool/new_shop.py …` made `shops/<id>/` (see the main README).
+1. `python3 tool/new_shop.py …` made `saudi/<id>/` (`shops/<id>/` for a Syrian shop; see the main README).
 2. Create an empty project on the customer's account.
 3. `python3 tool/server_setup.py <id> --owner <the owner's e-mail>` → `build/server/<id>.sql`. It is not in the repo
    (it names the owner) and must not be committed.
 4. Paste it once in the SQL editor. All of it goes in, or nothing. A server that already holds a shop refuses it.
 5. What SQL cannot do, in the dashboard: Authentication → «Confirm email» on; URL Configuration → the site's address and
    `app.goldshop://login-callback` in the redirect URLs.
-6. Put the project's URL and publishable key in `shops/<id>/shop.json`.
+6. Put the project's URL and publishable key in the `shop.json` of the shop's folder.
 7. In the hub: add the shop, open its tools (closed at first; the plan decides) and set the limits.
 8. The owner signs up with that e-mail and confirms it: he is the owner at once.
 
