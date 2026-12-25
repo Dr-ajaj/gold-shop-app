@@ -178,6 +178,10 @@ abstract interface class ActivityRepository {
 
   /// Only login/logout are written by the client; the rest come from DB triggers.
   Future<void> log(ActivityAction action);
+
+  /// Brings back what the delete line [logId] removed (v172): owner only,
+  /// within three days of the deletion.
+  Future<void> restore(String logId);
 }
 
 abstract interface class SettingsRepository {

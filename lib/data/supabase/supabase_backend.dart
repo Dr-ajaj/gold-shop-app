@@ -1450,6 +1450,24 @@ class _RemoteActivity implements ActivityRepository {
 
   @override
   Future<void> log(ActivityAction action) async {}
+
+  @override
+  Future<void> restore(String logId) async {
+    try {
+      await b.client.rpc('restore_deleted', params: {'p_shop': b.shopId, 'p_log': logId});
+    } on sb.PostgrestException catch (e) {
+      throw switch (e.code) {
+        'GS412' => const DataException('conflict', 'انتهت مدة الإرجاع'),
+        'GS413' => const DataException('conflict', 'أرجع الزبون أولًا', 'أرجع العميل أولًا'),
+        'P0002' => DataException.notFound,
+        '42501' => DataException.permission,
+        _ => const DataException('server', 'تعذّر الإرجاع'),
+      };
+    } catch (_) {
+      throw const DataException('offline', 'لا يوجد اتصال بالإنترنت');
+    }
+    await b.engine.syncNow();
+  }
 }
 
 /// «حماية الأجهزة» (v157 `owner_*` functions): owner only, online only.

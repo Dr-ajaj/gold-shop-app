@@ -190,12 +190,17 @@ class FakeBackend {
     if (e != null) throw e;
   }
 
-  void log(ActivityAction a, String entity, String id, String summary) {
+  /// How to take back a deletion, by its log line.
+  final Map<String, void Function()> undoT = {};
+
+  void log(ActivityAction a, String entity, String id, String summary, {void Function()? undo}) {
     final u = auth.current.user;
+    final logId = newId();
+    if (undo != null) undoT[logId] = undo;
     activityT.insert(
       0,
       ActivityEntry(
-        id: newId(),
+        id: logId,
         at: clock.now(),
         action: a,
         userId: u?.id,
@@ -480,7 +485,7 @@ class _FakeSales implements SalesRepository {
     if (s == null) throw DataException.notFound;
     b.salesT[id] = s.copyWith(deletedAt: () => b.clock.now());
     b.wrote('sales', 'sale', b.salesT[id]!.toJson());
-    b.log(ActivityAction.delete, 'sales', id, NumMask.raw(() => tx('بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ', 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} جم')));
+    b.log(ActivityAction.delete, 'sales', id, NumMask.raw(() => tx('بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} غ', 'بيع: ${s.note.isEmpty ? 'قطعة' : s.note} · ${f2(s.weight)} جم')), undo: () => b.salesT[id] = s);
     b.changed();
   }
 }
@@ -546,7 +551,7 @@ class _FakePurchases implements PurchasesRepository {
     if (p == null) throw DataException.notFound;
     b.purchasesT[id] = p.copyWith(deletedAt: () => b.clock.now());
     b.wrote('purchases', 'upsert', b.purchasesT[id]!.toRow(''));
-    b.log(ActivityAction.delete, 'purchases', id, NumMask.raw(() => tx('شراء: ${f2(p.weight)} غ عيار ${p.karat}', 'شراء: ${f2(p.weight)} جم عيار ${p.karat}')));
+    b.log(ActivityAction.delete, 'purchases', id, NumMask.raw(() => tx('شراء: ${f2(p.weight)} غ عيار ${p.karat}', 'شراء: ${f2(p.weight)} جم عيار ${p.karat}')), undo: () => b.purchasesT[id] = p);
     b.changed();
   }
 }
@@ -660,7 +665,7 @@ class _FakeCustomers implements CustomersRepository {
     final c = b.customersT.remove(id);
     b.wrote('customers', 'delete', {'id': id});
     if (c == null) throw DataException.notFound;
-    b.log(ActivityAction.delete, 'customers', id, tx('زبون: ${c.name}', 'عميل: ${c.name}'));
+    b.log(ActivityAction.delete, 'customers', id, tx('زبون: ${c.name}', 'عميل: ${c.name}'), undo: () => b.customersT[id] = c);
     b.changed();
   }
 
@@ -669,29 +674,38 @@ class _FakeCustomers implements CustomersRepository {
     b.require((r) => r.canEditCustomers);
     final c = b.customersT[id];
     if (c == null) throw DataException.notFound;
+    final back = <void Function()>[() => b.customersT[id] = c];
     // Children first (foreign keys): the order an older server needs.
     final children = <Map<String, Object?>>[];
     void gone(String table, String id) => children.add({'table': table, 'id': id});
     final saleIds = {for (final s in b.salesT.values) if (s.customerId == id) s.id};
     for (final p in b.debtPaymentsT.values.where((p) => p.customerId == id || saleIds.contains(p.saleId)).toList()) {
       b.debtPaymentsT.remove(p.id);
+      back.add(() => b.debtPaymentsT[p.id] = p);
       gone('debt_payments', p.id);
     }
     for (final d in b.customerDebtsT.values.where((d) => d.customerId == id).toList()) {
       b.customerDebtsT.remove(d.id);
+      back.add(() => b.customerDebtsT[d.id] = d);
       gone('customer_debts', d.id);
     }
     for (final sid in saleIds) {
-      b.salesT.remove(sid);
+      final s = b.salesT.remove(sid)!;
+      back.add(() => b.salesT[sid] = s);
       gone('sales', sid);
     }
     for (final p in b.purchasesT.values.where((p) => p.customerId == id).toList()) {
       b.purchasesT.remove(p.id);
+      back.add(() => b.purchasesT[p.id] = p);
       gone('purchases', p.id);
     }
     b.customersT.remove(id);
     b.wrote('customers', 'customer_delete', {'id': id, 'children': children});
-    b.log(ActivityAction.delete, 'customers', id, tx('زبون مع كل سجلاته: ${c.name}', 'عميل مع جميع سجلاته: ${c.name}'));
+    b.log(ActivityAction.delete, 'customers', id, tx('زبون مع كل سجلاته: ${c.name}', 'عميل مع جميع سجلاته: ${c.name}'), undo: () {
+      for (final f in back) {
+        f();
+      }
+    });
     b.changed();
   }
 
@@ -749,7 +763,7 @@ class _FakeExpenses implements ExpensesRepository {
     b.require((r) => r.canManageExpenses);
     final e = b.expensesT.remove(id);
     b.wrote('expenses', 'delete', {'id': id});
-    if (e != null) b.log(ActivityAction.delete, 'expenses', id, NumMask.raw(() => 'مصروف: ${e.category} · ${b._logMoney(e.amountUsd)}'));
+    if (e != null) b.log(ActivityAction.delete, 'expenses', id, NumMask.raw(() => 'مصروف: ${e.category} · ${b._logMoney(e.amountUsd)}'), undo: () => b.expensesT[id] = e);
     b.changed();
   }
 }
@@ -887,6 +901,21 @@ class _FakeActivity implements ActivityRepository {
     final u = b.auth.current.user;
     if (u == null) return;
     b.activityT.insert(0, ActivityEntry(id: newId(), at: b.clock.now(), action: action, userId: u.id, email: u.email, who: u.displayName, summary: action.labelAr));
+    b.changed();
+  }
+
+  @override
+  Future<void> restore(String logId) async {
+    b.require((r) => r == Role.owner);
+    final e = b.activityT.where((x) => x.id == logId).firstOrNull;
+    final undo = b.undoT.remove(logId);
+    if (e == null || undo == null) throw DataException.notFound;
+    if (b.clock.now().difference(e.at) >= const Duration(days: 3)) throw const DataException('conflict', 'انتهت مدة الإرجاع');
+    undo();
+    b.log(ActivityAction.edit, e.entity!, e.entityId!, e.summary);
+    // The log line of a return, as the server writes it (no more «إرجاع»).
+    final r = b.activityT.first;
+    b.activityT[0] = ActivityEntry(id: r.id, at: r.at, action: r.action, userId: r.userId, email: r.email, who: r.who, entity: r.entity, entityId: r.entityId, summary: r.summary, details: const {'changed': {'deleted_at': {'new': null}}});
     b.changed();
   }
 }

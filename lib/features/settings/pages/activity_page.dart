@@ -35,12 +35,31 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
 
   String _when(DateTime d) => '${ymdOf(d)} ${hmOf(d)}';
 
+  bool _busy = false;
+
+  Future<void> _restore(String id) async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      await ref.read(activityRepoProvider).restore(id);
+      // Read the log again: the line of the return removes the button.
+      ref.invalidate(activityLogProvider);
+      if (mounted) showToast(context, 'تم الإرجاع');
+    } on DataException catch (e) {
+      if (mounted) showToast(context, e.messageAr);
+    } finally {
+      _busy = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
     final all = ref.watch(activityLogProvider).value ?? const <ActivityEntry>[];
     final list = filterActivity(all, actions: _actions, who: _who);
     final hidden = ref.watch(numbersMaskedProvider);
+    // «إرجاع» is the owner's.
+    final restorable = ref.watch(currentRoleProvider) == Role.owner ? restorableEntries(all, ref.watch(clockProvider).now()) : const <String>{};
     final people = hidden ? const <String>[] : activityPeople(all);
     Widget chip(String label, bool on, VoidCallback tap, {Key? k}) => Padding(
       padding: const EdgeInsetsDirectional.only(end: 6),
@@ -89,7 +108,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
           ShopCard(
             child: list.isEmpty
                 ? Padding(padding: const EdgeInsets.all(10), child: Center(child: Text(tx('لا يوجد نشاط', 'لا يوجد نشاط'), style: TextStyle(color: c.label))))
-                : Column(children: [for (var i = 0; i < list.length; i++) _LogLine(entry: list[i], when: _when(list[i].at), first: i == 0)]),
+                : Column(children: [for (var i = 0; i < list.length; i++) _LogLine(entry: list[i], when: _when(list[i].at), first: i == 0, onRestore: restorable.contains(list[i].id) ? () => _restore(list[i].id) : null)]),
           ),
         ],
       ),
@@ -98,10 +117,11 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
 }
 
 class _LogLine extends StatelessWidget {
-  const _LogLine({required this.entry, required this.when, required this.first});
+  const _LogLine({required this.entry, required this.when, required this.first, this.onRestore});
   final ActivityEntry entry;
   final String when;
   final bool first;
+  final VoidCallback? onRestore;
 
   @override
   Widget build(BuildContext context) {
@@ -153,7 +173,19 @@ class _LogLine extends StatelessWidget {
                   ),
                   style: const TextStyle(fontSize: 14),
                 ),
-                Text(when, textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: TextStyle(fontSize: 12, color: c.label)),
+                Row(
+                  children: [
+                    Text(when, textDirection: TextDirection.ltr, style: TextStyle(fontSize: 12, color: c.label)),
+                    const Spacer(),
+                    if (onRestore != null)
+                      OutlinedButton(
+                        key: ValueKey('restore_${entry.id}'),
+                        onPressed: onRestore,
+                        style: OutlinedButton.styleFrom(foregroundColor: c.value, side: BorderSide(color: c.line), shape: const StadiumBorder(), minimumSize: const Size(64, 26), padding: const EdgeInsets.symmetric(horizontal: 14), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                        child: const Text('إرجاع', style: TextStyle(fontSize: 12)),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
