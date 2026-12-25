@@ -83,6 +83,9 @@ class AppLockController extends ChangeNotifier {
     _config = await _store.loadConfig();
     _available = await _bio.available();
     final hash = await _store.loadPinHash();
+    final m = await _store.loadMisses();
+    _misses = m.misses;
+    _pinUntil = m.until;
     if (_config.pin && hash == null) _config = _config.copyWith(pin: false); // never lock without a PIN
     _locked = _config.any;
     _ready = true;
@@ -130,9 +133,38 @@ class AppLockController extends ChangeNotifier {
     return _hash(salt, pin) == stored;
   }
 
+  /// Wrong tries allowed before waiting; then 30 s, doubled each time up to 15 minutes.
+  static const pinTries = 5;
+  static Duration pinWait(int misses) {
+    if (misses < pinTries) return Duration.zero;
+    final s = 30 * (1 << (misses - pinTries).clamp(0, 5));
+    return Duration(seconds: s > 900 ? 900 : s);
+  }
+
+  /// How long the PIN still waits (zero = it may be tried).
+  Duration get pinWaitLeft {
+    final left = _pinUntil?.difference(_clock()) ?? Duration.zero;
+    if (left.isNegative) return Duration.zero;
+    // A clock moved back must not wait longer than the rule says.
+    return left > pinWait(_misses) ? pinWait(_misses) : left;
+  }
+
+  int _misses = 0;
+  DateTime? _pinUntil;
+
   /// Unlocks when the PIN matches.
   Future<bool> unlockWithPin(String pin) async {
-    if (!await checkPin(pin)) return false;
+    if (pinWaitLeft > Duration.zero) return false;
+    if (!await checkPin(pin)) {
+      _misses++;
+      final wait = pinWait(_misses);
+      _pinUntil = wait == Duration.zero ? null : _clock().add(wait);
+      await _store.saveMisses(_misses, _pinUntil);
+      return false;
+    }
+    _misses = 0;
+    _pinUntil = null;
+    await _store.saveMisses(0, null);
     _unlock();
     return true;
   }
