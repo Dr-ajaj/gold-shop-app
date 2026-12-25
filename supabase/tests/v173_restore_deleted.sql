@@ -1,4 +1,4 @@
--- Scenario test for v172_restore_deleted (run with supabase/tests/run.sh).
+-- Scenario test for v173_restore_deleted (run with supabase/tests/run.sh).
 \set ON_ERROR_STOP 1
 create or replace function pg_temp.as_user(p_sub uuid) returns void language plpgsql as $$
 begin
