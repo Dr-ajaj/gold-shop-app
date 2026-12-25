@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Update distribution/<shop>/{sidestore-source,latest}.json after a release."""
+import hashlib
 import argparse, datetime, json, os, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -57,7 +58,10 @@ def find(suffix):
 def entry(fn):
     if not fn:
         return None
-    return {"file": fn, "url": f"{rel}/{fn}", "size": os.path.getsize(os.path.join(a.assets, fn))}
+    path = os.path.join(a.assets, fn)
+    with open(path, "rb") as f:
+        digest = hashlib.file_digest(f, "sha256").hexdigest()
+    return {"file": fn, "url": f"{rel}/{fn}", "size": os.path.getsize(path), "sha256": digest}
 
 
 def read(fn, default):
@@ -132,7 +136,7 @@ latest = {
     "page_url": f"{pages}/",
     "sidestore_source": f"{pages}/sidestore-source.json",
     "platforms": {
-        "android": {"version": legacy_version, "display_version": a.version, "build": build_no, "min_build": next_min_build(_prev, build_no, required, "android"), "url": apk and apk["url"], "size": apk and apk["size"]},
+        "android": {"version": legacy_version, "display_version": a.version, "build": build_no, "min_build": next_min_build(_prev, build_no, required, "android"), "url": apk and apk["url"], "size": apk and apk["size"], "sha256": apk and apk["sha256"]},
         "ios": {"version": legacy_version, "display_version": a.version, "build": build_no, "min_build": next_min_build(_prev, build_no, required, "ios"), "url": ipa and ipa["url"], "size": ipa and ipa["size"]},
         "windows": {
             "version": legacy_version,
@@ -143,6 +147,7 @@ latest = {
             "installer_url": exe and exe["url"],
             "zip_url": zp and zp["url"],
             "size": (exe or zp or {}).get("size"),
+            "sha256": (exe or zp or {}).get("sha256"),
         },
     },
 }

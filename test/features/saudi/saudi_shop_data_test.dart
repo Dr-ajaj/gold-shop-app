@@ -230,6 +230,8 @@ void main() {
             return json({'developer': false, 'shop_id': _shop, 'member': {'id': 'm1', 'shop_id': _shop, 'email': 'o@example.test', 'role': 'owner', 'user_id': 'u1', 'active': true}, 'license': null});
           }
           if (path.contains('/rpc/my_features')) return json({'open': ['display_pieces', 'sale_drafts'], 'known': ['display_pieces', 'sale_drafts'], 'limits': ?limits});
+          // This stand-in has no v166 save_records and no v169 sync_changes.
+          if (path.contains('/rpc/save_records') || path.contains('/rpc/sync_changes')) return http.Response('{"code": "PGRST202", "message": "no such function"}', 404, headers: {'content-type': 'application/json'}, request: r);
           if (path.contains('/rpc/')) return json({});
           if (r.method == 'GET') return json(r.url.queryParameters.containsKey('id') && r.url.queryParameters['id']!.startsWith('gt.') ? [] : tables[path.split('/').last] ?? []);
           if (pieceFull && path.endsWith('/display_pieces')) return json({'code': 'P0001', 'message': 'feature_limit_reached', 'details': '1000', 'hint': 'pieces'}, 400);

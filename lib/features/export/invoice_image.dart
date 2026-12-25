@@ -317,6 +317,7 @@ ExportOptions exportOptionsOf(WidgetRef ref) {
 /// Looks up the customer's name and the part of the price still owed itself.
 Future<DeliveryResult> shareSaleInvoice(WidgetRef ref, Sale sale, {Rect? sharePositionOrigin}) async {
   if (NumMask.on) throw DataException.permission; // «وضع الخصوصية»
+  ensureCanSend(ref);
   String? name, phone;
   var remaining = 0.0;
   final cid = sale.customerId;
@@ -339,13 +340,22 @@ Future<DeliveryResult> shareSaleInvoice(WidgetRef ref, Sale sale, {Rect? sharePo
     delivery: WhatsAppDirectDelivery(base: ref.read(fileDeliveryProvider), phoneDigits: phone == null ? '' : waPhone(phone)),
     sharePositionOrigin: sharePositionOrigin,
     // «حساب العرض» is the Saudi sample: its invoice carries the e-invoice QR.
-    zatca: ref.read(authServiceProvider).current.user?.email == Showcase.email ? ZatcaSeller.showcase : null,
+    zatca: ref.read(featureOpenProvider(Features.zatca)) && ref.read(authServiceProvider).current.user?.email == Showcase.email ? ZatcaSeller.showcase : null,
   );
+}
+
+/// What to say when sending failed.
+String sendErrorText(Object e) => e is DataException && e.code == 'tool_locked' ? e.messageAr : 'تعذّر التصدير';
+
+/// Sending is part of the shop's package (v172).
+void ensureCanSend(WidgetRef ref) {
+  if (!ref.read(featureOpenProvider(Features.whatsapp))) throw const DataException('tool_locked', 'إرسال الفواتير غير مفعّل لهذا المحل');
 }
 
 /// Shares one invoice for all [sales] (a basket of one customer).
 Future<DeliveryResult> shareBasketInvoice(WidgetRef ref, List<Sale> sales, {Rect? sharePositionOrigin}) async {
   if (NumMask.on) throw DataException.permission;
+  ensureCanSend(ref);
   if (sales.length == 1) return shareSaleInvoice(ref, sales.first, sharePositionOrigin: sharePositionOrigin);
   String? name, phone;
   var remaining = 0.0;
@@ -377,6 +387,7 @@ Future<DeliveryResult> shareBasketInvoice(WidgetRef ref, List<Sale> sales, {Rect
 /// One-liner for the customer page: share the account statement image.
 Future<DeliveryResult> shareCustomerStatement(WidgetRef ref, Customer customer, {Rect? sharePositionOrigin}) async {
   if (NumMask.on) throw DataException.permission; // «وضع الخصوصية»
+  ensureCanSend(ref);
   final sales = await ref.read(salesRepoProvider).watchSales(customerId: customer.id).first;
   final debts = await ref.read(customersRepoProvider).watchDebts(customer.id).first;
   return shareStatementImage(

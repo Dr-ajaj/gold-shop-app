@@ -99,6 +99,10 @@ class FakeWorkshops implements WorkshopRepository {
     _requireTool(b, Features.workshop);
     if (w.name.trim().isEmpty) throw const DataException('invalid', 'اكتب اسم الورشة');
     final old = b.workshopsT[w.id];
+    final max = b.features.limit(Features.workshop, 'workshops');
+    if (old == null && max != null && b.workshopsT.values.where((x) => x.deletedAt == null).length >= max) {
+      throw DataException('feature_limit', pieceLimitMessage('workshops', max));
+    }
     final x = old == null ? w.copyWith(createdAt: b.clock.now()) : w.copyWith(createdAt: old.createdAt);
     b.workshopsT[x.id] = x;
     b.wrote('workshops', 'upsert', x.toRow(''));

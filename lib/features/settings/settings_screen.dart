@@ -130,7 +130,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // Plan switches (v148): the four settings tools and automatic prices.
     final toolsOpen = ref.watch(featureOpenProvider(Features.settingsTools));
     final autoPrices = ref.watch(featureOpenProvider(Features.autoPrices));
-    VoidCallback tool(Widget page) => toolsOpen ? () => _push(page) : _locked;
+    VoidCallback tool(Widget page, {bool? open}) => open ?? toolsOpen ? () => _push(page) : _locked;
+    final expensesOpen = ref.watch(featureOpenProvider(Features.expenses));
+    final cashOpen = ref.watch(featureOpenProvider(Features.cashbox));
+    final zakatOpen = ref.watch(featureOpenProvider(Features.zakat));
 
     return SafeArea(
       bottom: false,
@@ -170,9 +173,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _Row(Icons.inventory_2_outlined, 'المخزون', stockSub, tool(const StockPage()), locked: !toolsOpen),
               if (ref.watch(piecesRepoProvider) != null)
                 _Row(Icons.diamond_outlined, 'المعروضات', () => 'القطع المتوفرة: ${fCount(ref.watch(availablePiecesProvider).value?.length ?? 0)}', () => _push(const PiecesPage())),
-              _Row(Icons.receipt_long_outlined, tx('المصاريف', 'المصروفات'), () => tx('هذا الشهر: ${LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))}', 'هذا الشهر: ${LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))}'), tool(const ExpensesPage()), locked: !toolsOpen),
-              _Row(Icons.payments_outlined, 'إغلاق الصندوق اليومي', () => 'مبيعات اليوم: ${LocalCur.money(sales.where((s) => s.date == today && s.counts).fold<double>(0, (a, s) => a + s.receivedUsd))}', tool(const CashClosePage()), locked: !toolsOpen),
-              _Row(Icons.calculate_outlined, 'حاسبة زكاة الذهب', () => tx('النصاب والحول وموعد الزكاة', 'الحد الأدنى والحول وموعد الزكاة'), () => _push(const ZakatPage())),
+              _Row(Icons.receipt_long_outlined, tx('المصاريف', 'المصروفات'), () => tx('هذا الشهر: ${LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))}', 'هذا الشهر: ${LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))}'), tool(const ExpensesPage(), open: expensesOpen), locked: !expensesOpen),
+              _Row(Icons.payments_outlined, 'إغلاق الصندوق اليومي', () => 'مبيعات اليوم: ${LocalCur.money(sales.where((s) => s.date == today && s.counts).fold<double>(0, (a, s) => a + s.receivedUsd))}', tool(const CashClosePage(), open: cashOpen), locked: !cashOpen),
+              _Row(Icons.calculate_outlined, 'حاسبة زكاة الذهب', () => tx('النصاب والحول وموعد الزكاة', 'الحد الأدنى والحول وموعد الزكاة'), tool(const ZakatPage(), open: zakatOpen), locked: !zakatOpen),
             ]),
             _Group('team', 'الأمان والفريق', [
               _Row(Icons.shield_outlined, 'الأمان', lockSub, () => _push(const SecurityPage())),

@@ -24,6 +24,7 @@ import '../../data/data.dart' show f2, f4;
 import 'export_assets.dart';
 import 'export_models.dart';
 import 'export_rows.dart';
+import 'stock_period.dart';
 
 /// Result of [buildSalesPdf].
 class SalesPdf {
@@ -185,6 +186,7 @@ Future<SalesPdf> buildSalesPdf({
   required ShopConfig shop,
   required ExportAssets assets,
   ExportOptions options = const ExportOptions(),
+  StockPeriod? stock,
 }) async {
   final ledger = buildLedger(data, from, to, options);
   final doc = PdfDocument(deflate: kIsWeb ? null : zlib.encode);
@@ -317,6 +319,53 @@ Future<SalesPdf> buildSalesPdf({
     _Stat('الربح الإجمالي ${LocalCur.sym}', LocalCur.n2(ledger.profit)),
     _Stat(tx('صافي الربح (غرام)', 'صافي الربح (جرام)'), f4(ledger.net), negative: ledger.net < 0),
   ], 5, 100, y + 55);
+  if (stock != null) {
+    y += 200;
+    // One table: heading, column names, then rows; a new page when full.
+    void table(String title, List<String> head, List<List<String>> rows) {
+      final cw = _iw / head.length;
+      void line(List<String> cells, {bool header = false}) {
+        if (header) pen.rrect(_l, y, _iw, 46, 8, fill: _colors.soft);
+        for (var i = 0; i < cells.length; i++) {
+          final w = header ? _W.bold : _W.regular;
+          pen.text(pen.fit(cells[i], 21, w, cw - 12), _r - i * cw - cw / 2, y + 31, 21, _colors.value, align: _Align.center, weight: w);
+        }
+        y += 46;
+      }
+
+      void heading() {
+        pen.text('$title — ${stock.branch}', _r, y + 30, 28, _colors.dark, weight: _W.bold);
+        y += 46;
+        line(head, header: true);
+      }
+
+      if (y + 140 > _ph - 100) {
+        finishPage();
+        startPage();
+      }
+      heading();
+      for (final row in rows) {
+        if (y + 46 > _ph - 90) {
+          finishPage();
+          startPage();
+          heading();
+        }
+        line(row);
+      }
+      y += 34;
+    }
+
+    table('الجرد', ['العيار', 'أول المدة (جم)', 'الداخل (جم)', 'الخارج (جم)', 'آخر المدة (جم)'], [
+      for (final r in stock.rows) ['${r.karat}', f2(r.opening), f2(r.added), f2(r.removed), f2(r.closing)],
+    ]);
+    table('حركة المخزون', ['التاريخ', 'العملية', 'العيار', 'الوزن (جم)', 'بواسطة'], [
+      for (final m in stock.movements) [m.date, m.title, '${m.karat}', '${m.grams > 0 ? '+' : '-'}${f2(m.grams.abs())}', m.by],
+    ]);
+    table('العملاء', ['العميل', 'الهاتف', 'التاريخ', 'العيار', 'الوزن (جم)'], [
+      for (final c in stock.clients)
+        for (final s in c.sales) [c.name, c.phone, s.date, '${s.karat}', f2(s.weight)],
+    ]);
+  }
   finishPage();
 
   return SalesPdf(bytes: Uint8List.fromList(await doc.save()), pageCount: pageNo, texts: texts);

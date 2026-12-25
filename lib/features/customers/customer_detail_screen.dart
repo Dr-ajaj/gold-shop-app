@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/features/tools/locked_tool.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:go_router/go_router.dart';
 import 'package:gold_shop_app/app/routes.dart';
@@ -27,8 +28,8 @@ class CustomerDetailScreen extends ConsumerWidget {
         final msg = (r as dynamic).message as String?;
         if (msg != null && msg.isNotEmpty) showToast(context, msg);
       }
-    } on Object {
-      if (context.mounted) showToast(context, 'تعذّر التصدير');
+    } on Object catch (e) {
+      if (context.mounted) showToast(context, sendErrorText(e));
     }
   }
 
@@ -81,7 +82,7 @@ class CustomerDetailScreen extends ConsumerWidget {
           const SizedBox(height: 16),
           Row(
             children: [
-              Expanded(child: PillButton('كشف حساب', key: const ValueKey('cuState'), kind: BtnKind.wa, onPressed: NumMask.on ? null : () => _share(context, () => shareCustomerStatement(ref, cust)))),
+              Expanded(child: SendLock(child: PillButton('كشف حساب', key: const ValueKey('cuState'), kind: BtnKind.wa, onPressed: NumMask.on ? null : () => _share(context, () => shareCustomerStatement(ref, cust))))),
               const SizedBox(width: 10),
               if (role?.canAddSales ?? false)
                 Expanded(child: PillButton(tx('+ بيع لهذا الزبون', '+ بيع جديد'), key: const ValueKey('cuSale'), onPressed: () {
@@ -220,7 +221,7 @@ class _SaleTile extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              PillButton('إرسال الفاتورة', key: ValueKey('inv_${sale.id}'), kind: BtnKind.wa, size: BtnSize.sm, onPressed: NumMask.on ? null : onInvoice),
+              SendLock(child: PillButton('إرسال الفاتورة', key: ValueKey('inv_${sale.id}'), kind: BtnKind.wa, size: BtnSize.sm, onPressed: NumMask.on ? null : onInvoice)),
               if (onEdit != null) ...[
                 const SizedBox(width: 8),
                 PillButton('تعديل', key: ValueKey('recEdit_${sale.id}'), kind: BtnKind.ghost, size: BtnSize.sm, onPressed: onEdit),
