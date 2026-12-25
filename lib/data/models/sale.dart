@@ -1,6 +1,7 @@
 import 'package:gold_core/gold_core.dart';
 
 import 'common.dart';
+import 'paid_by.dart';
 
 /// One sale (table `sales` + its `sale_payments`).
 ///
@@ -246,6 +247,7 @@ class Purchase {
     this.note = '',
     this.customerId,
     this.exchangeId,
+    this.paidBy,
     this.createdBy,
     this.createdAt,
     this.updatedAt,
@@ -261,6 +263,7 @@ class Purchase {
     String note = '',
     String? customerId,
     String? exchangeId,
+    PaidBy? paidBy,
   }) => Purchase(
     id: newId(),
     date: date,
@@ -271,6 +274,7 @@ class Purchase {
     note: note,
     customerId: customerId,
     exchangeId: exchangeId,
+    paidBy: paidBy,
   );
 
   final String id;
@@ -290,6 +294,9 @@ class Purchase {
 
   /// Exchange (تبديل) this intake belongs to.
   final String? exchangeId;
+
+  /// Drawer the money came out of (null = cash).
+  final PaidBy? paidBy;
   final String? createdBy;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -305,6 +312,7 @@ class Purchase {
     double? total,
     String? note,
     String? Function()? customerId,
+    PaidBy? paidBy,
     DateTime? Function()? deletedAt,
   }) =>
       Purchase(
@@ -317,6 +325,7 @@ class Purchase {
         note: note ?? this.note,
         customerId: customerId != null ? customerId() : this.customerId,
         exchangeId: exchangeId,
+        paidBy: paidBy ?? this.paidBy,
         createdBy: createdBy,
         createdAt: createdAt,
         updatedAt: updatedAt,
@@ -334,6 +343,7 @@ class Purchase {
     'note': note,
     'customer_id': customerId,
     'exchange_id': exchangeId,
+    ...PaidBy.toRow(paidBy),
     if (deletedAt != null) 'deleted_at': deletedAt!.toUtc().toIso8601String(),
   };
 
@@ -355,6 +365,7 @@ class Purchase {
     note: (r['note'] as String?) ?? '',
     customerId: r['customer_id'] as String?,
     exchangeId: r['exchange_id'] as String?,
+    paidBy: PaidBy.fromRow(r),
     createdBy: r['created_by'] as String?,
     createdAt: dtOrNull(r['created_at']),
     updatedAt: dtOrNull(r['updated_at']),

@@ -165,7 +165,7 @@ void main() {
       expect(iss, contains('UninstallDisplayIcon={app}\\{#AppExe}'));
       expect(iss, contains('ie4uinit.exe'));
       // The app's data is never inside the install folder.
-      expect(File('lib/main.dart').readAsStringSync(), contains('getApplicationSupportDirectory()'));
+      expect(File('lib/data/sync/device_store_io.dart').readAsStringSync(), contains('getApplicationSupportDirectory()'));
     });
 
     test('Windows icon has every size', () {

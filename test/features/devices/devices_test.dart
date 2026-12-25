@@ -67,6 +67,19 @@ void main() {
     expect((await f.devices.load()).staff.first.locked, isTrue);
   });
 
+  testWidgets('owner page: last seen, sign out every other device', (t) async {
+    final f = FakeBackend(signedInAs: Role.owner, showcase: true);
+    await _pump(t, f, const DevicesPage());
+    expect(find.text('متصل الآن'), findsOneWidget);
+    expect(find.text('آخر ظهور: قبل 2 ساعة'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('signOutAll')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('خروج'));
+    await t.pumpAndSettle();
+    expect(f.devices.signOuts, 1);
+    await t.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('a new device sees the waiting screen and can re-check', (t) async {
     final f = FakeBackend(signedInAs: Role.sales);
     f.auth.publish(const AuthState(AuthStatus.blocked, email: 'a@x.com', deviceState: 'pending'));

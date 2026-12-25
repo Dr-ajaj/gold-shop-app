@@ -7,11 +7,14 @@ class FakeDevices implements DevicesService {
   final bool enabled;
   final int ownerLimit = 3, staffLimit = 1, shopLimit = 5;
 
-  List<ShopDevice> _devices = const [
-    ShopDevice(id: '1', person: 'أبو أحمد', label: 'iPhone', isOwner: true, status: DeviceStatus.approved, current: true),
-    ShopDevice(id: '2', person: 'سالم', label: 'Samsung A54', status: DeviceStatus.approved),
-    ShopDevice(id: '3', person: 'سالم', label: 'Chrome · Windows'),
-    ShopDevice(id: '4', person: 'ماجد', label: 'Safari · iPhone'),
+  /// How many times «تسجيل الخروج من كل الأجهزة» ran (tests).
+  int signOuts = 0;
+
+  List<ShopDevice> _devices = [
+    ShopDevice(id: '1', person: 'أبو أحمد', label: 'iPhone', isOwner: true, status: DeviceStatus.approved, current: true, lastSeen: DateTime.now()),
+    ShopDevice(id: '2', person: 'سالم', label: 'Samsung A54', status: DeviceStatus.approved, lastSeen: DateTime.now().subtract(const Duration(hours: 2))),
+    const ShopDevice(id: '3', person: 'سالم', label: 'Chrome · Windows'),
+    const ShopDevice(id: '4', person: 'ماجد', label: 'Safari · iPhone'),
   ];
   final _locked = <String>{};
 
@@ -42,6 +45,12 @@ class FakeDevices implements DevicesService {
   @override
   Future<ShopDevices> lockMember(String memberId, {required bool locked}) async {
     locked ? _locked.add(memberId) : _locked.remove(memberId);
+    return load();
+  }
+
+  @override
+  Future<ShopDevices> signOutOthers() async {
+    signOuts++;
     return load();
   }
 }

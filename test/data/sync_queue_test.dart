@@ -39,7 +39,7 @@ void main() {
     await q.enqueue('sales', 'upsert', {'id': 'y'});
     await q.flush((o) async {
       if (o.table == 'purchases') throw StateError('42501');
-    }, isRejection: (e) => e is StateError);
+    }, isRejection: (e, _) => e is StateError);
     expect(q.pending, 0);
     expect(q.rejected.single.row['id'], 'x');
   });

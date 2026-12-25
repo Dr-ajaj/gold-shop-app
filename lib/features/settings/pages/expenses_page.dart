@@ -8,6 +8,7 @@ import 'package:gold_shop_app/core/widgets/number_mask.dart';
 import '../domain/dates.dart';
 import '../settings_providers.dart';
 import '../widgets/kit.dart';
+import '../widgets/pay_out_field.dart';
 
 /// Total of the expenses that fall in [ym] (`yyyy-MM`).
 double monthExpenseTotal(Iterable<Expense> all, String ym) =>
@@ -28,6 +29,8 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
   final _amount = TextEditingController();
   final _note = TextEditingController();
   String? _error;
+  bool _busy = false;
+  late final _pay = PayOutController(ref);
 
   @override
   void initState() {
@@ -41,23 +44,32 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
   void dispose() {
     _amount.dispose();
     _note.dispose();
+    _pay.dispose();
     super.dispose();
   }
 
   Future<void> _add() async {
-    if (refuseHiddenWrite(context)) return;
+    if (refuseHiddenWrite(context) || _busy) return;
     final a = LocalCur.parse(_amount.text);
     if (!(a > 0)) {
       setState(() => _error = 'أدخل المبلغ');
       return;
     }
+    final paidBy = _pay.value;
+    if (paidBy == null) {
+      setState(() => _error = 'أدخل سعر السوق للّيرة');
+      return;
+    }
     final cats = _categories();
     final cat = cats.contains(_cat) ? _cat! : cats.first;
+    _busy = true;
     try {
-      await ref.read(expensesRepoProvider).add(Expense.create(date: _date, category: cat, amountUsd: a, note: _note.text.trim()));
+      await ref.read(expensesRepoProvider).add(Expense.create(date: _date, category: cat, amountUsd: a, note: _note.text.trim(), paidBy: paidBy));
     } on DataException catch (e) {
       if (mounted) setState(() => _error = e.messageAr);
       return;
+    } finally {
+      _busy = false;
     }
     if (!mounted) return;
     _amount.clear();
@@ -141,6 +153,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                         Expanded(child: DateField(label: 'التاريخ', value: _date, onChanged: (v) => setState(() => _date = v))),
                       ],
                     ),
+                    PayOutField(controller: _pay, onChanged: () => setState(() {})),
                     LabeledField(label: 'ملاحظة (اختياري)', controller: _note, fieldKey: const ValueKey('xNote')),
                     ErrorLine(_error),
                     PillButton('إضافة', block: true, onPressed: _add),

@@ -1,12 +1,9 @@
 import 'data/backup/backup_vault.dart';
-import 'dart:io';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
@@ -19,7 +16,7 @@ import 'data/providers.dart';
 import 'data/supabase/supabase_backend.dart';
 import 'features/export/home_export_slot.dart';
 import 'features/sales/widgets/sales_view.dart' show homeExportSlotProvider;
-import 'data/sync/sync_queue.dart';
+import 'data/sync/device_store.dart';
 import 'features/settings/settings_providers.dart' show appBuildProvider, appVersionProvider;
 
 Future<void> main() async {
@@ -39,8 +36,7 @@ Future<void> main() async {
       // implicit: email links (reset / confirm) open in a browser that has no PKCE verifier
       authOptions: const FlutterAuthClientOptions(authFlowType: AuthFlowType.implicit),
     );
-    // Web (PWA): online only, nothing is kept on the device between visits.
-    final KeyValueStore store = kIsWeb ? MemoryStore() : FileStore(Directory('${(await getApplicationSupportDirectory()).path}/${shop.shopId}'));
+    final store = await openDeviceStore(shop.shopId);
     BackupVault? vault;
     try {
       vault = await openDeviceVault(shop.shopId);
