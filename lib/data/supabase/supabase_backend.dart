@@ -611,7 +611,7 @@ class SupabaseAuthService implements AuthService {
     final u = b.client.auth.currentUser;
     if (u == null) return null;
     unawaited(b.checkHub());
-    // «تسجيل الخروج من كل الأجهزة» (v169); offline or an older server: stay.
+    // «تسجيل الخروج من كل الأجهزة» (v170); offline or an older server: stay.
     try {
       if (await b.client.rpc('device_ping') == false) {
         await signOut();

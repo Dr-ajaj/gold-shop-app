@@ -1,4 +1,4 @@
--- v169: «تسجيل الخروج من كل الأجهزة» for the shop owner, and a live
+-- v170: «تسجيل الخروج من كل الأجهزة» for the shop owner, and a live
 -- «آخر ظهور» per device. Deleting the auth session stops the refresh token;
 -- the app asks device_ping() and signs itself out without waiting for that.
 
