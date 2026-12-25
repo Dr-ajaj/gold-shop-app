@@ -457,7 +457,7 @@ class ActivityEntry {
 
 /// Arabic one-liner from a trigger's `details` jsonb.
 String activitySummary(String? entity, Map<String, Object?> d) {
-  final row = ((d['new'] ?? d['old']) as Map?)?.cast<String, Object?>();
+  final row = ((d['new'] ?? d['old'] ?? d['row']) as Map?)?.cast<String, Object?>();
   String n(Object? v) => (numOrNull(v) ?? 0).toStringAsFixed(2);
   switch (entity) {
     case 'sales':
