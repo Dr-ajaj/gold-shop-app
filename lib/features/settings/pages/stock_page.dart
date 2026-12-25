@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/stock_logic.dart';
 import '../settings_providers.dart';
 import '../widgets/kit.dart';
-import 'stock_count_pages.dart';
+import 'stock_log_page.dart';
 
 /// المخزون: grams per karat = opening + purchases − sales (opening is editable).
 class StockPage extends ConsumerStatefulWidget {
@@ -21,6 +21,27 @@ class StockPage extends ConsumerStatefulWidget {
 class _StockPageState extends ConsumerState<StockPage> {
   bool _searching = false;
   String _q = '';
+
+  /// Optional: type what the scale says; the card then shows the difference.
+  Future<void> _weigh(BuildContext context, BranchStore store, String branch, int karat) async {
+    final field = TextEditingController();
+    final typed = await showDialog<String>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text('عيار $karat', style: const TextStyle(fontSize: 17)),
+        content: LabeledField(label: 'الوزن الفعلي (جم)', controller: field, numeric: true, fieldKey: const ValueKey('actualWeight')),
+        actions: [
+          if (store.weighed.containsKey((branch, karat))) TextButton(onPressed: () => Navigator.pop(dialog, ''), child: const Text('مسح')),
+          TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('إلغاء')),
+          TextButton(key: const ValueKey('actualSave'), onPressed: () => Navigator.pop(dialog, field.text.trim()), child: const Text('حفظ')),
+        ],
+      ),
+    );
+    if (typed == null || !context.mounted) return;
+    final v = typed.isEmpty ? null : parseNum(typed);
+    if (v != null && !(v.isFinite && v >= 0)) return showToast(context, 'أدخل وزناً صحيحاً');
+    store.weigh(branch, karat, v);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +74,6 @@ class _StockPageState extends ConsumerState<StockPage> {
                   _q = '';
                 })),
                 if (ref.watch(currentRoleProvider)?.canEditStock ?? false) ...[
-                  QuietIcon(Icons.fact_check_outlined, key: const ValueKey('stockCountOpen'), tooltip: 'الجرد', onPressed: () => openStockPage(context, const StockCountPage())),
                   QuietIcon(Icons.history_rounded, key: const ValueKey('stockLogOpen'), tooltip: 'سجل الحركة', onPressed: () => openStockPage(context, const StockLogPage())),
                 ],
                 PopupMenuButton<StockMode>(
@@ -102,6 +122,10 @@ class _StockPageState extends ConsumerState<StockPage> {
               mode: mode,
               pieceCount: branches == null ? null : pieces.where((p) => p.karat == k).length,
               moved: branches?.moved(k, branches.view) ?? 0,
+              sample: branches != null,
+              today: branches?.netOn(ref.watch(todayProvider), k, branches.view) ?? 0,
+              difference: branches?.view == null ? null : branches!.weighed[(branches.view!, k)],
+              onWeigh: branches != null && canEdit ? () => _weigh(context, branches, branches.view!, k) : null,
               confirmSave: ref.watch(isShowcaseProvider),
               onSave: (v) async {
                 try {
@@ -120,7 +144,7 @@ class _StockPageState extends ConsumerState<StockPage> {
 }
 
 class _KaratCard extends StatefulWidget {
-  const _KaratCard({super.key, required this.karat, required this.saved, required this.purchases, required this.sales, required this.canEdit, required this.onSave, this.confirmSave = false, this.mode = StockMode.grams, this.pieceCount, this.moved = 0});
+  const _KaratCard({super.key, required this.karat, required this.saved, required this.purchases, required this.sales, required this.canEdit, required this.onSave, this.confirmSave = false, this.mode = StockMode.grams, this.pieceCount, this.moved = 0, this.sample = false, this.today = 0, this.difference, this.onWeigh});
   final int karat;
   final double saved;
   final List<Purchase> purchases;
@@ -136,6 +160,16 @@ class _KaratCard extends StatefulWidget {
   final int? pieceCount;
   final double moved;
 
+  /// Sample shop: the opening grams are typed once, then changed from a pencil.
+  final bool sample;
+
+  /// Grams in or out today.
+  final double today;
+
+  /// Weighed minus book, the last time this karat was weighed.
+  final double? difference;
+  final VoidCallback? onWeigh;
+
   @override
   State<_KaratCard> createState() => _KaratCardState();
 }
@@ -145,12 +179,14 @@ class _KaratCardState extends State<_KaratCard> {
   final _focus = FocusNode();
   double? _draft; // typed value, shown live before it is saved
   bool _savedNow = false;
+  bool _editing = false; // sample shop: the pencil was tapped
 
   @override
   void initState() {
     super.initState();
     _focus.addListener(() {
-      if (!_focus.hasFocus) _commit();
+      // The sample shop stores the opening grams from «حفظ» only.
+      if (!_focus.hasFocus && !widget.sample) _commit();
     });
   }
 
@@ -185,7 +221,10 @@ class _KaratCardState extends State<_KaratCard> {
   Future<void> _save(double v) async {
     final ok = await widget.onSave(v);
     if (!ok || !mounted || !widget.confirmSave) return;
-    setState(() => _savedNow = true);
+    setState(() {
+      _savedNow = true;
+      _editing = false;
+    });
     showToast(context, 'تم حفظ رصيد عيار ${widget.karat} ✓');
   }
 
@@ -196,6 +235,11 @@ class _KaratCardState extends State<_KaratCard> {
     if (widget.mode == StockMode.pieces) {
       return ShopCard(child: KvRow('عيار ${widget.karat}', '${widget.pieceCount ?? 0} قطعة'));
     }
+    final asksOpening = !widget.sample || (widget.canEdit && (widget.saved == 0 || _editing));
+    final notes = [
+      if (widget.today != 0) '${ltr('${signedGrams(widget.today)} جم')} اليوم',
+      if (widget.difference case final d?) d == 0 ? 'الوزن مطابق' : '${ltr('${signedGrams(d)} جم')} فرق الوزن',
+    ];
     return ShopCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -208,7 +252,7 @@ class _KaratCardState extends State<_KaratCard> {
               child: Text('${f2(line.current)} g', textDirection: TextDirection.ltr, style: numberStyle(c, size: 13).copyWith(color: const Color(0xFFF7F3ED))),
             ),
           ),
-          LabeledField(
+          if (asksOpening) LabeledField(
             label: tx('الرصيد الافتتاحي (غ)', 'الرصيد الافتتاحي (جم)'),
             controller: _ctl,
             focusNode: _focus,
@@ -224,7 +268,7 @@ class _KaratCardState extends State<_KaratCard> {
               });
             },
           ),
-          if (widget.confirmSave && widget.canEdit)
+          if (widget.confirmSave && widget.canEdit && asksOpening)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: PillButton(
@@ -235,12 +279,29 @@ class _KaratCardState extends State<_KaratCard> {
                 onPressed: _draft == null || _draft == widget.saved ? null : _commit,
               ),
             ),
+          if (!asksOpening)
+            Row(
+              children: [
+                Expanded(child: KvRow('الرصيد الافتتاحي', '${f2(widget.saved)} جم')),
+                if (widget.canEdit) QuietIcon(Icons.edit_outlined, key: ValueKey('editOpening${widget.karat}'), tooltip: 'تعديل', onPressed: () => setState(() => _editing = true)),
+              ],
+            ),
           if (widget.mode == StockMode.both && widget.pieceCount != null) KvRow('عدد القطع', '${widget.pieceCount} قطعة'),
           if (widget.moved != 0) KvRow('± المنقول', '${f2(widget.moved)} جم'),
           KvRow('+ المشتريات', tx('${f2(line.purchased)} غ', '${f2(line.purchased)} جم')),
           KvRow('− المبيعات', tx('${f2(line.sold)} غ', '${f2(line.sold)} جم')),
           const SizedBox(height: 6),
-          HeroValue(label: 'المخزون الحالي', value: tx('${f2(line.current)} غ', '${f2(line.current)} جم'), caption: weightWords(line.current.abs()), negative: line.current < 0),
+          GestureDetector(
+            key: ValueKey('stockNow${widget.karat}'),
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onWeigh,
+            child: HeroValue(
+              label: 'المخزون الحالي',
+              value: tx('${f2(line.current)} غ', '${f2(line.current)} جم'),
+              caption: [weightWords(line.current.abs()), if (notes.isNotEmpty) '(${notes.join('، ')})'].join('\n'),
+              negative: line.current < 0,
+            ),
+          ),
         ],
       ),
     );

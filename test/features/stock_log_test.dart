@@ -1,20 +1,36 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/export/stock_period.dart';
 
 void main() {
   FakeBackend open({Role role = Role.owner}) => FakeBackend(signedInAs: role, showcase: true, openTools: true);
 
-  test('a count keeps the difference and leaves the stock alone', () {
+  test('a weighing keeps the difference and leaves the stock alone', () {
     final s = open().branches!;
     final before = s.stockOf(BranchStore.olaya, 21);
-    final c = s.saveCount(BranchStore.olaya, {21: before - 0.35});
-    expect(c.matches, isFalse);
-    expect(c.lines.single.book, before);
+    s.weigh(BranchStore.olaya, 21, before - 0.35);
+    expect(s.weighed[(BranchStore.olaya, 21)], -0.35);
     expect(s.stockOf(BranchStore.olaya, 21), before);
+    s.weigh(BranchStore.olaya, 21, null);
+    expect(s.weighed, isEmpty);
   });
 
-  test('only who may edit the stock saves a count', () {
-    expect(() => open(role: Role.sales).branches!.saveCount(BranchStore.olaya, {21: 1}), throwsA(isA<DataException>()));
+  test('only who may edit the stock records a weight', () {
+    expect(() => open(role: Role.sales).branches!.weigh(BranchStore.olaya, 21, 1), throwsA(isA<DataException>()));
+  });
+
+  test('the period of an export opens, moves and closes like the stock', () {
+    final f = open();
+    final s = f.branches!;
+    s.send(from: BranchStore.olaya, to: BranchStore.malaz, karat: 21, grams: 5);
+    final all = stockPeriod(s, '2000-01-01', '2999-01-01', const []);
+    for (final r in all.rows) {
+      expect((r.closing * 100).round(), ((r.opening + r.added - r.removed) * 100).round());
+      expect(r.closing, closeTo(s.stockOf(BranchStore.olaya, r.karat) + s.stockOf(BranchStore.malaz, r.karat), .001));
+    }
+    final before = stockPeriod(s, '1990-01-01', '1990-01-02', const []);
+    expect(before.movements, isEmpty);
+    expect(before.rows.every((r) => r.opening == r.closing), isTrue);
   });
 
   test('the movements of a branch add up to what its stock moved', () async {
@@ -33,7 +49,7 @@ void main() {
     expect(s.movements(BranchStore.olaya).any((m) => m.kind == MovementKind.opening && m.grams == 2), isTrue);
   });
 
-  test('a real shop has no count or log', () {
+  test('a real shop has no weighing or log', () {
     expect(FakeBackend(signedInAs: Role.owner).branches, isNull);
   });
 }

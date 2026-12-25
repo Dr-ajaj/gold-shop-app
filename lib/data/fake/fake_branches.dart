@@ -34,8 +34,8 @@ class BranchStore {
   final Map<int, double> openingSecond = {18: 150, 21: 400, 24: 100};
   final List<Transfer> transfers = [];
 
-  /// Saved stock counts (الجرد), newest last.
-  final List<StockCount> counts = [];
+  /// Difference found the last time a karat was weighed, by (branch, karat).
+  final Map<(String, int), double> weighed = {};
 
   /// Changes of the opening grams, for the movement log.
   final List<Movement> openingEdits = [];
@@ -144,22 +144,23 @@ class BranchStore {
     return name.isNotEmpty ? name : (b.role?.labelAr ?? '');
   }
 
-  /// Saves a count of [branch]: the book grams are read now, stock is not changed.
-  StockCount saveCount(String branch, Map<int, double> actual) {
+  /// Keeps how far the weighed grams are from the book; null forgets it. The
+  /// stock itself is not changed.
+  void weigh(String branch, int karat, double? actual) {
     b.require((r) => r.canEditStock);
-    final c = StockCount(
-      id: newId(),
-      branch: branch,
-      at: b.clock.now(),
-      by: _actor,
-      lines: [
-        for (final MapEntry(key: k, value: g) in actual.entries) (karat: k, book: stockOf(branch, k), actual: g),
-      ],
-    );
-    counts.add(c);
+    if (actual == null) {
+      weighed.remove((branch, karat));
+    } else {
+      weighed[(branch, karat)] = (_cg(actual) - _cg(stockOf(branch, karat))) / 100;
+    }
     b.changed();
-    return c;
   }
+
+  /// Grams in (+) or out (−) of [karat] on the day [date], in [branch] (null = all).
+  double netOn(String date, int karat, String? branch) => movements(branch)
+          .where((m) => m.karat == karat && m.date == date && m.kind != MovementKind.opening)
+          .fold<int>(0, (a, m) => a + _cg(m.grams)) /
+      100;
 
   void openingChanged(String branch, int karat, double from, double to) {
     if (_cg(from) == _cg(to)) return;
@@ -172,17 +173,17 @@ class BranchStore {
     DateTime day(String date, DateTime? at) => at?.toLocal() ?? DateTime.parse(date);
     for (final s in b.salesT.values) {
       final at = day(s.date, s.createdAt), by = who(s.createdBy, s.createdByEmail), br = of(s.id);
-      out.add(Movement(MovementKind.sale, s.karat, -s.weight, at, by, br, timed: s.createdAt != null));
+      out.add(Movement(MovementKind.sale, s.karat, -s.weight, at, by, br, timed: s.createdAt != null, day: s.date));
       if (s.returnedAt case final r?) {
         out.add(Movement(MovementKind.saleReturn, s.karat, s.weight, r.toLocal(), '', br));
       } else if (s.deletedAt case final d?) {
-        out.add(Movement(MovementKind.saleDeleted, s.karat, s.weight, d.toLocal(), '', br));
+        out.add(Movement(MovementKind.saleDeleted, s.karat, s.weight, d.toLocal(), '', br, day: s.date));
       }
     }
     for (final p in b.purchasesT.values) {
       final br = of(p.id);
-      out.add(Movement(MovementKind.purchase, p.karat, p.weight, day(p.date, p.createdAt), who(p.createdBy), br, timed: p.createdAt != null));
-      if (p.deletedAt case final d?) out.add(Movement(MovementKind.purchaseDeleted, p.karat, -p.weight, d.toLocal(), '', br));
+      out.add(Movement(MovementKind.purchase, p.karat, p.weight, day(p.date, p.createdAt), who(p.createdBy), br, timed: p.createdAt != null, day: p.date));
+      if (p.deletedAt case final d?) out.add(Movement(MovementKind.purchaseDeleted, p.karat, -p.weight, d.toLocal(), '', br, day: p.date));
     }
     for (final t in transfers) {
       for (final (k, g) in t.grams) {
@@ -283,23 +284,14 @@ class Transfer {
   double get total => grams.fold<int>(0, (a, x) => a + (x.$2 * 100).round()) / 100;
 }
 
-/// One saved «جرد» of a branch: book grams against weighed grams per karat.
-class StockCount {
-  StockCount({required this.id, required this.branch, required this.at, required this.by, required this.lines});
-  final String id;
-  final String branch;
-  final DateTime at;
-  final String by;
-  final List<({int karat, double book, double actual})> lines;
-
-  bool get matches => lines.every((l) => (l.actual * 100).round() == (l.book * 100).round());
-}
-
 enum MovementKind { sale, saleReturn, saleDeleted, purchase, purchaseDeleted, sent, received, opening }
 
 /// One line of «سجل الحركة»: [grams] in (+) or out (−).
 class Movement {
-  Movement(this.kind, this.karat, this.grams, this.at, this.by, this.branch, {this.other, this.timed = true});
+  Movement(this.kind, this.karat, this.grams, this.at, this.by, this.branch, {this.other, this.timed = true, String? day}) : date = day ?? isoDate(at);
+
+  /// The day of the record (`yyyy-mm-dd`), as the reports count it.
+  final String date;
   final MovementKind kind;
   final int karat;
   final double grams;
@@ -312,4 +304,15 @@ class Movement {
 
   /// False when only the day is known.
   final bool timed;
+
+  String get title => switch (kind) {
+    MovementKind.sale => 'بيع',
+    MovementKind.saleReturn => 'مرتجع',
+    MovementKind.saleDeleted => 'حذف بيع',
+    MovementKind.purchase => 'شراء',
+    MovementKind.purchaseDeleted => 'حذف شراء',
+    MovementKind.sent => 'نقل إلى ${BranchStore.names[other]}',
+    MovementKind.received => 'استلام من ${BranchStore.names[other]}',
+    MovementKind.opening => 'تعديل الرصيد الافتتاحي',
+  };
 }

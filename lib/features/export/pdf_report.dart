@@ -7,7 +7,6 @@
 /// IBM Plex Sans Arabic fonts.
 library;
 
-import '../../data/data.dart' show StockCount;
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'dart:io' show zlib;
 import 'dart:typed_data';
@@ -25,6 +24,7 @@ import '../../data/data.dart' show f2, f4;
 import 'export_assets.dart';
 import 'export_models.dart';
 import 'export_rows.dart';
+import 'stock_period.dart';
 
 /// Result of [buildSalesPdf].
 class SalesPdf {
@@ -186,6 +186,7 @@ Future<SalesPdf> buildSalesPdf({
   required ShopConfig shop,
   required ExportAssets assets,
   ExportOptions options = const ExportOptions(),
+  StockPeriod? stock,
 }) async {
   final ledger = buildLedger(data, from, to, options);
   final doc = PdfDocument(deflate: kIsWeb ? null : zlib.encode);
@@ -318,47 +319,54 @@ Future<SalesPdf> buildSalesPdf({
     _Stat('الربح الإجمالي ${LocalCur.sym}', LocalCur.n2(ledger.profit)),
     _Stat(tx('صافي الربح (غرام)', 'صافي الربح (جرام)'), f4(ledger.net), negative: ledger.net < 0),
   ], 5, 100, y + 55);
+  if (stock != null) {
+    y += 200;
+    // One table: heading, column names, then rows; a new page when full.
+    void table(String title, List<String> head, List<List<String>> rows) {
+      final cw = _iw / head.length;
+      void line(List<String> cells, {bool header = false}) {
+        if (header) pen.rrect(_l, y, _iw, 46, 8, fill: _colors.soft);
+        for (var i = 0; i < cells.length; i++) {
+          final w = header ? _W.bold : _W.regular;
+          pen.text(pen.fit(cells[i], 21, w, cw - 12), _r - i * cw - cw / 2, y + 31, 21, _colors.value, align: _Align.center, weight: w);
+        }
+        y += 46;
+      }
+
+      void heading() {
+        pen.text('$title — ${stock.branch}', _r, y + 30, 28, _colors.dark, weight: _W.bold);
+        y += 46;
+        line(head, header: true);
+      }
+
+      if (y + 140 > _ph - 100) {
+        finishPage();
+        startPage();
+      }
+      heading();
+      for (final row in rows) {
+        if (y + 46 > _ph - 90) {
+          finishPage();
+          startPage();
+          heading();
+        }
+        line(row);
+      }
+      y += 34;
+    }
+
+    table('الجرد', ['العيار', 'أول المدة (جم)', 'الداخل (جم)', 'الخارج (جم)', 'آخر المدة (جم)'], [
+      for (final r in stock.rows) ['${r.karat}', f2(r.opening), f2(r.added), f2(r.removed), f2(r.closing)],
+    ]);
+    table('حركة المخزون', ['التاريخ', 'العملية', 'العيار', 'الوزن (جم)', 'بواسطة'], [
+      for (final m in stock.movements) [m.date, m.title, '${m.karat}', '${m.grams > 0 ? '+' : '-'}${f2(m.grams.abs())}', m.by],
+    ]);
+    table('العملاء', ['العميل', 'الهاتف', 'التاريخ', 'العيار', 'الوزن (جم)'], [
+      for (final c in stock.clients)
+        for (final s in c.sales) [c.name, c.phone, s.date, '${s.karat}', f2(s.weight)],
+    ]);
+  }
   finishPage();
 
   return SalesPdf(bytes: Uint8List.fromList(await doc.save()), pageCount: pageNo, texts: texts);
-}
-
-/// «تقرير الفروقات» of one stock count, on one A4 page.
-Future<SalesPdf> buildStockCountPdf({
-  required StockCount count,
-  required String branchName,
-  required String day,
-  required ShopConfig shop,
-  required ExportAssets assets,
-}) async {
-  final doc = PdfDocument(deflate: kIsWeb ? null : zlib.encode);
-  PdfInfo(doc, title: '${shop.nameAr} — تقرير الفروقات', author: shop.nameAr, creator: shop.nameAr);
-  final texts = <String>[];
-  final pen = _Pen(
-    doc,
-    {
-      _W.regular: PdfTtfFont(doc, assets.regular),
-      _W.medium: PdfTtfFont(doc, assets.medium),
-      _W.bold: PdfTtfFont(doc, assets.bold),
-    },
-    PdfTtfFont(doc, assets.naskh),
-    texts,
-  )..newPage();
-  pen.text('تقرير الفروقات', _pw / 2, 110, 34, _colors.dark, align: _Align.center, weight: _W.bold);
-  pen.text('${shop.nameAr}  ·  $branchName', _pw / 2, 160, 24, _colors.value, align: _Align.center);
-  pen.text([day, if (count.by.isNotEmpty) count.by].join('  ·  '), _pw / 2, 200, 22, _colors.label, align: _Align.center);
-  var y = 240.0;
-  for (final l in count.lines) {
-    final diff = ((l.actual * 100).round() - (l.book * 100).round()) / 100;
-    pen.rrect(_l, y, _iw, 170, 16, fill: _colors.card);
-    pen.rrect(_l, y, _iw, 170, 16, stroke: _colors.line);
-    pen.text('عيار ${l.karat}', _r - 24, y + 42, 28, _colors.dark, weight: _W.bold);
-    pen.statGrid([
-      _Stat('الدفتري (جم)', f2(l.book)),
-      _Stat('الفعلي (جم)', f2(l.actual)),
-      _Stat('الفرق (جم)', diff == 0 ? 'مطابق' : '${diff > 0 ? '+' : '-'}${f2(diff.abs())}', negative: diff < 0),
-    ], 3, 100, y + 55);
-    y += 188;
-  }
-  return SalesPdf(bytes: Uint8List.fromList(await doc.save()), pageCount: 1, texts: texts);
 }
