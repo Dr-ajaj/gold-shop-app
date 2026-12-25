@@ -173,16 +173,36 @@ class BackupZip {
   final String filename;
 }
 
-Future<BackupZip> buildBackupZip(BackupData d, {required String stem, required ExportAssets assets}) async {
+/// The file inside the ZIP that a restore reads.
+const restoreFileExt = '.gsbackup';
+
+/// [restore] = the encrypted copy (see device_backup.dart), next to the three
+/// readable ones.
+Future<BackupZip> buildBackupZip(BackupData d, {required String stem, required ExportAssets assets, String? restore}) async {
   final name = '${stem}_backup_${backupStamp(d.takenAt)}';
   final files = {
     '$name.pdf': await buildBackupPdf(d, assets),
     '$name.xlsx': buildBackupXlsx(d),
     '$name.docx': buildBackupDocx(d),
+    if (restore != null) '$name$restoreFileExt': utf8.encode(restore),
   };
   final a = Archive();
   for (final e in files.entries) {
     a.addFile(ArchiveFile(e.key, e.value.length, e.value));
   }
   return BackupZip(Uint8List.fromList(ZipEncoder().encode(a)!), '$name.zip');
+}
+
+/// The encrypted copy inside a chosen file: the ZIP above, or the copy alone.
+/// Null = nothing in it can be restored.
+String? restoreFileIn(Uint8List bytes) {
+  try {
+    if (bytes.length > 1 && bytes[0] == 0x50 && bytes[1] == 0x4B) {
+      final f = ZipDecoder().decodeBytes(bytes).files.where((f) => f.name.endsWith(restoreFileExt)).firstOrNull;
+      return f == null ? null : utf8.decode(f.content as List<int>);
+    }
+    return utf8.decode(bytes);
+  } catch (_) {
+    return null;
+  }
 }
