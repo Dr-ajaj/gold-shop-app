@@ -61,6 +61,7 @@ dependencies:
   http: ^1.2.0
   image_picker: ^1.2.4
   cryptography: ^2.9.0
+  ffi: ^2.1.0
   web: ^1.1.2
   file_selector: ^1.1.0
   archive: ^3.6.1

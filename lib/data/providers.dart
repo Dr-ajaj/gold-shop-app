@@ -228,6 +228,12 @@ final currentRoleProvider = Provider<Role?>((ref) => ref.watch(currentUserProvid
 
 final pricesStateProvider = StreamProvider<PricesState>((ref) => ref.watch(pricesServiceProvider).watch());
 final licenseStateProvider = StreamProvider<LicenseState>((ref) => ref.watch(licenseServiceProvider).watch());
+
+/// Short messages about a write the server did not take.
+final syncNoticesProvider = StreamProvider<({int at, String text})>((ref) {
+  var n = 0; // the same words twice are two messages
+  return ref.watch(syncServiceProvider).notices.map((t) => (at: ++n, text: t));
+});
 final syncStateProvider = StreamProvider<SyncState>((ref) => ref.watch(syncServiceProvider).watch());
 
 /// Why writes are refused right now ([WriteLockReason.none] without a lock).

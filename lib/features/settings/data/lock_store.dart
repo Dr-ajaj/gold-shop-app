@@ -24,6 +24,11 @@ abstract class LockStore {
   Future<void> saveConfig(LockConfig config);
   Future<String?> loadPinHash();
   Future<void> savePinHash(String? hash);
+
+  /// Wrong PIN tries in a row, and until when the next one waits (kept, so
+  /// closing the app does not start the count again).
+  Future<({int misses, DateTime? until})> loadMisses();
+  Future<void> saveMisses(int misses, DateTime? until);
 }
 
 /// Per-device JSON file in the app support directory (never synced to the cloud).
@@ -85,6 +90,20 @@ class FileLockStore implements LockStore {
     }
     await _write(m);
   }
+
+  @override
+  Future<({int misses, DateTime? until})> loadMisses() async => missesOf((await _read())['misses'] as String?);
+
+  @override
+  Future<void> saveMisses(int misses, DateTime? until) async => _write((await _read())..['misses'] = missesText(misses, until));
+}
+
+/// Both stores keep «misses|until».
+String missesText(int misses, DateTime? until) => '$misses|${until?.millisecondsSinceEpoch ?? ''}';
+({int misses, DateTime? until}) missesOf(String? text) {
+  final p = (text ?? '').split('|');
+  final ms = p.length < 2 ? null : int.tryParse(p[1]);
+  return (misses: int.tryParse(p.first) ?? 0, until: ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms));
 }
 
 /// In-memory store (tests).
@@ -99,4 +118,9 @@ class InMemoryLockStore implements LockStore {
   Future<String?> loadPinHash() async => _hash;
   @override
   Future<void> savePinHash(String? hash) async => _hash = hash;
+  String? _misses;
+  @override
+  Future<({int misses, DateTime? until})> loadMisses() async => missesOf(_misses);
+  @override
+  Future<void> saveMisses(int misses, DateTime? until) async => _misses = missesText(misses, until);
 }

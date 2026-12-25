@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_core/gold_core.dart' show tx;
@@ -84,6 +86,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
   @override
   void initState() {
     super.initState();
+    _countDown();
     // On the web the browser only shows Face ID after a tap, so wait for one there.
     if (_c.config.biometric && !kIsWeb) WidgetsBinding.instance.addPostFrameCallback((_) => _bio());
   }
@@ -106,6 +109,25 @@ class _LockScreenState extends ConsumerState<LockScreen> {
   Future<void> _pin(String pin) async {
     final ok = await _c.unlockWithPin(pin);
     if (!ok && mounted) setState(() => _err++);
+    _countDown();
+  }
+
+  Timer? _tick;
+
+  /// Refreshes the seconds left while the PIN waits.
+  void _countDown() {
+    _tick?.cancel();
+    if (_c.pinWaitLeft == Duration.zero) return;
+    _tick = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (_c.pinWaitLeft == Duration.zero) t.cancel();
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
   }
 
   @override
@@ -141,6 +163,11 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                 if (_msg != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_msg!, style: TextStyle(color: c.danger, fontSize: 13))),
                 if (cfg.pin) ...[
                   const SizedBox(height: 18),
+                  if (_c.pinWaitLeft case final w when w > Duration.zero)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: Text('محاولات كثيرة، أعد المحاولة بعد \u2066${w.inMinutes}:${(w.inSeconds % 60).toString().padLeft(2, '0')}\u2069', style: TextStyle(color: c.danger, fontSize: 13)),
+                    ),
                   PinPad(onComplete: _pin, errorTick: _err, onBiometric: cfg.biometric ? _bio : null, biometricLabel: bioLabel),
                 ],
               ],

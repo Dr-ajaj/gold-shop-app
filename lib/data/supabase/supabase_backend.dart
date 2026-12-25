@@ -4,13 +4,14 @@ import '../backup/shop_restore.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
-import 'dart:math' show Random;
+import 'dart:math' show Random, min;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 import '../../core/config/env.dart';
+import '../../features/settings/data/sha256.dart';
 import '../../features/settings/data/update_service.dart';
 import '../contracts.dart';
 import '../fake/fake_backend.dart';
@@ -22,6 +23,7 @@ import '../sync/feature_store.dart';
 import '../sync/seasonal_theme_store.dart';
 import '../sync/support_access_store.dart';
 import '../sync/whats_new_store.dart';
+import '../sync/sync_errors.dart';
 import '../sync/sync_queue.dart';
 import '../storage/storage.dart';
 import '../support_chat/support_chat.dart';
@@ -76,6 +78,11 @@ class SupabaseBackend {
   final int appBuild;
   String? shopId;
 
+  /// Per sale: its `updated_at` as last read from the server ('' = never
+  /// edited), exactly as written there. An edit is refused when the server
+  /// has moved on (v166).
+  final Map<String, String> saleBase = {};
+
   /// Developer's hub «قاعدة البيانات» (null = this shop has none).
   sb.SupabaseClient? hub;
 
@@ -98,6 +105,9 @@ class SupabaseBackend {
     await q.load();
     final b = SupabaseBackend._(client, store, local, q, appVersion, appBuild);
     await b._loadCache();
+    // Written by a build that did not store the account: whoever is signed in.
+    final signedIn = client.auth.currentUser?.id;
+    if (signedIn != null) q.claim(b._cacheUser ?? signedIn);
     if (backupVault != null) {
       b.deviceBackup = DeviceBackup(vault: backupVault, shopId: hubShopId, snapshot: () => b.shopId != null && b._pulled ? b.snapshotJson() : null);
     }
@@ -308,7 +318,45 @@ class SupabaseBackend {
     _saveT = Timer(const Duration(milliseconds: 400), saveCache);
   }
 
-  Future<void> saveCache() => store.write('cache', jsonEncode(snapshotJson()));
+  Future<void> saveCache() => store.write('cache', jsonEncode({...snapshotJson(), 'user': _cacheUser, 'sale_base': saleBase}));
+
+  /// Whose data the cache holds.
+  String? _cacheUser;
+
+  /// Goes up when the cache is emptied, so a pull still running stops there.
+  int _epoch = 0;
+
+  /// [id] signed in here: another account's data does not stay on screen, and
+  /// its unsent writes wait for it ([SyncQueue.user]).
+  Future<void> _adoptUser(String id) async {
+    if (_cacheUser != null && _cacheUser != id) await clearDevice();
+    _cacheUser = id;
+    queue.user = id;
+  }
+
+  /// Empties this device of the shop's records. Unsent writes stay queued for
+  /// the account that made them.
+  Future<void> clearDevice() async {
+    _epoch++;
+    _saveT?.cancel();
+    queue.user = null;
+    _cacheUser = null;
+    _pulled = false;
+    shopId = null;
+    saleBase.clear();
+    for (final t in <Map<Object?, Object?>>[
+      local.salesT, local.purchasesT, local.customersT, local.debtPaymentsT, local.customerDebtsT, local.expensesT, local.closesT, //
+      local.membersT, local.scrapT, local.workshopsT, local.workshopMovesT, local.ordersT,
+    ]) {
+      t.clear();
+    }
+    local.openingT.updateAll((_, _) => 0);
+    local.snapshotsT.clear();
+    local.activityT.clear();
+    local.settingsV = const ShopSettings();
+    await store.write('cache', '{}');
+    local.changed();
+  }
 
   /// Everything the shop holds on this device: the offline cache, and the
   /// content of the daily encrypted copy.
@@ -374,6 +422,8 @@ class SupabaseBackend {
     final j = (jsonDecode(raw) as Map).cast<String, Object?>();
     List<Map<String, Object?>> l(String k) => [for (final x in (j[k] as List? ?? const [])) (x as Map).cast()];
     shopId = j['shop_id'] as String?;
+    _cacheUser = j['user'] as String?;
+    saleBase.addAll({for (final e in ((j['sale_base'] as Map?) ?? const {}).entries) '${e.key}': '${e.value}'});
     for (final r in l('sales')) {
       final s = Sale.fromJson(r);
       local.salesT[s.id] = s;
@@ -453,7 +503,11 @@ class SyncEngine implements SyncService {
   }
 
   Future<void> enqueue(String table, String kind, Map<String, Object?> row) async {
-    await b.queue.enqueue(table, kind, row);
+    // The copy of the sale this write was made on (v166, see [_saveRecords]).
+    if (kind == 'sale' && row['updated_at'] == null && row['deleted_at'] == null) b.saleBase['${row['id']}'] = 'new';
+    if (kind == 'records') b.saleBase.addAll({for (final s in row['sales'] as List) '${(s as Map)['id']}': 'new'});
+    final base = kind == 'sale' ? b.saleBase['${row['id']}'] : null;
+    await b.queue.enqueue(table, kind, base == null ? row : {...row, 'base': base});
     b.scheduleSave();
     _set(_state.copyWith(pending: b.queue.pending));
     unawaited(syncNow());
@@ -470,14 +524,26 @@ class SyncEngine implements SyncService {
       // v148: a member row over the plan's employee limit is refused with
       // `staff_limit_reached` (P0001); parked like the other refusals.
       var staffLimit = false;
-      await b.queue.flush(_send, isRejection: (e) {
-        if (e is! sb.PostgrestException) return false;
-        if (isStaffLimitMessage(e.message)) return staffLimit = true;
-        // PGRST204: a column this build sends that the server lacks (its SQL
-        // is not pasted yet). Parked, so the rest of the queue still syncs.
-        return e.code == '42501' || e.code == '23514' || e.code == '23505' || e.code == 'PGRST204';
+      SyncOp? conflict, refused;
+      await b.queue.flush(_send, isRejection: (e, op) {
+        if (e is sb.PostgrestException && isStaffLimitMessage(e.message)) return staffLimit = true;
+        final fail = syncFailOf(e);
+        if (fail == SyncFail.wait || fail == SyncFail.unknown && op.attempts < syncUnknownTries) {
+          // Reached the server but it keeps failing (about ten minutes).
+          if (e is sb.PostgrestException && op.attempts == 20) unawaited(_tellDeveloper(op, e, stuck: true));
+          return false;
+        }
+        if (fail == SyncFail.conflict) {
+          conflict = op;
+        } else {
+          refused = op;
+          unawaited(_tellDeveloper(op, e as sb.PostgrestException, stuck: false));
+        }
+        return true;
       });
-      await pull();
+      // A refused write leaves its row here different from the server's, and no
+      // change there says so: read everything.
+      await pull(changesOnly: !staffLimit && conflict == null && refused == null);
       await b.lock.markVerified();
       b._pulled = true;
       // Owner / manager devices only: the copy holds the whole shop. Never by
@@ -488,12 +554,75 @@ class SyncEngine implements SyncService {
           lastError: staffLimit
               ? staffLimitMessage(b.local.features.staffLimit)
               : b.queue.rejected.isEmpty ? null : '${b.queue.rejected.length} عمليات رفضها الخادم'));
+      if (conflict != null) {
+        _notices.add('عُدّل هذا البيع من جهاز آخر، ولم يُحفظ تعديلك. راجعه ثم أعد التعديل');
+      } else if (refused != null) {
+        _notices.add('تعذّر حفظ إحدى العمليات. راجع آخر ما أدخلته');
+      }
     } catch (e) {
       // GS426: the server wants a newer build — lock writes here too (kept
       // offline until this build is updated).
       if (isUpdateRequired(e)) await b.lock.markUpdateRequired();
       _set(_state.copyWith(syncing: false, online: false, pending: b.queue.pending, lastError: () => '$e'));
     }
+  }
+
+  final _notices = StreamController<String>.broadcast();
+  @override
+  Stream<String> get notices => _notices.stream;
+
+  /// «تقارير الأعطال» of the hub: which table and which error, never the
+  /// content of the record. Never throws.
+  Future<void> _tellDeveloper(SyncOp op, sb.PostgrestException e, {required bool stuck}) async {
+    final h = b.hub;
+    if (h == null) return;
+    final kind = '${stuck ? 'مزامنة متوقفة' : 'عملية مرفوضة'}: ${op.table} · ${e.code ?? '-'}';
+    try {
+      await h.rpc('report_crashes', params: {
+        'p_shop_id': b.hubShopId,
+        'p_reports': [
+          {
+            'fingerprint': sha256Hex('sync|$stuck|${op.table}|${op.kind}|${e.code}').substring(0, 8),
+            'kind': kind,
+            'message': op.kind,
+            'platform': kIsWeb ? 'web' : Platform.operatingSystem,
+            'app_version': b.appVersion,
+            'app_build': b.appBuild,
+            'count': 1,
+          },
+        ],
+      }).timeout(const Duration(seconds: 20));
+    } catch (_) {}
+  }
+
+  /// Sales with their payments (and the old gold of an exchange), all or
+  /// nothing (v166). False: this server does not have it yet.
+  Future<bool> _saveRecords(String shop, List<Sale> sales, List<Map<String, Object?>> purchases, {String? base}) async {
+    try {
+      final r = await b.client.rpc('save_records', params: {
+        'p_shop': shop,
+        'p_sales': [
+          for (final s in sales) {'row': s.toRow(shop), 'payments': s.paymentRows(shop), 'base': ?base},
+        ],
+        'p_purchases': purchases,
+      });
+      for (final e in (r as Map).entries) {
+        final v = '${e.value ?? ''}';
+        b.saleBase['${e.key}'] = v;
+        b.queue.rebase('${e.key}', v);
+      }
+      return true;
+    } on sb.PostgrestException catch (e) {
+      if (e.code == 'PGRST202') return false;
+      rethrow;
+    }
+  }
+
+  Future<void> _saveSaleOld(String shop, Sale s) async {
+    final db = b.client;
+    await db.from('sales').upsert(s.toRow(shop));
+    await db.from('sale_payments').delete().eq('sale_id', s.id).eq('shop_id', shop);
+    if (s.payments.isNotEmpty) await db.from('sale_payments').insert(s.paymentRows(shop));
   }
 
   Future<void> _send(SyncOp op) async {
@@ -503,9 +632,28 @@ class SyncEngine implements SyncService {
     switch (op.kind) {
       case 'sale':
         final s = Sale.fromJson(op.row);
-        await db.from('sales').upsert(s.toRow(shop));
-        await db.from('sale_payments').delete().eq('sale_id', s.id).eq('shop_id', shop);
-        if (s.payments.isNotEmpty) await db.from('sale_payments').insert(s.paymentRows(shop));
+        if (!await _saveRecords(shop, [s], const [], base: op.row['base'] as String?)) await _saveSaleOld(shop, s);
+      case 'records':
+        List<Map<String, Object?>> l(String k) => [for (final x in op.row[k] as List) (x as Map).cast()];
+        final sales = [for (final x in l('sales')) Sale.fromJson(x)];
+        final purchases = [for (final x in l('purchases')) {...x, 'shop_id': shop}];
+        if (!await _saveRecords(shop, sales, purchases, base: 'new')) {
+          for (final s in sales) {
+            await _saveSaleOld(shop, s);
+          }
+          if (purchases.isNotEmpty) await db.from('purchases').upsert(purchases);
+        }
+      case 'customer_delete':
+        final id = op.row['id'] as String;
+        try {
+          await db.rpc('delete_customer', params: {'p_shop': shop, 'p_id': id});
+        } on sb.PostgrestException catch (e) {
+          if (e.code != 'PGRST202') rethrow;
+          for (final c in op.row['children'] as List) {
+            await db.from((c as Map)['table'] as String).delete().eq('id', c['id'] as String).eq('shop_id', shop);
+          }
+          await db.from('customers').delete().eq('id', id).eq('shop_id', shop);
+        }
       case 'upsert':
         try {
           await db.from(op.table).upsert(row);
@@ -515,7 +663,8 @@ class SyncEngine implements SyncService {
           // otherwise the op is parked (PGRST204 is a rejection below).
           final old = e.code == 'PGRST204' && (op.table == 'workshops' || op.table == 'workshop_moves')
               ? workshopRowForOldServer(row)
-              : null;
+              // Same for the drawer a purchase or expense was paid from (v167).
+              : e.code == 'PGRST204' ? PaidBy.rowForOldServer(row) : null;
           if (old == null) rethrow;
           await db.from(op.table).upsert(old);
         }
@@ -530,62 +679,148 @@ class SyncEngine implements SyncService {
     }
   }
 
-  /// Replaces the cache with server rows (rows with queued writes are kept local).
-  Future<void> pull() async {
-    final db = b.client, shop = b.shopId!, l = b.local;
-    final dirty = {for (final o in b.queue.ops) '${o.row['id']}'};
+  /// Where the last complete pull stood (v169, `sync_changes`), and for whom.
+  ({int rev, String scope, String key, DateTime at})? _mark;
+
+  /// However quiet the server says it is, everything is read again after this.
+  static const fullPullEvery = Duration(hours: 6);
+
+  /// Rows that changed on the server since [since] (null: only where it stands
+  /// now). Null when this server has no `sync_changes` yet.
+  Future<Map<String, Object?>?> _changes(int? since) async {
+    try {
+      final r = await b.client.rpc('sync_changes', params: {'p_shop': b.shopId!, 'p_since': since});
+      return r is Map ? r.cast<String, Object?>() : null;
+    } on sb.PostgrestException catch (e) {
+      if (e.code == 'PGRST202') return null;
+      rethrow;
+    }
+  }
+
+  /// Brings the cache to the server's rows (rows with queued writes are kept
+  /// local). [changesOnly] reads just what changed since the last pull when the
+  /// server can tell; everything otherwise.
+  Future<void> pull({bool changesOnly = false}) async {
+    final db = b.client, shop = b.shopId!, l = b.local, epoch = b._epoch;
+    List<Map<String, Object?>> live(List<Map<String, Object?>> rows) => b._epoch == epoch ? rows : throw StateError('signed out');
+    final dirty = {for (final o in b.queue.mine) ...o.ids};
+    // The role too: it decides which tables are read below.
+    final key = '$epoch $shop ${db.auth.currentUser?.id} ${l.role?.key}';
+
+    var from = _mark;
+    if (!changesOnly || from?.key != key || DateTime.now().difference(from!.at).abs() > fullPullEvery) from = _mark = null;
+    // Asked before reading the rows, so a change meanwhile is seen next time.
+    final ch = await _changes(from?.rev);
+    live(const []);
+    if (ch == null || ch['full'] == true || ch['scope'] != from?.scope) from = null;
+    final delta = from != null;
+    if (!delta) _mark = null; // until this pull is complete
+    final tracked = {if (delta) for (final t in ch!['tables'] as List) '$t'};
+    final ids = <String, Set<String>>{
+      if (delta)
+        for (final e in (ch!['ids'] as Map).entries) '${e.key}': {for (final x in e.value as List) '$x'},
+    };
+    // Read [t] whole, or only its changed rows?
+    bool whole(String t) => !tracked.contains(t);
+    bool quiet(String t) => !whole(t) && !ids.containsKey(t);
+    var touched = !delta, missed = false;
+
     // Every row, in pages by id (see [fetchAllRows]).
-    Future<List<Map<String, Object?>>> q(String t) => fetchAllRows((after, limit) async {
+    Future<List<Map<String, Object?>>> q(String t) async => live(await fetchAllRows((after, limit) async {
           var f = db.from(t).select().eq('shop_id', shop);
           if (after != null) f = f.gt('id', after);
           return [for (final r in await f.order('id', ascending: true).limit(limit)) r.cast<String, Object?>()];
-        });
+        }));
+    Future<List<Map<String, Object?>>> some(String t, Set<String> want, {String column = 'id'}) async {
+      final all = want.toList(), rows = <Map<String, Object?>>[];
+      for (var i = 0; i < all.length; i += 100) {
+        final r = await db.from(t).select().eq('shop_id', shop).inFilter(column, all.sublist(i, min(i + 100, all.length)));
+        rows.addAll([for (final x in r) x.cast<String, Object?>()]);
+      }
+      return live(rows);
+    }
+
     // Keyed by (shop, karat) / (shop, key): no id column, a handful of rows.
     Future<List<Map<String, Object?>>> few(String t) async =>
-        [for (final r in await db.from(t).select().eq('shop_id', shop)) r.cast<String, Object?>()];
+        live([for (final r in await db.from(t).select().eq('shop_id', shop)) r.cast<String, Object?>()]);
 
-    final pays = <String, List<Map<String, Object?>>>{};
-    for (final p in await q('sale_payments')) {
-      (pays[p['sale_id'] as String] ??= []).add(p);
-    }
-    void replace<T>(Map<String, T> table, List<Map<String, Object?>> rows, T Function(Map<String, Object?>) f, String Function(T) id) {
+    void replace<T>(Map<String, T> table, List<Map<String, Object?>> rows, T Function(Map<String, Object?>) f, String Function(T) id, {Set<String>? only}) {
       final keep = {for (final e in table.entries) if (dirty.contains(e.key)) e.key: e.value};
+      // A changed row that did not come back is gone, or not ours to see.
+      only == null ? table.clear() : table.removeWhere((k, _) => only.contains(k));
       table
-        ..clear()
-        ..addAll({for (final r in rows) id(f(r)): f(r)})
+        // A row with a waiting write shows this device's state, also when that
+        // is «deleted».
+        ..addAll({for (final x in rows.map(f)) if (!dirty.contains(id(x))) id(x): x})
         ..addAll(keep);
     }
 
-    replace(l.salesT, await q('sales'), (r) => Sale.fromRow(r, pays[r['id']] ?? const []), (s) => s.id);
+    Future<void> table<T>(String t, Map<String, T> into, T Function(Map<String, Object?>) f, String Function(T) id) async {
+      if (quiet(t)) return;
+      final only = whole(t) ? null : ids[t]!;
+      replace(into, only == null ? await q(t) : await some(t, only), f, id, only: only);
+      touched = true;
+    }
+
+    if (whole('sales') || whole('sale_payments') || !quiet('sales')) {
+      final only = whole('sales') || whole('sale_payments') ? null : ids['sales']!;
+      final pays = <String, List<Map<String, Object?>>>{};
+      for (final p in only == null ? await q('sale_payments') : await some('sale_payments', only, column: 'sale_id')) {
+        (pays[p['sale_id'] as String] ??= []).add(p);
+      }
+      final sales = only == null ? await q('sales') : await some('sales', only);
+      b.saleBase
+        ..removeWhere((id, _) => !dirty.contains(id) && (only?.contains(id) ?? true))
+        ..addAll({for (final r in sales) if (!dirty.contains(r['id'])) r['id'] as String: '${r['updated_at'] ?? ''}'});
+      replace(l.salesT, sales, (r) => Sale.fromRow(r, pays[r['id']] ?? const []), (s) => s.id, only: only);
+      touched = true;
+    }
     if (l.role?.canSeeAllSales ?? false) {
-      replace(l.purchasesT, await q('purchases'), Purchase.fromRow, (p) => p.id);
-      replace(l.expensesT, await q('expenses'), Expense.fromRow, (e) => e.id);
-      replace(l.closesT, await q('cash_closes'), CashClose.fromRow, (c) => c.id);
-      replace(l.debtPaymentsT, await q('debt_payments'), DebtPayment.fromRow, (d) => d.id);
-      replace(l.customerDebtsT, await q('customer_debts'), CustomerDebt.fromRow, (d) => d.id);
-      final opening = await few('stock_opening');
-      l.openingT.updateAll((_, _) => 0);
-      for (final r in opening) {
-        l.openingT[(r['karat'] as num).toInt()] = numOr0(r['grams']);
+      await table('purchases', l.purchasesT, Purchase.fromRow, (p) => p.id);
+      await table('expenses', l.expensesT, Expense.fromRow, (e) => e.id);
+      await table('cash_closes', l.closesT, CashClose.fromRow, (c) => c.id);
+      await table('debt_payments', l.debtPaymentsT, DebtPayment.fromRow, (d) => d.id);
+      await table('customer_debts', l.customerDebtsT, CustomerDebt.fromRow, (d) => d.id);
+      if (!quiet('stock_opening')) {
+        final opening = await few('stock_opening');
+        l.openingT.updateAll((_, _) => 0);
+        for (final r in opening) {
+          l.openingT[(r['karat'] as num).toInt()] = numOr0(r['grams']);
+        }
+        touched = true;
       }
       // Tools (v147): a server without their tables (SQL not applied yet)
       // must not break the sync of everything else.
       Future<void> tool(Future<void> Function() f) async {
         try {
           await f();
-        } on sb.PostgrestException catch (_) {}
+        } on sb.PostgrestException catch (_) {
+          // The next pull asks for it again, also when only changes are read.
+          missed = true;
+        }
       }
 
-      await tool(() async => replace(l.scrapT, await q('scrap_purchases'), ScrapPurchase.fromRow, (x) => x.id));
-      await tool(() async => replace(l.workshopsT, await q('workshops'), Workshop.fromRow, (x) => x.id));
-      await tool(() async => replace(l.ordersT, await q('shop_orders'), ShopOrder.fromRow, (x) => x.id));
-      await tool(() async => replace(l.workshopMovesT, await q('workshop_moves'), WorkshopMove.fromRow, (x) => x.id));
+      await tool(() => table('scrap_purchases', l.scrapT, ScrapPurchase.fromRow, (x) => x.id));
+      await tool(() => table('workshops', l.workshopsT, Workshop.fromRow, (x) => x.id));
+      await tool(() => table('shop_orders', l.ordersT, ShopOrder.fromRow, (x) => x.id));
+      await tool(() => table('workshop_moves', l.workshopMovesT, WorkshopMove.fromRow, (x) => x.id));
     }
-    replace(l.customersT, await q('customers'), Customer.fromRow, (c) => c.id);
-    replace(l.membersT, await q('members'), Member.fromRow, (m) => m.id);
-    final kv = {for (final r in await few('shop_settings')) r['key'] as String: r['value']};
-    if (kv.isNotEmpty && !b.queue.ops.any((o) => o.table == 'shop_settings')) l.settingsV = ShopSettings.fromKv(kv);
-    await pullPrices(notify: false);
+    await table('customers', l.customersT, Customer.fromRow, (c) => c.id);
+    await table('members', l.membersT, Member.fromRow, (m) => m.id);
+    if (!quiet('shop_settings')) {
+      final kv = {for (final r in await few('shop_settings')) r['key'] as String: r['value']};
+      if (kv.isNotEmpty && !b.queue.mine.any((o) => o.table == 'shop_settings')) l.settingsV = ShopSettings.fromKv(kv);
+      touched = true;
+    }
+    if (!quiet('price_snapshots')) {
+      await pullPrices(notify: false);
+      touched = true;
+    }
+    live(const []);
+    if (ch != null && !missed) {
+      _mark = (rev: (ch['rev'] as num).toInt(), scope: '${ch['scope']}', key: key, at: from?.at ?? DateTime.now());
+    }
+    if (!touched) return;
     l.changed();
     b.scheduleSave();
   }
@@ -649,7 +884,15 @@ class SupabaseAuthService implements AuthService {
   Future<AppUser?> _resolve() async {
     final u = b.client.auth.currentUser;
     if (u == null) return null;
+    await b._adoptUser(u.id);
     unawaited(b.checkHub());
+    // «تسجيل الخروج من كل الأجهزة» (v170); offline or an older server: stay.
+    try {
+      if (await b.client.rpc('device_ping') == false) {
+        await signOut();
+        return null;
+      }
+    } catch (_) {}
     await b.registerClient();
     AccessStatus? acc;
     try {
@@ -929,11 +1172,16 @@ class SupabaseAuthService implements AuthService {
 
   @override
   Future<void> signOut() async {
+    // What is still waiting goes out under its own account first.
+    try {
+      if (b.queue.pending > 0) await b.engine.syncNow().timeout(const Duration(seconds: 8));
+    } catch (_) {}
     await _logAuth('logout');
     try {
       await b.client.auth.signOut(scope: sb.SignOutScope.local);
     } catch (_) {}
     b.local.auth.publish(const AuthState.signedOut());
+    await b.clearDevice();
   }
 
   void dispose() => _sub.cancel();
@@ -1237,4 +1485,7 @@ class SupabaseDevices implements DevicesService {
 
   @override
   Future<ShopDevices> lockMember(String memberId, {required bool locked}) => _call('owner_lock_member', {'p_member': memberId, 'p_locked': locked});
+
+  @override
+  Future<ShopDevices> signOutOthers() async => _call('owner_sign_out_all', {'p_shop': _shop()});
 }
