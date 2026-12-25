@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/widgets/gold_logo.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/tools/locked_tool.dart';
 import 'package:gold_shop_app/features/admin/admin_screen.dart';
 import 'package:gold_shop_app/features/auth/login_screen.dart';
 import 'package:gold_shop_app/features/customers/customers_screen.dart';
@@ -78,8 +79,8 @@ GoRouter buildRouter({required AuthService auth, String? initialLocation, ShopSc
             SlidingBranchContainer(currentIndex: shell.currentIndex, children: children),
         branches: [
           StatefulShellBranch(routes: [GoRoute(path: Routes.main, builder: (_, _) => screens.home?.call() ?? const SalesScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: Routes.reports, builder: (_, _) => screens.reports?.call() ?? const ReportsScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: Routes.customers, builder: (_, _) => screens.customers?.call() ?? const CustomersScreen())]),
+          StatefulShellBranch(routes: [GoRoute(path: Routes.reports, builder: (_, _) => LockedTab(tool: Features.reports, title: 'التقارير', message: 'التقارير غير مفعّلة لهذا المحل', builder: (_) => screens.reports?.call() ?? const ReportsScreen()))]),
+          StatefulShellBranch(routes: [GoRoute(path: Routes.customers, builder: (_, _) => LockedTab(tool: Features.customers, title: tx('الزبائن', 'العملاء'), message: tx('الزبائن غير مفعّلين لهذا المحل', 'سجل العملاء غير مفعّل لهذا المحل'), builder: (_) => screens.customers?.call() ?? const CustomersScreen()))]),
           StatefulShellBranch(navigatorKey: settingsNav, routes: [GoRoute(path: Routes.settings, builder: (_, _) => screens.settings?.call() ?? const SettingsScreen())]),
           StatefulShellBranch(routes: [GoRoute(path: Routes.workshop, builder: (_, _) => screens.workshop?.call() ?? const WorkshopScreen())]),
         ],

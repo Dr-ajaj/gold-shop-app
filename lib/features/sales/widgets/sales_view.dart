@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/features/tools/locked_tool.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/theme/seasonal/snow_cap.dart';
@@ -299,8 +300,8 @@ class BasketInvoiceBar extends ConsumerWidget {
     Future<void> run(Future<void> Function() f) async {
       try {
         await f();
-      } on Object {
-        if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('تعذّر التصدير')));
+      } on Object catch (e) {
+        if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(sendErrorText(e))));
       }
     }
 
@@ -311,12 +312,12 @@ class BasketInvoiceBar extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           TwoCols(
-            PillButton(
+            SendLock(child: PillButton(
               label: 'فاتورة واحدة للكل',
               kind: BtnKind.wa,
               onPressed: NumMask.on ? null : () => run(() => shareBasketInvoice(ref, sales)),
-            ),
-            PillButton(
+            )),
+            SendLock(child: PillButton(
               label: 'فواتير منفصلة',
               kind: BtnKind.ghost,
               onPressed: NumMask.on
@@ -326,7 +327,7 @@ class BasketInvoiceBar extends ConsumerWidget {
                           await shareSaleInvoice(ref, s);
                         }
                       }),
-            ),
+            )),
           ),
           const SizedBox(height: 8),
           PillButton(label: 'تم', kind: BtnKind.ghost, small: true, onPressed: () => ref.read(lastBasketProvider.notifier).clear()),

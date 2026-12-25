@@ -33,6 +33,7 @@ class LockBadge extends StatelessWidget {
     final c = context.shop;
     return Stack(
       clipBehavior: Clip.none,
+      fit: StackFit.passthrough, // same size as without the lock
       children: [
         child,
         PositionedDirectional(
@@ -59,6 +60,49 @@ class LockBadge extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A whole tab the shop's package keeps closed (v172): its title and the note.
+class LockedTab extends ConsumerWidget {
+  const LockedTab({super.key, required this.tool, required this.title, required this.message, required this.builder});
+  final String tool, title, message;
+  final WidgetBuilder builder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(featureOpenProvider(tool))) return builder(context);
+    return SafeArea(
+      bottom: false,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.headlineLarge),
+                const SizedBox(height: 12),
+                LockedToolNote(message),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A button that sends an invoice or a statement: the small lock on it while
+/// sending is closed (the tap then says so, see `ensureCanSend`).
+class SendLock extends ConsumerWidget {
+  const SendLock({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => LockBadge(locked: !ref.watch(featureOpenProvider(Features.whatsapp)), child: child);
 }
 
 /// A short press-in when tapped (off when animations are disabled).

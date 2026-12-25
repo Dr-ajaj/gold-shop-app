@@ -60,6 +60,7 @@ class FakePieces implements PiecesRepository {
     b.require((r) => r.canEditStock);
     final old = piecesT[p.id];
     _checkLimits(p, old);
+    if (old?.karat != p.karat) b.checkKarat(p.karat, p.id);
     final next = piecesT.values.fold(1000, (a, x) => x.number > a ? x.number : a) + 1;
     var x = p.copyWith(number: old?.number ?? next, saleId: () => old?.saleId, createdAt: old?.createdAt ?? b.clock.now());
     final store = photos, bytes = p.photo;

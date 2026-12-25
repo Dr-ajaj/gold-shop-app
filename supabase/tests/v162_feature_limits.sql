@@ -68,7 +68,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1','10000000-0000-000
 select pg_temp.check(public.admin_set_feature(:'shop', 'display_pieces', 'on') is not null, 'pieces opened');
 select pg_temp.check((select f -> 'limits' = 'null'::jsonb and f -> 'limit_keys' = '["categories","pieces","designs"]'::jsonb
   from jsonb_array_elements(public.admin_features(:'shop') -> 'features') f where f ->> 'key' = 'display_pieces'), 'hub: no numbers yet, three can be set');
-select pg_temp.check((select f -> 'limit_keys' = '[]'::jsonb from jsonb_array_elements(public.admin_features(:'shop') -> 'features') f where f ->> 'key' = 'workshop'), 'other tools have none');
+select pg_temp.check((select f -> 'limit_keys' = '[]'::jsonb from jsonb_array_elements(public.admin_features(:'shop') -> 'features') f where f ->> 'key' = 'scrap'), 'other tools have none');
 select pg_temp.reset();
 
 -- ---------- no row: no limit ----------
@@ -82,7 +82,7 @@ select pg_temp.reset();
 
 -- ---------- the hub sets them ----------
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1','10000000-0000-0000-0000-0000000000d1');
-select pg_temp.expect_err(format($q$select public.admin_set_feature_limits(%L, 'workshop', null, '{}')$q$, :'shop'), '22023');
+select pg_temp.expect_err(format($q$select public.admin_set_feature_limits(%L, 'scrap', null, '{}')$q$, :'shop'), '22023');
 select pg_temp.expect_err(format($q$select public.admin_set_feature_limits(%L, 'display_pieces', null, '{"x":1}')$q$, :'shop'), '22023');
 select pg_temp.expect_err(format($q$select public.admin_set_feature_limits(%L, 'display_pieces', null, '{"pieces":0}')$q$, :'shop'), '22023');
 select pg_temp.expect_err(format($q$select public.admin_set_feature_limits(%L, 'display_pieces', null, '{"pieces":"9"}')$q$, :'shop'), '22023');

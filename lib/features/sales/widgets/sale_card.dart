@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/features/tools/locked_tool.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
@@ -86,7 +87,7 @@ class SaleCard extends ConsumerWidget {
             if (expanded) ...[
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: PillButton(
+              child: SendLock(child: PillButton(
                 label: 'إرسال الفاتورة',
                 kind: BtnKind.wa,
                 small: true,
@@ -97,11 +98,11 @@ class SaleCard extends ConsumerWidget {
                     if (context.mounted && r.path != null && !r.cancelled && (r.message.startsWith('تم الحفظ') || r.message.contains('Ctrl+V'))) {
                       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(r.message)));
                     }
-                  } on Object {
-                    if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text('تعذّر التصدير')));
+                  } on Object catch (e) {
+                    if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(sendErrorText(e))));
                   }
                 },
-              ),
+              )),
             ),
             if (onEdit != null || onDelete != null)
               Padding(

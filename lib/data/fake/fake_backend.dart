@@ -170,6 +170,31 @@ class FakeBackend {
 
   /// Every local write starts here: role check, then the [writeLock]. Throws
   /// before the cache or the sync queue is touched.
+  /// The shop's package keeps [key] open (v172).
+  void requireOpen(String key) {
+    if (!features.isOpen(key)) throw toolLocked;
+  }
+
+  /// The most karats the shop may sell or show (v172), as the server checks:
+  /// a karat in use always passes. Row [id] itself does not count.
+  void checkKarat(int karat, String id) => checkKarats([(karat, id)]);
+
+  /// Several new rows at once.
+  void checkKarats(List<(int, String)> rows) {
+    final max = features.limit(Features.shopLimits, 'karats');
+    if (max == null) return;
+    final ids = {for (final (_, id) in rows) id};
+    final used = {
+      ...features.karatsInUse,
+      for (final s in salesT.values) if (!s.isDeleted && !ids.contains(s.id)) s.karat,
+      for (final p in pieces.available) if (!ids.contains(p.id)) p.karat,
+    };
+    for (final (karat, _) in rows) {
+      if (!used.contains(karat) && used.length >= max) throw DataException('feature_limit', pieceLimitMessage('karats', max));
+      used.add(karat);
+    }
+  }
+
   void require(bool Function(Role r) allowed) {
     final r = role;
     if (r == null || !allowed(r)) throw DataException.permission;
@@ -424,6 +449,7 @@ class _FakeSales implements SalesRepository {
   @override
   Future<Sale> add(Sale sale) async {
     b.require((r) => r.canAddSales);
+    b.checkKarat(sale.karat, sale.id);
     final s = _put(sale);
     b.wrote('sales', 'sale', s.toJson());
     b.changed();
@@ -434,6 +460,8 @@ class _FakeSales implements SalesRepository {
   Future<void> addAll(List<Sale> sales, {Purchase? oldGold}) async {
     b.require((r) => r.canAddSales);
     if (oldGold != null) b.require((r) => r.canManagePurchases);
+    // Before anything is saved: the basket goes in whole or not at all.
+    b.checkKarats([for (final s in sales) (s.karat, s.id)]);
     final saved = [for (final s in sales) _put(s)];
     final p = oldGold == null ? null : _FakePurchases(b)._put(oldGold);
     b.wrote('sales', 'records', {'sales': [for (final s in saved) s.toJson()], 'purchases': [if (p != null) p.toRow('')]});
@@ -469,6 +497,7 @@ class _FakeSales implements SalesRepository {
   Future<Sale> update(Sale sale) async {
     b.require((r) => r.canEditSales);
     if (!b.salesT.containsKey(sale.id)) throw DataException.notFound;
+    if (b.salesT[sale.id]!.karat != sale.karat) b.checkKarat(sale.karat, sale.id);
     final s = sale.copyWith(updatedAt: b.clock.now());
     b.salesT[s.id] = s;
     b.wrote('sales', 'sale', s.toJson());
@@ -618,6 +647,7 @@ class _FakeCustomers implements CustomersRepository {
   @override
   Future<CustomerDebt> addDebt(CustomerDebt d) async {
     b.require((r) => r.canRecordDebtPayments);
+    b.requireOpen(Features.customers);
     if (!b.customersT.containsKey(d.customerId)) throw DataException.notFound;
     final x = CustomerDebt(id: d.id, customerId: d.customerId, date: d.date, amountUsd: d.amountUsd, note: d.note, createdAt: b.clock.now());
     b.customerDebtsT[x.id] = x;
@@ -630,6 +660,7 @@ class _FakeCustomers implements CustomersRepository {
   @override
   Future<void> deleteDebt(String id) async {
     b.require((r) => r.canRecordDebtPayments);
+    b.requireOpen(Features.customers);
     if (b.customerDebtsT.remove(id) == null) throw DataException.notFound;
     b.wrote('customer_debts', 'delete', {'id': id});
     b.log(ActivityAction.delete, 'customer_debts', id, tx('دين', 'مستحق'));
@@ -639,6 +670,7 @@ class _FakeCustomers implements CustomersRepository {
   @override
   Future<Customer> add(Customer c) async {
     b.require((r) => r.canAddCustomers);
+    b.requireOpen(Features.customers);
     final x = Customer(id: c.id, name: c.name, phone: c.phone, notes: c.notes, createdAt: b.clock.now());
     b.customersT[x.id] = x;
     b.wrote('customers', 'upsert', x.toRow(''));
@@ -650,6 +682,7 @@ class _FakeCustomers implements CustomersRepository {
   @override
   Future<Customer> update(Customer c) async {
     b.require((r) => r.canEditCustomers);
+    b.requireOpen(Features.customers);
     if (!b.customersT.containsKey(c.id)) throw DataException.notFound;
     b.customersT[c.id] = c;
     b.wrote('customers', 'upsert', c.toRow(''));
@@ -661,6 +694,7 @@ class _FakeCustomers implements CustomersRepository {
   @override
   Future<void> delete(String id) async {
     b.require((r) => r.canEditCustomers);
+    b.requireOpen(Features.customers);
     final c = b.customersT.remove(id);
     b.wrote('customers', 'delete', {'id': id});
     if (c == null) throw DataException.notFound;
@@ -671,6 +705,7 @@ class _FakeCustomers implements CustomersRepository {
   @override
   Future<void> deleteWithRecords(String id) async {
     b.require((r) => r.canEditCustomers);
+    b.requireOpen(Features.customers);
     final c = b.customersT[id];
     if (c == null) throw DataException.notFound;
     // Children first (foreign keys): the order an older server needs.
@@ -702,6 +737,7 @@ class _FakeCustomers implements CustomersRepository {
   @override
   Future<DebtPayment> addDebtPayment(DebtPayment p) async {
     b.require((r) => r.canRecordDebtPayments);
+    b.requireOpen(Features.customers);
     b.debtPaymentsT[p.id] = p;
     b.wrote('debt_payments', 'upsert', p.toRow(''));
     b.changed();
@@ -711,6 +747,7 @@ class _FakeCustomers implements CustomersRepository {
   @override
   Future<void> deleteDebtPayment(String id) async {
     b.require((r) => r.canRecordDebtPayments);
+    b.requireOpen(Features.customers);
     b.debtPaymentsT.remove(id);
     b.wrote('debt_payments', 'delete', {'id': id});
     b.changed();
@@ -731,6 +768,7 @@ class _FakeExpenses implements ExpensesRepository {
   @override
   Future<Expense> add(Expense e) async {
     b.require((r) => r.canManageExpenses);
+    b.requireOpen(Features.expenses);
     b.expensesT[e.id] = e;
     b.wrote('expenses', 'upsert', e.toRow(''));
     b.log(ActivityAction.add, 'expenses', e.id, NumMask.raw(() => 'مصروف: ${e.category} · ${b._logMoney(e.amountUsd)}'));
@@ -741,6 +779,7 @@ class _FakeExpenses implements ExpensesRepository {
   @override
   Future<Expense> update(Expense e) async {
     b.require((r) => r.canManageExpenses);
+    b.requireOpen(Features.expenses);
     b.expensesT[e.id] = e;
     b.wrote('expenses', 'upsert', e.toRow(''));
     b.log(ActivityAction.edit, 'expenses', e.id, NumMask.raw(() => 'مصروف: ${e.category} · ${b._logMoney(e.amountUsd)}'));
@@ -751,6 +790,7 @@ class _FakeExpenses implements ExpensesRepository {
   @override
   Future<void> delete(String id) async {
     b.require((r) => r.canManageExpenses);
+    b.requireOpen(Features.expenses);
     final e = b.expensesT.remove(id);
     b.wrote('expenses', 'delete', {'id': id});
     if (e != null) b.log(ActivityAction.delete, 'expenses', id, NumMask.raw(() => 'مصروف: ${e.category} · ${b._logMoney(e.amountUsd)}'));
@@ -776,6 +816,7 @@ class _FakeCashCloses implements CashClosesRepository {
   @override
   Future<CashClose> add(CashClose c) async {
     b.require((r) => r.canCloseCash);
+    b.requireOpen(Features.cashbox);
     final x = CashClose(id: c.id, date: c.date, expected: c.expected, counted: c.counted, note: c.note, closedBy: b.auth.current.user?.id, createdAt: b.clock.now());
     b.closesT[x.id] = x;
     b.wrote('cash_closes', 'upsert', x.toRow('')..remove('closed_by'));

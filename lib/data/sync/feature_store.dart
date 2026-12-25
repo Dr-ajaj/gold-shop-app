@@ -33,6 +33,7 @@ class FeatureStore {
   Set<String>? _known;
   int? _staffLimit, _staffUsed;
   Map<String, Map<String, int>> _limits = const {};
+  Set<int> _karats = const {};
   DateTime? _fetchedAt;
   final _hub = ChangeHub();
 
@@ -53,11 +54,19 @@ class FeatureStore {
   /// `pieces` of «المعروضات»); null = no limit.
   int? limit(String key, String what) => _limits[key]?[what];
 
+  /// Karats the whole shop sells or shows (v172), told only when limited.
+  Set<int> get karatsInUse => _karats;
+
   /// When the server last answered (device clock); null = never.
   DateTime? get fetchedAt => _fetchedAt;
 
-  bool isOpen(String key) =>
-      _open.contains(key) || (Features.defaultOpen.contains(key) && !(_known?.contains(key) ?? false));
+  bool isOpen(String key) {
+    if (_open.contains(key)) return true;
+    if (_known?.contains(key) ?? false) return false;
+    // A server older than v172 has no switch of its own for these two.
+    final parent = Features.partOf[key];
+    return parent != null ? isOpen(parent) : Features.defaultOpen.contains(key);
+  }
 
   /// Every key open right now: [open] plus the default-open keys the server
   /// did not close.
@@ -76,6 +85,8 @@ class FeatureStore {
       for (final e in l.entries)
         if (e.value is Map) '${e.key}': {for (final x in (e.value as Map).entries) if (x.value is num) '${x.key}': (x.value as num).toInt()},
   };
+
+  static Set<int> _readKarats(Object? l) => {if (l is List) for (final k in l) if (k is num) k.toInt()};
 
   void _readStaff(Object? staff) {
     if (staff is Map) {
@@ -96,6 +107,7 @@ class FeatureStore {
       _known = j['known'] is List ? _keys(j['known']) : null;
       _readStaff(j['staff']);
       _limits = _readLimits(j['limits']);
+      _karats = _readKarats(j['karats']);
       _fetchedAt = DateTime.tryParse('${j['fetched_at']}');
       _hub.notify();
     } catch (_) {}
@@ -119,6 +131,7 @@ class FeatureStore {
     _known = answer['known'] is List ? _keys(answer['known']) : null;
     _readStaff(answer['staff']);
     _limits = _readLimits(answer['limits']);
+    _karats = _readKarats(answer['karats']);
     _fetchedAt = now;
     _hub.notify();
     await store.write(
@@ -128,6 +141,7 @@ class FeatureStore {
         if (_known != null) 'known': _known!.toList()..sort(),
         if (answer['staff'] is Map) 'staff': {'limit': _staffLimit, 'used': _staffUsed},
         if (_limits.isNotEmpty) 'limits': _limits,
+        if (_karats.isNotEmpty) 'karats': _karats.toList(),
         'fetched_at': now.toUtc().toIso8601String(),
       }),
     );
@@ -163,12 +177,15 @@ DataException staffLimitError(int? limit) => DataException('staff_limit', staffL
 /// A server error that is the plan's employee limit.
 bool isStaffLimitMessage(String? message) => message != null && message.contains('staff_limit_reached');
 
-/// «حدود المعروضات» (v162): [what] is `pieces`, `categories` or `designs`.
+/// A limit of the shop (v162, v172): [what] is `pieces`, `categories`,
+/// `designs`, `workshops` or `karats`.
 String pieceLimitMessage(String? what, Object? limit) {
   final n = limit == null ? '' : ' ($limit)';
   return switch (what) {
     'categories' => 'وصلت إلى الحد الأقصى للتصنيفات في نسختك$n. اختر تصنيفاً مستخدماً، أو تواصل مع المطوّر لزيادة العدد.',
     'designs' => 'وصلت إلى الحد الأقصى للأشكال في نسختك$n. لزيادة العدد تواصل مع المطوّر.',
+    'workshops' => 'وصلت إلى الحد الأقصى للورش في نسختك$n. لزيادة العدد تواصل مع المطوّر.',
+    'karats' => 'وصلت إلى الحد الأقصى للعيارات في نسختك$n. اختر عياراً مستخدماً، أو تواصل مع المطوّر لزيادة العدد.',
     _ => 'وصلت إلى الحد الأقصى للقطع المعروضة في نسختك$n. لزيادة العدد تواصل مع المطوّر.',
   };
 }
@@ -208,6 +225,26 @@ abstract final class Features {
   /// as WebP. Closed = JPEG as before.
   static const photoWebp = 'photo_webp';
 
+  /// The packages' locks (v172). Closed = nothing new is written and the
+  /// screen is locked; what was saved stays and still counts.
+  static const cashbox = 'cashbox';
+  static const expenses = 'expenses';
+  static const customers = 'customers';
+  static const reports = 'reports';
+  static const zakat = 'zakat';
+
+  /// Sending invoices and statements.
+  static const whatsapp = 'whatsapp';
+
+  /// The e-invoice code on the invoice.
+  static const zatca = 'zatca';
+
+  /// Only carries limits (`karats`).
+  static const shopLimits = 'shop_limits';
+
   /// Keys open unless the server knows them and keeps them closed.
-  static const defaultOpen = {autoPrices, settingsTools, photoWebp};
+  static const defaultOpen = {autoPrices, settingsTools, photoWebp, cashbox, expenses, customers, reports, zakat, whatsapp, zatca};
+
+  /// Follow another key on a server that does not know them.
+  static const partOf = {cashbox: settingsTools, expenses: settingsTools};
 }

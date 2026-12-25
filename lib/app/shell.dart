@@ -21,6 +21,9 @@ class AppTab {
 /// Branch of الإعدادات (carries the update dot).
 const settingsBranch = 3;
 
+/// «التقارير» and «العملاء»: locked when the shop's package closes them.
+const reportsBranch = 1, customersBranch = 2;
+
 /// Branch of الورشة (a tool: tilted lock while the shop has not opened it).
 const workshopBranch = 4;
 
@@ -62,7 +65,11 @@ class AppShell extends ConsumerWidget {
         ..showSnackBar(SnackBar(content: Text(text, textAlign: TextAlign.center), duration: const Duration(seconds: 8)));
     });
     final tabs = tabsFor(ref.watch(currentRoleProvider));
-    final locked = {if (!ref.watch(featureOpenProvider('workshop'))) workshopBranch};
+    final locked = {
+      if (!ref.watch(featureOpenProvider(Features.workshop))) workshopBranch,
+      if (!ref.watch(featureOpenProvider(Features.reports))) reportsBranch,
+      if (!ref.watch(featureOpenProvider(Features.customers))) customersBranch,
+    };
     final selected = tabs.indexWhere((t) => t.branch == shell.currentIndex).clamp(0, tabs.length - 1);
     void go(int i) {
       final b = tabs[i].branch;
