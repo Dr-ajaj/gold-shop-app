@@ -406,4 +406,7 @@ abstract interface class DevicesService {
   Future<ShopDevices> load();
   Future<ShopDevices> decide(String id, {required bool approve});
   Future<ShopDevices> lockMember(String memberId, {required bool locked});
+
+  /// Ends every session of the shop except the one asking (v170).
+  Future<ShopDevices> signOutOthers();
 }
