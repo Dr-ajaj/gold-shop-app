@@ -15,6 +15,7 @@ import 'export_models.dart';
 import 'file_delivery.dart';
 import 'invoice_image.dart' show exportOptionsOf;
 import 'pdf_report.dart';
+import 'stock_period.dart';
 import 'xlsx_report.dart';
 
 /// All records the reports/exports read, live (sales, purchases, expenses,
@@ -68,8 +69,20 @@ Future<ExportOutcome> runExport(WidgetRef ref, ExportKind kind, String? from, St
   try {
     final data = await ref.read(exportDataProvider.future);
     final hasSales = data.salesIn(from, to).isNotEmpty;
+    // The sample shop also exports the stock of the period (الجرد) and clients.
+    final store = ref.read(branchesProvider);
+    StockPeriod? stock;
+    if (store != null) {
+      final customers = await ref.read(customersRepoProvider).watchCustomers().first;
+      final sales = data.salesIn(from, to);
+      stock = stockPeriod(store, from, to, [
+        for (final c in customers)
+          if (sales.any((s) => s.customerId == c.id)) StockClient(c.name, c.phone, [for (final s in sales) if (s.customerId == c.id) s]),
+      ]);
+    }
     final hasAny = hasSales || data.purchasesIn(from, to).isNotEmpty;
-    if (kind == ExportKind.pdf ? !hasSales : !hasAny) {
+    final hasStock = stock != null && stock.rows.isNotEmpty;
+    if (!hasStock && (kind == ExportKind.pdf ? !hasSales : !hasAny)) {
       return const ExportOutcome('لا توجد عمليات بيع في هذه الفترة');
     }
     final shop = ref.read(shopConfigProvider);
@@ -78,11 +91,11 @@ Future<ExportOutcome> runExport(WidgetRef ref, ExportKind kind, String? from, St
     final delivery = ref.read(fileDeliveryProvider);
     if (kind == ExportKind.pdf) {
       final assets = await ExportAssets.load(shop);
-      final pdf = await buildSalesPdf(data: data, from: from, to: to, shop: shop, assets: assets, options: options);
+      final pdf = await buildSalesPdf(data: data, from: from, to: to, shop: shop, assets: assets, options: options, stock: stock);
       final r = await delivery.deliver(bytes: pdf.bytes, filename: '${stem}_${from}_$to.pdf', mime: 'application/pdf');
       return ExportOutcome(r.message, ok: !r.cancelled);
     }
-    final bytes = buildLedgerXlsx(data: data, from: from, to: to, shopName: shop.nameAr, options: options);
+    final bytes = buildLedgerXlsx(data: data, from: from, to: to, shopName: shop.nameAr, options: options, stock: stock);
     final r = await delivery.deliver(
       bytes: bytes,
       filename: '${stem}_${from}_$to.xlsx',
