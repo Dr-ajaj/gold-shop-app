@@ -1,5 +1,6 @@
 import '../backup/backup_vault.dart';
 import '../backup/device_backup.dart';
+import '../backup/shop_restore.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
@@ -165,6 +166,7 @@ class SupabaseBackend {
     devices: SupabaseDevices(this),
     push: webPushSupported() ? SupabasePush(this) : null,
     deviceBackup: deviceBackup,
+    restore: deviceBackup == null ? null : ShopRestore(shopId: hubShopId.isEmpty ? deviceBackup!.shopId : hubShopId, available: () => holdsNothing, send: restore),
     developerEmails: local.developerEmails,
   );
 
@@ -328,6 +330,43 @@ class SupabaseBackend {
       'workshop_moves': [for (final m in local.workshopMovesT.values) m.toJson()],
       'settings': local.settingsV.toKv(),
   };
+
+  /// A pulled shop with no record at all, and nothing waiting to be sent.
+  bool get holdsNothing =>
+      shopId != null &&
+      _pulled &&
+      queue.ops.isEmpty &&
+      local.auth.current.user?.role == Role.owner &&
+      [
+        local.salesT, local.purchasesT, local.customersT, local.expensesT, local.closesT, local.debtPaymentsT, local.customerDebtsT, //
+        local.scrapT, local.workshopsT, local.workshopMovesT, local.ordersT,
+      ].every((t) => t.isEmpty) &&
+      local.openingT.values.every((g) => g == 0);
+
+  /// Sends a copy's content (v165 `restore_shop`): all of it or nothing. The
+  /// server refuses a shop that holds anything. Then the shop is read back.
+  Future<void> restore(Map<String, Object?> data) async {
+    final shop = shopId;
+    if (shop == null) throw DataException.permission;
+    try {
+      await registerClient();
+      await client.rpc('restore_shop', params: {'p_shop': shop, 'p_data': restorePayload(data)});
+    } on sb.PostgrestException catch (e) {
+      if (isUpdateRequired(e)) await lock.markUpdateRequired();
+      throw switch (e.code) {
+        '42501' => DataException.permission,
+        'GS409' => const DataException('not_empty', 'المحل يحتوي على بيانات، والاسترجاع لمحل فارغ فقط'),
+        'GS426' => const DataException('update', 'يجب تحديث التطبيق'),
+        'PGRST202' => const DataException('server', 'الخادم يحتاج إلى تحديث'),
+        _ => DataException('server', 'لم يتم الاسترجاع (${e.message})'),
+      };
+    } on DataException {
+      rethrow;
+    } catch (_) {
+      throw const DataException('network', 'لا يوجد اتصال — حاول بعد قليل');
+    }
+    await engine.syncNow();
+  }
 
   Future<void> _loadCache() async {
     final raw = await store.read('cache');
