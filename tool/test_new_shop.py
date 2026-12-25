@@ -24,6 +24,7 @@ class NewShop(unittest.TestCase):
 
     def test_files(self):
         out = self.run_it("--color", "primary=#0f6b4f")
+        self.assertEqual(out, os.path.join(self.t.name, "saudi/my_shop"))
         cfg = json.load(open(os.path.join(out, "shop.json"), encoding="utf-8"))
         self.assertEqual((cfg["country"], cfg["app_id"], cfg["exe_name"], cfg["supabase_url"]), ("SA", "app.goldshop.myshop", "MyShop", ""))
         self.assertEqual(cfg["colors"]["primary"], "#0F6B4F")
@@ -49,6 +50,13 @@ class NewShop(unittest.TestCase):
         self.run_it("--force")
         self.assertEqual(json.load(open(p, encoding="utf-8"))["supabase_url"], "https://x.example")
         self.assertEqual(open(os.path.join(self.t.name, "azure-pipelines.yml")).read().count("my_shop"), 1)
+
+    def test_folder_of_the_country(self):
+        self.assertEqual(self.run_it("--country", "SY"), os.path.join(self.t.name, "shops/my_shop"))
+        for extra in ((), ("--force",)):  # one id, one shop, over both folders
+            with self.assertRaises(SystemExit):
+                self.run_it(*extra)
+        self.assertFalse(os.path.exists(os.path.join(self.t.name, "saudi")))
 
     def test_refused(self):
         for extra in (["--color", "text=#CCCCCC"], ["--color", "icon_bg=#0F6B4F"], ["--icon-color", "red"], ["--color", "primary=gold"], ["--color", "nope=#000000"], ["--country", "XX"]):

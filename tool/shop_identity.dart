@@ -1,7 +1,9 @@
 // Puts one shop's identity (name, icon, colours) into every platform that
-// can't read shops/<shop>/shop.json by itself. Run it before each build:
+// can't read the shop's shop.json by itself. Run it before each build:
 //
 //   dart tool/shop_identity.dart [shop]     (default: $SHOP or dar_dahab)
+//
+// The shop's folder is shops/<shop>, or saudi/<shop> for a Saudi shop.
 //
 //   pubspec.yaml               only this shop's folder in the app + its icons
 //   web/                       name, colours and icons of the web app
@@ -14,19 +16,20 @@ import 'dart:io';
 
 void main(List<String> args) {
   final shop = args.isNotEmpty ? args.first : (Platform.environment['SHOP'] ?? 'dar_dahab');
-  final cfg = File('shops/$shop/shop.json');
+  final dir = shopDir(shop);
+  final cfg = File('$dir/shop.json');
   if (!RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(shop) || !cfg.existsSync()) {
-    stderr.writeln('no shops/$shop/shop.json');
+    stderr.writeln('no shop.json for $shop in shops/ or saudi/');
     exit(1);
   }
-  final id = ShopIdentity.fromJson(shop, jsonDecode(cfg.readAsStringSync()) as Map<String, dynamic>);
-  final icons = Directory('shops/$shop/web');
+  final id = ShopIdentity.fromJson(shop, jsonDecode(cfg.readAsStringSync()) as Map<String, dynamic>, dir: dir);
+  final icons = Directory('$dir/web');
   final missing = [
     for (final f in ['app_icon.png', 'app_icon_foreground.png', 'logo.png', 'logo_mask.png', for (final n in webIcons) 'web/$n'])
-      if (!File('shops/$shop/$f').existsSync()) f,
+      if (!File('$dir/$f').existsSync()) f,
   ];
   if (missing.isNotEmpty) {
-    stderr.writeln('shops/$shop: missing ${missing.join(', ')} (python3 tool/new_shop.py makes them)');
+    stderr.writeln('$dir: missing ${missing.join(', ')} (python3 tool/new_shop.py makes them)');
     exit(1);
   }
 
@@ -41,15 +44,19 @@ void main(List<String> args) {
   stdout.writeln('identity: ${id.appId} (${id.name})');
 }
 
+/// `shops/<shop>`, or `saudi/<shop>` when that is where its shop.json is.
+String shopDir(String shop) => File('shops/$shop/shop.json').existsSync() ? 'shops/$shop' : 'saudi/$shop';
+
 const webIcons = ['Icon-192.png', 'Icon-512.png', 'Icon-maskable-192.png', 'Icon-maskable-512.png', 'apple-touch-icon.png', 'favicon.png'];
 
 class ShopIdentity {
-  ShopIdentity({required this.shop, required this.appId, required this.name, required this.bg, required this.iconBg});
+  ShopIdentity({required this.shop, required this.dir, required this.appId, required this.name, required this.bg, required this.iconBg});
 
-  factory ShopIdentity.fromJson(String shop, Map<String, dynamic> j) {
+  factory ShopIdentity.fromJson(String shop, Map<String, dynamic> j, {String? dir}) {
     final bg = ((j['colors'] as Map?)?['bg'] as String?) ?? '#F7F3ED';
     return ShopIdentity(
       shop: shop,
+      dir: dir ?? 'shops/$shop',
       appId: (j['app_id'] as String?) ?? 'app.goldshop.${shop.replaceAll('_', '')}',
       name: (j['display_name'] as String?) ?? j['name_ar'] as String,
       bg: bg,
@@ -58,6 +65,9 @@ class ShopIdentity {
   }
 
   final String shop, appId, name;
+
+  /// The shop's folder.
+  final String dir;
 
   /// Background of the app, and of its icon.
   final String bg, iconBg;
@@ -70,10 +80,10 @@ class ShopIdentity {
   }
 
   String pubspec(String s) {
-    final assets = RegExp(r'(?:^    - shops/[^\n]*\n)+', multiLine: true);
-    if (!assets.hasMatch(s)) throw StateError('no shops/ line under assets');
-    s = s.replaceFirst(assets, '    - shops/$shop/\n');
-    s = _set(s, RegExp(r'(shops/)[a-z0-9_]+(/app_icon)'), shop);
+    final assets = RegExp(r'(?:^    - (?:shops|saudi)/[^\n]*\n)+', multiLine: true);
+    if (!assets.hasMatch(s)) throw StateError('no shop folder under assets');
+    s = s.replaceFirst(assets, '    - $dir/\n');
+    s = _set(s, RegExp(r'(: )(?:shops|saudi)/[a-z0-9_]+(/app_icon)'), dir);
     return _set(s, RegExp(r'(adaptive_icon_background: ")[^"]*(")'), iconBg);
   }
 

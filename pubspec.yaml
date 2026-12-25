@@ -89,7 +89,7 @@ flutter:
   uses-material-design: true
 
   # The shop this build is for: `dart tool/shop_identity.dart <shop>` rewrites
-  # the shops/ line here and the icon paths below (see README).
+  # the shop's folder here and the icon paths below (see README).
   assets:
     - shops/dar_dahab/
     # Photos of the showcase pieces only; a real shop starts empty.

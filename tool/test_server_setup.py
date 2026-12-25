@@ -2,7 +2,7 @@
 
 With PGHOST/PGPORT/PGUSER of a throwaway local Postgres, the whole file is
 also run there (supabase/tests/stub_*.sql stand in for Supabase)."""
-import os, re, subprocess, sys, unittest
+import os, re, subprocess, sys, tempfile, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import server_setup as ss  # noqa: E402
@@ -23,6 +23,13 @@ class Text(unittest.TestCase):
         self.assertEqual(re.findall(r"^-- ===== (\d+_\S+) =====$", sql, re.M), names)
         self.assertTrue(sql.rstrip().endswith("commit;"))
         self.assertNotIn("<project-ref>.supabase.co", ss.build(SY, "a@b.co", ss.migrations()))
+
+    def test_the_folder(self):
+        with tempfile.TemporaryDirectory() as t:
+            out = ss.main(["saudi_base", "--owner", "a@b.co", "--out", os.path.join(t, "x.sql")])
+            self.assertTrue(open(out, encoding="utf-8").read().startswith("-- saudi_base:"))
+        with self.assertRaises(SystemExit):
+            ss.main(["no_such_shop", "--owner", "a@b.co"])
 
 
 @unittest.skipUnless(os.environ.get("PGHOST"), "no local Postgres")
