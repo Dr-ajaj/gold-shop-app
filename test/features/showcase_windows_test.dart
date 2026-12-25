@@ -158,8 +158,11 @@ void main() {
       f.branches?.show(BranchStore.olaya);
       await openStock(t);
       final save = find.byKey(const ValueKey('saveOpening24'));
-      expect(save, x);
-      if (!showcase) return;
+      if (!showcase) return expect(save, findsNothing);
+      // Once stored the field is hidden; the pencil brings it back.
+      expect(save, findsNothing);
+      await t.tap(find.byKey(const ValueKey('editOpening24')));
+      await t.settle();
       await t.enterText(find.byKey(const ValueKey('opening24')), '123.5');
       await t.settle();
       await t.ensureVisible(save);
@@ -167,7 +170,8 @@ void main() {
       await t.tap(save);
       await t.settle();
       expect(find.text('تم حفظ رصيد عيار 24 ✓'), findsOneWidget);
-      expect(find.text('تم الحفظ ✓'), findsOneWidget);
+      expect(find.byKey(const ValueKey('editOpening24')), findsOneWidget);
+      expect(save, findsNothing);
       final c = ProviderScope.containerOf(t.element(find.byType(StockPage)));
       expect(c.read(stockOpeningProvider).value![24], 123.5);
     });
