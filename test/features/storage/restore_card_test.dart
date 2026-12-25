@@ -1,10 +1,13 @@
-/// «استرجاع نسخة»: a copy goes back only on an empty shop, only
+/// «النسخة الاحتياطية»: one button makes the one file (PDF, Excel, Word and
+/// the part a restore reads); a copy goes back only on an empty shop, only
 /// this shop's, and nothing is sent before the last button.
 library;
 
 import 'dart:convert';
 import 'dart:typed_data';
 
+// ignore: depend_on_referenced_packages
+import 'package:archive/archive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_shop_app/core/config/shop_config.dart';
@@ -12,6 +15,7 @@ import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/backup/backup_crypto.dart';
 import 'package:gold_shop_app/data/backup/backup_vault_base.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/storage/backup_files.dart';
 import 'package:gold_shop_app/features/storage/device_backup_card.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,6 +23,7 @@ void main() {
   late List<Map<String, Object?>> sent;
   late bool empty;
   late MemoryVault vault;
+  late List<String> made;
   DataException? answer;
   setUp(() {
     sent = [];
@@ -40,11 +45,11 @@ void main() {
   }
 
   Future<void> show(WidgetTester t, Uint8List? file) async {
+    made = [];
     final device = DeviceBackup(vault: vault, shopId: 'my_shop', snapshot: () => {'sales': [{'id': 's9'}]}, iterations: 10);
     await t.pumpWidget(ProviderScope(
       overrides: [
         dataBackendProvider.overrideWithValue(DataBackend.fake(FakeBackend(signedInAs: Role.owner, seed: false))),
-        deviceBackupProvider.overrideWithValue(device),
         shopRestoreProvider.overrideWithValue(ShopRestore(shopId: 'my_shop', available: () => empty, send: (d) async {
           if (answer != null) throw answer!;
           sent.add(d);
@@ -54,7 +59,10 @@ void main() {
       ],
       child: MaterialApp(
         theme: buildTheme(ShopConfig.fromJson('my_shop', const {'name_ar': 'محل'}).colors),
-        home: Scaffold(body: SingleChildScrollView(child: const DeviceBackupCard())),
+        home: Scaffold(body: SingleChildScrollView(child: BackupCard(device: device, download: () async {
+          made.add('file');
+          return 'تم الحفظ';
+        }))),
       ),
     ));
     await settle(t);
@@ -92,16 +100,23 @@ void main() {
     expect(sent, isEmpty);
   });
 
-  testWidgets('a day kept on the device can be put back too', (t) async {
+  testWidgets('a copy now: the password once, then one tap; the kept day can be put back too', (t) async {
     await show(t, null);
-    await t.tap(find.byKey(const ValueKey('bkEnable')));
+    await t.tap(find.byKey(const ValueKey('stBackup')));
     await settle(t);
     await t.enterText(find.byKey(const ValueKey('bkPass1')), 'long-enough');
     await t.enterText(find.byKey(const ValueKey('bkPass2')), 'long-enough');
     await t.tap(find.byKey(const ValueKey('bkPassOk')));
     await settle(t);
+    expect(made, ['file']);
+    await t.tap(find.byKey(const ValueKey('stBackup')));
+    await settle(t);
+    expect(made, ['file', 'file']);
+    expect(find.byKey(const ValueKey('bkPass1')), findsNothing);
+
     await t.tap(find.byKey(const ValueKey('bkRestore')));
     await settle(t);
+    expect(find.byKey(const ValueKey('bkFromFile')), findsOneWidget);
     await t.tap(find.byIcon(Icons.history));
     await settle(t);
     await t.enterText(find.byKey(const ValueKey('bkPass1')), 'long-enough');
@@ -110,6 +125,20 @@ void main() {
     await t.tap(find.byKey(const ValueKey('bkRestoreOk')));
     await settle(t);
     expect((sent.single['sales'] as List).single, {'id': 's9'});
+  });
+
+  test('the restore finds its part inside the ZIP; a file for reading only has none', () async {
+    ZipEncoder z = ZipEncoder();
+    Uint8List zip(Map<String, String> f) {
+      final a = Archive();
+      f.forEach((n, v) => a.addFile(ArchiveFile(n, utf8.encode(v).length, utf8.encode(v))));
+      return Uint8List.fromList(z.encode(a)!);
+    }
+
+    expect(restoreFileIn(zip({'x.pdf': 'p', 'x.gsbackup': 'نسخة'})), 'نسخة');
+    expect(restoreFileIn(zip({'x.pdf': 'p', 'x.xlsx': 'e'})), isNull);
+    expect(restoreFileIn(utf8.encode('{}')), '{}');
+    expect(restoreFileIn(Uint8List.fromList([0xFF, 0xD8, 0xFF])), isNull);
   });
 
   for (final (what, file, pass, says) in [

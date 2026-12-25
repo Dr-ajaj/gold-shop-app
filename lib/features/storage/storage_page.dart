@@ -19,15 +19,22 @@ import 'backup_files.dart';
 import 'device_backup_card.dart';
 import 'storage_providers.dart';
 
-/// Builds the full backup and hands the ZIP to the user. Never throws;
-/// returns the line to show and whether a file went out.
+/// Builds the full backup and hands the ZIP to the user: PDF, Excel, Word and,
+/// where the daily copy is on, a fresh encrypted copy that a restore reads.
+/// Never throws; returns the line to show and whether a file went out.
 Future<(String, bool)> downloadFullBackup(WidgetRef ref) async {
   if (NumMask.on) return (maskedExportNote, false);
   try {
     final shop = ref.read(shopConfigProvider);
     final data = await collectBackup(ref, shopName: shop.nameAr);
-    final zip = await buildBackupZip(data, stem: shop.shopId.replaceAll('_', ''), assets: await ExportAssets.load(shop));
+    final device = (ref.read(currentUserProvider)?.isDeveloper ?? false) ? null : ref.read(deviceBackupProvider);
+    final on = device != null && (await device.status()).enabled;
+    // Not fresh (nothing synced since the app opened) = left out, and said so.
+    final restore = on && await device.run(force: true) ? await device.read((await device.copies()).first.name) : null;
+    final zip = await buildBackupZip(data, stem: shop.shopId.replaceAll('_', ''), assets: await ExportAssets.load(shop), restore: restore);
     final r = await ref.read(fileDeliveryProvider).deliver(bytes: zip.bytes, filename: zip.filename, mime: 'application/zip');
+    if (!r.cancelled && restore != null) await device!.markExported();
+    if (!r.cancelled && on && restore == null) return ('${r.message}\nدون ملف الاسترجاع: لم تكتمل المزامنة بعد.', true);
     return (r.message, !r.cancelled);
   } catch (e, st) {
     debugPrint('backup failed: $e\n$st');
@@ -58,8 +65,6 @@ class _StoragePageState extends ConsumerState<StoragePage> {
       if (mounted) setState(() => _busy = false);
     }
   }
-
-  Future<void> _backup() => _run(() async => (await downloadFullBackup(ref)).$1);
 
   /// Before any delete: offer the full backup first (he chooses).
   Future<bool> _offerBackup() async {
@@ -147,22 +152,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
             ),
           ),
           const SizedBox(height: 12),
-          if (ref.watch(deviceBackupProvider) != null && !(user?.isDeveloper ?? false)) ...[
-            const DeviceBackupCard(),
-            const SizedBox(height: 12),
-          ],
-          ShopCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const CardTitle('نسخة احتياطية كاملة'),
-                Text(tx('ملف واحد فيه كل التفاصيل بثلاث صيغ:', 'ملف واحد يضم جميع التفاصيل بثلاث صيغ:'), style: TextStyle(color: c.label, fontSize: 13)),
-                Text('PDF · Excel · Word', textDirection: TextDirection.ltr, textAlign: TextAlign.end, style: TextStyle(color: c.value, fontSize: 13, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 10),
-                PillButton('تنزيل النسخة', key: const ValueKey('stBackup'), block: true, onPressed: _busy ? null : _backup),
-              ],
-            ),
-          ),
+          BackupCard(download: () async => (await downloadFullBackup(ref)).$1, device: (user?.isDeveloper ?? false) ? null : ref.watch(deviceBackupProvider)),
           const SizedBox(height: 12),
           ShopCard(
             child: Column(

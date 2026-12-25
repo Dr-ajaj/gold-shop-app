@@ -1,8 +1,8 @@
-/// «النسخة اليومية على الجهاز»: turn it on with a recovery password, see the
-/// kept copies, check one opens, and save a copy outside the app.
+/// «النسخة الاحتياطية»: the copy the device keeps every day by itself, one
+/// button that makes a copy now as one file (PDF, Excel, Word and the part a
+/// restore reads), and putting a copy back on an empty shop.
 library;
 
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
@@ -12,8 +12,8 @@ import 'package:gold_shop_app/data/backup/backup_crypto.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../export/file_delivery.dart';
 import '../settings/widgets/kit.dart';
+import 'backup_files.dart';
 
 String _when(DateTime d) {
   String two(int n) => n.toString().padLeft(2, '0');
@@ -23,18 +23,22 @@ String _when(DateTime d) {
 /// Asks for a saved file; null = nothing chosen.
 final backupFilePickProvider = Provider<Future<Uint8List?> Function()>((ref) => () async => (await openFile())?.readAsBytes());
 
-class DeviceBackupCard extends ConsumerStatefulWidget {
-  const DeviceBackupCard({super.key});
+class BackupCard extends ConsumerStatefulWidget {
+  const BackupCard({super.key, required this.download, this.device});
+
+  /// Makes the file and hands it over; returns the line to show.
+  final Future<String> Function() download;
+
+  /// The daily copy of this device; null = the file alone (developer).
+  final DeviceBackup? device;
 
   @override
-  ConsumerState<DeviceBackupCard> createState() => _DeviceBackupCardState();
+  ConsumerState<BackupCard> createState() => _BackupCardState();
 }
 
-class _DeviceBackupCardState extends ConsumerState<DeviceBackupCard> {
+class _BackupCardState extends ConsumerState<BackupCard> {
   BackupStatus? _status;
   bool _busy = false;
-
-  DeviceBackup get _backup => ref.read(deviceBackupProvider)!;
 
   @override
   void initState() {
@@ -43,7 +47,7 @@ class _DeviceBackupCardState extends ConsumerState<DeviceBackupCard> {
   }
 
   Future<void> _load() async {
-    final s = await _backup.status();
+    final s = await widget.device?.status();
     if (mounted) setState(() => _status = s);
   }
 
@@ -63,36 +67,34 @@ class _DeviceBackupCardState extends ConsumerState<DeviceBackupCard> {
     if (msg != null) showToast(context, msg);
   }
 
-  Future<void> _enable() async {
-    final pass = await _askPassword(context, isNew: true);
-    if (pass == null) return;
-    await _run(
-      () async => await _backup.enable(pass)
-          ? tx('فُعّلت النسخة اليومية ✓', 'تم تفعيل النسخة اليومية ✓')
-          : tx('حُفظت كلمة السر. تُكتب النسخة بعد أول مزامنة.', 'تم حفظ كلمة السر. ستُكتب النسخة بعد أول مزامنة.'),
-    );
+  /// A copy now. The first time it asks for the recovery password, which also
+  /// starts the daily copy.
+  Future<void> _now() async {
+    final d = widget.device, s = _status;
+    if (d != null && s != null && !s.enabled) {
+      final pass = await _askPassword(context, isNew: true);
+      if (pass == null || !mounted) return;
+      await _run(() async {
+        await d.enable(pass);
+        return widget.download();
+      });
+    } else {
+      await _run(widget.download);
+    }
   }
 
-  /// Saves the newest copy outside the app (share sheet / download).
-  Future<void> _export(BackupCopy copy) => _run(() async {
-    final file = await _backup.read(copy.name);
-    if (file == null) return tx('النسخة غير موجودة', 'النسخة غير موجودة');
-    final r = await ref.read(fileDeliveryProvider).deliver(bytes: utf8.encode(file), filename: 'backup-${_when(copy.at).substring(0, 10)}.gsbackup', mime: 'application/octet-stream');
-    if (!r.cancelled) await _backup.markExported();
-    return r.message;
-  });
-
-  /// Opens a copy with the password and shows what is inside.
-  Future<void> _check(BackupCopy copy) async {
-    final file = await _backup.read(copy.name);
-    if (file == null || !mounted) return;
-    final o = await _open(file);
-    if (o != null && mounted) await _contents(o, false, title: tx('النسخة سليمة ✓', 'النسخة سليمة ✓'));
+  Future<void> _password() async {
+    final pass = await _askPassword(context, isNew: true);
+    if (pass == null) return;
+    await _run(() async {
+      await widget.device!.enable(pass);
+      return tx('حُفظت كلمة السر ✓', 'تم حفظ كلمة السر ✓');
+    });
   }
 
   /// Where the copy comes from: the days kept on this device, or a saved file.
   Future<void> _restore() async {
-    final d = _backup, copies = _status?.copies ?? const <BackupCopy>[];
+    final d = widget.device!, copies = _status?.copies ?? const <BackupCopy>[];
     var from = 'file';
     if (copies.isNotEmpty) {
       final r = await showShopSheet<String>(
@@ -118,7 +120,7 @@ class _DeviceBackupCardState extends ConsumerState<DeviceBackupCard> {
     if (from == 'file') {
       final bytes = await ref.read(backupFilePickProvider)();
       if (bytes == null || !mounted) return;
-      text = utf8.decode(bytes, allowMalformed: true);
+      text = restoreFileIn(bytes);
     } else {
       text = await d.read(from);
     }
@@ -156,14 +158,14 @@ class _DeviceBackupCardState extends ConsumerState<DeviceBackupCard> {
   }
 
   /// Shows what is inside a copy. True = put it back.
-  Future<bool> _contents(OpenedBackup o, bool can, {String? title}) async {
+  Future<bool> _contents(OpenedBackup o, bool can) async {
     final c = context.shop;
     final r = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: c.card,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Text(title ?? 'محتوى النسخة', style: const TextStyle(fontFamily: AppFonts.heading, fontSize: 18)),
+        title: const Text('محتوى النسخة', style: TextStyle(fontFamily: AppFonts.heading, fontSize: 18)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -172,13 +174,13 @@ class _DeviceBackupCardState extends ConsumerState<DeviceBackupCard> {
             for (final (label, table) in [
               ('المبيعات', 'sales'),
               ('المشتريات', 'purchases'),
-              ('الزبائن', 'customers'),
-              ('المصاريف', 'expenses'),
+              (tx('الزبائن', 'العملاء'), 'customers'),
+              (tx('المصاريف', 'المصروفات'), 'expenses'),
               ('المستحقات', 'customer_debts'),
               ('إغلاقات الصندوق', 'cash_closes'),
             ])
               KvRow(label, '${o.count(table)}'),
-            if (!can && title == null)
+            if (!can)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text('الاسترجاع متاح لمحل فارغ فقط، حتى لا تختلط البيانات.', style: TextStyle(color: c.label, fontSize: 13)),
@@ -205,45 +207,48 @@ class _DeviceBackupCardState extends ConsumerState<DeviceBackupCard> {
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
-    final s = _status;
+    final s = _status, device = widget.device != null;
     final note = TextStyle(color: c.label, fontSize: 13);
     return ShopCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const CardTitle('النسخة اليومية على الجهاز'),
+          const CardTitle('النسخة الاحتياطية'),
           Text(
-            tx('تُحفظ نسخة مشفّرة من بيانات المحل تلقائياً على هذا الجهاز كل يوم، ونحتفظ بآخر 7 أيام.', 'نسخة مشفرة من بيانات المحل تُحفظ تلقائياً على هذا الجهاز كل يوم، ونحتفظ بآخر 7 أيام.'),
+            !device
+                ? tx('ملف واحد فيه كل التفاصيل بثلاث صيغ:', 'ملف واحد يضم جميع التفاصيل بثلاث صيغ:')
+                : s?.enabled ?? false
+                ? 'نسخة تلقائية كل يوم على هذا الجهاز، ونحتفظ بآخر 7 أيام. «حفظ النسخة» ملف واحد يضم:'
+                : 'ملف واحد يضم جميع التفاصيل، وتبدأ معه نسخة تلقائية كل يوم على هذا الجهاز:',
             style: note,
           ),
+          Text(device ? 'PDF · Excel · Word · ملف الاسترجاع' : 'PDF · Excel · Word', textAlign: TextAlign.start, style: TextStyle(color: c.value, fontSize: 13, fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
-          if (s == null)
+          if (device && s == null)
             const Center(child: CircularProgressIndicator())
-          else if (!s.enabled) ...[
-            PillButton('تشغيل النسخة اليومية', key: const ValueKey('bkEnable'), block: true, onPressed: _busy ? null : _enable),
-          ] else ...[
-            KvRow('آخر نسخة', s.copies.isEmpty ? '—' : _when(s.copies.first.at)),
-            KvRow('النسخ المحفوظة', '${s.copies.length}'),
-            KvRow('آخر حفظ كملف', s.lastExport == null ? '—' : _when(s.lastExport!)),
-            if (s.exportDue(DateTime.now())) ...[
-              const SizedBox(height: 8),
-              Text(
-                tx('احفظ نسخة خارج التطبيق: إذا حُذف التطبيق أو تعطّل الجهاز ضاعت النسخ معه.', 'احفظ نسخة خارج التطبيق: إذا حُذف التطبيق أو تعطّل الجهاز فُقدت النسخ معه.'),
-                style: TextStyle(color: c.primaryPress, fontSize: 13, fontWeight: FontWeight.w700),
-              ),
-            ],
-            if (s.copies.isNotEmpty) ...[
+          else ...[
+            if (s != null && s.enabled) ...[
+              KvRow('آخر نسخة', s.copies.isEmpty ? '—' : _when(s.copies.first.at)),
+              KvRow('النسخ المحفوظة', '${s.copies.length}'),
+              KvRow('آخر حفظ كملف', s.lastExport == null ? '—' : _when(s.lastExport!)),
+              if (s.exportDue(DateTime.now())) ...[
+                const SizedBox(height: 8),
+                Text(
+                  tx('احفظ نسخة خارج التطبيق: إذا حُذف التطبيق أو تعطّل الجهاز ضاعت النسخ معه.', 'احفظ نسخة خارج التطبيق: إذا حُذف التطبيق أو تعطّل الجهاز فُقدت النسخ معه.'),
+                  style: TextStyle(color: c.primaryPress, fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+              ],
               const SizedBox(height: 10),
-              PillButton('احفظ النسخة', key: const ValueKey('bkExport'), block: true, onPressed: _busy ? null : () => _export(s.copies.first)),
-              const SizedBox(height: 8),
-              PillButton('افحص النسخة', key: const ValueKey('bkCheck'), kind: BtnKind.ghost, block: true, onPressed: _busy ? null : () => _check(s.copies.first)),
             ],
-            const SizedBox(height: 8),
-            PillButton('تغيير كلمة سر الاسترجاع', key: const ValueKey('bkPassword'), kind: BtnKind.ghost, block: true, onPressed: _busy ? null : _enable),
-          ],
-          if (s != null) ...[
-            const SizedBox(height: 8),
-            PillButton('استرجاع نسخة', key: const ValueKey('bkRestore'), kind: BtnKind.ghost, block: true, onPressed: _busy ? null : _restore),
+            PillButton('حفظ النسخة', key: const ValueKey('stBackup'), block: true, onPressed: _busy ? null : _now),
+            if (device) ...[
+              const SizedBox(height: 8),
+              PillButton('استرجاع نسخة', key: const ValueKey('bkRestore'), kind: BtnKind.ghost, block: true, onPressed: _busy ? null : _restore),
+              if (s!.enabled) ...[
+                const SizedBox(height: 8),
+                PillButton('تغيير كلمة سر الاسترجاع', key: const ValueKey('bkPassword'), kind: BtnKind.ghost, block: true, onPressed: _busy ? null : _password),
+              ],
+            ],
           ],
         ],
       ),
