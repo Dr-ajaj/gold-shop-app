@@ -204,6 +204,10 @@ abstract final class Features {
   /// «المسودات» (v160, Saudi shops).
   static const saleDrafts = 'sale_drafts';
 
+  /// «ضغط صور القطع» (v164, default-open): photos of «المعروضات» are saved
+  /// as WebP. Closed = JPEG as before.
+  static const photoWebp = 'photo_webp';
+
   /// Keys open unless the server knows them and keeps them closed.
-  static const defaultOpen = {autoPrices, settingsTools};
+  static const defaultOpen = {autoPrices, settingsTools, photoWebp};
 }

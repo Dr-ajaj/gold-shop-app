@@ -79,7 +79,7 @@ void main() {
       await f.apply(_basic(), now: _now);
       expect(f.isOpen(Features.autoPrices), isFalse);
       expect(f.isOpen(Features.settingsTools), isFalse);
-      expect(f.effective, isEmpty);
+      expect(f.effective, {Features.photoWebp}); // not in this server's list yet
       expect(f.staffLimit, 1);
       expect(f.staffUsed, 1);
       await f.apply({..._basic(), 'open': ['auto_prices', 'scrap']}, now: _now);

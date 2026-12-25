@@ -53,6 +53,8 @@ dependencies:
     sdk: flutter
   gold_core:
     path: packages/gold_core
+  webp_lossy:
+    path: packages/webp_lossy
   drift_flutter: ^0.3.1
   package_info_plus: ^10.2.2
   url_launcher: ^6.3.3

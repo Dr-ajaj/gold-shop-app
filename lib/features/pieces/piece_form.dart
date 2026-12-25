@@ -3,10 +3,12 @@ library;
 
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/data/pieces/photo_shrink.dart';
 import 'package:gold_shop_app/features/sales/widgets/sale_form.dart' show formKarats;
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
 import 'package:image_picker/image_picker.dart';
@@ -20,8 +22,16 @@ import 'piece_widgets.dart';
 /// Returns the encoded image, or null when cancelled (tests override it).
 final piecePhotoPickerProvider = Provider<Future<Uint8List?> Function({required bool camera})>(
   (ref) => ({required camera}) async {
-    final x = await ImagePicker().pickImage(source: camera ? ImageSource.camera : ImageSource.gallery, maxWidth: 1000, maxHeight: 1000, imageQuality: 85);
-    return x?.readAsBytes();
+    final source = camera ? ImageSource.camera : ImageSource.gallery;
+    if (!ref.read(featureOpenProvider(Features.photoWebp))) {
+      final x = await ImagePicker().pickImage(source: source, maxWidth: 1000, maxHeight: 1000, imageQuality: 85);
+      return x?.readAsBytes();
+    }
+    // The phone's own resizing is kept (nearly lossless, WebP does the
+    // squeezing); the browser and Windows hand over the original file.
+    final x = await ImagePicker().pickImage(source: source, maxWidth: kIsWeb ? null : 1000, maxHeight: kIsWeb ? null : 1000, imageQuality: kIsWeb ? null : 100);
+    final bytes = await x?.readAsBytes();
+    return bytes == null ? null : await shrinkPhoto(bytes) ?? bytes;
   },
 );
 
@@ -107,11 +117,15 @@ class _PieceFormState extends ConsumerState<_PieceForm> {
   }
 
   Future<void> _pick({required bool camera}) async {
+    if (_busy) return;
+    setState(() => _busy = true); // no saving before the photo is ready
     try {
       final bytes = await ref.read(piecePhotoPickerProvider)(camera: camera);
       if (bytes != null && mounted) setState(() => _photo = bytes);
     } on PlatformException {
       if (mounted) setState(() => _err = 'تعذّر فتح الصور. تحقق من السماح للتطبيق بالوصول إليها.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
