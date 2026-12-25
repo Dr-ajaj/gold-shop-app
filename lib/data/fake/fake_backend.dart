@@ -769,7 +769,9 @@ class _FakeStock implements StockRepository {
     b.require((r) => r.canEditStock);
     final br = b.branches;
     if (br != null && br.view == null) throw const DataException('branch', 'اختر الفرع أولاً');
-    (br?.view == BranchStore.malaz ? br!.openingSecond : b.openingT)[karat] = grams;
+    final opening = br?.view == BranchStore.malaz ? br!.openingSecond : b.openingT;
+    br?.openingChanged(br.view!, karat, opening[karat] ?? 0, grams);
+    opening[karat] = grams;
     b.wrote('stock_opening', 'upsert_pk', {'karat': karat, 'grams': grams});
     b.changed();
   }

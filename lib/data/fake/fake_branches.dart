@@ -33,6 +33,12 @@ class BranchStore {
   /// Opening grams of the second branch (the first one keeps `openingT`).
   final Map<int, double> openingSecond = {18: 150, 21: 400, 24: 100};
   final List<Transfer> transfers = [];
+
+  /// Saved stock counts (الجرد), newest last.
+  final List<StockCount> counts = [];
+
+  /// Changes of the opening grams, for the movement log.
+  final List<Movement> openingEdits = [];
   int _rev = 0;
 
   Stream<int> watch() => b.hub.watch(() => ++_rev);
@@ -126,6 +132,68 @@ class BranchStore {
 
   static int _cg(double g) => (g * 100).round();
 
+  /// Name of a member by user id or email; the role when unknown.
+  String who(String? userId, [String? email]) {
+    final m = b.membersT.values.where((m) => (userId != null && m.userId == userId) || (email != null && m.email.toLowerCase() == email.toLowerCase())).firstOrNull;
+    return m == null ? '' : (m.role == Role.owner ? m.role.labelAr : m.displayName);
+  }
+
+  String get _actor {
+    final u = b.auth.current.user;
+    final name = who(u?.id, u?.email);
+    return name.isNotEmpty ? name : (b.role?.labelAr ?? '');
+  }
+
+  /// Saves a count of [branch]: the book grams are read now, stock is not changed.
+  StockCount saveCount(String branch, Map<int, double> actual) {
+    b.require((r) => r.canEditStock);
+    final c = StockCount(
+      id: newId(),
+      branch: branch,
+      at: b.clock.now(),
+      by: _actor,
+      lines: [
+        for (final MapEntry(key: k, value: g) in actual.entries) (karat: k, book: stockOf(branch, k), actual: g),
+      ],
+    );
+    counts.add(c);
+    b.changed();
+    return c;
+  }
+
+  void openingChanged(String branch, int karat, double from, double to) {
+    if (_cg(from) == _cg(to)) return;
+    openingEdits.add(Movement(MovementKind.opening, karat, (_cg(to) - _cg(from)) / 100, b.clock.now(), _actor, branch));
+  }
+
+  /// Everything that changed the stock of [branch] (null = all), newest first.
+  List<Movement> movements(String? branch) {
+    final out = <Movement>[];
+    DateTime day(String date, DateTime? at) => at?.toLocal() ?? DateTime.parse(date);
+    for (final s in b.salesT.values) {
+      final at = day(s.date, s.createdAt), by = who(s.createdBy, s.createdByEmail), br = of(s.id);
+      out.add(Movement(MovementKind.sale, s.karat, -s.weight, at, by, br, timed: s.createdAt != null));
+      if (s.returnedAt case final r?) {
+        out.add(Movement(MovementKind.saleReturn, s.karat, s.weight, r.toLocal(), '', br));
+      } else if (s.deletedAt case final d?) {
+        out.add(Movement(MovementKind.saleDeleted, s.karat, s.weight, d.toLocal(), '', br));
+      }
+    }
+    for (final p in b.purchasesT.values) {
+      final br = of(p.id);
+      out.add(Movement(MovementKind.purchase, p.karat, p.weight, day(p.date, p.createdAt), who(p.createdBy), br, timed: p.createdAt != null));
+      if (p.deletedAt case final d?) out.add(Movement(MovementKind.purchaseDeleted, p.karat, -p.weight, d.toLocal(), '', br));
+    }
+    for (final t in transfers) {
+      for (final (k, g) in t.grams) {
+        out.add(Movement(MovementKind.sent, k, -g, t.at, t.by, t.from, other: t.to));
+        if (t.receivedAt case final at?) out.add(Movement(MovementKind.received, k, g, at, t.receivedBy, t.to, other: t.from));
+      }
+    }
+    out.addAll(openingEdits);
+    return [for (final m in out) if (branch == null || m.branch == branch) m]..sort((a, b) => b.at.compareTo(a.at));
+  }
+
   /// Grams moved in (+) or out (−) of [branch] (null = the whole shop, where
   /// only goods still on the way are missing).
   double moved(int karat, String? branch) {
@@ -178,7 +246,7 @@ class BranchStore {
       if (_cg(grams) > _cg(stockOf(from, karat))) throw const DataException('invalid', 'الوزن أكبر من مخزون الفرع');
       items = [(karat, grams)];
     }
-    transfers.add(Transfer(id: newId(), from: from, to: to, pieceIds: List.of(pieceIds), grams: items));
+    transfers.add(Transfer(id: newId(), from: from, to: to, pieceIds: List.of(pieceIds), grams: items, at: b.clock.now(), by: _actor));
     b.changed();
   }
 
@@ -186,6 +254,8 @@ class BranchStore {
     final t = transfers.firstWhere((t) => t.id == id && !t.received);
     if (!canReceive(t.to)) throw DataException.permission;
     t.received = true;
+    t.receivedAt = b.clock.now();
+    t.receivedBy = _actor;
     for (final p in t.pieceIds) {
       _of[p] = t.to;
     }
@@ -196,7 +266,11 @@ class BranchStore {
 enum StockMode { grams, pieces, both }
 
 class Transfer {
-  Transfer({required this.id, required this.from, required this.to, required this.pieceIds, required this.grams});
+  Transfer({required this.id, required this.from, required this.to, required this.pieceIds, required this.grams, required this.at, this.by = ''});
+  final DateTime at;
+  final String by;
+  DateTime? receivedAt;
+  String receivedBy = '';
   final String id;
   final String from;
   final String to;
@@ -207,4 +281,35 @@ class Transfer {
   bool received = false;
 
   double get total => grams.fold<int>(0, (a, x) => a + (x.$2 * 100).round()) / 100;
+}
+
+/// One saved «جرد» of a branch: book grams against weighed grams per karat.
+class StockCount {
+  StockCount({required this.id, required this.branch, required this.at, required this.by, required this.lines});
+  final String id;
+  final String branch;
+  final DateTime at;
+  final String by;
+  final List<({int karat, double book, double actual})> lines;
+
+  bool get matches => lines.every((l) => (l.actual * 100).round() == (l.book * 100).round());
+}
+
+enum MovementKind { sale, saleReturn, saleDeleted, purchase, purchaseDeleted, sent, received, opening }
+
+/// One line of «سجل الحركة»: [grams] in (+) or out (−).
+class Movement {
+  Movement(this.kind, this.karat, this.grams, this.at, this.by, this.branch, {this.other, this.timed = true});
+  final MovementKind kind;
+  final int karat;
+  final double grams;
+  final DateTime at;
+  final String by;
+  final String branch;
+
+  /// The other branch of a transfer.
+  final String? other;
+
+  /// False when only the day is known.
+  final bool timed;
 }

@@ -7,6 +7,7 @@
 /// IBM Plex Sans Arabic fonts.
 library;
 
+import '../../data/data.dart' show StockCount;
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'dart:io' show zlib;
 import 'dart:typed_data';
@@ -320,4 +321,44 @@ Future<SalesPdf> buildSalesPdf({
   finishPage();
 
   return SalesPdf(bytes: Uint8List.fromList(await doc.save()), pageCount: pageNo, texts: texts);
+}
+
+/// «تقرير الفروقات» of one stock count, on one A4 page.
+Future<SalesPdf> buildStockCountPdf({
+  required StockCount count,
+  required String branchName,
+  required String day,
+  required ShopConfig shop,
+  required ExportAssets assets,
+}) async {
+  final doc = PdfDocument(deflate: kIsWeb ? null : zlib.encode);
+  PdfInfo(doc, title: '${shop.nameAr} — تقرير الفروقات', author: shop.nameAr, creator: shop.nameAr);
+  final texts = <String>[];
+  final pen = _Pen(
+    doc,
+    {
+      _W.regular: PdfTtfFont(doc, assets.regular),
+      _W.medium: PdfTtfFont(doc, assets.medium),
+      _W.bold: PdfTtfFont(doc, assets.bold),
+    },
+    PdfTtfFont(doc, assets.naskh),
+    texts,
+  )..newPage();
+  pen.text('تقرير الفروقات', _pw / 2, 110, 34, _colors.dark, align: _Align.center, weight: _W.bold);
+  pen.text('${shop.nameAr}  ·  $branchName', _pw / 2, 160, 24, _colors.value, align: _Align.center);
+  pen.text([day, if (count.by.isNotEmpty) count.by].join('  ·  '), _pw / 2, 200, 22, _colors.label, align: _Align.center);
+  var y = 240.0;
+  for (final l in count.lines) {
+    final diff = ((l.actual * 100).round() - (l.book * 100).round()) / 100;
+    pen.rrect(_l, y, _iw, 170, 16, fill: _colors.card);
+    pen.rrect(_l, y, _iw, 170, 16, stroke: _colors.line);
+    pen.text('عيار ${l.karat}', _r - 24, y + 42, 28, _colors.dark, weight: _W.bold);
+    pen.statGrid([
+      _Stat('الدفتري (جم)', f2(l.book)),
+      _Stat('الفعلي (جم)', f2(l.actual)),
+      _Stat('الفرق (جم)', diff == 0 ? 'مطابق' : '${diff > 0 ? '+' : '-'}${f2(diff.abs())}', negative: diff < 0),
+    ], 3, 100, y + 55);
+    y += 188;
+  }
+  return SalesPdf(bytes: Uint8List.fromList(await doc.save()), pageCount: 1, texts: texts);
 }

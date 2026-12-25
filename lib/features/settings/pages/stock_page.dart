@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/stock_logic.dart';
 import '../settings_providers.dart';
 import '../widgets/kit.dart';
+import 'stock_count_pages.dart';
 
 /// المخزون: grams per karat = opening + purchases − sales (opening is editable).
 class StockPage extends ConsumerStatefulWidget {
@@ -51,6 +52,10 @@ class _StockPageState extends ConsumerState<StockPage> {
                   _searching = !_searching;
                   _q = '';
                 })),
+                if (ref.watch(currentRoleProvider)?.canEditStock ?? false) ...[
+                  QuietIcon(Icons.fact_check_outlined, key: const ValueKey('stockCountOpen'), tooltip: 'الجرد', onPressed: () => openStockPage(context, const StockCountPage())),
+                  QuietIcon(Icons.history_rounded, key: const ValueKey('stockLogOpen'), tooltip: 'سجل الحركة', onPressed: () => openStockPage(context, const StockLogPage())),
+                ],
                 PopupMenuButton<StockMode>(
                   key: const ValueKey('stockMode'),
                   tooltip: 'طريقة العرض',
