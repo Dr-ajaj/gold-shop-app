@@ -1,5 +1,6 @@
 import '../backup/backup_vault.dart';
 import '../backup/device_backup.dart';
+import '../backup/shop_restore.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
@@ -178,6 +179,7 @@ class SupabaseBackend {
     devices: SupabaseDevices(this),
     push: webPushSupported() ? SupabasePush(this) : null,
     deviceBackup: deviceBackup,
+    restore: deviceBackup == null ? null : ShopRestore(shopId: hubShopId.isEmpty ? deviceBackup!.shopId : hubShopId, available: () => holdsNothing, send: restore),
     developerEmails: local.developerEmails,
   );
 
@@ -262,12 +264,7 @@ class SupabaseBackend {
   /// (the usual developer-block screen). Never throws; old servers ignore it.
   Future<void> registerDevice() async {
     try {
-      var id = await store.read('device_id');
-      if (id == null || id.length < 16) {
-        final r = Random.secure();
-        id = base64Url.encode([for (var i = 0; i < 18; i++) r.nextInt(256)]).replaceAll('=', '');
-        await store.write('device_id', id);
-      }
+      final id = await (_deviceId ??= _readDeviceId());
       final platform = kIsWeb ? 'web' : Platform.operatingSystem;
       final phone = await _phone();
       final params = {
@@ -286,6 +283,19 @@ class SupabaseBackend {
       }
       if (r is Map && r['blocked'] == true) await license.refresh();
     } catch (_) {}
+  }
+
+  /// This install's id, made once: the first sign-in registers from two places
+  /// at the same moment, and both must send the same one.
+  Future<String>? _deviceId;
+
+  Future<String> _readDeviceId() async {
+    final saved = await store.read('device_id');
+    if (saved != null && saved.length >= 16) return saved;
+    final r = Random.secure();
+    final id = base64Url.encode([for (var i = 0; i < 18; i++) r.nextInt(256)]).replaceAll('=', '');
+    await store.write('device_id', id);
+    return id;
   }
 
   static const _deviceChannel = MethodChannel('app.goldshop/device');
@@ -335,6 +345,48 @@ class SupabaseBackend {
       if (HomeShop.saudi) 'sale_drafts': [for (final d in local.drafts.draftsT.values) d.toJson()],
       'settings': local.settingsV.toKv(),
   };
+
+  /// A pulled shop with no record at all, and nothing waiting to be sent.
+  bool get holdsNothing =>
+      shopId != null &&
+      _pulled &&
+      queue.ops.isEmpty &&
+      local.auth.current.user?.role == Role.owner &&
+      [
+        local.salesT, local.purchasesT, local.customersT, local.expensesT, local.closesT, local.debtPaymentsT, local.customerDebtsT, //
+        local.scrapT, local.workshopsT, local.workshopMovesT, local.ordersT, local.pieces.piecesT, local.drafts.draftsT,
+      ].every((t) => t.isEmpty) &&
+      local.openingT.values.every((g) => g == 0);
+
+  /// Sends a copy's content (v165 `restore_shop`): all of it or nothing. The
+  /// server refuses a shop that holds anything. Then the shop is read back.
+  Future<void> restore(Map<String, Object?> data) async {
+    final shop = shopId;
+    if (shop == null) throw DataException.permission;
+    try {
+      await registerClient();
+      await client.rpc('restore_shop', params: {'p_shop': shop, 'p_data': restorePayload(data)});
+    } on sb.PostgrestException catch (e) {
+      if (isUpdateRequired(e)) await lock.markUpdateRequired();
+      throw switch (e.code) {
+        '42501' => DataException.permission,
+        'GS409' => const DataException('not_empty', 'المحل يحتوي على بيانات، والاسترجاع لمحل فارغ فقط'),
+        'GS426' => const DataException('update', 'يجب تحديث التطبيق'),
+        'PGRST202' => const DataException('server', 'الخادم يحتاج إلى تحديث'),
+        _ => DataException('server', 'لم يتم الاسترجاع (${e.message})'),
+      };
+    } on DataException {
+      rethrow;
+    } catch (_) {
+      throw const DataException('network', 'لا يوجد اتصال — حاول بعد قليل');
+    }
+    // The pictures are not in the copy: this device sends the ones it holds.
+    for (final r in (data['display_pieces'] as List? ?? const [])) {
+      final path = (r as Map)['photo_path'] as String?;
+      if (path != null && await local.pieces.photos?.local(path) != null) await queue.enqueue('display_pieces', 'photo', {'id': r['id'], 'path': path});
+    }
+    await engine.syncNow();
+  }
 
   Future<void> _loadCache() async {
     final raw = await store.read('cache');
@@ -707,7 +759,11 @@ class SupabaseAuthService implements AuthService {
       if (!dev && m != null && (m.blockedByDeveloper || acc.deviceState != 'ok')) {
         shut = acc.deviceState;
         // The server repeats the state as a member block for older apps.
-        shutReason = shut == 'ok' || shut == 'blocked' ? m.blockedReason : '';
+        shutReason = switch (shut) {
+          'ok' => m.blockedReason,
+          'blocked' => deviceBlockReason(m.blockedReason),
+          _ => '',
+        };
       }
       // Kept, so going offline doesn't reopen a shut app from its cache.
       await b.store.write('access', jsonEncode({'user': u.id, 'developer': dev, 'shut': ?shut, 'reason': shutReason}));
@@ -747,7 +803,7 @@ class SupabaseAuthService implements AuthService {
     if (!b.local.auth.current.sameAs(next)) b.local.auth.publish(next);
     if (user == null) {
       _oauth?.completeError(AuthException(switch (next.status) {
-        AuthStatus.blocked => AuthErrorKind.blocked,
+        AuthStatus.blocked when !next.deviceShut => AuthErrorKind.blocked,
         AuthStatus.expired => AuthErrorKind.expired,
         _ => AuthErrorKind.pendingApproval,
       }));
@@ -847,7 +903,8 @@ class SupabaseAuthService implements AuthService {
     if (u == null) {
       // No shop yet: keep the session, the «بانتظار الموافقة» screen shows
       // (the developer or the owner of an invite code approves it).
-      if (current.status == AuthStatus.notMember || current.status == AuthStatus.needsCode) throw const AuthException(AuthErrorKind.pendingApproval);
+      // Same for a device the server shut: its own screen says why.
+      if (current.status == AuthStatus.notMember || current.status == AuthStatus.needsCode || current.deviceShut) throw const AuthException(AuthErrorKind.pendingApproval);
       final kind = switch (current.status) {
         AuthStatus.blocked => AuthErrorKind.blocked,
         AuthStatus.expired => AuthErrorKind.expired,

@@ -13,6 +13,28 @@ publishable:        sb_publishable_sQ3bHS7aeIIlDioLahwEWQ_iJ3c8Qw_
 ## Migrations
 `migrations/` holds the same SQL applied to the project (schema, functions/triggers, RLS + seed).
 
+## A new shop's server / سيرفر لمحل جديد
+
+One file sets it up, in the customer's **own** Supabase project (never ours, never one that already holds a shop):
+
+1. `python3 tool/new_shop.py …` made `saudi/<id>/` (`shops/<id>/` for a Syrian shop; see the main README).
+2. Create an empty project on the customer's account.
+3. `python3 tool/server_setup.py <id> --owner <the owner's e-mail>` → `build/server/<id>.sql`. It is not in the repo
+   (it names the owner) and must not be committed.
+4. Paste it once in the SQL editor. All of it goes in, or nothing. A server that already holds a shop refuses it.
+5. What SQL cannot do, in the dashboard: Authentication → «Confirm email» on; URL Configuration → the site's address and
+   `app.goldshop://login-callback` in the redirect URLs.
+6. Put the project's URL and publishable key in the `shop.json` of the shop's folder.
+7. In the hub: add the shop, open its tools (closed at first; the plan decides) and set the limits.
+8. The owner signs up with that e-mail and confirms it: he is the owner at once.
+
+A Saudi shop gets no price job (the server's one reads Syrian prices only); its app reads the world price itself.
+
+**Moving a shop's data** (`v165_restore.sql`): open the shop's tools first (step 7), then the owner signs in to the new,
+empty shop → الإعدادات → مساحة الخادم → «استرجاع نسخة» → the ZIP that «نسخة الآن» made and its recovery password. All or nothing,
+dates and numbers as they were. Not in the file: the pieces' pictures (sent again by the device that has them), the
+activity log, and the staff accounts (whoever joins before the restore keeps his name on his sales).
+
 ## Roles / الصلاحيات
 - owner: everything + manages members / كل شيء + إدارة الفريق
 - manager: full data access, no member management / كل البيانات بدون إدارة الأعضاء
@@ -65,6 +87,9 @@ member row from owners / managers (`members_select`) and lets only the developer
 tables (sales, purchases, debts…) from the Supabase dashboard / SQL editor.
 
 ## Local SQL tests
+`PGHOST=… python3 -m unittest tool/test_server_setup.py` runs the new-server file whole; `PGHOST=… flutter test
+test/data/restore_drill_test.dart` moves a made-up shop to such a server through the app and compares every record.
+
 `supabase/tests/run.sh` applies all migrations to a throwaway local Postgres and runs the scenario tests.
 
 ## Email auth

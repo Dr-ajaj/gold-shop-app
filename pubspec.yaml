@@ -65,6 +65,7 @@ dependencies:
   cryptography: ^2.9.0
   web: ^1.1.2
   archive: ^3.6.1
+  file_selector: ^1.1.0
   mobile_scanner: ^7.5.1
 
 dev_dependencies:
@@ -90,7 +91,7 @@ flutter:
   uses-material-design: true
 
   # The shop this build is for: `dart tool/shop_identity.dart <shop>` rewrites
-  # the shops/ line here and the icon paths below (see README).
+  # the shop's folder here and the icon paths below (see README).
   assets:
     - shops/dar_dahab/
     # Photos of the showcase pieces only; a real shop starts empty.

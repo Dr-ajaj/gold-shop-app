@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       shop:
-        description: 'Shop id (folder under shops/)'
+        description: 'Shop id (folder under shops/ or saudi/)'
         required: true
         default: dar_dahab
       android_preview:
@@ -15,7 +15,7 @@ on:
         # REQUIRED (إجباري): older builds are blocked («تحديث مطلوب» + write
         # lock) and the server min_build is raised. OPTIONAL (عادي): older
         # builds only see the update dot and keep working.
-        description: 'Required update? auto = shops/<shop>/release.json (default true)'
+        description: 'Required update? auto = release.json of the shop (default true)'
         type: choice
         options: ['auto', 'true', 'false']
         default: 'auto'
@@ -50,7 +50,7 @@ jobs:
       - id: meta
         run: |
           test -f pubspec.yaml || { echo "pubspec.yaml missing"; exit 1; }
-          test -f "shops/$SHOP/shop.json" || { echo "shops/$SHOP/shop.json missing"; exit 1; }
+          test -f "shops/$SHOP/shop.json" || test -f "saudi/$SHOP/shop.json" || { echo "no shop.json for $SHOP in shops/ or saudi/"; exit 1; }
           full=$(grep -E '^version:' pubspec.yaml | head -1 | awk '{print $2}' | tr -d '\r')
           version="${full%%+*}"
           build="${full#*+}"
@@ -72,7 +72,7 @@ jobs:
           # (dar_dahab-v1.0.0 already exists from build 1).
           echo "tag=$SHOP-v$version-b$build" >> "$GITHUB_OUTPUT"
           # Required (إجباري) or optional (عادي): the manual input wins, else
-          # shops/<shop>/release.json (missing = required).
+          # the shop's release.json (missing = required).
           required=$(python3 distribution/scripts/release_policy.py --shop "$SHOP" --override "${{ github.event.inputs.required || 'auto' }}") || exit 1
           echo "required=$required" >> "$GITHUB_OUTPUT"
           if [ "$required" = "true" ]; then echo "::notice::Build $build is a REQUIRED update (min_build -> $build)"; else echo "::notice::Build $build is an OPTIONAL update (min_build unchanged)"; fi
@@ -199,7 +199,8 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
           if (-not (Test-Path $iscc)) { Write-Host "Inno Setup unavailable - skipping installer."; exit 0 }
           $dir = (Get-Content "$env:RUNNER_TEMP/reldir.txt").Trim()
-          $shopJson = Get-Content "shops/$env:SHOP/shop.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+          $shopDir = if (Test-Path "shops/$env:SHOP/shop.json") { "shops/$env:SHOP" } else { "saudi/$env:SHOP" }
+          $shopJson = Get-Content "$shopDir/shop.json" -Raw -Encoding UTF8 | ConvertFrom-Json
           $nameEn = if ($shopJson.name_en) { $shopJson.name_en } else { $env:SHOP }
           $exe = (Get-ChildItem -Path $dir -Filter *.exe | Select-Object -First 1).Name
           & $iscc "/DAppName=$nameEn" "/DAppVersion=$env:VERSION" "/DAppExe=$exe" "/DSourceDir=$dir" "/DOutDir=$((Resolve-Path out).Path)" "/DOutName=$env:SHOP-$env:VERSION-setup" "/DAppId=$env:SHOP" distribution/windows/installer.iss

@@ -4,12 +4,17 @@ project(gold_shop_app LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-# Shop identity from shops/<SHOP>/shop.json (SHOP env, default dar_dahab).
+# Shop identity from shops/<SHOP>/shop.json, or saudi/<SHOP>/shop.json for a
+# Saudi shop (SHOP env, default dar_dahab).
 set(SHOP_ID "$ENV{SHOP}")
 if(SHOP_ID STREQUAL "")
   set(SHOP_ID "dar_dahab")
 endif()
-file(READ "${CMAKE_CURRENT_SOURCE_DIR}/../shops/${SHOP_ID}/shop.json" SHOP_JSON)
+set(SHOP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../shops/${SHOP_ID}")
+if(NOT EXISTS "${SHOP_DIR}/shop.json")
+  set(SHOP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../saudi/${SHOP_ID}")
+endif()
+file(READ "${SHOP_DIR}/shop.json" SHOP_JSON)
 string(JSON SHOP_EXE ERROR_VARIABLE SHOP_ERR GET "${SHOP_JSON}" exe_name)
 if(SHOP_ERR OR SHOP_EXE STREQUAL "")
   set(SHOP_EXE "gold_shop_app")

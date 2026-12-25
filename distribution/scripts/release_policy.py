@@ -51,9 +51,10 @@ def _as_bool(v):
 
 
 def file_required(shop, root=ROOT):
-    """`required` of shops/<shop>/release.json; True when missing or unreadable."""
+    """`required` of the shop's release.json (shops/<shop>, or saudi/<shop>); True when missing or unreadable."""
+    d = "shops" if os.path.isdir(os.path.join(root, "shops", shop)) else "saudi"
     try:
-        with open(os.path.join(root, "shops", shop, "release.json"), encoding="utf-8") as f:
+        with open(os.path.join(root, d, shop, "release.json"), encoding="utf-8") as f:
             d = json.load(f)
     except (OSError, ValueError):
         return True

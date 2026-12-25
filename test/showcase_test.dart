@@ -38,4 +38,22 @@ void main() {
     expect(f.salesT['s4']!.date, '2026-11-05');
     expect(f.membersT['m0']!.email, 'abdulrahman@dardahab.com');
   });
+
+  test('a trial copy: the sample shop with the real gold price, always open', () async {
+    Showcase.trial = true;
+    addTearDown(() {
+      Showcase.trial = false;
+      Showcase.stop();
+    });
+    Showcase.start(fetch: (_) async => '{"spot_usd_oz": 3110.34768}');
+    final first = Showcase.active.value!;
+    await pumpEventQueue();
+    expect(first.branches, isNull);
+    expect(first.prices.current.gold[24]!.usdBuy, 100);
+    expect(first.prices.current.fx, isNull);
+    await first.auth.signOut();
+    await pumpEventQueue();
+    expect(Showcase.active.value, isNotNull);
+    expect(Showcase.active.value, isNot(same(first)));
+  });
 }

@@ -6,7 +6,9 @@
       [--icon-color #E8CD84]
       [--color primary=#0F6B4F --color bg=#F6F7F4 ...] [--keep-logo-colors] [--force]
 
-Writes shops/<id>/ (shop.json, logos, icons). Only the logo is needed: an
+Writes the shop's folder (shop.json, logos, icons): saudi/<id>/ for a Saudi
+shop, next to the Saudi base (saudi/saudi_base), or shops/<id>/ for a Syrian
+one. Only the logo is needed: an
 image on a transparent or one-colour background. --icon is the emblem alone,
 for a logo whose words are too small for an app icon. Colours not given come
 from the template (the light ivory), or are worked out from the ones given.
@@ -21,6 +23,8 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOGO = (480, 344)
+# Folder of the shops of each country. An id is used once over both.
+FOLDER = {"SA": "saudi", "SY": "shops"}
 IVORY = {"bg": "#F7F3ED", "card": "#FCFAF7", "line": "#D6CBBE", "text": "#2B1F1A", "label": "#6F5E54", "value": "#4A332C",
          "primary": "#C9A44A", "primary_press": "#B38F3C", "soft": "#EAE2D7", "danger": "#A23B2A", "ok": "#4D6B2A"}
 
@@ -126,11 +130,15 @@ def emblem(im, size, reach, background=None):
 def make(a, root=ROOT):
     if not re.fullmatch(r"[a-z][a-z0-9_]{1,30}", a.id):
         sys.exit("id: small English letters, digits and _ only, starting with a letter")
-    if a.country not in ("SA", "SY"):
+    if a.country not in FOLDER:
         sys.exit("country: SA or SY")
-    out = os.path.join(root, "shops", a.id)
+    rel = f"{FOLDER[a.country]}/{a.id}"
+    out = os.path.join(root, rel)
+    for c, f in FOLDER.items():
+        if c != a.country and os.path.exists(os.path.join(root, f, a.id)):
+            sys.exit(f"{f}/{a.id} is a shop of the other country ({c}): choose another id")
     if os.path.exists(out) and not a.force:
-        sys.exit(f"shops/{a.id} is already there (--force makes it again)")
+        sys.exit(f"{rel} is already there (--force makes it again)")
     given = dict(x.split("=", 1) for x in a.color)
     colors = palette(given)
     icon_bg = given.get("icon_bg", colors["bg"]).upper()
@@ -201,7 +209,7 @@ def make(a, root=ROOT):
         m = re.search(r"values: \[([a-z0-9_, ]+)\]", s)
         if m and a.id not in re.split(r",\s*", m[1]):
             open(az, "w", encoding="utf-8").write(s.replace(m[0], f"values: [{m[1]}, {a.id}]"))
-    print(f"shops/{a.id} ready. Build it with SHOP={a.id} after: dart tool/shop_identity.dart {a.id}")
+    print(f"{rel} ready. Build it with SHOP={a.id} after: dart tool/shop_identity.dart {a.id}")
     if not cfg["supabase_url"]:
         print("supabase_url / supabase_anon_key are empty: fill them when the customer's server exists")
     return out

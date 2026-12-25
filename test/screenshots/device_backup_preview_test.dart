@@ -19,8 +19,11 @@ import 'package:gold_shop_app/core/config/shop_config.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/data/backup/backup_crypto.dart';
 import 'package:gold_shop_app/data/backup/backup_vault_base.dart';
 import 'package:gold_shop_app/features/admin/backup_key_button.dart';
+import 'package:gold_shop_app/features/export/file_delivery.dart';
+import 'package:gold_shop_app/features/storage/device_backup_card.dart';
 import 'package:gold_shop_app/features/storage/storage_page.dart';
 
 
@@ -53,6 +56,12 @@ Future<void> _loadFonts() async {
   }
 }
 
+class _NoDelivery implements FileDelivery {
+  const _NoDelivery();
+  @override
+  Future<DeliveryResult> deliver({required Uint8List bytes, required String filename, required String mime, String? text, Rect? sharePositionOrigin}) async => const DeliveryResult(message: 'تم الحفظ ✓');
+}
+
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 3; i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
@@ -64,7 +73,7 @@ void main() {
   final out = Platform.environment['PREVIEW_DIR'] ?? '/home/claude/previews';
   final shop = ShopConfig.fromJson(
     'dar_dahab',
-    (jsonDecode(File('shops/dar_dahab/shop.json').readAsStringSync()) as Map).cast<String, Object?>(),
+    (jsonDecode(File(Platform.environment['PREVIEW_SHOP'] ?? 'shops/dar_dahab/shop.json').readAsStringSync()) as Map).cast<String, Object?>(),
   );
   const shot = ValueKey('screenshotRoot');
 
@@ -77,14 +86,14 @@ void main() {
     await _settle(tester);
     final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(shot));
     await tester.runAsync(() async {
-      final ui.Image image = await boundary.toImage();
+      final ui.Image image = await boundary.toImage(pixelRatio: 2);
       final png = await image.toByteData(format: ui.ImageByteFormat.png);
       File('$out/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
       image.dispose();
     });
   }
 
-  Future<void> pump(WidgetTester tester, Widget home, Size size, DeviceBackup backup) async {
+  Future<void> pump(WidgetTester tester, Widget home, Size size, DeviceBackup backup, {ShopRestore? restore, String? file}) async {
     tester.view.physicalSize = size * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
@@ -98,6 +107,9 @@ void main() {
             shopConfigProvider.overrideWithValue(shop),
             dataBackendProvider.overrideWithValue(DataBackend.fake(fake)),
             deviceBackupProvider.overrideWithValue(backup),
+            shopRestoreProvider.overrideWithValue(restore),
+            fileDeliveryProvider.overrideWithValue(const _NoDelivery()),
+            backupFilePickProvider.overrideWithValue(() async => file == null ? null : utf8.encode(file)),
           ],
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
@@ -127,18 +139,45 @@ void main() {
   );
   const size = Size(390, 1250);
 
-  testWidgets('card off, password, on, check', (tester) async {
+  testWidgets('card off, password, on, choose', (tester) async {
+    HomeShop.saudi = Terms.saudi = shop.isSaudi;
+    addTearDown(() => HomeShop.saudi = Terms.saudi = false);
     await pump(tester, const StoragePage(), size, make());
     await save(tester, 'backup_1_off');
-    await tester.tap(find.byKey(const ValueKey('bkEnable')));
+    await tester.tap(find.byKey(const ValueKey('stBackup')));
     await save(tester, 'backup_2_password');
     await tester.enterText(find.byKey(const ValueKey('bkPass1')), 'sample-pass');
     await tester.enterText(find.byKey(const ValueKey('bkPass2')), 'sample-pass');
     await tester.tap(find.byKey(const ValueKey('bkPassOk')));
+    for (var i = 0; i < 12; i++) {
+      await _settle(tester);
+    }
+    await tester.pump(const Duration(seconds: 6));
+    await save(tester, 'backup_3_on');
+    await tester.tap(find.byKey(const ValueKey('bkRestore')));
+    await save(tester, 'backup_3_choose');
+  });
+
+  testWidgets('a new shop: put a saved copy back', (tester) async {
+    HomeShop.saudi = Terms.saudi = true;
+    addTearDown(() => HomeShop.saudi = Terms.saudi = false);
+    final salt = randomBytes(16);
+    final file = await tester.runAsync(() async => sealBackup(
+      data: {
+        for (final (t, n) in [('sales', 1240), ('purchases', 86), ('customers', 312), ('expenses', 54), ('customer_debts', 18), ('cash_closes', 201), ('display_pieces', 430)]) t: List.filled(n, const <String, Object?>{}),
+      },
+      shop: 'dar_dahab', at: DateTime(2026, 12, 23, 21, 40), salt: salt, recipients: {'owner': await passwordPublicKey('sample-pass', salt, iterations: 10)}, iterations: 10));
+    var done = false;
+    await pump(tester, const StoragePage(), size, make(), file: file, restore: ShopRestore(shopId: 'dar_dahab', available: () => !done, send: (_) async => done = true));
+    await save(tester, 'restore_1_card');
+    await tester.tap(find.byKey(const ValueKey('bkRestore')));
+    await _settle(tester);
+    await tester.enterText(find.byKey(const ValueKey('bkPass1')), 'sample-pass');
+    await tester.tap(find.byKey(const ValueKey('bkPassOk')));
     for (var i = 0; i < 6; i++) {
       await _settle(tester);
     }
-    await save(tester, 'backup_3_on');
+    await save(tester, 'restore_2_contents');
   });
 
   testWidgets('developer key', (tester) async {

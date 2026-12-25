@@ -5,6 +5,7 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 // ignore: depend_on_referenced_packages
 import 'package:archive/archive.dart';
@@ -13,7 +14,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/data/backup/backup_crypto.dart';
+import 'package:gold_shop_app/data/backup/backup_vault_base.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/export/file_delivery.dart';
 import 'package:gold_shop_app/features/storage/backup_data.dart';
 import 'package:gold_shop_app/features/storage/backup_files.dart';
 import 'package:gold_shop_app/features/storage/storage_banner.dart';
@@ -23,6 +27,16 @@ import 'package:material_ui/material_ui.dart';
 import '../export/seed.dart';
 
 const _mb = 1024 * 1024;
+
+class _Keep implements FileDelivery {
+  _Keep(this.out);
+  final List<Uint8List> out;
+  @override
+  Future<DeliveryResult> deliver({required Uint8List bytes, required String filename, required String mime, String? text, Rect? sharePositionOrigin}) async {
+    out.add(bytes);
+    return const DeliveryResult(message: 'kept');
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -115,6 +129,34 @@ void main() {
     expect(find.text('92.0%'), findsOneWidget);
     expect(find.byKey(const ValueKey('storageBanner')), findsOneWidget);
     expect(find.textContaining('شبه ممتلئة'), findsWidgets);
+  });
+
+  testWidgets('«نسخة الآن» hands over one file with all four; it opens with the password', (t) async {
+    final f = FakeBackend(signedInAs: Role.owner), out = <Uint8List>[];
+    final device = DeviceBackup(vault: MemoryVault(), shopId: 'my_shop', snapshot: () => {'sales': [for (final s in f.salesT.values) s.toJson()]}, iterations: 10);
+    late WidgetRef r;
+    await t.pumpWidget(ProviderScope(
+      overrides: [
+        dataBackendProvider.overrideWithValue(DataBackend.fake(f)),
+        deviceBackupProvider.overrideWithValue(device),
+        fileDeliveryProvider.overrideWithValue(_Keep(out)),
+        shopConfigProvider.overrideWithValue(testShop()),
+      ],
+      child: Consumer(builder: (context, ref, _) {
+        r = ref;
+        return const SizedBox();
+      }),
+    ));
+    await t.runAsync(() async {
+      await downloadFullBackup(r);
+      List<String> kinds(Uint8List z) => [for (final x in ZipDecoder().decodeBytes(z).files) x.name.split('.').last];
+      expect(kinds(out.single), ['pdf', 'xlsx', 'docx'], reason: 'the daily copy is off');
+      await device.enable('right password');
+      expect(await downloadFullBackup(r), ('kept', true));
+      expect(kinds(out.last), ['pdf', 'xlsx', 'docx', 'gsbackup']);
+      expect((await openBackup(restoreFileIn(out.last)!, 'right password')).count('sales'), f.salesT.length);
+      expect((await device.status()).lastExport, isNotNull);
+    });
   });
 
   testWidgets('staff never see the strip', (t) async {

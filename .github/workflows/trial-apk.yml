@@ -1,0 +1,53 @@
+# An Android trial copy of the Saudi base (saudi/saudi_base: its own app id,
+# name and icon), on sample data, with no server (Env.trial).
+# Uses no secret and publishes nothing: the APK waits one day as a file of the
+# run. Raise the number below to build again: trial 2
+name: Trial APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/saudi-base]
+    paths: ['.github/workflows/trial-apk.yml']
+
+permissions:
+  contents: read
+
+env:
+  SHOP: saudi_base
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: dart tool/shop_identity.dart
+      # The sign-in link of a real shop's app on the same phone must not open this one.
+      - run: sed -i 's/android:scheme="app\.goldshop"/android:scheme="app.goldshop.trial"/' android/app/src/main/AndroidManifest.xml && grep -q 'app.goldshop.trial' android/app/src/main/AndroidManifest.xml
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - run: flutter build apk --release --target-platform android-arm64,android-arm --dart-define=SHOP="$SHOP" --dart-define=TRIAL=true
+      - name: Check the name and the id
+        run: |
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)
+          "$aapt" dump badging "$apk" | grep -E "^package|^application:|sdkVersion|^targetSdk"
+          "$aapt" dump badging "$apk" | grep -q "name='app.goldshop.trialsa'"
+          "$aapt" dump badging "$apk" | grep -q "application-label:'تجربة السعودية'"
+          unzip -l "$apk" | grep -q 'saudi/saudi_base/shop.json'
+          if unzip -l "$apk" | grep -i 'dar_\?dahab'; then echo "Dar Dahab files inside"; exit 1; fi
+          mkdir -p out && cp "$apk" out/saudi-trial.apk && ls -l out && sha256sum out/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: saudi-trial
+          path: out/saudi-trial.apk
+          retention-days: 1

@@ -9,7 +9,8 @@
 #   new binaries (optional)   -> <slug>/dl/      (replaces that shop's dl/)
 #   binaries of other shops   -> kept as they are
 #   <slug>/app/ (PWA)         -> kept as it is, unless a new web build is given
-#   <slug>/tv/  (TV screen)   -> shops/<shop>/screen/, else kept as it is
+#   <slug>/tv/  (TV screen)   -> screen/ of the shop's folder (shops/ or
+#                                saudi/), else kept as it is
 #
 # Usage: publish_site.sh [SHOP ASSETS_DIR [WEB_DIR]]
 # Needs: env SITE_TOKEN (fine-grained token: Contents read/write on the site repo only).
@@ -44,10 +45,11 @@ for d in "$site"/*/; do
   if [ -d "$work/old/$s/dl" ]; then cp -R "$work/old/$s/dl" "$site/$s/dl"; fi
   # keep this shop's PWA (web build) unless a new one is given below
   if [ -d "$work/old/$s/app" ]; then cp -R "$work/old/$s/app" "$site/$s/app"; fi
-  # shop TV screen page (<slug>/tv/): from shops/<shop>/screen/ when it
-  # exists, else keep the one already on the site
-  if [ -d "$root/shops/$n/screen" ]; then
-    rm -rf "$site/$s/tv"; mkdir -p "$site/$s/tv"; cp -R "$root/shops/$n/screen/." "$site/$s/tv/"
+  # shop TV screen page (<slug>/tv/): from the shop's screen/ folder when
+  # it exists, else keep the one already on the site
+  shop="$root/shops/$n"; [ -d "$shop" ] || shop="$root/saudi/$n"
+  if [ -d "$shop/screen" ]; then
+    rm -rf "$site/$s/tv"; mkdir -p "$site/$s/tv"; cp -R "$shop/screen/." "$site/$s/tv/"
   elif [ -d "$work/old/$s/tv" ]; then cp -R "$work/old/$s/tv" "$site/$s/tv"; fi
 done
 # keep any other folder already on the site that is not a shop (e.g. the

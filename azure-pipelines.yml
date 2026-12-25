@@ -91,7 +91,8 @@ jobs:
             Compress-Archive -Path "$dir\*" -DestinationPath "out/$(SHOP)-$(VERSION)-windows.zip" -Force
             $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
             if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
-            $shopJson = Get-Content "shops/$(SHOP)/shop.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+            $shopDir = if (Test-Path "shops/$(SHOP)/shop.json") { "shops/$(SHOP)" } else { "saudi/$(SHOP)" }
+            $shopJson = Get-Content "$shopDir/shop.json" -Raw -Encoding UTF8 | ConvertFrom-Json
             $nameEn = if ($shopJson.name_en) { $shopJson.name_en } else { "$(SHOP)" }
             $exe = (Get-ChildItem -Path $dir -Filter *.exe | Select-Object -First 1).Name
             & $iscc "/DAppName=$nameEn" "/DAppVersion=$(VERSION)" "/DAppExe=$exe" "/DSourceDir=$dir" "/DOutDir=$((Resolve-Path out).Path)" "/DOutName=$(SHOP)-$(VERSION)-setup" "/DAppId=$(SHOP)" distribution/windows/installer.iss

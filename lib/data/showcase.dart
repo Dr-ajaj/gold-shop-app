@@ -4,8 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/config/env.dart';
 import 'contracts.dart';
 import 'fake/fake_backend.dart';
+import 'prices/live_prices_service.dart';
 import 'providers.dart';
 
 /// «حساب العرض» (REFERENCE §37): a reserved e-mail + password on the login
@@ -28,11 +30,16 @@ abstract final class Showcase {
 
   static StreamSubscription<AuthState>? _sub;
 
+  /// The app is a trial copy ([Env.trial]): it has nothing but the sample
+  /// shop, without «الأفرع» (no real shop has them) and with the real gold price.
+  static bool trial = Env.trial;
+  static Fetch? _fetch;
+
   static bool matches(String email, String password) =>
       email.trim().toLowerCase() == Showcase.email && password == Showcase.password;
 
   /// Opens the sample shop, signed in as its owner.
-  static void start({DateTime? now}) {
+  static void start({DateTime? now, Fetch? fetch}) {
     Terms.saudi = true; // before the seed: its texts use the Saudi words
     final n = now ?? DateTime.now();
     final shift = DateTime.utc(n.year, n.month, n.day).difference(_seedDay).inDays;
@@ -41,6 +48,15 @@ abstract final class Showcase {
     _sub = f.auth.watch().listen((s) {
       if (s.status == AuthStatus.signedOut) stop();
     });
+    if (trial) {
+      _fetch = fetch;
+      f.branches = null;
+      f.snapshotsT.clear();
+      final prices = LivePricesService(settings: f.settings, snapshots: f.priceSnapshots, clock: f.clock, saudi: true, fetch: fetch);
+      active.value = DataBackend.fake(f, prices: prices);
+      unawaited(prices.refresh());
+      return;
+    }
     active.value = DataBackend.fake(f);
   }
 
@@ -48,6 +64,7 @@ abstract final class Showcase {
   static void stop() {
     _sub?.cancel();
     _sub = null;
+    if (trial) return start(fetch: _fetch); // signing out starts it afresh
     Terms.saudi = HomeShop.saudi;
     active.value = null;
   }

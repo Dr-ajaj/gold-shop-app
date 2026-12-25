@@ -31,7 +31,9 @@ Future<void> main() async {
   final info = await PackageInfo.fromPlatform();
   final build = resolveAppBuild(info.buildNumber);
   final overrides = [appVersionProvider.overrideWithValue(info.version), appBuildProvider.overrideWithValue(build), shopConfigProvider.overrideWithValue(shop), homeExportSlotProvider.overrideWithValue(homeExportSlotBuilder)];
-  if (Env.demo) {
+  if (Env.trial) {
+    Showcase.start();
+  } else if (Env.demo) {
     // Explicit `--dart-define=DEMO=true` (tests / development only).
     overrides.add(dataBackendProvider.overrideWithValue(DataBackend.fake(FakeBackend(openTools: Env.toolsPreview))));
   } else if (shop.hasBackend) {
