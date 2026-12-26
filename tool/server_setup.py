@@ -40,7 +40,7 @@ begin
   delete from public.shop_features where shop_id = v_shop;
   -- Every tool is built and tested: the hub's switches and packages decide.
   update public.features set released = true where not released;
-  alter table public.shops disable trigger shops_guard_license;  -- the plan columns are the developer's; put back below
+{open_tools}  alter table public.shops disable trigger shops_guard_license;  -- the plan columns are the developer's; put back below
   update public.shops set staff_limit = null, staff_limit_set = false where id = v_shop;
   alter table public.shops enable trigger shops_guard_license;
 
@@ -69,6 +69,9 @@ end $check$;
 def q(s):
     """SQL text literal (standard strings: a backslash is just a backslash)."""
     return "'" + s.replace("'", "''") + "'"
+
+
+SAUDI_OPEN = "  update public.features set always_open = true where key in ('piece_barcode', 'photo_webp', 'staff_confirm', 'staff_chat');\n"
 
 
 def migrations(root=ROOT):
@@ -105,6 +108,8 @@ def build(shop, owner, files):
         if ref:
             sql = sql.replace("<project-ref>", ref[1])
         parts.append(f"-- ===== {name} =====\n{sql.rstrip()}\n")
+    # Tools that no package decides are open in a Saudi shop; the hub's switch closes them (2026-12-26).
+    v["open_tools"] = SAUDI_OPEN if shop.get("country") == "SA" else ""
     parts += [IDENTITY.format(**v), "commit;\n"]
     return "\n".join(parts)
 

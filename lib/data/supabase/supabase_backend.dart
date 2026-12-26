@@ -93,6 +93,13 @@ class SupabaseBackend {
   String hubShopId = '';
 
   /// [hubUrl] / [hubKey]: shop.json `hub_url` / `hub_key` (publishable key).
+  /// The open tools as the server has them now; the last answer stays on error.
+  Future<void> refreshFeatures() async {
+    try {
+      await local.features.apply(await client.rpc('my_features'), now: local.clock.now());
+    } catch (_) {}
+  }
+
   static Future<SupabaseBackend> open({
     required sb.SupabaseClient client,
     required KeyValueStore store,
@@ -765,6 +772,8 @@ class SyncEngine implements SyncService {
     // Asked before reading the rows, so a change meanwhile is seen next time.
     final ch = await _changes(from?.rev);
     live(const []);
+    // The hub opened or closed a tool: show it now, not at the next recheck.
+    if (HomeShop.saudi && ch != null && from != null && ch['scope'] != from.scope) unawaited(b.refreshFeatures());
     if (ch == null || ch['full'] == true || ch['scope'] != from?.scope) from = null;
     final delta = from != null;
     if (!delta) _mark = null; // until this pull is complete

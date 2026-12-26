@@ -22,6 +22,8 @@ class Text(unittest.TestCase):
         names = [n for n, _ in ss.migrations()]
         self.assertEqual(re.findall(r"^-- ===== (\d+_\S+) =====$", sql, re.M), names)
         self.assertTrue(sql.rstrip().endswith("commit;"))
+        self.assertIn(ss.SAUDI_OPEN, sql)
+        self.assertNotIn(ss.SAUDI_OPEN, ss.build(SY, "a@b.co", ss.migrations()))
         self.assertNotIn("<project-ref>.supabase.co", ss.build(SY, "a@b.co", ss.migrations()))
 
     def test_the_folder(self):
@@ -61,6 +63,9 @@ class RunIt(unittest.TestCase):
         self.assertEqual(self.psql("-c", "select jobname from cron.job order by 1"), "chat-purge-hourly\nsync_min_build\ntrim-cron-log-daily")
         self.assertEqual(self.psql("-c", "select count(*) from public.shop_features"), "0")
         self.assertEqual(self.psql("-c", "select count(*) from public.features where not released"), "0")
+        # What no package decides is open by itself in a Saudi shop.
+        outside = "select string_agg(key, ',' order by key) from public.features where always_open and key in ('piece_barcode', 'photo_webp', 'staff_confirm', 'staff_chat')"
+        self.assertEqual(self.psql("-c", outside), "photo_webp,piece_barcode,staff_chat,staff_confirm")
         self.assertEqual(self.psql("-c", "select count(*) from storage.buckets where not public"), "1")
         # No other shop's name anywhere in the data.
         dump = subprocess.run(["pg_dump", "--data-only", "-d", self.db], capture_output=True, text=True, check=True).stdout
