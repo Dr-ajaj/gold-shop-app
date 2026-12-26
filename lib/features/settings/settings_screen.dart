@@ -104,7 +104,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final canSee = role?.canEditSettings ?? false;
     final version = ref.watch(appVersionProvider);
     final branches = watchBranches(ref);
-    final now = ref.watch(clockProvider).now();
     final today = ref.watch(todayProvider);
     final lock = ref.watch(appLockProvider);
 
