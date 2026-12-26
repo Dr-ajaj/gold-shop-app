@@ -1,13 +1,11 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/data/data.dart';
 
 import 'data/app_lock.dart';
 import 'data/lock_store.dart';
 import 'data/web_lock.dart';
 import 'data/update_service.dart';
-import 'updater_providers.dart';
 
 // ---- app lock (device-local, not part of the data contracts) ----
 
@@ -33,15 +31,6 @@ final appVersionProvider = Provider<String>((ref) => '1.3.6');
 /// compares (the visible version was reset to 1.0.0 at build 12, so version
 /// names no longer say which build is newer). 0 = unknown (override in `main()`).
 final appBuildProvider = Provider<int>((ref) => 0);
-
-/// Result of the latest.json check (re-run with `ref.invalidate`).
-final updateStatusProvider = FutureProvider<UpdateResult>((ref) async {
-  final shop = ref.watch(shopConfigProvider);
-  final r = await ref.watch(updateCheckerProvider).check(shopId: shop.shopId, currentVersion: ref.watch(appVersionProvider), currentBuild: ref.watch(appBuildProvider));
-  await ref.read(writeLockProvider)?.noteUpdateResult(r);
-  ref.read(knownUpdateProvider.notifier).note(r);
-  return r;
-});
 
 // ---- data (streams from the contracts) ----
 

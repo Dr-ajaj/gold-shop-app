@@ -18,9 +18,7 @@ import 'package:gold_shop_app/features/support_chat/support_chat_page.dart';
 import 'package:gold_shop_app/features/tools/locked_tool.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'data/update_service.dart';
 import 'domain/dates.dart';
-import 'domain/free_logic.dart';
 import 'domain/stock_logic.dart';
 import 'pages/about_page.dart';
 import 'pages/account_sheets.dart';
@@ -28,7 +26,6 @@ import 'pages/activity_page.dart';
 import 'pages/cash_close_page.dart';
 import 'pages/employees_page.dart';
 import 'pages/expenses_page.dart';
-import 'pages/free_version_page.dart';
 import 'pages/prices_page.dart';
 import 'pages/security_page.dart';
 import 'pages/stock_page.dart';
@@ -107,7 +104,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final canSee = role?.canEditSettings ?? false;
     final version = ref.watch(appVersionProvider);
     final branches = watchBranches(ref);
-    final now = ref.watch(clockProvider).now();
     final today = ref.watch(todayProvider);
     final lock = ref.watch(appLockProvider);
 
@@ -118,9 +114,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final monthExp = canSee ? ref.watch(monthExpensesProvider(today.substring(0, 7))).value ?? const <Expense>[] : const <Expense>[];
     final members = canSee ? ref.watch(membersProvider).value ?? const <Member>[] : const <Member>[];
     final activity = canSee ? ref.watch(activityLogProvider).value ?? const <ActivityEntry>[] : const <ActivityEntry>[];
-    final free = canSee ? ref.watch(freeVersionServiceProvider) : null;
-    final exp = canSee && (free?.supported ?? false) ? ref.watch(freeExpiryProvider).value : null;
-    final update = canSee ? ref.watch(updateStatusProvider) : null;
     // «الدعم الفني»: the shop owner only (never managers / staff, and never
     // the developer account itself).
     final isOwner = role == Role.owner && !(user?.isDeveloper ?? false);
@@ -154,18 +147,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           }
 
           final lastLog = activity.isEmpty ? null : (activity.toList()..sort((a, b) => b.at.compareTo(a.at))).first;
-          final updateSub = update == null
-              ? ''
-              : update.when(
-                  loading: () => 'جارٍ التحقق…',
-                  error: (_, _) => 'تعذّر الاتصال',
-                  data: (r) => switch (r) {
-                    UpdateAvailable(:final info) => 'تحديث متوفر · v${info.version}',
-                    UpToDate(:final version) => tx('عندك آخر إصدار · v$version', 'لديك أحدث إصدار · v$version'),
-                    UpdateUnknown(:final reasonAr) => reasonAr,
-                  },
-                );
-          final hasUpdate = update?.value is UpdateAvailable;
 
           final groups = <_Group>[
             _Group('tools', 'أدوات المحل', [
@@ -202,8 +183,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _Group('app', 'التطبيق', [
               if (LocalCur.showcase) _Row(Icons.payments_outlined, 'العملة', () => DispCur.cur.labelAr, _pickCurrency),
               _Row(Icons.sell_outlined, tx('الأسعار ومصدرها', 'الأسعار'), () => autoPrices ? tx('الذهب: الليرة اليوم · الصرف: الليرة الآن', 'تحديث تلقائي') : 'إدخال يدوي', () => _push(const PricesPage())),
-              if (free?.supported ?? false)
-                _Row(Icons.schedule, 'النسخة المجانية', () => exp == null ? '—' : freeLeft(exp.expiresAt, now).label, () => _push(const FreeVersionPage())),
               if (canStorage)
                 _Row(
                   Icons.storage_rounded,
@@ -212,7 +191,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   () => _push(const StoragePage()),
                   badge: storage == null || storage.level == StorageLevel.ok ? null : tx('قربت تمتلي', 'أوشكت على الامتلاء'),
                 ),
-              if (!ref.watch(isShowcaseProvider)) _Row(Icons.system_update_alt, 'تحديث التطبيق', () => updateSub, () => _push(const UpdatePage()), badge: hasUpdate ? 'تحديث متوفر' : null),
               if (user?.isDeveloper ?? false)
                 _Row(Icons.admin_panel_settings_outlined, 'لوحة المطوّر', () => tx('الترخيص والموظفين وسجل الدخول', 'الترخيص والموظفون وسجل الدخول'), () => _push(const AdminScreen())),
               _Row(Icons.info_outline, 'حول التطبيق', () => tx('v$version · الزبون #${shop.customerNo}', 'v$version · العميل #${shop.customerNo}'), () => _push(const AboutPage())),
