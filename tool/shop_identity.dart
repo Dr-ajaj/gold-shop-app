@@ -50,7 +50,7 @@ String shopDir(String shop) => File('shops/$shop/shop.json').existsSync() ? 'sho
 const webIcons = ['Icon-192.png', 'Icon-512.png', 'Icon-maskable-192.png', 'Icon-maskable-512.png', 'apple-touch-icon.png', 'favicon.png'];
 
 class ShopIdentity {
-  ShopIdentity({required this.shop, required this.dir, required this.appId, required this.name, required this.bg, required this.iconBg});
+  ShopIdentity({required this.shop, required this.dir, required this.appId, required this.name, required this.bg, required this.iconBg, this.splash});
 
   factory ShopIdentity.fromJson(String shop, Map<String, dynamic> j, {String? dir}) {
     final bg = ((j['colors'] as Map?)?['bg'] as String?) ?? '#F7F3ED';
@@ -61,6 +61,7 @@ class ShopIdentity {
       name: (j['display_name'] as String?) ?? j['name_ar'] as String,
       bg: bg,
       iconBg: (j['icon_bg'] as String?) ?? bg,
+      splash: j['country'] == 'SA' ? '${dir ?? 'shops/$shop'}/${(j['logo'] as String?) ?? 'logo.png'}' : null,
     );
   }
 
@@ -71,6 +72,19 @@ class ShopIdentity {
 
   /// Background of the app, and of its icon.
   final String bg, iconBg;
+
+  /// Logo shown by the page itself while the web app loads (Saudi shops), the
+  /// same size and place as the app's own splash screen after it.
+  final String? splash;
+
+  static final _splash = RegExp(r'  <!-- splash -->[\s\S]*?<!-- /splash -->\n');
+
+  String get _splashHtml => '''
+  <!-- splash -->
+  <div id="splash" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center"><img src="assets/$splash" alt="" width="180"></div>
+  <script>addEventListener('flutter-first-frame', () => document.getElementById('splash')?.remove(), {once: true});</script>
+  <!-- /splash -->
+''';
 
   /// Replaces what [re] matches after its first group; fails when it is gone,
   /// so a renamed line never leaves another shop's name in a build.
@@ -99,6 +113,8 @@ class ShopIdentity {
     s = _set(s, RegExp(r'(<meta name="(?:description|apple-mobile-web-app-title)" content=")[^"]*(">)'), n);
     s = _set(s, RegExp(r'(<title>)[^<]*(</title>)'), n);
     s = _set(s, RegExp(r'(<meta name="theme-color" content=")[^"]*(">)'), bg);
+    s = s.replaceAll(_splash, '');
+    if (splash != null) s = s.replaceFirst('<body>\n', '<body>\n$_splashHtml');
     return _set(s, RegExp(r'(height:100%;background:)#[0-9A-Fa-f]{6}(\})'), bg);
   }
 

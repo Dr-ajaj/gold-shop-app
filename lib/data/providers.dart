@@ -257,6 +257,8 @@ final currentUserProvider = Provider<AppUser?>((ref) => ref.watch(authStateProvi
 final currentRoleProvider = Provider<Role?>((ref) => ref.watch(currentUserProvider)?.role);
 
 final pricesStateProvider = StreamProvider<PricesState>((ref) => ref.watch(pricesServiceProvider).watch());
+/// The shop's name as its server has it; '' until it answered.
+final serverShopNameProvider = Provider<String>((ref) => ref.watch(licenseStateProvider.select((s) => s.value?.info?.shopName ?? '')));
 final licenseStateProvider = StreamProvider<LicenseState>((ref) => ref.watch(licenseServiceProvider).watch());
 
 /// Short messages about a write the server did not take.

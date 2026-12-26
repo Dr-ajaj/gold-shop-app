@@ -1,7 +1,13 @@
+import 'package:gold_shop_app/data/contracts.dart' show HomeShop;
 import 'package:material_ui/material_ui.dart';
 
 /// Shared motion for tab switches and pushed pages.
 const kSlideDuration = Duration(milliseconds: 420);
+
+/// The Saudi app moves faster (asked for on 2026-12-26).
+const kSaudiSlideDuration = Duration(milliseconds: 230);
+Duration get slideDuration => HomeShop.saudi ? kSaudiSlideDuration : kSlideDuration;
+
 const kSlideCurve = Cubic(0.2, 0.8, 0.2, 1);
 
 /// How far (fraction of the width) the page underneath shifts the other way.
@@ -13,7 +19,7 @@ class StartSideSlidePageTransitionsBuilder extends PageTransitionsBuilder {
   const StartSideSlidePageTransitionsBuilder();
 
   @override
-  Duration get transitionDuration => kSlideDuration;
+  Duration get transitionDuration => slideDuration;
 
   @override
   Widget buildTransitions<T>(

@@ -15,6 +15,7 @@ import 'package:gold_shop_app/features/settings/settings_screen.dart';
 import 'package:gold_shop_app/features/workshop/workshop_screen.dart';
 import 'package:gold_shop_app/shops/shop_screens.dart';
 
+import 'back_steps.dart';
 import 'routes.dart';
 import 'shell.dart';
 import 'tab_transitions.dart';
@@ -59,14 +60,16 @@ String? authRedirect(AuthState s, String location) {
 /// [SalesScreen] (الرئيسية) · [ReportsScreen] · [CustomersScreen] · [SettingsScreen].
 /// Sub pages can be pushed with `Navigator.push` or added as child routes here.
 ///
-/// [screens]: the customer's own screens, where they have any.
-GoRouter buildRouter({required AuthService auth, String? initialLocation, ShopScreens screens = ShopScreens.template}) {
+/// [screens]: the customer's own screens, where they have any. [steps]: counts
+/// what the back button has to close (web).
+GoRouter buildRouter({required AuthService auth, String? initialLocation, ShopScreens screens = ShopScreens.template, BackSteps? steps}) {
   final refresh = AuthRefresh(auth);
   // One per branch, by branch index (shell: tab re-tap and swipe back).
   final navKeys = [for (var i = 0; i < 5; i++) GlobalKey<NavigatorState>(debugLabel: 'tab$i')];
   return GoRouter(
     initialLocation: initialLocation ?? Routes.splash,
     refreshListenable: refresh,
+    observers: [?steps?.root],
     redirect: (context, state) => authRedirect(auth.current, state.matchedLocation),
     routes: [
       GoRoute(path: '/', redirect: (_, _) => Routes.main),
@@ -74,16 +77,18 @@ GoRouter buildRouter({required AuthService auth, String? initialLocation, ShopSc
       GoRoute(path: Routes.login, builder: (_, _) => screens.login?.call() ?? const LoginScreen()),
       GoRoute(path: Routes.admin, builder: (_, _) => const AdminScreen()),
       StatefulShellRoute(
+        // Each section counts its own pages ([BackSteps]), not the root too.
+        notifyRootObserver: false,
         builder: (context, state, shell) => AppShell(shell: shell, navKeys: navKeys, bottomNav: screens.bottomNav),
         // Tabs stay alive like an indexed stack but slide when switching.
         navigatorContainerBuilder: (context, shell, children) =>
-            SlidingBranchContainer(currentIndex: shell.currentIndex, children: children),
+            SlidingBranchContainer(currentIndex: shell.currentIndex, order: tabOrder, children: children),
         branches: [
-          StatefulShellBranch(navigatorKey: navKeys[0], routes: [GoRoute(path: Routes.main, builder: (_, _) => screens.home?.call() ?? const SalesScreen())]),
-          StatefulShellBranch(navigatorKey: navKeys[1], routes: [GoRoute(path: Routes.reports, builder: (_, _) => LockedTab(tool: Features.reports, title: 'التقارير', message: 'التقارير غير مفعّلة لهذا المحل', builder: (_) => screens.reports?.call() ?? const ReportsScreen()))]),
-          StatefulShellBranch(navigatorKey: navKeys[2], routes: [GoRoute(path: Routes.customers, builder: (_, _) => LockedTab(tool: Features.customers, title: tx('الزبائن', 'العملاء'), message: tx('الزبائن غير مفعّلين لهذا المحل', 'سجل العملاء غير مفعّل لهذا المحل'), builder: (_) => screens.customers?.call() ?? const CustomersScreen()))]),
-          StatefulShellBranch(navigatorKey: navKeys[3], routes: [GoRoute(path: Routes.settings, builder: (_, _) => screens.settings?.call() ?? const SettingsScreen())]),
-          StatefulShellBranch(navigatorKey: navKeys[4], routes: [GoRoute(path: Routes.workshop, builder: (_, _) => screens.workshop?.call() ?? const WorkshopScreen())]),
+          StatefulShellBranch(navigatorKey: navKeys[0], observers: [?steps?.tabs[0]], routes: [GoRoute(path: Routes.main, builder: (_, _) => screens.home?.call() ?? const SalesScreen())]),
+          StatefulShellBranch(navigatorKey: navKeys[1], observers: [?steps?.tabs[1]], routes: [GoRoute(path: Routes.reports, builder: (_, _) => LockedTab(tool: Features.reports, title: 'التقارير', message: 'التقارير غير مفعّلة لهذا المحل', builder: (_) => screens.reports?.call() ?? const ReportsScreen()))]),
+          StatefulShellBranch(navigatorKey: navKeys[2], observers: [?steps?.tabs[2]], routes: [GoRoute(path: Routes.customers, builder: (_, _) => LockedTab(tool: Features.customers, title: tx('الزبائن', 'العملاء'), message: tx('الزبائن غير مفعّلين لهذا المحل', 'سجل العملاء غير مفعّل لهذا المحل'), builder: (_) => screens.customers?.call() ?? const CustomersScreen()))]),
+          StatefulShellBranch(navigatorKey: navKeys[3], observers: [?steps?.tabs[3]], routes: [GoRoute(path: Routes.settings, builder: (_, _) => screens.settings?.call() ?? const SettingsScreen())]),
+          StatefulShellBranch(navigatorKey: navKeys[4], observers: [?steps?.tabs[4]], routes: [GoRoute(path: Routes.workshop, builder: (_, _) => screens.workshop?.call() ?? const WorkshopScreen())]),
         ],
       ),
     ],

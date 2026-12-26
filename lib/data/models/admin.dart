@@ -25,6 +25,7 @@ class LicenseInfo {
     this.membersUsed,
     this.paused = false,
     this.ownerMessage = '',
+    this.shopName = '',
   });
 
   /// What a shop gets when nothing is known yet.
@@ -44,6 +45,9 @@ class LicenseInfo {
 
   /// Message from the developer shown to the owner as a dismissible banner.
   final String ownerMessage;
+
+  /// The shop's name on its server (the developer renames it from the hub).
+  final String shopName;
 
   /// Active (not blocked) members right now (server answer; null when unknown).
   final int? membersUsed;
@@ -66,6 +70,7 @@ class LicenseInfo {
     membersUsed: (j['members_used'] as num?)?.toInt(),
     paused: (j['paused'] as bool?) ?? false,
     ownerMessage: (j['owner_message'] as String?) ?? '',
+    shopName: ((j['name_ar'] as String?) ?? '').trim(),
   );
   Map<String, Object?> toJson() => {
     'type': type.key,
@@ -75,6 +80,7 @@ class LicenseInfo {
     'members_used': membersUsed,
     'paused': paused,
     'owner_message': ownerMessage,
+    'name_ar': shopName,
   };
 
   @override
@@ -85,9 +91,10 @@ class LicenseInfo {
       other.active == active &&
       other.note == note &&
       other.paused == paused &&
-      other.ownerMessage == ownerMessage;
+      other.ownerMessage == ownerMessage &&
+      other.shopName == shopName;
   @override
-  int get hashCode => Object.hash(type, until, active, note, paused, ownerMessage);
+  int get hashCode => Object.hash(type, until, active, note, paused, ownerMessage, shopName);
 }
 
 enum LicenseVerdict {

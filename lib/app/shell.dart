@@ -35,6 +35,9 @@ List<AppTab> get allTabs => [
   AppTab(3, 'الإعدادات', Icons.settings_outlined, Icons.settings_rounded),
 ];
 
+/// Branch indexes in the order of the tab bar.
+List<int> get tabOrder => [for (final t in allTabs) t.branch];
+
 /// Tabs a role sees (prototype: التقارير only with the reports permission).
 List<AppTab> tabsFor(Role? role) => [
   for (final t in allTabs)
@@ -86,10 +89,8 @@ class AppShell extends ConsumerWidget {
 
     // Arabic: a page came in from the left, so it goes back with a swipe to
     // the left; the next tab sits on the left, so a swipe to the right.
-    void swipe(DragEndDetails d) {
-      final v = d.primaryVelocity ?? 0;
-      if (v.abs() < 300) return;
-      final forward = (v > 0) == (Directionality.of(context) == TextDirection.rtl);
+    void swipe(bool toRight) {
+      final forward = toRight == (Directionality.of(context) == TextDirection.rtl);
       if (nav()?.canPop() ?? false) {
         if (!forward) nav()!.maybePop();
         return;
@@ -98,17 +99,66 @@ class AppShell extends ConsumerWidget {
       if (next >= 0 && next < tabs.length) go(next);
     }
 
+    // Saudi app: «رجوع» in any section opens «الرئيسية»; only there it leaves.
+    Widget backHome(Widget child) => PopScope(
+      canPop: !saudi || shell.currentIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) shell.goBranch(0);
+      },
+      child: child,
+    );
+
     if (isDesktopLayout(context)) {
-      return Scaffold(
-        body: Row(
-          children: [
-            DesktopSidePanel(tabs: tabs, index: selected, onTap: go, locked: locked),
-            Expanded(child: shell),
-          ],
+      return backHome(
+        Scaffold(
+          body: Row(
+            children: [
+              DesktopSidePanel(tabs: tabs, index: selected, onTap: go, locked: locked),
+              Expanded(child: shell),
+            ],
+          ),
         ),
       );
     }
-    final body = saudi ? GestureDetector(key: const ValueKey('tabSwipe'), onHorizontalDragEnd: swipe, child: shell) : shell;
-    return Scaffold(body: body, bottomNavigationBar: bottomNav?.call(tabs: tabs, index: selected, onTap: go, locked: locked) ?? BottomNav(tabs: tabs, index: selected, onTap: go, locked: locked));
+    final body = saudi ? TabSwipe(onSwipe: swipe, child: shell) : shell;
+    return backHome(Scaffold(body: body, bottomNavigationBar: bottomNav?.call(tabs: tabs, index: selected, onTap: go, locked: locked) ?? BottomNav(tabs: tabs, index: selected, onTap: go, locked: locked)));
   }
+}
+
+/// A sideways swipe over [child]. It answers while the finger still moves,
+/// after [distance]; a quick short flick counts too. Once per touch.
+class TabSwipe extends StatefulWidget {
+  const TabSwipe({super.key, required this.onSwipe, required this.child});
+  final void Function(bool toRight) onSwipe;
+  final Widget child;
+
+  static const distance = 48.0, flick = 250.0;
+
+  @override
+  State<TabSwipe> createState() => _TabSwipeState();
+}
+
+class _TabSwipeState extends State<TabSwipe> {
+  double _dx = 0;
+  bool _done = false;
+
+  void _fire(double way) {
+    _done = true;
+    widget.onSwipe(way > 0);
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    key: const ValueKey('tabSwipe'),
+    onHorizontalDragStart: (_) => (_dx = 0, _done = false),
+    onHorizontalDragUpdate: (d) {
+      _dx += d.delta.dx;
+      if (!_done && _dx.abs() >= TabSwipe.distance) _fire(_dx);
+    },
+    onHorizontalDragEnd: (d) {
+      final v = d.primaryVelocity ?? 0;
+      if (!_done && v.abs() >= TabSwipe.flick) _fire(v);
+    },
+    child: widget.child,
+  );
 }

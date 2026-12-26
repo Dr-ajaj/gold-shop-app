@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'dart:io' show Platform;
 import 'dart:math' show Random, min;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show FlutterError, FlutterErrorDetails, kIsWeb;
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
@@ -93,6 +93,13 @@ class SupabaseBackend {
   String hubShopId = '';
 
   /// [hubUrl] / [hubKey]: shop.json `hub_url` / `hub_key` (publishable key).
+  /// The open tools as the server has them now; the last answer stays on error.
+  Future<void> refreshFeatures() async {
+    try {
+      await local.features.apply(await client.rpc('my_features'), now: local.clock.now());
+    } catch (_) {}
+  }
+
   static Future<SupabaseBackend> open({
     required sb.SupabaseClient client,
     required KeyValueStore store,
@@ -102,6 +109,7 @@ class SupabaseBackend {
     String hubKey = '',
     String hubShopId = '',
     BackupVault? backupVault,
+    bool waitForSignIn = true,
   }) async {
     final local = FakeBackend(clock: const SystemClock(), seed: false);
     final q = SyncQueue(store);
@@ -152,7 +160,9 @@ class SupabaseBackend {
       autoAllowed: () => local.features.isOpen(Features.autoPrices),
     );
     local.writeHook = (t, k, r) => unawaited(b.engine.enqueue(t, k, r));
-    await b.auth.restore();
+    // Not waiting: the app opens on its splash screen meanwhile
+    // ([AuthStatus.unknown]) instead of an empty page.
+    waitForSignIn ? await b.auth.restore() : unawaited(b.auth.restoreInBackground());
     return b;
   }
 
@@ -762,6 +772,8 @@ class SyncEngine implements SyncService {
     // Asked before reading the rows, so a change meanwhile is seen next time.
     final ch = await _changes(from?.rev);
     live(const []);
+    // The hub opened or closed a tool: show it now, not at the next recheck.
+    if (HomeShop.saudi && ch != null && from != null && ch['scope'] != from.scope) unawaited(b.refreshFeatures());
     if (ch == null || ch['full'] == true || ch['scope'] != from?.scope) from = null;
     final delta = from != null;
     if (!delta) _mark = null; // until this pull is complete
@@ -931,6 +943,16 @@ class SupabaseAuthService implements AuthService {
     await _resolve();
   }
 
+  /// [restore] while the splash shows; the splash never stays for good.
+  Future<void> restoreInBackground() async {
+    try {
+      await restore();
+    } catch (e, st) {
+      if (b.local.auth.current.status == AuthStatus.unknown) b.local.auth.publish(const AuthState.signedOut());
+      FlutterError.reportError(FlutterErrorDetails(exception: e, stack: st, library: 'sign-in'));
+    }
+  }
+
   /// Re-checks membership, block and license with the server (app resume,
   /// «بانتظار الموافقة» → «تحديث»).
   @override
@@ -955,12 +977,24 @@ class SupabaseAuthService implements AuthService {
     } catch (_) {}
     await b.registerClient();
     AccessStatus? acc;
+    // Saudi app: asked together with the access, not one after the other.
+    Future<Object?> ask(String fn) async {
+      try {
+        return await b.client.rpc(fn);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    var features = HomeShop.saudi ? ask('my_features') : null;
+    final news = HomeShop.saudi ? ask('my_whats_new') : null;
     try {
       final r = await b.client.rpc('access_status');
       acc = AccessStatus.fromJson((r as Map).cast());
       if (acc.deviceState == 'unregistered') {
         // The server lost (or never got) this session's device: send it again.
         await b.registerDevice();
+        if (features != null) features = ask('my_features');
         acc = AccessStatus.fromJson((await b.client.rpc('access_status') as Map).cast());
       }
     } catch (_) {}
@@ -994,11 +1028,11 @@ class SupabaseAuthService implements AuthService {
       // «مفاتيح الأدوات» (v145): servers without it answer an error → the
       // last answer stays (nothing open by default).
       try {
-        await b.local.features.apply(await b.client.rpc('my_features'), now: b.local.clock.now());
+        await b.local.features.apply(await (features ?? b.client.rpc('my_features')), now: b.local.clock.now());
       } catch (_) {}
       // «شو الجديد»: same rule (servers without it → the last answer stays).
       try {
-        await b.local.whatsNew.apply(await b.client.rpc('my_whats_new'));
+        await b.local.whatsNew.apply(await (news ?? b.client.rpc('my_whats_new')));
       } catch (_) {}
       await b.lock.markVerified();
       if (!dev && m != null && (m.blockedByDeveloper || acc.deviceState != 'ok')) {
@@ -1024,7 +1058,8 @@ class SupabaseAuthService implements AuthService {
         }
       }
     }
-    await _logSignIn(u, shut);
+    // The record of the sign-in decides nothing here.
+    HomeShop.saudi ? unawaited(_logSignIn(u, shut)) : await _logSignIn(u, shut);
 
     final email = u.email ?? m?.email ?? '';
     AuthState next;

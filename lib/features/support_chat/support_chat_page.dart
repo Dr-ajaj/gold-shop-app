@@ -3,6 +3,7 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:gold_shop_app/data/support_chat/mic_recorder.dart';
@@ -115,17 +116,22 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage> {
     setState(() => _rec = null);
     if (!send) return rec.cancel();
     try {
-      await _deliver('', await rec.stop());
+      final voice = await rec.stop();
+      // As in WhatsApp: the picture with its words, then the recording.
+      if (_photo != null || _text.text.trim().isNotEmpty) await _send();
+      await _deliver('', voice);
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
     }
   }
 
-  /// The bar at the bottom: a rounded field and one round button (the
-  /// microphone while there is nothing to send).
+  /// The bar at the bottom: a rounded field and one round button. The
+  /// microphone is that button while there is nothing to send, and moves into
+  /// the field next to the picture button once there is.
   Widget _composer(BuildContext context) {
     final c = context.shop;
     final rec = ref.watch(supportChatProvider)?.recorder;
+    final empty = _text.text.trim().isEmpty && _photo == null;
     Widget round(String key, IconData icon, VoidCallback? onTap) => Material(
       key: ValueKey(key),
       color: c.primary,
@@ -178,18 +184,20 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage> {
                     maxLines: 5,
                     maxLength: supportMaxLength,
                     onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(
-                      hintText: 'رسالة…',
+                    decoration: InputDecoration(
+                      hintText: _photo == null ? 'رسالة…' : 'أضف تعليقاً…',
                       counterText: '',
                       isDense: true,
                       filled: false,
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
-                      contentPadding: EdgeInsets.symmetric(vertical: 14),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                   ),
                 ),
+                if (rec != null && !empty)
+                  IconButton(key: const ValueKey('supMicInField'), tooltip: 'رسالة صوتية', onPressed: _busy ? null : () => _record(rec), icon: Icon(Icons.mic_none_rounded, color: c.label)),
                 if (rec != null)
                   IconButton(key: const ValueKey('supPhoto'), onPressed: _busy ? null : _pickPhoto, icon: Icon(Icons.photo_outlined, color: c.label))
                 else
@@ -200,7 +208,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage> {
           ),
         ),
         const SizedBox(width: 8),
-        if (rec != null && _text.text.trim().isEmpty && _photo == null)
+        if (rec != null && empty)
           round('supMic', Icons.mic_rounded, _busy ? null : () => _record(rec))
         else
           round('supSend', Icons.send_rounded, _busy ? null : _send),
@@ -273,30 +281,43 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage> {
                         ),
                 ),
                 if (_photo case final p?)
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
-                      child: Stack(
-                        children: [
-                          ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.memory(p.bytes, width: 76, height: 104, fit: BoxFit.cover, alignment: Alignment.topCenter)),
-                          PositionedDirectional(
-                            top: 4,
-                            end: 4,
-                            child: GestureDetector(
-                              key: const ValueKey('supPhotoRemove'),
-                              onTap: () => setState(() => _photo = null),
-                              child: CircleAvatar(radius: 10, backgroundColor: c.value, child: Icon(Icons.close, size: 13, color: c.bg)),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  PendingPhoto(p.bytes, key: const ValueKey('supPending'), onRemove: () => setState(() => _photo = null)),
                 Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 10), child: _composer(context)),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The picture waiting above the field until it is sent with its words.
+class PendingPhoto extends StatelessWidget {
+  const PendingPhoto(this.bytes, {super.key, required this.onRemove});
+  final Uint8List bytes;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+        child: Stack(
+          children: [
+            ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.memory(bytes, width: 76, height: 104, fit: BoxFit.cover, alignment: Alignment.topCenter)),
+            PositionedDirectional(
+              top: 4,
+              end: 4,
+              child: GestureDetector(
+                key: const ValueKey('supPhotoRemove'),
+                onTap: onRemove,
+                child: CircleAvatar(radius: 10, backgroundColor: c.value, child: Icon(Icons.close, size: 13, color: c.bg)),
+              ),
+            ),
+          ],
         ),
       ),
     );

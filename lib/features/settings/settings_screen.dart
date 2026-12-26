@@ -7,7 +7,7 @@ import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
-import 'package:gold_shop_app/data/showcase.dart' show isShowcaseProvider;
+import 'package:gold_shop_app/data/showcase.dart' show saudiModeProvider;
 import 'package:gold_shop_app/features/devices/devices_page.dart';
 import 'package:gold_shop_app/features/admin/admin_screen.dart';
 import 'package:gold_shop_app/features/pieces/pieces_page.dart';
@@ -168,7 +168,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _Row(Icons.devices_rounded, 'الأجهزة', () => 'الموافقة على الأجهزة وقفلها', () => _push(const DevicesPage()), badge: devices!.waiting.isEmpty ? null : '${fCount(devices.waiting.length)} بانتظار الموافقة'),
               if (role?.canSeeActivity ?? false)
                 _Row(Icons.format_list_bulleted, 'سجل النشاط', () => lastLog == null ? '—' : 'آخر نشاط: ${hmOf(lastLog.at)} · ${lastLog.who}', tool(const ActivityPage()), locked: !toolsOpen),
-              if (isOwner && !ref.watch(isShowcaseProvider))
+              // Not in the Saudi app: the developer never sees the numbers.
+              if (isOwner && !ref.watch(saudiModeProvider))
                 _Row(
                   Icons.support_agent_outlined,
                   'الدعم الفني',

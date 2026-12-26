@@ -14,6 +14,7 @@ import 'package:gold_shop_app/data/prices/live_prices_service.dart';
 import 'package:gold_shop_app/features/sales/sale_drafts.dart';
 import 'package:gold_shop_app/features/sales/sales_providers.dart';
 import 'package:gold_shop_app/features/sales/sales_screen.dart';
+import 'package:gold_shop_app/features/sales/widgets/prices_card.dart';
 import 'package:gold_shop_app/features/sales/widgets/sale_form.dart';
 import 'package:gold_shop_app/features/settings/data/lock_store.dart';
 import 'package:gold_shop_app/features/settings/pages/prices_page.dart';
@@ -124,11 +125,28 @@ void main() {
     for (final g in ['tools', 'team', 'app']) {
       await t.tap(find.byKey(ValueKey('groupHeader_$g')));
       await t.pumpAndSettle();
-      final rows = switch (g) { 'tools' => ['المعروضات'], 'team' => ['الدعم الفني'], _ => ['العملة'] };
+      final rows = switch (g) { 'tools' => ['المعروضات'], 'app' => ['العملة'], _ => const <String>[] };
       for (final r in rows) {
         expect(find.byKey(ValueKey('row_$r')), findsOneWidget, reason: r);
       }
+      // Removed on 2026-12-26: the shop's numbers stay hidden from the developer.
+      expect(find.byKey(const ValueKey('row_الدعم الفني')), findsNothing);
     }
+  });
+
+  testWidgets('the home prices follow the chosen currency; its word is small, on the left', (t) async {
+    final b = _backend();
+    await b.settings.save(b.settings.current.withDisplayCurrency(DisplayCurrency.jod));
+    await _pump(t, b, const SalesScreen());
+    final card = find.byType(PricesCard);
+    Finder inCard(Finder f) => find.descendant(of: card, matching: f);
+    expect(inCard(find.textContaining('ر.س')), findsNothing);
+    expect(inCard(find.text('شراء (${DisplayCurrency.jod.symbol})')), findsOneWidget);
+    expect(inCard(find.text('0.709')), findsNWidgets(2));
+    // 87.5 dollars a gram of 21 = 62.04 dinars.
+    final number = inCard(find.text('62.04')).first, word = inCard(find.text(DisplayCurrency.jod.symbol)).first;
+    expect(t.getRect(word).right <= t.getRect(number).left, isTrue);
+    expect(t.widget<Text>(word).style!.fontSize! < 14, isTrue);
   });
 
   testWidgets('prices typed by hand are riyals and need no lira rate', (t) async {

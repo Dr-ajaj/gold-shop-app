@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:gold_shop_app/app/back_steps.dart';
 import 'package:gold_shop_app/app/router.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/seasonal/seasonal_providers.dart';
@@ -12,6 +13,7 @@ import 'package:gold_shop_app/core/theme/seasonal/seasonal_theme.dart';
 import 'package:gold_shop_app/core/theme/seasonal/liberation_ribbon.dart';
 import 'package:gold_shop_app/core/theme/seasonal/snow_overlay.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
+import 'package:gold_shop_app/data/contracts.dart' show HomeShop;
 import 'package:gold_shop_app/data/providers.dart';
 import 'package:gold_shop_app/features/admin/license_gate.dart';
 import 'package:gold_shop_app/features/settings/widgets/force_update_gate.dart';
@@ -31,7 +33,8 @@ class GoldShopApp extends ConsumerStatefulWidget {
 }
 
 class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingObserver {
-  late final GoRouter _router = widget.router ?? buildRouter(auth: ref.read(authServiceProvider), screens: shopScreens());
+  final _steps = HomeShop.saudi ? BackSteps(tabs: 5) : null;
+  late final GoRouter _router = widget.router ?? buildRouter(auth: ref.read(authServiceProvider), screens: shopScreens(), steps: _steps);
 
   /// Fires just after local midnight to move [todayProvider] to the new day.
   Timer? _midnight;
@@ -46,6 +49,7 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _scheduleMidnight();
+    if (widget.router == null) _steps?.attach(_router);
     _recheck = Timer.periodic(seasonalRefreshEvery, (_) {
       if (mounted) unawaited(ref.read(licenseServiceProvider).refresh());
     });
@@ -55,6 +59,7 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
   void dispose() {
     _midnight?.cancel();
     _recheck?.cancel();
+    _steps?.detach();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -101,6 +106,7 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
         textDirection: TextDirection.rtl,
         child: SnowOverlay(
           enabled: seasonal == SeasonalTheme.winter,
+          light: HomeShop.saudi,
           // «وضع الخصوصية»: ★★★ instead of business numbers for the
           // developer account until the owner allows tech support.
           child: NumberMaskScope(
