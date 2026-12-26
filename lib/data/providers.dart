@@ -218,6 +218,7 @@ final piecePhotoProvider = FutureProvider.autoDispose.family<Uint8List?, String>
 /// the shop has no diamond tools.
 final occasionsProvider = StreamProvider<List<Occasion>>((ref) => ref.watch(dataBackendProvider).diamond?.watchOccasions() ?? Stream.value(const []));
 final priceTargetsProvider = StreamProvider<List<PriceTarget>>((ref) => ref.watch(dataBackendProvider).diamond?.watchTargets() ?? Stream.value(const []));
+final showLinksProvider = StreamProvider<List<ShowLink>>((ref) => ref.watch(dataBackendProvider).diamond?.watchLinks() ?? Stream.value(const []));
 final workshopRepoProvider = Provider<WorkshopRepository>((ref) => ref.watch(dataBackendProvider).workshops);
 final expensesRepoProvider = Provider<ExpensesRepository>((ref) => ref.watch(dataBackendProvider).expenses);
 final cashClosesRepoProvider = Provider<CashClosesRepository>((ref) => ref.watch(dataBackendProvider).cashCloses);

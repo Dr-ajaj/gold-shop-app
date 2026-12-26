@@ -81,3 +81,38 @@ class PriceTarget {
     hitAt: dtOrNull(r['hit_at']),
   );
 }
+
+/// A page opened by its link, without signing in (table `show_links`): the
+/// shop's screen («المعرض الحي»), or pieces chosen for one customer
+/// («الألبوم الخاص»).
+class ShowLink {
+  const ShowLink({required this.id, required this.album, required this.token, this.customerId, this.pieces = const [], this.seconds = 10, this.createdAt});
+
+  final String id;
+  final bool album;
+
+  /// The end of the link; the server makes it.
+  final String token;
+  final String? customerId;
+
+  /// Piece ids, in the order they are shown.
+  final List<String> pieces;
+
+  /// How long the screen stays on a piece.
+  final int seconds;
+  final DateTime? createdAt;
+
+  ShowLink copyWith({List<String>? pieces, int? seconds}) =>
+      ShowLink(id: id, album: album, token: token, customerId: customerId, pieces: pieces ?? this.pieces, seconds: seconds ?? this.seconds, createdAt: createdAt);
+  Map<String, Object?> toRow() => {'id': id, 'album': album, 'customer_id': customerId, 'pieces': pieces, 'seconds': seconds};
+  Map<String, Object?> toJson() => {...toRow(), 'token': token, 'created_at': createdAt?.toUtc().toIso8601String()};
+  factory ShowLink.fromRow(Map<String, Object?> r) => ShowLink(
+    id: r['id'] as String,
+    album: r['album'] as bool,
+    token: r['token'] as String? ?? '',
+    customerId: r['customer_id'] as String?,
+    pieces: [for (final x in r['pieces'] as List? ?? const []) '$x'],
+    seconds: (r['seconds'] as num?)?.toInt() ?? 10,
+    createdAt: dtOrNull(r['created_at']),
+  );
+}

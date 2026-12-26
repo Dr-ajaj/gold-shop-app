@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'piece_form.dart';
 import 'piece_logic.dart';
 import 'piece_widgets.dart';
+import 'stickers_page.dart';
 
 /// «المعروضات»: every piece in the shop as a card (photo, name, weight, price).
 class PiecesPage extends ConsumerStatefulWidget {
@@ -46,6 +47,15 @@ class _PiecesPageState extends ConsumerState<PiecesPage> {
         children: [
           if (canEdit) ...[
             PillButton(key: const ValueKey('pieceAdd'), label: tr('+ إضافة قطعة جديدة'), onPressed: _add),
+            if (ref.watch(featureOpenProvider(Features.stickers)) && all.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              PillButton(
+                key: const ValueKey('pieceLabels'),
+                label: tr('طباعة الملصقات'),
+                kind: BtnKind.ghost,
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const StickersPage())),
+              ),
+            ],
             const SizedBox(height: 12),
           ],
           AppInput(controller: _q, hint: tr('ابحث بالاسم أو الرقم أو الوزن'), semanticsLabel: tr('بحث في المعروضات'), onChanged: (_) => setState(() {})),

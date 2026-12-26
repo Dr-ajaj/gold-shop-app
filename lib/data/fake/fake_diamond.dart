@@ -8,6 +8,7 @@ class FakeDiamond implements DiamondRepository {
   final FakeBackend b;
   final Map<String, Occasion> occasionsT = {};
   final Map<String, PriceTarget> targetsT = {};
+  final Map<String, ShowLink> linksT = {};
 
   /// The owner's own, as on the server (v183).
   bool get _allowed => b.role == Role.owner;
@@ -50,6 +51,25 @@ class FakeDiamond implements DiamondRepository {
     b.changed();
   }
 
+  @override
+  Stream<List<ShowLink>> watchLinks() => b.hub.watch(() => _allowed ? linksT.values.toList() : const []);
+
+  @override
+  Future<void> saveLink(ShowLink l) async {
+    b.require((r) => r == Role.owner);
+    linksT[l.id] = l;
+    b.wrote('show_links', 'upsert', l.toRow());
+    b.changed();
+  }
+
+  @override
+  Future<void> deleteLink(String id) async {
+    b.require((r) => r == Role.owner);
+    if (linksT.remove(id) == null) return;
+    b.wrote('show_links', 'delete', {'id': id});
+    b.changed();
+  }
+
   /// The sample account: more customers with purchases, their days, prices
   /// waited for, and pieces of different ages.
   void seed() {
@@ -68,6 +88,9 @@ class FakeDiamond implements DiamondRepository {
     final gold = FakeBackend.demoGold;
     targetsT['t0'] = PriceTarget(id: 't0', karat: 21, down: true, usd: gold[21]!.usdSell * .97, createdAt: now.subtract(const Duration(days: 2)));
     targetsT['t1'] = PriceTarget(id: 't1', karat: 24, down: false, usd: gold[24]!.usdSell * 1.05, createdAt: now.subtract(const Duration(days: 5)));
+    linksT['s0'] = ShowLink(id: 's0', album: false, token: 'K7M2QX', pieces: const ['piece9', 'piece12', 'piece1', 'piece3'], createdAt: now);
+    linksT['s1'] = ShowLink(id: 's1', album: true, token: 'R4T9WB', customerId: 'd1', pieces: const ['piece12', 'piece9', 'piece3', 'piece7', 'piece11'], createdAt: now.subtract(const Duration(days: 1)));
+    linksT['s2'] = ShowLink(id: 's2', album: true, token: 'H3N8VC', customerId: 'c1', pieces: const ['piece1', 'piece2'], createdAt: now.subtract(const Duration(days: 6)));
     const ages = [212, 14, 121, 8, 35, 96, 41, 158, 3, 67, 103, 184, 22];
     for (final (i, e) in b.pieces.piecesT.entries.toList().indexed) {
       b.pieces.piecesT[e.key] = e.value.copyWith(createdAt: now.subtract(Duration(days: ages[i % ages.length])));

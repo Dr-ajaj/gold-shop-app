@@ -3,18 +3,15 @@ import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/customers/customer_detail_screen.dart';
-import 'package:gold_shop_app/features/customers/customer_picker.dart' show matchCustomers;
 import 'package:gold_shop_app/features/customers/customers_logic.dart' show waPhone;
 import 'package:gold_shop_app/features/settings/settings_providers.dart';
 import 'package:gold_shop_app/features/settings/widgets/kit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'customer_field.dart';
 import 'diamond_logic.dart';
 import 'diamond_page.dart';
-
-/// All customers of the shop, by id.
-final _customersProvider = StreamProvider<List<Customer>>((ref) => ref.watch(customersRepoProvider).watchCustomers());
 
 /// The ready WhatsApp text of [kind]; the owner can change it before sending.
 String occasionMessage(OccasionKind kind, String customer, String shop) {
@@ -50,7 +47,7 @@ class _VipPageState extends ConsumerState<VipPage> {
   Widget build(BuildContext context) {
     final c = context.shop;
     final today = ref.watch(todayProvider);
-    final customers = ref.watch(_customersProvider).value ?? const <Customer>[];
+    final customers = ref.watch(shopCustomersProvider).value ?? const <Customer>[];
     final best = bestCustomers(customers, ref.watch(allSalesProvider).value ?? const [], since: _year ? '${today.substring(0, 4)}-01-01' : '').take(10).toList();
     final byId = {for (final x in customers) x.id: x};
     final day = DateTime.parse(today);
@@ -67,7 +64,7 @@ class _VipPageState extends ConsumerState<VipPage> {
     return DiamondPage(
       title: tr('كبار العملاء'),
       start: [
-        _Head(tr('المناسبات القادمة'), action: tr('إضافة'), onTap: customers.isEmpty ? null : () => showShopSheet<void>(context, (_) => _OccasionForm(customers))),
+        _Head(tr('المناسبات القادمة'), action: tr('إضافة'), onTap: customers.isEmpty ? null : () => showShopSheet<void>(context, (_) => const _OccasionForm())),
         if (near.isEmpty) ShopCard(child: Center(child: Text(tr('لا توجد مناسبات محفوظة'), style: TextStyle(color: c.label)))),
         if (near.isNotEmpty)
           ListCard(
@@ -143,24 +140,16 @@ class _Head extends StatelessWidget {
 }
 
 class _OccasionForm extends ConsumerStatefulWidget {
-  const _OccasionForm(this.customers);
-  final List<Customer> customers;
+  const _OccasionForm();
 
   @override
   ConsumerState<_OccasionForm> createState() => _OccasionFormState();
 }
 
 class _OccasionFormState extends ConsumerState<_OccasionForm> {
-  final _name = TextEditingController();
   Customer? _who;
   OccasionKind _kind = OccasionKind.birthday;
   late String _date = ref.read(todayProvider);
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
 
   Future<void> _save() async {
     final who = _who;
@@ -176,30 +165,11 @@ class _OccasionFormState extends ConsumerState<_OccasionForm> {
 
   @override
   Widget build(BuildContext context) {
-    final found = _who != null || _name.text.trim().isEmpty ? const <Customer>[] : matchCustomers(widget.customers, _name.text).take(4).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SheetTitle(tr('مناسبة جديدة')),
-        LabeledField(label: tr('العميل'), controller: _name, hint: tr('الاسم أو رقم الجوال'), fieldKey: const ValueKey('occasionCustomer'), onChanged: (_) => setState(() => _who = null)),
-        if (found.isNotEmpty) ...[
-          ListCard(
-            children: [
-              for (final x in found)
-                ListRow(
-                  title: x.name,
-                  subtitle: x.phone,
-                  subtitleLtr: true,
-                  chevron: false,
-                  onTap: () => setState(() {
-                    _who = x;
-                    _name.text = x.name;
-                  }),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-        ],
+        CustomerField(chosen: _who?.id, onChanged: (x) => setState(() => _who = x)),
         DropdownButtonFormField<OccasionKind>(
           key: const ValueKey('occasionKind'),
           initialValue: _kind,

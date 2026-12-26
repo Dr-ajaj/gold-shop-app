@@ -1,10 +1,12 @@
 import 'package:gold_shop_app/core/layout/direction.dart';
 import 'package:gold_shop_app/features/branches/owner_panel.dart';
 import 'package:gold_shop_app/features/branches/transfer_page.dart';
+import 'package:gold_shop_app/features/diamond/album_page.dart';
 import 'package:gold_shop_app/features/diamond/diamond_page.dart' show expertName, opportunityName;
 import 'package:gold_shop_app/features/diamond/expert_page.dart';
 import 'package:gold_shop_app/features/diamond/opportunity_page.dart';
 import 'package:gold_shop_app/features/diamond/shield_page.dart';
+import 'package:gold_shop_app/features/diamond/showcase_page.dart';
 import 'package:gold_shop_app/features/diamond/vip_page.dart';
 import 'package:gold_shop_app/features/diamond/wealth_page.dart';
 import 'package:gold_shop_app/features/branches/branch_widgets.dart';
@@ -181,6 +183,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _Row(Icons.visibility_outlined, expertName, () => tr('رأس المال المتوقف في الواجهة'), diamond(Features.expertEye, const ExpertPage()), locked: !open(Features.expertEye)),
                 _Row(Icons.gps_fixed_rounded, opportunityName, () => tr('تنبيه عند السعر الذي تنتظره'), diamond(Features.opportunity, const OpportunityPage()), locked: !open(Features.opportunity)),
                 _Row(Icons.workspace_premium_outlined, tr('كبار العملاء'), () => tr('أفضل عملائك ومناسباتهم'), diamond(Features.vip, const VipPage()), locked: !open(Features.vip)),
+                _Row(Icons.tv_rounded, tr('المعرض الحي'), () => tr('قطعك على شاشة المحل'), diamond(Features.showcase, const ShowcasePage()), locked: !open(Features.showcase)),
+                _Row(Icons.photo_album_outlined, tr('الألبوم الخاص'), () => tr('رابط بقطع تختارها لعميلك'), diamond(Features.album, const AlbumPage()), locked: !open(Features.album)),
               ]),
             _Group('team', tr('الأمان والفريق'), [
               _Row(Icons.shield_outlined, tr('الأمان'), lockSub, () => _push(const SecurityPage())),

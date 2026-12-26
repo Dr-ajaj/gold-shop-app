@@ -258,7 +258,11 @@ abstract final class Features {
   static const expertEye = 'expert_eye';
   static const opportunity = 'opportunity';
   static const vip = 'vip';
-  static const diamond = {wealth, shield, expertEye, opportunity, vip};
+  static const showcase = 'showcase';
+  static const album = 'album';
+  static const stickers = 'stickers';
+  static const pieceQr = 'piece_qr';
+  static const diamond = {wealth, shield, expertEye, opportunity, vip, showcase, album};
 
   /// Keys open unless the server knows them and keeps them closed.
   static const defaultOpen = {autoPrices, settingsTools, photoWebp, cashbox, expenses, customers, reports, zakat, whatsapp, zatca, landscape, language};

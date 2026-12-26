@@ -217,6 +217,10 @@ abstract interface class DiamondRepository {
   Stream<List<PriceTarget>> watchTargets();
   Future<void> saveTarget(PriceTarget t);
   Future<void> deleteTarget(String id);
+
+  Stream<List<ShowLink>> watchLinks();
+  Future<void> saveLink(ShowLink l);
+  Future<void> deleteLink(String id);
 }
 
 abstract interface class PriceSnapshotsRepository {

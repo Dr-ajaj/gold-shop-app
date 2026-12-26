@@ -20,9 +20,12 @@ String wholeMoneySym(double usd) => '${wholeMoney(usd)} ${LocalCur.sym}';
 /// the phone is held sideways, and two columns of [desktopPageWidth] on a
 /// laptop or a tablet held sideways (the desktop layout of the other pages).
 class DiamondPage extends StatelessWidget {
-  const DiamondPage({super.key, required this.title, required this.start, this.end = const []});
+  const DiamondPage({super.key, required this.title, required this.start, this.end = const [], this.back});
   final String title;
   final List<Widget> start, end;
+
+  /// Name of the page behind it; null = «الإعدادات».
+  final String? back;
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +33,7 @@ class DiamondPage extends StatelessWidget {
     if (end.isEmpty || !(desktop || isPhoneLandscape(context))) {
       return SubPage(
         title: title,
+        backLabel: back,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...start, ...end]),
       );
     }
@@ -47,7 +51,7 @@ class DiamondPage extends StatelessWidget {
           child: TextButton.icon(
             onPressed: () => Navigator.of(context).maybePop(),
             icon: Icon(Icons.chevron_left, color: c.primaryPress),
-            label: Text(tr('الإعدادات'), style: TextStyle(color: c.primaryPress, fontWeight: FontWeight.w700)),
+            label: Text(back ?? tr('الإعدادات'), style: TextStyle(color: c.primaryPress, fontWeight: FontWeight.w700)),
           ),
         ),
         title: Text(title, style: const TextStyle(fontSize: 17)),
