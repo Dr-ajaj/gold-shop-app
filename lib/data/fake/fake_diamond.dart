@@ -1,0 +1,75 @@
+import '../contracts.dart';
+import 'fake_backend.dart';
+
+/// Records of the diamond tools: in memory for the showcase account, the
+/// offline cache of a real shop.
+class FakeDiamond implements DiamondRepository {
+  FakeDiamond(this.b);
+  final FakeBackend b;
+  final Map<String, Occasion> occasionsT = {};
+  final Map<String, PriceTarget> targetsT = {};
+
+  bool get _allowed => b.role?.canEditSettings ?? false;
+
+  @override
+  Stream<List<Occasion>> watchOccasions() => b.hub.watch(() => _allowed ? [for (final o in occasionsT.values) if (b.customersT.containsKey(o.customerId)) o] : const []);
+
+  @override
+  Future<void> saveOccasion(Occasion o) async {
+    b.require((r) => r.canEditSettings);
+    occasionsT[o.id] = o;
+    b.wrote('customer_occasions', 'upsert', o.toRow());
+    b.changed();
+  }
+
+  @override
+  Future<void> deleteOccasion(String id) async {
+    b.require((r) => r.canEditSettings);
+    if (occasionsT.remove(id) == null) return;
+    b.wrote('customer_occasions', 'delete', {'id': id});
+    b.changed();
+  }
+
+  @override
+  Stream<List<PriceTarget>> watchTargets() => b.hub.watch(() => _allowed ? targetsT.values.toList() : const []);
+
+  @override
+  Future<void> saveTarget(PriceTarget t) async {
+    b.require((r) => r.canEditSettings);
+    targetsT[t.id] = PriceTarget(id: t.id, karat: t.karat, down: t.down, usd: t.usd, createdAt: t.createdAt ?? b.clock.now(), hitAt: t.hitAt);
+    b.wrote('price_targets', 'upsert', t.toRow());
+    b.changed();
+  }
+
+  @override
+  Future<void> deleteTarget(String id) async {
+    b.require((r) => r.canEditSettings);
+    if (targetsT.remove(id) == null) return;
+    b.wrote('price_targets', 'delete', {'id': id});
+    b.changed();
+  }
+
+  /// The sample account: more customers with purchases, their days, prices
+  /// waited for, and pieces of different ages.
+  void seed() {
+    final now = b.clock.now(), today = DateTime.utc(now.year, now.month, now.day);
+    const names = [('أبو سلطان', '0503214567'), ('أم ريان', '0541239876'), ('أبو تركي', '0567894321'), ('نورة السالم', '0536547890')];
+    for (final (i, (name, phone)) in names.indexed) {
+      b.customersT['d$i'] = Customer(id: 'd$i', name: name, phone: phone, createdAt: now.subtract(Duration(days: 40 + i)));
+    }
+    for (final (i, s) in b.salesT.values.where((s) => s.customerId == null && s.id.startsWith('x')).toList().indexed) {
+      if (i % 7 < 2) b.salesT[s.id] = s.copyWith(customerId: () => 'd${const [0, 0, 1, 0, 2, 1, 3][(i ~/ 7) % 7]}');
+    }
+    for (final (i, (who, kind, days)) in const [('d1', OccasionKind.birthday, 1), ('d0', OccasionKind.wedding, 6), ('c2', OccasionKind.newborn, 19), ('c1', OccasionKind.birthday, 48)].indexed) {
+      final d = today.add(Duration(days: days));
+      occasionsT['o$i'] = Occasion(id: 'o$i', customerId: who, kind: kind, month: d.month, day: d.day, createdAt: now);
+    }
+    final gold = FakeBackend.demoGold;
+    targetsT['t0'] = PriceTarget(id: 't0', karat: 21, down: true, usd: gold[21]!.usdSell * .97, createdAt: now.subtract(const Duration(days: 2)));
+    targetsT['t1'] = PriceTarget(id: 't1', karat: 24, down: false, usd: gold[24]!.usdSell * 1.05, createdAt: now.subtract(const Duration(days: 5)));
+    const ages = [212, 14, 121, 8, 35, 96, 41, 158, 3, 67, 103, 184, 22];
+    for (final (i, e) in b.pieces.piecesT.entries.toList().indexed) {
+      b.pieces.piecesT[e.key] = e.value.copyWith(createdAt: now.subtract(Duration(days: ages[i % ages.length])));
+    }
+  }
+}

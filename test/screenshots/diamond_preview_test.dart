@@ -36,7 +36,7 @@ void main() {
     });
   }
 
-  for (final (tag, en, size) in [('ar_port', false, port), ('ar_land', false, land), ('en_port', true, port)]) {
+  for (final (tag, en, size) in [('ar_port', false, port), ('ar_land', false, land), ('en_port', true, port), ('ar_pad', false, const Size(1194, 834)), ('ar_desk', false, const Size(1440, 900)), ('en_desk', true, const Size(1440, 900))]) {
     testWidgets(tag, (t) async {
       Terms.dictionary = english;
       AppLanguage.english.value = en;
@@ -51,16 +51,34 @@ void main() {
         }
       });
       f.snapshotsT.add(PriceSnapshot(id: 'y', takenAt: now.subtract(const Duration(days: 1)), source: PriceSourceKind.world, gold: {for (final e in f.snapshotsT.first.gold.entries) e.key: KaratPrice(usdBuy: e.value.usdBuy * .9925, usdSell: e.value.usdSell * .9925)}));
+      final at = f.snapshotsT.first.gold;
+      f.diamond.targetsT
+        ..clear()
+        ..['a'] = PriceTarget(id: 'a', karat: 21, down: true, usd: at[21]!.usdSell - 9 / 3.75, createdAt: now.subtract(const Duration(days: 2)))
+        ..['b'] = PriceTarget(id: 'b', karat: 24, down: false, usd: at[24]!.usdSell + 22 / 3.75, createdAt: now.subtract(const Duration(days: 3)))
+        ..['c'] = PriceTarget(id: 'c', karat: 21, down: false, usd: at[21]!.usdSell - 4 / 3.75, createdAt: now.subtract(const Duration(days: 9)), hitAt: DateTime(now.year, now.month, now.day - 1, 16, 20));
       f.changed();
       await t.tap(find.byIcon(Icons.settings_outlined).first);
       await settle(t);
+      await t.ensureVisible(find.byKey(ValueKey(size == land ? 'groupPick_diamond' : 'group_diamond')));
       await t.tap(find.byKey(ValueKey(size == land ? 'groupPick_diamond' : 'group_diamond')));
       await settle(t);
       await snap(t, '${tag}_1settings');
-      for (final (n, r) in [('2wealth', 'ميزان الثروة'), ('3shield', 'الدرع الذهبي')]) {
+      for (final (n, r) in [('2wealth', 'ميزان الثروة'), ('3shield', 'الدرع الذهبي'), ('4expert', 'عين الخبير'), ('5hunter', 'صائد الفرص'), ('6vip', 'كبار العملاء')]) {
         await t.tap(find.byKey(ValueKey('row_${en ? english[r]! : r}')));
         await settle(t);
         await snap(t, '${tag}_$n');
+        final open = {'5hunter': 'سعر جديد أنتظره', '6vip': 'إضافة'}[n];
+        if (open != null && !en) {
+          await t.tap(find.text(open));
+          await settle(t);
+          if (n == '5hunter') await t.enterText(find.byKey(const ValueKey('targetPrice')), '445');
+          if (n == '6vip') await t.enterText(find.byKey(const ValueKey('occasionCustomer')), 'أبو');
+          await settle(t);
+          await snap(t, '${tag}_${n}_form');
+          Navigator.of(t.element(find.text('حفظ').last)).pop();
+          await settle(t);
+        }
         t.state<NavigatorState>(find.byType(Navigator).last).pop();
         await settle(t);
       }

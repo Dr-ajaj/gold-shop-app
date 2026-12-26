@@ -103,3 +103,39 @@ double? pureUsdOf(PricesState? p, Side side) {
   final g24 = p?.usdPerGram(24, side), g21 = p?.usdPerGram(21, side);
   return g24 ?? (g21 == null ? null : g21 * 24 / 21);
 }
+
+// ---------------------------------------------------------- عين الخبير
+
+/// Whole days between two moments, by calendar day.
+int daysBetween(DateTime from, DateTime to) => DateTime.utc(to.year, to.month, to.day).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+
+/// Pieces on display for [days] or more, oldest first.
+List<({ShopPiece piece, int days})> stalePieces(Iterable<ShopPiece> onDisplay, DateTime now, int days) => [
+  for (final p in onDisplay)
+    if (p.createdAt != null && daysBetween(p.createdAt!, now) >= days) (piece: p, days: daysBetween(p.createdAt!, now)),
+]..sort((a, b) => b.days.compareTo(a.days));
+
+// -------------------------------------------------------- كبار العملاء
+
+class CustomerWorth {
+  CustomerWorth(this.customer);
+  final Customer customer;
+  int count = 0;
+  double usd = 0, grams = 0;
+  String last = '';
+}
+
+/// Customers by what they bought from [since] (`yyyy-mm-dd`, empty = always).
+List<CustomerWorth> bestCustomers(Iterable<Customer> customers, Iterable<Sale> sales, {String since = ''}) {
+  final by = {for (final c in customers) c.id: CustomerWorth(c)};
+  for (final s in sales) {
+    final w = by[s.customerId];
+    if (w == null || !s.counts || s.date.compareTo(since) < 0) continue;
+    w
+      ..count += 1
+      ..usd += s.receivedUsd
+      ..grams += s.weight;
+    if (s.date.compareTo(w.last) > 0) w.last = s.date;
+  }
+  return by.values.where((w) => w.count > 0).toList()..sort((a, b) => b.usd.compareTo(a.usd));
+}

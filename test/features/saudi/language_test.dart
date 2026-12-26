@@ -47,10 +47,10 @@ Future<ProviderContainer> pumpEnglish(WidgetTester t, Size size) async {
 
 /// What the sample shop typed itself: names, pieces, notes. It stays as typed.
 const _typed = [
-  'المحل الأول', 'أبو أحمد', 'أبو فهد', 'أم عبدالله', 'أحمد', 'سعد', 'رامي', 'هبة', 'سالم', 'ماجد', 'ورشة الرياض', 'ورشة جدة', //
+  'المحل الأول', 'أبو أحمد', 'أبو فهد', 'أم عبدالله', 'أحمد', 'سعد', 'رامي', 'هبة', 'أبو سلطان', 'أم ريان', 'أبو تركي', 'نورة السالم', 'سالم', 'ماجد', 'ورشة الرياض', 'ورشة جدة', //
   'سلسلة باسم "سارة"', 'خاتم خطوبة بحجر', 'أسورة مبرومة', 'القفل مكسور', 'تصغير قياس', 'حلق', 'لحام', 'ضيافة', 'صيانة الميزان', 'فاتورة أكتوبر',
   'سبيكة 10 جرامات', 'طقم عروس', 'تعليقة قطرة', 'سلسلة رفيعة', 'عقد كلاسيكي', 'قرط متدلٍّ', 'قرط دائري', 'محبس محفور', 'محبس سادة', 'خاتم ناعم', 'خاتم مشغول', 'سوار بفصوص', 'سوار مبروم', //
-  'طقم', 'خاتم', 'أسورة', 'تعليقة', 'عقد', 'العربية', 'أ', 'س', 'ر', 'ه',
+  'طقم', 'خاتم', 'أسورة', 'تعليقة', 'عقد', 'العربية', 'أ', 'س', 'ر', 'ه', 'ن',
 ];
 
 /// [found] without what the shop typed.
@@ -78,13 +78,13 @@ void main() {
         check('$n $s');
       }
     }
-    for (final g in ['tools', 'team', 'app']) {
+    for (final g in ['tools', 'diamond', 'team', 'app']) {
       await t.tap(find.byKey(ValueKey('group_$g')));
       await settle(t);
     }
     check('settings');
     // The activity log shows the sample shop's own lines, so it is not here.
-    for (final r in ['Stock', 'Display pieces', 'Expenses', 'Daily cash closing', 'Gold zakat calculator', 'Security', 'Staff', 'Devices', 'Message support', 'Prices', 'Server storage', 'About the app', 'Currency', 'Language']) {
+    for (final r in ['Stock', 'Display pieces', 'Expenses', 'Daily cash closing', 'Gold zakat calculator', 'Wealth scale', 'Golden shield', 'Expert eye', 'Opportunity hunter', 'VIP customers', 'Security', 'Staff', 'Devices', 'Message support', 'Prices', 'Server storage', 'About the app', 'Currency', 'Language']) {
       final row = find.byKey(ValueKey('row_$r'));
       await t.ensureVisible(row);
       await t.tap(row);
@@ -111,6 +111,8 @@ void main() {
     expect(t.getRect(find.byType(SideRail)).left, 0);
 
     await t.tap(find.byIcon(Icons.settings_outlined));
+    await settle(t);
+    await t.ensureVisible(find.byKey(const ValueKey('groupPick_app')));
     await settle(t);
     await t.tap(find.byKey(const ValueKey('groupPick_app')));
     await settle(t);

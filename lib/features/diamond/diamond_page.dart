@@ -1,3 +1,4 @@
+import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/layout/landscape.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/features/settings/widgets/kit.dart';
@@ -15,7 +16,9 @@ String wholeMoney(double usd) {
 
 String wholeMoneySym(double usd) => '${wholeMoney(usd)} ${LocalCur.sym}';
 
-/// A diamond tool: one column, or two panes when the phone is held sideways.
+/// A diamond tool: one column on a phone or an upright tablet, two panes when
+/// the phone is held sideways, and two columns of [desktopPageWidth] on a
+/// laptop or a tablet held sideways (the desktop layout of the other pages).
 class DiamondPage extends StatelessWidget {
   const DiamondPage({super.key, required this.title, required this.start, this.end = const []});
   final String title;
@@ -23,7 +26,8 @@ class DiamondPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (end.isEmpty || !isPhoneLandscape(context)) {
+    final desktop = isDesktopLayout(context);
+    if (end.isEmpty || !(desktop || isPhoneLandscape(context))) {
       return SubPage(
         title: title,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...start, ...end]),
@@ -35,7 +39,7 @@ class DiamondPage extends StatelessWidget {
       appBar: AppBar(
         automaticallyImplyLeading: false,
         centerTitle: true,
-        toolbarHeight: 46,
+        toolbarHeight: desktop ? 52 : 46,
         shape: Border(bottom: BorderSide(color: c.line, width: .5)),
         leadingWidth: 120,
         leading: Align(
@@ -49,7 +53,56 @@ class DiamondPage extends StatelessWidget {
         title: Text(title, style: const TextStyle(fontSize: 17)),
       ),
       body: SafeArea(
-        child: LandPanes(start: start, end: end),
+        child: desktop
+            ? SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 22, 24, 28),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: desktopPageWidth),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final col in [start, end]) ...[
+                          if (col == end) const SizedBox(width: 16),
+                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: col)),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            : LandPanes(start: start, end: end),
+      ),
+    );
+  }
+}
+
+/// A name, its number and a bar.
+class NameBar extends StatelessWidget {
+  const NameBar({super.key, required this.name, required this.value, required this.fraction});
+  final String name, value;
+  final double fraction;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(name, style: TextStyle(fontSize: 14, color: c.value))),
+              Text(value, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.value)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(value: fraction.clamp(0, 1).toDouble(), minHeight: 6, color: c.primary, backgroundColor: c.soft),
+          ),
+        ],
       ),
     );
   }

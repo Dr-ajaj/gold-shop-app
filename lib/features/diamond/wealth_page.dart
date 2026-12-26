@@ -11,16 +11,15 @@ import 'package:material_ui/material_ui.dart';
 import 'diamond_logic.dart';
 import 'diamond_page.dart';
 
-/// The last gold price stored before today; null = none kept.
-final goldBeforeTodayProvider = StreamProvider<PriceSnapshot?>((ref) {
-  final today = ref.watch(todayProvider);
-  return ref
-      .watch(priceSnapshotsRepoProvider)
-      .watchHistory()
-      .map((l) => (l.where((s) => s.gold.isNotEmpty && isoDay(s.takenAt.toLocal()).compareTo(today) < 0).toList()..sort((a, b) => b.takenAt.compareTo(a.takenAt))).firstOrNull);
+/// The last gold price stored before today; null = none kept, or offline.
+final goldBeforeTodayProvider = FutureProvider.autoDispose<PriceSnapshot?>((ref) async {
+  final day = DateTime.parse(ref.watch(todayProvider));
+  try {
+    return await ref.watch(priceSnapshotsRepoProvider).lastGoldBefore(day);
+  } on Object {
+    return null;
+  }
 });
-
-String isoDay(DateTime d) => '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
 
 /// «ميزان الثروة»: what the shop's gold is worth right now.
 class WealthPage extends ConsumerStatefulWidget {

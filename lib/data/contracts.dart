@@ -18,6 +18,7 @@ import 'package:gold_core/gold_core.dart';
 import 'models/admin.dart';
 import 'models/common.dart';
 import 'models/devices.dart';
+import 'models/diamond.dart';
 import 'models/draft_row.dart';
 import 'models/piece.dart';
 import 'models/prices.dart';
@@ -32,6 +33,7 @@ export 'package:gold_core/gold_core.dart';
 export 'models/admin.dart';
 export 'models/common.dart';
 export 'models/devices.dart';
+export 'models/diamond.dart';
 export 'models/draft_row.dart';
 export 'models/home_shop.dart';
 export 'models/piece.dart';
@@ -207,10 +209,23 @@ abstract interface class SettingsRepository {
   Future<void> save(ShopSettings s);
 }
 
+/// Records of the diamond package's tools (owner and managers).
+abstract interface class DiamondRepository {
+  Stream<List<Occasion>> watchOccasions();
+  Future<void> saveOccasion(Occasion o);
+  Future<void> deleteOccasion(String id);
+  Stream<List<PriceTarget>> watchTargets();
+  Future<void> saveTarget(PriceTarget t);
+  Future<void> deleteTarget(String id);
+}
+
 abstract interface class PriceSnapshotsRepository {
   /// Latest gold-bearing and fx-bearing snapshot (may be the same row).
   Stream<({PriceSnapshot? gold, PriceSnapshot? fx})> watchLatest();
   Stream<List<PriceSnapshot>> watchHistory({int limit = 50});
+
+  /// The last gold price stored before [t]; null = none, or no way to ask now.
+  Future<PriceSnapshot?> lastGoldBefore(DateTime t);
   Future<void> add(PriceSnapshot s);
 }
 

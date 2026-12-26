@@ -41,6 +41,8 @@ void main() {
     await t.tap(find.byIcon(Icons.settings_outlined));
     await settle(t);
     expect(find.byKey(const ValueKey('row_المخزون')), findsOneWidget);
+    await t.ensureVisible(find.byKey(const ValueKey('groupPick_app')));
+    await settle(t);
     await t.tap(find.byKey(const ValueKey('groupPick_app')));
     await settle(t);
     expect(find.byKey(const ValueKey('row_المخزون')), findsNothing);

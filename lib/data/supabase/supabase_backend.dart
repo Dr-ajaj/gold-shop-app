@@ -159,6 +159,14 @@ class SupabaseBackend {
       saudi: HomeShop.saudi,
       autoAllowed: () => local.features.isOpen(Features.autoPrices),
     );
+    local.goldBefore = (t) async {
+      if (b.shopId == null) return null;
+      var q = client.from('price_snapshots').select().eq('shop_id', b.shopId!).lt('taken_at', t.toUtc().toIso8601String()).neq('gold', '{}');
+      // As in pullPrices: never a Syrian price in a Saudi shop.
+      if (HomeShop.saudi) q = q.not('source', 'in', '(sp_today,telegram)');
+      final r = await q.order('taken_at', ascending: false).limit(1).timeout(const Duration(seconds: 12));
+      return r.isEmpty ? null : PriceSnapshot.fromRow(r.first.cast());
+    };
     local.writeHook = (t, k, r) => unawaited(b.engine.enqueue(t, k, r));
     // Not waiting: the app opens on its splash screen meanwhile
     // ([AuthStatus.unknown]) instead of an empty page.

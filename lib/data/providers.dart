@@ -45,6 +45,7 @@ class DataBackend {
     this.pieces,
     this.piecePhotos,
     this.drafts,
+    this.diamond,
     this.branches,
     this.writeLock,
     this.seasonalTheme,
@@ -87,6 +88,7 @@ class DataBackend {
     pieces: f.showcase || HomeShop.saudi ? f.pieces : null,
     piecePhotos: f.pieces.photos,
     drafts: f.showcase ? null : f.drafts,
+    diamond: f.diamond,
     branches: f.branches,
     writeLock: f.writeLock,
     seasonalTheme: f.seasonalTheme,
@@ -138,6 +140,9 @@ class DataBackend {
 
   /// Saved «المسودات»; null = only in memory (showcase).
   final SaleDraftsRepository? drafts;
+
+  /// Records of the diamond tools (v183).
+  final DiamondRepository? diamond;
 
   /// «الأفرع» (REFERENCE §44); null = a single shop (every real shop).
   final BranchStore? branches;
@@ -209,6 +214,10 @@ final piecePhotoProvider = FutureProvider.autoDispose.family<Uint8List?, String>
       ? (await rootBundle.load(path)).buffer.asUint8List() // showcase sample
       : ref.watch(dataBackendProvider).piecePhotos?.read(path),
 );
+/// Yearly days of the customers, and the gold prices waited for; empty where
+/// the shop has no diamond tools.
+final occasionsProvider = StreamProvider<List<Occasion>>((ref) => ref.watch(dataBackendProvider).diamond?.watchOccasions() ?? Stream.value(const []));
+final priceTargetsProvider = StreamProvider<List<PriceTarget>>((ref) => ref.watch(dataBackendProvider).diamond?.watchTargets() ?? Stream.value(const []));
 final workshopRepoProvider = Provider<WorkshopRepository>((ref) => ref.watch(dataBackendProvider).workshops);
 final expensesRepoProvider = Provider<ExpensesRepository>((ref) => ref.watch(dataBackendProvider).expenses);
 final cashClosesRepoProvider = Provider<CashClosesRepository>((ref) => ref.watch(dataBackendProvider).cashCloses);

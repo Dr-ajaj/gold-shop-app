@@ -251,6 +251,15 @@ abstract final class Features {
   /// Only carries limits (`karats`).
   static const shopLimits = 'shop_limits';
 
+  /// The diamond package's own tools (v183, Saudi shops): closed until the
+  /// shop's package, or the hub, opens them.
+  static const wealth = 'wealth';
+  static const shield = 'shield';
+  static const expertEye = 'expert_eye';
+  static const opportunity = 'opportunity';
+  static const vip = 'vip';
+  static const diamond = {wealth, shield, expertEye, opportunity, vip};
+
   /// Keys open unless the server knows them and keeps them closed.
   static const defaultOpen = {autoPrices, settingsTools, photoWebp, cashbox, expenses, customers, reports, zakat, whatsapp, zatca, landscape, language};
 

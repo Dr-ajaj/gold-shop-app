@@ -48,7 +48,7 @@ class _ShieldPageState extends ConsumerState<ShieldPage> {
       start: [
         const BranchPicker(),
         Seg<ShieldPeriod>(
-          options: [(ShieldPeriod.today, tr('اليوم')), (ShieldPeriod.month, tr('هذا الشهر')), (ShieldPeriod.all, tr('كل المدة'))],
+          options: [(ShieldPeriod.today, Terms.english ? 'Today' : tr('اليوم')), (ShieldPeriod.month, tr('هذا الشهر')), (ShieldPeriod.all, tr('كل المدة'))],
           value: _period,
           onChanged: (v) => setState(() => _period = v),
         ),
