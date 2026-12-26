@@ -19,7 +19,6 @@ import 'package:gold_shop_app/features/tools/locked_tool.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'domain/dates.dart';
-import 'domain/free_logic.dart';
 import 'domain/stock_logic.dart';
 import 'pages/about_page.dart';
 import 'pages/account_sheets.dart';
@@ -27,7 +26,6 @@ import 'pages/activity_page.dart';
 import 'pages/cash_close_page.dart';
 import 'pages/employees_page.dart';
 import 'pages/expenses_page.dart';
-import 'pages/free_version_page.dart';
 import 'pages/prices_page.dart';
 import 'pages/security_page.dart';
 import 'pages/stock_page.dart';
@@ -117,8 +115,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final monthExp = canSee ? ref.watch(monthExpensesProvider(today.substring(0, 7))).value ?? const <Expense>[] : const <Expense>[];
     final members = canSee ? ref.watch(membersProvider).value ?? const <Member>[] : const <Member>[];
     final activity = canSee ? ref.watch(activityLogProvider).value ?? const <ActivityEntry>[] : const <ActivityEntry>[];
-    final free = canSee ? ref.watch(freeVersionServiceProvider) : null;
-    final exp = canSee && (free?.supported ?? false) ? ref.watch(freeExpiryProvider).value : null;
     // «الدعم الفني»: the shop owner only (never managers / staff, and never
     // the developer account itself).
     final isOwner = role == Role.owner && !(user?.isDeveloper ?? false);
@@ -188,8 +184,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _Group('app', 'التطبيق', [
               if (LocalCur.showcase) _Row(Icons.payments_outlined, 'العملة', () => DispCur.cur.labelAr, _pickCurrency),
               _Row(Icons.sell_outlined, tx('الأسعار ومصدرها', 'الأسعار'), () => autoPrices ? tx('الذهب: الليرة اليوم · الصرف: الليرة الآن', 'تحديث تلقائي') : 'إدخال يدوي', () => _push(const PricesPage())),
-              if (free?.supported ?? false)
-                _Row(Icons.schedule, 'النسخة المجانية', () => exp == null ? '—' : freeLeft(exp.expiresAt, now).label, () => _push(const FreeVersionPage())),
               if (canStorage)
                 _Row(
                   Icons.storage_rounded,
