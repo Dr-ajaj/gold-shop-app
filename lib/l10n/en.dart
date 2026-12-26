@@ -1312,4 +1312,12 @@ const Map<String, String> english = {
   'تابي (ريال)': 'Tabby (riyal)',
   'تابي (دولار)': 'Tabby (dollar)',
   'تابي (يورو)': 'Tabby (euro)',
+  'سعر الجرام {0} أقل من سعر اليوم لعيار {1} ({2}) بنسبة {3}٪.': 'The price per gram {0} is below today\'s {1}K price ({2}) by {3}%.',
+  'سعر الجرام {0} أعلى من سعر اليوم لعيار {1} ({2}) بنسبة {3}٪.': 'The price per gram {0} is above today\'s {1}K price ({2}) by {3}%.',
+  'الوزن {0} جم أكبر بكثير من المعتاد (أثقل قطعة خلال 3 أشهر: {1} جم).': 'The weight {0} g is far above the usual (heaviest piece in 3 months: {1} g).',
+  'الوزن {0} جم أكبر من المعتاد.': 'The weight {0} g is above the usual.',
+  'تحقّق من السعر': 'Check the price',
+  'تحقّق من الوزن': 'Check the weight',
+  'تحقّق من الأرقام': 'Check the numbers',
+  'هل تريد الحفظ؟': 'Do you want to save?',
 };

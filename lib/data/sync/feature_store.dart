@@ -195,6 +195,12 @@ bool isFeatureLimitMessage(String? message) => message != null && message.contai
 
 /// Feature keys (public.features). A tool is shown only when its key is open.
 abstract final class Features {
+  /// «حارس الغلط» (v184, default-open).
+  static const entryGuard = 'entry_guard';
+
+  /// «رسالة نهاية اليوم» (v184): closed until the server has it.
+  static const daySummary = 'day_summary';
+
   static const scrap = 'scrap';
   static const workshop = 'workshop';
   static const customOrders = 'custom_orders';
@@ -252,7 +258,7 @@ abstract final class Features {
   static const shopLimits = 'shop_limits';
 
   /// Keys open unless the server knows them and keeps them closed.
-  static const defaultOpen = {autoPrices, settingsTools, photoWebp, cashbox, expenses, customers, reports, zakat, whatsapp, zatca, landscape, language};
+  static const defaultOpen = {entryGuard, autoPrices, settingsTools, photoWebp, cashbox, expenses, customers, reports, zakat, whatsapp, zatca, landscape, language};
 
   /// Follow another key on a server that does not know them.
   static const partOf = {cashbox: settingsTools, expenses: settingsTools};
