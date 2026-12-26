@@ -22,6 +22,7 @@ void main() {
   late List<String> tracked, reads;
   late int rev;
   late String scope;
+  late List<String> open;
   late bool supported, refuseWrites, failSales;
   late List<(int, String, String)> log; // rev, table, id
 
@@ -44,6 +45,7 @@ void main() {
     log = [];
     rev = 0;
     scope = 'owner 2026-12-25';
+    open = ['workshop'];
     supported = true;
     refuseWrites = failSales = false;
     put('sales', sale('a'));
@@ -70,6 +72,7 @@ void main() {
           }
           return r({'rev': rev, 'full': since == null, 'scope': scope, 'tables': tracked, 'ids': {for (final e in ids.entries) e.key: [...e.value]}});
         }
+        if (name == 'my_features') return r({'open': open, 'known': ['expenses', 'workshop']});
         if (path.contains('/rpc/')) return r(null);
         if (q.method != 'GET') return refuseWrites ? r({'code': '23514', 'message': 'no'}, 400) : r([], 201);
         reads.add(name);
@@ -170,5 +173,22 @@ void main() {
     await b.engine.syncNow();
     await b.engine.syncNow();
     expect(reads.where((t) => t == 'customers'), hasLength(2));
+  });
+
+  test('a switch pressed in the hub shows at the next sync', () async {
+    final b = await start();
+    await b.refreshFeatures();
+    await b.engine.syncNow();
+    expect(b.local.features.isOpen('expenses'), isFalse);
+    open = ['workshop', 'expenses'];
+    scope = 'owner 2026-12-25 other tools';
+    await b.engine.syncNow();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(b.local.features.isOpen('expenses'), isTrue);
+    open = ['expenses'];
+    scope = 'owner 2026-12-25 other tools again';
+    await b.engine.syncNow();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(b.local.features.isOpen('workshop'), isFalse);
   });
 }
