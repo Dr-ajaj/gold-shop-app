@@ -5,13 +5,16 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/layout/adaptive.dart';
+import 'package:gold_shop_app/core/layout/landscape.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/pieces/piece_form.dart' show piecePhotoPickerProvider;
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
-import 'package:gold_shop_app/features/support_chat/support_chat_page.dart' show PendingPhoto, VoiceBar, clockOf;
+import 'package:gold_shop_app/features/support_chat/support_chat_page.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'chat_kit.dart';
 import 'chat_providers.dart';
 
 /// Rebuilds its subtree every minute so the countdowns move, and drops what
@@ -47,6 +50,13 @@ class ChatListPage extends ConsumerStatefulWidget {
 }
 
 class _ChatListPageState extends ConsumerState<ChatListPage> with _Ticking {
+  /// The conversation beside the list, on wide screens (desktop, a tablet or a
+  /// phone held sideways); elsewhere each opens on its own page.
+  String? _open;
+  bool _panes = false;
+
+  bool _isOpen(ChatContact p) => _panes && _open == p.id;
+
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
@@ -55,7 +65,10 @@ class _ChatListPageState extends ConsumerState<ChatListPage> with _Ticking {
     for (final p in all) {
       (groups[p.branch] ??= []).add(p);
     }
-    return Scaffold(
+    ref.watch(landscapeProvider);
+    final phone = isPhoneLandscape(context);
+    _panes = phone || isDesktopLayout(context);
+    final list = Scaffold(
       backgroundColor: c.bg,
       appBar: AppBar(backgroundColor: c.bg, title: Text(tr('المراسلة')), centerTitle: true),
       body: ListView(
@@ -65,8 +78,28 @@ class _ChatListPageState extends ConsumerState<ChatListPage> with _Ticking {
           for (final branch in groups.keys.toList()..sort())
             GCard(
               title: branch.isEmpty ? null : branch,
-              child: Column(children: [for (final p in groups[branch]!) Material(type: MaterialType.transparency, child: _row(context, p))]),
+              child: Column(
+                children: [for (final p in groups[branch]!) Material(type: MaterialType.transparency, child: _row(context, p))],
+              ),
             ),
+        ],
+      ),
+    );
+    if (!_panes) return list;
+    final open = all.where(_isOpen).firstOrNull;
+    return Scaffold(
+      backgroundColor: c.bg,
+      body: Row(
+        children: [
+          SizedBox(width: phone ? 300 : 380, child: list),
+          VerticalDivider(width: 1, thickness: .5, color: c.line),
+          Expanded(
+            child: switch (open) {
+              null => Center(child: Icon(Icons.forum_outlined, size: 56, color: c.line)),
+              ChatContact(support: true) => const SupportChatPage(pane: true),
+              final p => ChatPage(p.id, pane: true),
+            },
+          ),
         ],
       ),
     );
@@ -77,20 +110,35 @@ class _ChatListPageState extends ConsumerState<ChatListPage> with _Ticking {
     final last = p.last, closes = p.closesAt;
     return ListTile(
       key: ValueKey('chat_${p.id}'),
-      contentPadding: EdgeInsets.zero,
+      contentPadding: _panes ? const EdgeInsets.symmetric(horizontal: 10) : EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      selected: _isOpen(p),
+      selectedTileColor: c.soft,
       leading: CircleAvatar(
-        backgroundColor: c.soft,
-        child: Text(p.name.characters.first, style: TextStyle(color: c.value, fontWeight: FontWeight.w700)),
+        backgroundColor: _isOpen(p) ? c.card : c.soft,
+        child: p.support
+            ? Icon(Icons.support_agent_rounded, size: 21, color: c.primaryPress)
+            : Text(
+                p.name.characters.first,
+                style: TextStyle(color: c.value, fontWeight: FontWeight.w700),
+              ),
       ),
-      title: Text(p.name, style: TextStyle(color: c.value, fontWeight: FontWeight.w700, fontSize: 15)),
+      title: Text(
+        p.name,
+        style: TextStyle(color: c.value, fontWeight: FontWeight.w700, fontSize: 15),
+      ),
       subtitle: Text(
-        p.typing ? tr('{0}\nيكتب الآن…', [p.role.labelAr]) : (last == null ? p.role.labelAr : '${p.role.labelAr}\n${last.summary}'),
+        p.support
+            ? last!.summary
+            : p.typing
+            ? tr('{0}\nيكتب الآن…', [p.role.labelAr])
+            : (last == null ? p.role.labelAr : '${p.role.labelAr}\n${last.summary}'),
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(color: c.label, fontSize: 12, height: 1.6),
       ),
       trailing: closes == null
-          ? null
+          ? (p.unread == 0 || _isOpen(p) ? null : Icon(Icons.circle, size: 9, color: c.danger))
           : Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -106,21 +154,36 @@ class _ChatListPageState extends ConsumerState<ChatListPage> with _Ticking {
                 Icon(Icons.circle, size: 9, color: p.unread > 0 ? c.danger : Colors.transparent),
               ],
             ),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ChatPage(p.id))),
+      onTap: () async {
+        if (_panes) {
+          if (_open == 'support') ref.invalidate(supportContactProvider);
+          return setState(() => _open = p.id);
+        }
+        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => p.support ? const SupportChatPage() : ChatPage(p.id)));
+        if (p.support) ref.invalidate(supportContactProvider);
+      },
     );
   }
 }
 
 class ChatPage extends ConsumerStatefulWidget {
-  const ChatPage(this.peer, {super.key});
+  const ChatPage(this.peer, {super.key, this.pane = false});
   final String peer;
+
+  /// Beside the list: no way back of its own.
+  final bool pane;
   @override
   ConsumerState<ChatPage> createState() => _ChatPageState();
 }
 
 class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
-  final _text = TextEditingController();
   late final ChatService? _chat = ref.read(chatProvider);
+  ChatItem? _reply;
+  String? _selected;
+  late final ChatTranslation? _translation = switch (ref.read(translatorProvider)) {
+    final t? => ChatTranslation(t)..addListener(_translate),
+    null => null,
+  };
 
   @override
   void initState() {
@@ -128,161 +191,41 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
     _chat?.focus(widget.peer);
   }
 
-  bool _busy = false;
-
-  /// The picture waiting to be sent with its words.
-  Uint8List? _photo;
-
-  /// The microphone while recording, and the seconds so far.
-  VoiceRecorder? _mic;
-  Timer? _seconds;
-  int _recorded = 0;
-
-  Future<void> _record() async {
-    final mic = ref.read(chatRecorderProvider);
-    setState(() => _busy = true);
-    try {
-      await mic.start();
-    } on DataException catch (e) {
-      if (mounted) showToast(context, e.messageAr);
-      return;
-    } on Exception {
-      if (mounted) showToast(context, tr('تعذّر التسجيل، حاول مرة أخرى'));
-      return;
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-    if (!mounted) return mic.cancel();
-    _seconds = Timer.periodic(const Duration(seconds: 1), (_) => setState(() => _recorded++));
-    setState(() => (_mic = mic, _recorded = 0));
-  }
-
-  Future<void> _stopRecording({required bool send}) async {
-    final mic = _mic;
-    if (mic == null) return;
-    _seconds?.cancel();
-    setState(() => _mic = null);
-    try {
-      if (!send) return await mic.cancel();
-      final voice = await mic.stop();
-      // As in WhatsApp: the picture with its words, then the recording.
-      await _send();
-      await _chat!.send(widget.peer, voice: voice);
-    } on DataException catch (e) {
-      if (mounted) showToast(context, e.messageAr);
-    } on Exception {
-      if (mounted) showToast(context, tr('تعذّر الإرسال'));
-    }
+  /// Another person picked in the list beside it.
+  @override
+  void didUpdateWidget(ChatPage old) {
+    super.didUpdateWidget(old);
+    if (old.peer == widget.peer) return;
+    _chat?.focus(widget.peer);
+    _reply = null;
+    _selected = null;
   }
 
   @override
   void dispose() {
     _chat?.focus(null);
-    _seconds?.cancel();
-    _mic?.cancel();
-    _text.dispose();
+    _translation?.dispose();
     super.dispose();
   }
 
-  Future<void> _send() async {
-    final photo = _photo;
-    if (_busy || (photo == null && _text.text.trim().isEmpty)) return;
-    setState(() => _busy = true);
+  Future<bool> _send(String text, Uint8List? photo, SupportMedia? voice) async {
+    await _chat!.send(widget.peer, text: text, photo: photo, voice: voice, replyTo: _reply?.id);
+    if (mounted) setState(() => _reply = null);
+    return true;
+  }
+
+  ChatItem _item(ChatMessage m) =>
+      ChatItem(id: m.id, mine: m.mine, time: _hm(m.at), text: m.text, photo: m.photo, voice: m.voice, loading: m.loading, seen: m.mine ? m.seen : null, replyTo: m.replyTo);
+
+  Future<void> _translate() async {
+    final p = (ref.read(chatContactsProvider).value ?? const <ChatContact>[]).where((x) => x.id == widget.peer).firstOrNull;
+    if (mounted) setState(() {});
     try {
-      await _chat!.send(widget.peer, text: _text.text, photo: photo);
-      _text.clear();
-      _photo = null;
+      await _translation?.fill([for (final m in p?.messages ?? const <ChatMessage>[]) _item(m)]);
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
-    } on Exception {
-      if (mounted) showToast(context, tr('تعذّر الإرسال'));
-    } finally {
-      if (mounted) setState(() => _busy = false);
     }
   }
-
-  Future<void> _pickPhoto() async {
-    try {
-      final bytes = await _pick();
-      if (bytes != null && mounted) setState(() => _photo = bytes);
-    } on DataException catch (e) {
-      if (mounted) showToast(context, e.messageAr);
-    } on Exception {
-      if (mounted) showToast(context, tr('تعذّر فتح الصورة'));
-    }
-  }
-
-  Widget _composer(BuildContext context) {
-    final c = context.shop;
-    return Row(
-      children: [
-        IconButton(tooltip: tr('صورة'), onPressed: _busy ? null : _pickPhoto, icon: Icon(Icons.photo_camera_outlined, color: c.value)),
-        Expanded(
-          child: TextField(
-            key: const ValueKey('chatText'),
-            controller: _text,
-            minLines: 1,
-            maxLines: 4,
-            maxLength: chatMaxLength,
-            onChanged: (v) {
-              if (v.trim().isNotEmpty) _chat?.typing(widget.peer);
-            },
-            decoration: InputDecoration(hintText: _photo == null ? tr('اكتب رسالتك…') : tr('أضف تعليقاً…'), counterText: ''),
-          ),
-        ),
-        // The microphone alone while there is nothing to send; beside «إرسال»
-        // after that.
-        ValueListenableBuilder(
-          valueListenable: _text,
-          builder: (_, value, _) {
-            final empty = value.text.trim().isEmpty && _photo == null;
-            return Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!empty) IconButton(key: const ValueKey('chatMicBeside'), tooltip: tr('رسالة صوتية'), onPressed: _busy ? null : _record, icon: Icon(Icons.mic_none_rounded, color: c.value)),
-                const SizedBox(width: 8),
-                _round(
-                  context,
-                  key: ValueKey(empty ? 'chatMic' : 'chatSend'),
-                  tooltip: empty ? tr('رسالة صوتية') : tr('إرسال'),
-                  icon: empty ? Icons.mic_none_rounded : Icons.send_rounded,
-                  onPressed: _busy ? null : (empty ? _record : _send),
-                ),
-              ],
-            );
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _recording(BuildContext context, int seconds) {
-    final c = context.shop;
-    return Row(
-      children: [
-        IconButton(key: const ValueKey('chatDiscard'), tooltip: tr('حذف'), onPressed: () => _stopRecording(send: false), icon: Icon(Icons.delete_outline, color: c.danger)),
-        Expanded(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.circle, size: 10, color: c.danger),
-              const SizedBox(width: 8),
-              Text(clockOf(Duration(seconds: seconds)), textDirection: TextDirection.ltr, style: TextStyle(fontSize: 16, color: c.value)),
-            ],
-          ),
-        ),
-        _round(context, key: const ValueKey('chatSendVoice'), tooltip: tr('إرسال'), icon: Icons.send_rounded, onPressed: () => _stopRecording(send: true)),
-      ],
-    );
-  }
-
-  Widget _round(BuildContext context, {required Key key, required String tooltip, required IconData icon, VoidCallback? onPressed}) => IconButton.filled(
-    key: key,
-    tooltip: tooltip,
-    onPressed: onPressed,
-    icon: Icon(icon),
-    style: IconButton.styleFrom(backgroundColor: context.shop.primary, foregroundColor: context.shop.onPrimary),
-  );
 
   Future<Uint8List?> _pick() async {
     final camera = await showModalBottomSheet<bool>(
@@ -305,7 +248,14 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
   Widget build(BuildContext context) {
     final c = context.shop;
     final p = (ref.watch(chatContactsProvider).value ?? const <ChatContact>[]).where((x) => x.id == widget.peer).firstOrNull;
-    if (p == null) return Scaffold(backgroundColor: c.bg, appBar: AppBar(backgroundColor: c.bg));
+    if (p == null) {
+      return Scaffold(
+        backgroundColor: c.bg,
+        appBar: AppBar(backgroundColor: c.bg, automaticallyImplyLeading: !widget.pane),
+      );
+    }
+    ref.listen(chatContactsProvider, (_, _) => unawaited(_translate()));
+    final items = [for (final m in p.messages) _item(m)], byId = {for (final i in items) i.id: i};
     if (p.unread > 0) WidgetsBinding.instance.addPostFrameCallback((_) => ref.read(chatProvider)?.markRead(p.id));
     final closes = p.closesAt;
     final rest = closes == null ? null : left(closes);
@@ -313,99 +263,79 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
       backgroundColor: c.bg,
       appBar: AppBar(
         backgroundColor: c.bg,
+        automaticallyImplyLeading: !widget.pane,
         centerTitle: true,
-        toolbarHeight: 72,
+        toolbarHeight: isPhoneLandscape(context) ? 56 : 72,
+        actions: [if (_translation case final t?) TranslateButton(t)],
         title: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(p.name, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.value)),
             Text(
-              p.typing ? tr('يكتب الآن…') : [p.role.labelAr, if (p.branch.isNotEmpty) p.branch].join(' · '),
-              style: TextStyle(fontSize: 12, color: p.typing ? c.ok : c.label),
+              p.name,
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.value),
             ),
+            Text(p.typing ? tr('يكتب الآن…') : [p.role.labelAr, if (p.branch.isNotEmpty) p.branch].join(' · '), style: TextStyle(fontSize: 12, color: p.typing ? c.ok : c.label)),
           ],
         ),
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            if (rest != null)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(999)),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.timer_outlined, size: 14, color: c.label),
-                    const SizedBox(width: 6),
-                    Text(tr('تُغلق خلال {0}:{1}', [_two(rest.inHours), _two(rest.inMinutes % 60)]), style: TextStyle(fontSize: 12, color: c.value)),
-                  ],
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Column(
+              children: [
+                if (rest != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                    decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(999)),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.timer_outlined, size: 14, color: c.label),
+                        const SizedBox(width: 6),
+                        Text(tr('تُغلق خلال {0}:{1}', [_two(rest.inHours), _two(rest.inMinutes % 60)]), style: TextStyle(fontSize: 12, color: c.value)),
+                      ],
+                    ),
+                  ),
+                Expanded(
+                  // Newest at the bottom, where the list starts.
+                  child: ListView(reverse: true, padding: const EdgeInsets.all(16), children: [if (p.typing) const _Typing(), for (final m in items.reversed) _bubble(m, byId[m.replyTo])]),
                 ),
-              ),
-            Expanded(
-              // Newest at the bottom, where the list starts.
-              child: ListView(
-                reverse: true,
-                padding: const EdgeInsets.all(16),
-                children: [if (p.typing) const _Typing(), for (final m in p.messages.reversed) _Bubble(m)],
-              ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  child: ChatComposer(
+                    key: ValueKey('composer_${widget.peer}'),
+                    name: 'chat',
+                    maxLength: chatMaxLength,
+                    recorder: ref.read(chatRecorderProvider),
+                    onPickPhoto: _pick,
+                    onTyping: () => _chat?.typing(widget.peer),
+                    onSend: _send,
+                    reply: _reply,
+                    onCancelReply: () => setState(() => _reply = null),
+                  ),
+                ),
+              ],
             ),
-            if (_photo case final p?) Padding(padding: const EdgeInsets.only(bottom: 8), child: PendingPhoto(p, key: const ValueKey('chatPending'), onRemove: () => setState(() => _photo = null))),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: _mic == null ? _composer(context) : _recording(context, _recorded),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
-}
 
-class _Bubble extends StatelessWidget {
-  const _Bubble(this.m);
-  final ChatMessage m;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _bubble(ChatItem m, ChatItem? answered) {
     final c = context.shop;
-    final photo = m.photo;
-    return Align(
-      alignment: m.mine ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 290),
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
-        decoration: BoxDecoration(
-          color: m.mine ? c.soft : c.card,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: c.line, width: .5),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (m.loading) Padding(padding: const EdgeInsets.all(8), child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.label))),
-            if (photo != null)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(photo, width: 220, fit: BoxFit.cover, gaplessPlayback: true)),
-              ),
-            if (m.text.isNotEmpty) Text(m.text, style: TextStyle(fontSize: 15, color: c.value, height: 1.6)),
-            if (m.voice case final v?) VoiceBar(v, ink: c.value),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(_hm(m.at), style: TextStyle(fontSize: 11, color: c.label)),
-                if (m.mine) ...[
-                  const SizedBox(width: 4),
-                  Icon(m.seen ? Icons.done_all_rounded : Icons.done_rounded, size: 14, color: m.seen ? c.ok : c.label, semanticLabel: m.seen ? tr('قُرئت') : tr('أُرسلت')),
-                ],
-              ],
-            ),
-          ],
-        ),
-      ),
+    return ChatBubble(
+      key: ValueKey('msg_${m.id}'),
+      m,
+      color: m.mine ? c.soft : c.card,
+      ink: c.value,
+      border: c.line,
+      answered: answered,
+      translation: _translation,
+      selected: _selected == m.id,
+      onSelect: () => setState(() => _selected = _selected == m.id ? null : m.id),
+      onReply: () => setState(() => (_reply = m, _selected = null)),
     );
   }
 }
@@ -423,7 +353,11 @@ class _Typing extends StatelessWidget {
         key: const ValueKey('typing'),
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: c.line, width: .5)),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: c.line, width: .5),
+        ),
         child: Icon(Icons.more_horiz_rounded, color: c.label),
       ),
     );

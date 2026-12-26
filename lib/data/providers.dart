@@ -12,6 +12,7 @@ import 'push/push_service.dart';
 import 'fake/fake_backend.dart';
 import 'chat/chat.dart';
 import 'day_summary/day_summary.dart';
+import 'chat/translator.dart';
 import 'fake/fake_branches.dart';
 import 'pieces/piece_photos.dart';
 import 'sync/feature_store.dart';
@@ -54,6 +55,7 @@ class DataBackend {
     this.whatsNew,
     this.storage,
     this.supportChat,
+    this.translator,
     this.chat,
     this.daySummary,
     this.devices,
@@ -165,6 +167,9 @@ class DataBackend {
 
   /// «راسل الدعم» (owner ↔ developer); null = not offered.
   final SupportChatService? supportChat;
+
+  /// Translates the chats; null = this backend cannot.
+  final Translator? translator;
 
   /// «المراسلة» (owner / manager ↔ staff); null = not offered.
   final ChatService? chat;
