@@ -92,6 +92,7 @@ select public.register_device('sales-browser-000002', 'web');
 select pg_temp.check((select count(*) = 0 from public.customers), 'new browser waits: reads nothing');
 select pg_temp.expect_err($$insert into public.customers (shop_id, name) values ('$$ || :'shop' || $$', 'no')$$, '42501');
 select pg_temp.check(public.access_status()->>'device_state' = 'pending' and (public.access_status()->'member'->>'blocked_by_developer')::boolean, 'new browser: waiting screen, old apps too');
+select pg_temp.check(public.log_auth_event('email','web','web','1') = '{"outcome":"denied_blocked","detail":"device_pending"}'::jsonb, 'log: a waiting device is a refused sign-in (v174)');
 select pg_temp.expect_err($$select public.owner_decide_device('$$ || pg_temp.dev(:'shop','sales-browser-000002') || $$', true)$$, '42501');
 
 -- owner decides, limits hold, ids are not shown
@@ -105,6 +106,7 @@ select pg_temp.expect_err($$select public.owner_decide_device('$$ || pg_temp.dev
 select pg_temp.check((select count(*) = 0 from public.customers), 'old phone blocked by the owner');
 :s2
 select pg_temp.check((select count(*) = 1 from public.customers), 'approved browser works');
+select pg_temp.check(public.log_auth_event('email','web','web','1')->>'outcome' = 'success', 'log: success once approved (v174)');
 
 -- account lock: every device, approved or not
 :o1
