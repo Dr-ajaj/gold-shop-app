@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/config/shop_config.dart';
 import 'package:gold_shop_app/core/providers.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart' show AppFonts;
+import 'package:gold_shop_app/data/providers.dart';
 
 /// The shop logo painted in gold through its mask, with a highlight sweeping
 /// across every 7 s and a small star twinkling at the top (prototype
@@ -68,7 +70,8 @@ class _GoldLogoState extends ConsumerState<GoldLogo> with SingleTickerProviderSt
     final shop = ref.watch(shopConfigProvider);
     final w = widget.width, h = w / GoldLogo.aspect;
     if (_plain(shop)) {
-      return Image.asset(shop.logoAsset, width: w, height: h, fit: BoxFit.contain, gaplessPlayback: true, semanticLabel: widget.semanticLabel ?? shop.nameAr);
+      final image = Image.asset(shop.logoAsset, width: w, height: h, fit: BoxFit.contain, gaplessPlayback: true, semanticLabel: widget.semanticLabel ?? shop.nameAr);
+      return shop.logoName ? _named(image, shop, w, h) : image;
     }
     final mask = widget.maskAsset ?? shop.logoMaskAsset;
     final image = Image.asset(mask, width: w, height: h, fit: BoxFit.contain, gaplessPlayback: true);
@@ -107,6 +110,33 @@ class _GoldLogoState extends ConsumerState<GoldLogo> with SingleTickerProviderSt
             },
           ),
         ),
+      ),
+    );
+  }
+
+  /// The emblem with the shop's name in the lower third. The name shows once
+  /// the server gave it (never an older one first); samples use their own.
+  Widget _named(Widget image, ShopConfig shop, double w, double h) {
+    final name = ref.watch(dataBackendProvider).demo ? shop.nameAr : ref.watch(serverShopNameProvider);
+    return SizedBox(
+      width: w,
+      height: h,
+      child: Stack(
+        children: [
+          image,
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: h * .34,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: ExcludeSemantics(
+                child: Text(name, style: TextStyle(fontFamily: AppFonts.heading, fontWeight: FontWeight.w700, fontSize: h * .2, height: 1.3, color: shop.colors.primaryPress)),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

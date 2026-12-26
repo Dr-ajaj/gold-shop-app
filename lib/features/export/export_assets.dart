@@ -33,7 +33,8 @@ class ExportAssets {
     Future<ByteData> font(String p) => b.load(p);
     Uint8List? logo;
     try {
-      logo = (await b.load(shop.logoAsset)).buffer.asUint8List();
+      // An emblem without the name: the exports write the shop's name instead.
+      logo = shop.logoName ? null : (await b.load(shop.logoAsset)).buffer.asUint8List();
     } catch (_) {
       logo = null;
     }

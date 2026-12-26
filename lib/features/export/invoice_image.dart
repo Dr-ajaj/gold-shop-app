@@ -191,7 +191,7 @@ DocImageSpec buildStatementSpec({
 Future<Uint8List> _render(DocImageSpec spec, ShopConfig shop, {AssetBundle? bundle}) async {
   Uint8List? logoBytes;
   try {
-    logoBytes = (await (bundle ?? rootBundle).load(shop.logoAsset)).buffer.asUint8List();
+    if (!shop.logoName) logoBytes = (await (bundle ?? rootBundle).load(shop.logoAsset)).buffer.asUint8List();
   } catch (_) {}
   final logo = await decodeLogo(logoBytes);
   try {

@@ -115,6 +115,7 @@ class ShopConfig {
     String? appName,
     this.logoGold = true,
     this.logoStar = true,
+    this.logoName = false,
   }) : appName = appName ?? nameAr;
 
   /// The app's name on the phone (shop.json `display_name`, else [nameAr]).
@@ -127,6 +128,10 @@ class ShopConfig {
   /// A small star twinkles over the gold logo, placed for customer #1's shape
   /// (shop.json `logo_star`).
   final bool logoStar;
+
+  /// The logo is an emblem alone and the shop's name is written under it (shop.json
+  /// `logo_name`), so a new name from the hub shows there too.
+  final bool logoName;
 
   /// Country of the shop (shop.json `country`): `SY` (default) or `SA`.
   final String country;
@@ -186,6 +191,7 @@ class ShopConfig {
           appName: appName,
           logoGold: logoGold,
           logoStar: logoStar,
+          logoName: logoName,
         );
 
   factory ShopConfig.fromJson(String shopId, Map<String, Object?> j, {String? dir}) {
@@ -208,6 +214,7 @@ class ShopConfig {
       appName: j['display_name'] as String?,
       logoGold: (j['logo_gold'] as bool?) ?? true,
       logoStar: (j['logo_star'] as bool?) ?? true,
+      logoName: (j['logo_name'] as bool?) ?? false,
       country: ((j['country'] as String?) ?? 'SY').toUpperCase(),
       shamcashQrAsset: j['shamcash_qr'] is String ? '$dir/${j['shamcash_qr']}' : null,
       screenThemes: [
