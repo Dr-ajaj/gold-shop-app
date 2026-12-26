@@ -87,6 +87,7 @@ class _WorkshopScreenState extends ConsumerState<WorkshopScreen> {
                   if (_lockedTap != null) ..._locked(_lockedTap!) else
                     FingerPager(
                       key: const ValueKey('workshopPager'),
+                      tall: true,
                       enabled: ref.watch(saudiModeProvider),
                       gap: 32,
                       index: shown.index,

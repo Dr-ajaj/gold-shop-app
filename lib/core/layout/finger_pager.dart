@@ -23,6 +23,7 @@ class FingerPager extends StatefulWidget {
     this.keepAll = false,
     this.fill = false,
     this.clip = false,
+    this.tall = false,
     this.enabled = true,
     this.gap = 0,
   });
@@ -48,6 +49,9 @@ class FingerPager extends StatefulWidget {
 
   /// Cut at its own edges (inside a card).
   final bool clip;
+
+  /// In a scrolling page: the space under a short list also takes the finger.
+  final bool tall;
 
   /// False: a plain switch between pages, no drag and no motion.
   final bool enabled;
@@ -248,6 +252,14 @@ class _FingerPagerState extends State<FingerPager> with SingleTickerProviderStat
       children: [for (final i in places) _page(context, i)],
     );
     if (!widget.enabled) return stack;
+    final area = !widget.tall
+        ? stack
+        : ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: math.max(0, MediaQuery.sizeOf(context).height - 420),
+            ),
+            child: stack,
+          );
     return RawGestureDetector(
       behavior: HitTestBehavior.translucent,
       gestures: {
@@ -263,7 +275,7 @@ class _FingerPagerState extends State<FingerPager> with SingleTickerProviderStat
             }),
         ),
       },
-      child: widget.clip ? ClipRect(child: stack) : stack,
+      child: widget.clip ? ClipRect(child: area) : area,
     );
   }
 }

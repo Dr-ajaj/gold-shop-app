@@ -87,6 +87,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                         ),
                         FingerPager(
                           key: const ValueKey('mainPager'),
+                          tall: true,
                           enabled: ref.watch(saudiModeProvider),
                           gap: 32,
                           index: showBuy ? 1 : (showEx ? 2 : 0),
