@@ -74,6 +74,27 @@ void main() {
     expect(FakeBackend(signedInAs: Role.owner).chat, isNull);
   });
 
+  test('the server answer: device clock, unread, files still to come', () {
+    Map<String, Object?> m(String id, bool mine, bool read, [String? kind]) =>
+        {'id': id, 'mine': mine, 'body': kind == null ? 'نص' : '', 'kind': kind, 'seconds': 7, 'at': '2026-11-05T09:00:00Z', 'read': read};
+    final r = {
+      'now': '2026-11-05T10:00:00Z',
+      'people': [
+        {'id': 'p', 'name': 'rami', 'role': 'sales', 'typing': true, 'messages': [m('1', true, true), m('2', false, false), m('3', false, false, 'voice')]},
+      ],
+    };
+    final now = DateTime(2026, 11, 5, 20);
+    var p = parseChatState(r, now: now).single;
+    expect(p.typing, isTrue);
+    expect(p.unread, 2);
+    expect(p.closesAt!.difference(now), const Duration(hours: 23));
+    expect(p.last!.loading, isTrue);
+    expect(p.last!.summary, 'رسالة صوتية');
+    p = parseChatState(r, now: now, files: {'3': SupportMedia.voice(Uint8List(4), const Duration(seconds: 7))}).single;
+    expect(p.last!.loading, isFalse);
+    expect(p.last!.voice, isNotNull);
+  });
+
   testWidgets('the microphone sends a recording, or drops it', (t) async {
     final shop = ShopConfig.fromJson('dar_dahab', (jsonDecode(File('shops/dar_dahab/shop.json').readAsStringSync()) as Map).cast<String, Object?>());
     final f = FakeBackend(signedInAs: Role.owner, showcase: true);

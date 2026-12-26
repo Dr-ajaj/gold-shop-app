@@ -120,6 +120,14 @@ class ChatPage extends ConsumerStatefulWidget {
 
 class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
   final _text = TextEditingController();
+  late final ChatService? _chat = ref.read(chatProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    _chat?.focus(widget.peer);
+  }
+
   bool _busy = false;
 
   /// The microphone while recording, and the seconds so far.
@@ -163,6 +171,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
 
   @override
   void dispose() {
+    _chat?.focus(null);
     _seconds?.cancel();
     _mic?.cancel();
     _text.dispose();
@@ -198,6 +207,9 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
             minLines: 1,
             maxLines: 4,
             maxLength: chatMaxLength,
+            onChanged: (v) {
+              if (v.trim().isNotEmpty) _chat?.typing(widget.peer);
+            },
             decoration: const InputDecoration(hintText: 'اكتب رسالتك…', counterText: ''),
           ),
         ),
@@ -348,6 +360,7 @@ class _Bubble extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (m.loading) Padding(padding: const EdgeInsets.all(8), child: SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.label))),
             if (photo != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),

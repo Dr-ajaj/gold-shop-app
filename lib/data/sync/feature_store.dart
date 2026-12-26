@@ -221,6 +221,9 @@ abstract final class Features {
   /// «المسودات» (v160, Saudi shops).
   static const saleDrafts = 'sale_drafts';
 
+  /// «المراسلة» (v179, Saudi shops): closed until opened from the hub.
+  static const staffChat = 'staff_chat';
+
   /// «ضغط صور القطع» (v164, default-open): photos of «المعروضات» are saved
   /// as WebP. Closed = JPEG as before.
   static const photoWebp = 'photo_webp';

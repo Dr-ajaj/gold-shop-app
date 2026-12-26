@@ -6,7 +6,7 @@ library;
 import 'dart:typed_data';
 
 import '../models/records.dart';
-import '../support_chat/support_chat.dart' show SupportMedia;
+import '../support_chat/support_chat.dart' show SupportMedia, SupportMediaKind;
 
 const chatLifetime = Duration(hours: 24);
 
@@ -21,7 +21,7 @@ bool canChat(Role a, Role b, {required bool sameBranch}) {
 }
 
 class ChatMessage {
-  const ChatMessage({required this.id, required this.mine, required this.at, this.text = '', this.photo, this.voice, this.seen = false});
+  const ChatMessage({required this.id, required this.mine, required this.at, this.text = '', this.photo, this.voice, this.seen = false, this.kind, this.length = Duration.zero});
   final String id;
   final bool mine;
   final DateTime at;
@@ -31,11 +31,20 @@ class ChatMessage {
   /// A recording; null = not a voice message.
   final SupportMedia? voice;
 
+  /// 'image' or 'voice' of a message whose file is still on the server.
+  final String? kind;
+
+  /// Length of that recording.
+  final Duration length;
+
+  bool get isVoice => voice != null || kind == 'voice';
+  bool get loading => kind != null && photo == null && voice == null;
+
   /// Of my messages: the other side has read it.
   final bool seen;
 
   /// What the list shows under the name.
-  String get summary => voice != null ? 'رسالة صوتية' : (text.isEmpty ? 'صورة' : text);
+  String get summary => isVoice ? 'رسالة صوتية' : (text.isEmpty ? 'صورة' : text);
 }
 
 /// One person I may write to, with what is open between us.
@@ -69,6 +78,48 @@ abstract interface class ChatService {
 
   Future<void> markRead(String peer);
 
+  /// I am writing to [peer] now.
+  void typing(String peer);
+
+  /// The conversation on screen; null = none.
+  void focus(String? peer);
+
   /// Deletes the conversations whose time is over.
   void purge();
+}
+
+/// The answer of `chat_state` (v179). Times move to this device's clock
+/// ([now]), so a wrong phone clock does not change the countdown.
+List<ChatContact> parseChatState(Map<String, Object?> r, {required DateTime now, Map<String, SupportMedia> files = const {}}) {
+  final shift = now.difference(DateTime.parse(r['now'] as String));
+  return [
+    for (final p in (r['people'] as List).cast<Map>())
+      () {
+        final messages = [
+          for (final m in (p['messages'] as List).cast<Map>())
+            () {
+              final file = files[m['id']];
+              return ChatMessage(
+                id: m['id'] as String,
+                mine: m['mine'] == true,
+                at: DateTime.parse(m['at'] as String).add(shift).toLocal(),
+                text: '${m['body'] ?? ''}',
+                kind: m['kind'] as String?,
+                length: Duration(seconds: (m['seconds'] as num? ?? 0).toInt()),
+                photo: file?.kind == SupportMediaKind.image ? file!.bytes : null,
+                voice: file?.kind == SupportMediaKind.voice ? file : null,
+                seen: m['read'] == true,
+              );
+            }(),
+        ];
+        return ChatContact(
+          id: p['id'] as String,
+          name: '${p['name']}',
+          role: Role.fromKey('${p['role']}'),
+          typing: p['typing'] == true,
+          messages: messages,
+          unread: messages.where((m) => !m.mine && !m.seen).length,
+        );
+      }(),
+  ];
 }
