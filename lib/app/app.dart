@@ -1,3 +1,4 @@
+import 'package:gold_shop_app/core/layout/direction.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'dart:async';
 
@@ -13,8 +14,9 @@ import 'package:gold_shop_app/core/theme/seasonal/seasonal_theme.dart';
 import 'package:gold_shop_app/core/theme/seasonal/liberation_ribbon.dart';
 import 'package:gold_shop_app/core/theme/seasonal/snow_overlay.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
-import 'package:gold_shop_app/data/contracts.dart' show HomeShop;
+import 'package:gold_shop_app/data/contracts.dart' show HomeShop, Terms;
 import 'package:gold_shop_app/data/providers.dart';
+import 'package:gold_shop_app/data/sync/app_language.dart' show englishProvider;
 import 'package:gold_shop_app/features/admin/license_gate.dart';
 import 'package:gold_shop_app/features/settings/widgets/force_update_gate.dart';
 import 'package:gold_shop_app/features/settings/widgets/lock_gate.dart';
@@ -75,6 +77,21 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
     _scheduleMidnight();
   }
 
+  /// The texts are read while widgets build, so a new language builds every
+  /// open page again (pages, typed text and scroll stay as they are).
+  void _speak({required bool english}) {
+    if (Terms.englishChosen == english) return;
+    Terms.englishChosen = english;
+    void again(Element e) {
+      e.markNeedsBuild();
+      e.visitChildren(again);
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) (context as Element).visitChildren(again);
+    });
+  }
+
   void _scheduleMidnight() {
     _midnight?.cancel();
     final now = DateTime.now();
@@ -86,6 +103,7 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
   Widget build(BuildContext context) {
     final shop = ref.watch(shopConfigProvider);
     final seasonal = ref.watch(shownSeasonalThemeProvider);
+    _speak(english: ref.watch(englishProvider));
     return MaterialApp.router(
       title: shop.nameAr,
       debugShowCheckedModeBanner: false,
@@ -94,7 +112,7 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
       theme: buildShopTheme(shop.colors, seasonal: seasonal),
       themeAnimationDuration: seasonalTransition,
       themeMode: ThemeMode.light,
-      locale: const Locale('ar'),
+      locale: Locale(Terms.english ? 'en' : 'ar'),
       supportedLocales: const [Locale('ar'), Locale('en')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: _router,
@@ -103,7 +121,7 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
       // while the local write lock refuses data entry (offline / outdated).
       // Snow falls over everything while the winter theme shows (no taps).
       builder: (context, child) => Directionality(
-        textDirection: TextDirection.rtl,
+        textDirection: appDirection,
         child: SnowOverlay(
           enabled: seasonal == SeasonalTheme.winter,
           light: HomeShop.saudi,

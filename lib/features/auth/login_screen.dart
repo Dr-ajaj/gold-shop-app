@@ -62,24 +62,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   void _submit() {
     final email = _email.text.trim();
     if (!email.contains('@')) {
-      setState(() => _error = 'اكتب الإيميل صح');
+      setState(() => _error = tr('اكتب الإيميل صح'));
       return;
     }
     if (_pass.text.isEmpty) {
-      setState(() => _error = 'اكتب كلمة السر');
+      setState(() => _error = tr('اكتب كلمة السر'));
       _passFocus.requestFocus();
       return;
     }
     if (_signUp) {
       if (_pass.text.length < 6) {
-        setState(() => _error = 'كلمة السر 6 أحرف على الأقل');
+        setState(() => _error = tr('كلمة السر 6 أحرف على الأقل'));
         return;
       }
       _run(() async {
         final needsConfirm = await ref.read(authServiceProvider).signUpWithEmail(email, _pass.text);
         if (needsConfirm && mounted) {
           setState(() {
-            _info = 'تأكد من إيميلك — أرسلنا لك رابط التأكيد، وبعدها ارجع سجّل دخولك';
+            _info = tr('تأكد من إيميلك — أرسلنا لك رابط التأكيد، وبعدها ارجع سجّل دخولك');
             _signUp = false;
           });
         }
@@ -97,12 +97,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   void _forgot() {
     final email = _email.text.trim();
     if (!email.contains('@')) {
-      setState(() => _error = 'اكتب إيميلك أول');
+      setState(() => _error = tr('اكتب إيميلك أول'));
       return;
     }
     _run(() async {
       await ref.read(authServiceProvider).resetPassword(email);
-      if (mounted) setState(() => _info = 'تأكد من إيميلك — أرسلنا لك رابط تغيير كلمة السر');
+      if (mounted) setState(() => _info = tr('تأكد من إيميلك — أرسلنا لك رابط تغيير كلمة السر'));
     });
   }
 
@@ -110,7 +110,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   void _sendCode() {
     final code = _code.text.trim();
     if (code.length != 6) {
-      setState(() => _error = 'الرمز 6 أرقام');
+      setState(() => _error = tr('الرمز 6 أرقام'));
       return;
     }
     _run(() async {
@@ -126,14 +126,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   void _redeem() {
     final code = _code.text.trim().toUpperCase();
     if (code.length < 6) {
-      setState(() => _error = 'اكتب رمز الدعوة (6 أحرف)');
+      setState(() => _error = tr('اكتب رمز الدعوة (6 أحرف)'));
       return;
     }
     _run(() async {
       final name = await ref.read(invitesRepoProvider).redeem(code);
       if (!mounted) return;
       _code.clear();
-      setState(() => _info = 'أُرسل طلبك إلى صاحب محل $name ✓');
+      setState(() => _info = tr('أُرسل طلبك إلى صاحب محل {0} ✓', [name]));
     });
   }
 
@@ -151,11 +151,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   static (String, String) pendingTexts(AuthState? a) {
     final shop = a?.joinShop;
     if (a?.joinRejected ?? false) {
-      return ('لم يُقبل طلبك', 'صاحب محل ${shop ?? ''} ما وافق على الطلب. إذا عندك رمز دعوة جديد اكتبه تحت.');
+      return (tr('لم يُقبل طلبك'), tr('صاحب محل {0} ما وافق على الطلب. إذا عندك رمز دعوة جديد اكتبه تحت.', [shop ?? '']));
     }
-    if (shop != null) return (pendingApprovalAr, 'وصل طلبك إلى صاحب محل $shop — يمكنك الدخول فور موافقته.');
-    if (a?.rejected ?? false) return ('لم يُقبل طلبك', 'إذا صاحب المحل عطاك رمز دعوة اكتبه تحت.');
-    return (pendingApprovalAr, 'أُنشئ حسابك ✓ وهو بانتظار الموافقة. إذا أعطاك صاحب المحل رمز دعوة فاكتبه أدناه.');
+    if (shop != null) return (pendingApprovalAr, tr('وصل طلبك إلى صاحب محل {0} — يمكنك الدخول فور موافقته.', [shop]));
+    if (a?.rejected ?? false) return (tr('لم يُقبل طلبك'), tr('إذا صاحب المحل عطاك رمز دعوة اكتبه تحت.'));
+    return (pendingApprovalAr, tr('أُنشئ حسابك ✓ وهو بانتظار الموافقة. إذا أعطاك صاحب المحل رمز دعوة فاكتبه أدناه.'));
   }
 
   @override
@@ -182,7 +182,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 children: [
                   Center(child: GoldLogo(width: (MediaQuery.sizeOf(context).width * .62).clamp(0, 230).toDouble())),
                   const SizedBox(height: 4),
-                  Text(shop.taglineAr, textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 14)),
+                  Text(tr(shop.taglineAr), textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 14)),
                   const SizedBox(height: 28),
                   if (blocked || expired) ...[
                     Text(blocked ? blockedTexts(auth).$1 : accessExpiredAr, key: ValueKey(blocked ? 'blockedTitle' : 'expiredTitle'), textAlign: TextAlign.center, style: h2),
@@ -193,7 +193,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     if ((auth?.reason ?? '').isNotEmpty || auth?.email != null) ...[
                       const SizedBox(height: 10),
                       Text(
-                        [if ((auth?.reason ?? '').isNotEmpty) 'السبب: ${auth!.reason}', if (auth?.email != null) '(${auth!.email})'].join('\n'),
+                        [if ((auth?.reason ?? '').isNotEmpty) tr('السبب: {0}', [auth!.reason]), if (auth?.email != null) '(${auth!.email})'].join('\n'),
                         textAlign: TextAlign.center,
                         style: TextStyle(color: c.danger, fontSize: 14, height: 1.6),
                       ),
@@ -202,7 +202,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     if (blocked && (auth?.deviceState ?? 'ok') != 'ok') ...[
                       PillButton(
                         key: const ValueKey('blockedRecheck'),
-                        label: 'تحديث',
+                        label: tr('تحديث'),
                         expand: true,
                         busy: _busy,
                         onPressed: _busy ? null : () => _run(() => ref.read(authServiceProvider).recheck()),
@@ -210,13 +210,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       const SizedBox(height: 10),
                     ],
                     PillButton(
-                      label: 'رجوع',
+                      label: tr('رجوع'),
                       kind: PillKind.ghost,
                       expand: true,
                       onPressed: () => ref.read(authServiceProvider).signOut(),
                     ),
                   ] else if (needsCode) ...[
-                    Text('رمز التحقق', key: const ValueKey('codeTitle'), textAlign: TextAlign.center, style: h2),
+                    Text(tr('رمز التحقق'), key: const ValueKey('codeTitle'), textAlign: TextAlign.center, style: h2),
                     const SizedBox(height: 18),
                     TextField(
                       key: const ValueKey('secondCode'),
@@ -232,9 +232,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     if (_error != null) _err(c),
                     const SizedBox(height: 14),
-                    PillButton(label: 'تأكيد', expand: true, busy: _busy, onPressed: _busy ? null : _sendCode),
+                    PillButton(label: tr('تأكيد'), expand: true, busy: _busy, onPressed: _busy ? null : _sendCode),
                     const SizedBox(height: 10),
-                    PillButton(label: 'تسجيل الخروج', kind: PillKind.ghost, expand: true, onPressed: _busy ? null : _leavePending),
+                    PillButton(label: tr('تسجيل الخروج'), kind: PillKind.ghost, expand: true, onPressed: _busy ? null : _leavePending),
                   ] else if (notMember) ...[
                     Text(pendingTexts(auth).$1, key: const ValueKey('pendingTitle'), textAlign: TextAlign.center, style: h2),
                     const SizedBox(height: 10),
@@ -244,7 +244,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       Text(auth!.email!, textAlign: TextAlign.center, textDirection: TextDirection.ltr, style: TextStyle(color: c.label, fontSize: 13)),
                     ],
                     const SizedBox(height: 18),
-                    _field('رمز الدعوة', TextField(
+                    _field(tr('رمز الدعوة'), TextField(
                       key: const ValueKey('joinCode'),
                       controller: _code,
                       textCapitalization: TextCapitalization.characters,
@@ -257,23 +257,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     if (_error != null) _err(c),
                     if (_info != null) _infoText(c),
                     const SizedBox(height: 12),
-                    PillButton(label: 'إرسال الرمز', expand: true, busy: _busy, onPressed: _redeem),
+                    PillButton(label: tr('إرسال الرمز'), expand: true, busy: _busy, onPressed: _redeem),
                     const SizedBox(height: 10),
                     PillButton(
-                      label: 'تحديث',
+                      label: tr('تحديث'),
                       kind: PillKind.ghost,
                       expand: true,
                       icon: const Icon(Icons.refresh_rounded),
                       onPressed: _busy ? null : () => _run(() => ref.read(authServiceProvider).recheck()),
                     ),
                     const SizedBox(height: 10),
-                    PillButton(label: 'تسجيل الخروج', kind: PillKind.ghost, expand: true, onPressed: _busy ? null : _leavePending),
+                    PillButton(label: tr('تسجيل الخروج'), kind: PillKind.ghost, expand: true, onPressed: _busy ? null : _leavePending),
                   ] else if (!_emailMode) ...[
-                    Text('تسجيل الدخول', textAlign: TextAlign.center, style: h2),
+                    Text(tr('تسجيل الدخول'), textAlign: TextAlign.center, style: h2),
                     const SizedBox(height: 14),
                     if (shop.googleEnabled) ...[
                     PillButton(
-                      label: 'الدخول بحساب Google',
+                      label: tr('الدخول بحساب Google'),
                       kind: PillKind.ghost,
                       size: PillSize.lg,
                       expand: true,
@@ -284,7 +284,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     const SizedBox(height: 10),
                     ],
                     PillButton(
-                      label: 'الدخول بالإيميل',
+                      label: tr('الدخول بالإيميل'),
                       kind: PillKind.dark,
                       size: PillSize.lg,
                       expand: true,
@@ -299,12 +299,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     const SizedBox(height: 14),
                     Opacity(
                       opacity: .85,
-                      child: Text('الدخول بحساب Apple متاح بالنسخة المدفوعة', textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 12)),
+                      child: Text(tr('الدخول بحساب Apple متاح بالنسخة المدفوعة'), textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 12)),
                     ),
                   ] else ...[
-                    Text(_signUp ? 'إنشاء حساب' : 'الدخول بالإيميل', textAlign: TextAlign.center, style: h2),
+                    Text(_signUp ? tr('إنشاء حساب') : tr('الدخول بالإيميل'), textAlign: TextAlign.center, style: h2),
                     const SizedBox(height: 14),
-                    _field('الإيميل', TextField(
+                    _field(tr('الإيميل'), TextField(
                       controller: _email,
                       autofocus: true,
                       keyboardType: TextInputType.emailAddress,
@@ -315,7 +315,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       decoration: const InputDecoration(hintText: 'name@example.com', hintTextDirection: TextDirection.ltr),
                     ), c),
                     const SizedBox(height: 12),
-                    _field('كلمة السر', PasswordField(
+                    _field(tr('كلمة السر'), PasswordField(
                       controller: _pass,
                       focusNode: _passFocus,
                       autofillHints: const [AutofillHints.password],
@@ -326,10 +326,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     if (_error != null) _err(c),
                     if (_info != null) _infoText(c),
                     const SizedBox(height: 14),
-                    PillButton(label: _signUp ? 'إنشاء حساب' : 'دخول', expand: true, busy: _busy, onPressed: _submit),
+                    PillButton(label: _signUp ? tr('إنشاء حساب') : tr('دخول'), expand: true, busy: _busy, onPressed: _submit),
                     const SizedBox(height: 10),
                     PillButton(
-                      label: _signUp ? 'عندي حساب' : 'إنشاء حساب',
+                      label: _signUp ? tr('عندي حساب') : tr('إنشاء حساب'),
                       kind: PillKind.ghost,
                       expand: true,
                       onPressed: _busy ? null : () => setState(() {
@@ -340,11 +340,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     if (!_signUp) ...[
                       const SizedBox(height: 4),
-                      TextButton(onPressed: _busy ? null : _forgot, child: Text('نسيت كلمة السر', style: TextStyle(color: c.label, fontSize: 13))),
+                      TextButton(onPressed: _busy ? null : _forgot, child: Text(tr('نسيت كلمة السر'), style: TextStyle(color: c.label, fontSize: 13))),
                     ],
                     const SizedBox(height: 6),
                     PillButton(
-                      label: 'رجوع',
+                      label: tr('رجوع'),
                       kind: PillKind.ghost,
                       expand: true,
                       onPressed: _busy ? null : () => setState(() {
@@ -357,7 +357,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     if (demo) ...[
                       const SizedBox(height: 14),
                       Text(
-                        'حسابات التجربة:\nabdulrahman@dardahab.com (المدير)\nsamer@dardahab.com (تسجيل مبيعات فقط)\nlayla@dardahab.com (مشاهدة التقارير)\nأي كلمة سر',
+                        tr('حسابات التجربة:\nabdulrahman@dardahab.com (المدير)\nsamer@dardahab.com (تسجيل مبيعات فقط)\nlayla@dardahab.com (مشاهدة التقارير)\nأي كلمة سر'),
                         textAlign: TextAlign.center,
                         style: TextStyle(color: c.label, fontSize: 12, height: 1.8),
                       ),

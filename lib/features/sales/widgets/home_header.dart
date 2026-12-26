@@ -49,7 +49,7 @@ class HomeHeader extends ConsumerWidget {
               semanticLabel: shop.nameAr,
             ),
           ),
-          Text(shop.taglineAr, style: TextStyle(fontSize: 13, color: c.label)),
+          Text(tr(shop.taglineAr), style: TextStyle(fontSize: 13, color: c.label)),
         ],
       ),
     );
@@ -137,7 +137,7 @@ class MonthNetBar extends ConsumerWidget {
     final sel = ref.read(selDateProvider.notifier);
     return Semantics(
       container: true,
-      label: 'صافي الشهر',
+      label: tr('صافي الشهر'),
       child: Container(
         height: height,
         padding: plain ? const EdgeInsetsDirectional.fromSTEB(4, 0, 11, 0) : const EdgeInsets.symmetric(horizontal: 12),
@@ -147,13 +147,13 @@ class MonthNetBar extends ConsumerWidget {
         ),
         child: Row(
           children: [
-            NavArrow(glyph: '›', label: 'الشهر السابق', onTap: () => sel.shiftMonth(-1)),
+            NavArrow(glyph: '›', label: tr('الشهر السابق'), onTap: () => sel.shiftMonth(-1)),
             const SizedBox(width: 4),
             Expanded(
               child: Tooltip(
-                message: tx('${ym == cur ? 'التراكمي حتى اليوم · ' : 'الشهر كامل · '}${fCount(t.count)} عملية · الصافي بالغرام', '${ym == cur ? 'التراكمي حتى اليوم · ' : 'الشهر كامل · '}${fCount(t.count)} عملية · الصافي بالجرام'),
+                message: tx('${ym == cur ? 'التراكمي حتى اليوم · ' : 'الشهر كامل · '}${fCount(t.count)} عملية · الصافي بالغرام', tr('{0}{1} عملية · الصافي بالجرام', [ym == cur ? tr('التراكمي حتى اليوم · ') : tr('الشهر كامل · '), fCount(t.count)])),
                 child: Text(
-                  tx('صافي ${p[1]}/${p[0]} (غ)', 'صافي ${p[1]}/${p[0]} (جم)'),
+                  tx('صافي ${p[1]}/${p[0]} (غ)', tr('صافي {0}/{1} (جم)', [p[1], p[0]])),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 13, color: c.label),
@@ -164,7 +164,7 @@ class MonthNetBar extends ConsumerWidget {
             const SizedBox(width: 4),
             NavArrow(
               glyph: '‹',
-              label: 'الشهر التالي',
+              label: tr('الشهر التالي'),
               enabled: ym.compareTo(cur) < 0,
               onTap: () => sel.shiftMonth(1),
             ),

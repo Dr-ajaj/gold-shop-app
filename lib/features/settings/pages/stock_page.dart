@@ -28,18 +28,18 @@ class _StockPageState extends ConsumerState<StockPage> {
     final typed = await showDialog<String>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: Text('عيار $karat', style: const TextStyle(fontSize: 17)),
-        content: LabeledField(label: 'الوزن الفعلي (جم)', controller: field, numeric: true, fieldKey: const ValueKey('actualWeight')),
+        title: Text(tr('عيار {0}', [karat]), style: const TextStyle(fontSize: 17)),
+        content: LabeledField(label: tr('الوزن الفعلي (جم)'), controller: field, numeric: true, fieldKey: const ValueKey('actualWeight')),
         actions: [
-          if (store.weighed.containsKey((branch, karat))) TextButton(onPressed: () => Navigator.pop(dialog, ''), child: const Text('مسح')),
-          TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('إلغاء')),
-          TextButton(key: const ValueKey('actualSave'), onPressed: () => Navigator.pop(dialog, field.text.trim()), child: const Text('حفظ')),
+          if (store.weighed.containsKey((branch, karat))) TextButton(onPressed: () => Navigator.pop(dialog, ''), child: Text(tr('مسح'))),
+          TextButton(onPressed: () => Navigator.pop(dialog), child: Text(tr('إلغاء'))),
+          TextButton(key: const ValueKey('actualSave'), onPressed: () => Navigator.pop(dialog, field.text.trim()), child: Text(tr('حفظ'))),
         ],
       ),
     );
     if (typed == null || !context.mounted) return;
     final v = typed.isEmpty ? null : parseNum(typed);
-    if (v != null && !(v.isFinite && v >= 0)) return showToast(context, 'أدخل وزناً صحيحاً');
+    if (v != null && !(v.isFinite && v >= 0)) return showToast(context, tr('أدخل وزناً صحيحاً'));
     store.weigh(branch, karat, v);
   }
 
@@ -55,7 +55,7 @@ class _StockPageState extends ConsumerState<StockPage> {
     // Opening grams are typed per branch, never on «كل الأفرع».
     final canEdit = (ref.watch(currentRoleProvider)?.canEditStock ?? false) && (branches == null || branches.view != null);
     return SubPage(
-      title: 'المخزون',
+      title: tr('المخزون'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -69,26 +69,26 @@ class _StockPageState extends ConsumerState<StockPage> {
               children: [
                 const Expanded(child: BranchPicker(bottom: 0)),
                 if (branches.lockedTo != null) const Spacer(),
-                QuietIcon(Icons.search_rounded, key: const ValueKey('stockSearchOpen'), tooltip: 'بحث', onPressed: () => setState(() {
+                QuietIcon(Icons.search_rounded, key: const ValueKey('stockSearchOpen'), tooltip: tr('بحث'), onPressed: () => setState(() {
                   _searching = !_searching;
                   _q = '';
                 })),
                 if (ref.watch(currentRoleProvider)?.canEditStock ?? false) ...[
-                  QuietIcon(Icons.history_rounded, key: const ValueKey('stockLogOpen'), tooltip: 'سجل الحركة', onPressed: () => openStockPage(context, const StockLogPage())),
+                  QuietIcon(Icons.history_rounded, key: const ValueKey('stockLogOpen'), tooltip: tr('سجل الحركة'), onPressed: () => openStockPage(context, const StockLogPage())),
                 ],
                 PopupMenuButton<StockMode>(
                   key: const ValueKey('stockMode'),
-                  tooltip: 'طريقة العرض',
+                  tooltip: tr('طريقة العرض'),
                   icon: Icon(Icons.tune_rounded, size: 22, color: c.label),
                   initialValue: mode,
                   onSelected: (v) {
                     branches.stockMode = v;
                     branches.show(branches.view);
                   },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: StockMode.grams, child: Text('بالجرام')),
-                    PopupMenuItem(value: StockMode.pieces, child: Text('بعدد القطع')),
-                    PopupMenuItem(value: StockMode.both, child: Text('الاثنان')),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: StockMode.grams, child: Text(tr('بالجرام'))),
+                    PopupMenuItem(value: StockMode.pieces, child: Text(tr('بعدد القطع'))),
+                    PopupMenuItem(value: StockMode.both, child: Text(tr('الاثنان'))),
                   ],
                 ),
               ],
@@ -99,13 +99,13 @@ class _StockPageState extends ConsumerState<StockPage> {
                 key: const ValueKey('stockSearch'),
                 autofocus: true,
                 onChanged: (v) => setState(() => _q = v.trim()),
-                decoration: const InputDecoration(hintText: 'اسم القطعة أو رقمها'),
+                decoration: InputDecoration(hintText: tr('اسم القطعة أو رقمها')),
               ),
               ShopCard(
                 child: Column(
                   children: [
                     for (final p in pieces)
-                      if (p.name.contains(_q) || '${p.number}'.contains(_q)) KvRow('${p.number} · ${p.name} · عيار ${p.karat}', '${f2(p.weight)} جم'),
+                      if (p.name.contains(_q) || '${p.number}'.contains(_q)) KvRow(tr('{0} · {1} · عيار {2}', [p.number, p.name, p.karat]), tr('{0} جم', [f2(p.weight)])),
                   ],
                 ),
               ),
@@ -212,7 +212,7 @@ class _KaratCardState extends State<_KaratCard> {
     if (v.isFinite && v >= 0) {
       if (v != widget.saved) _save(v);
     } else {
-      if (widget.confirmSave) showToast(context, 'أدخل وزناً صحيحاً');
+      if (widget.confirmSave) showToast(context, tr('أدخل وزناً صحيحاً'));
       _ctl.text = _fmt(widget.saved);
     }
     setState(() => _draft = null);
@@ -225,7 +225,7 @@ class _KaratCardState extends State<_KaratCard> {
       _savedNow = true;
       _editing = false;
     });
-    showToast(context, 'تم حفظ رصيد عيار ${widget.karat} ✓');
+    showToast(context, tr('تم حفظ رصيد عيار {0} ✓', [widget.karat]));
   }
 
   @override
@@ -233,19 +233,19 @@ class _KaratCardState extends State<_KaratCard> {
     final c = context.shop;
     final line = stockLine(widget.karat, opening: _draft ?? widget.saved, purchases: widget.purchases, sales: widget.sales, moved: widget.moved);
     if (widget.mode == StockMode.pieces) {
-      return ShopCard(child: KvRow('عيار ${widget.karat}', '${widget.pieceCount ?? 0} قطعة'));
+      return ShopCard(child: KvRow(tr('عيار {0}', [widget.karat]), tr('{0} قطعة', [widget.pieceCount ?? 0])));
     }
     final asksOpening = !widget.sample || (widget.canEdit && (widget.saved == 0 || _editing));
     final notes = [
-      if (widget.today != 0) '${ltr('${signedGrams(widget.today)} جم')} اليوم',
-      if (widget.difference case final d?) d == 0 ? 'الوزن مطابق' : '${ltr('${signedGrams(d)} جم')} فرق الوزن',
+      if (widget.today != 0) tr('{0} اليوم', [ltr(tr('{0} جم', [signedGrams(widget.today)]))]),
+      if (widget.difference case final d?) d == 0 ? tr('الوزن مطابق') : tr('{0} فرق الوزن', [ltr(tr('{0} جم', [signedGrams(d)]))]),
     ];
     return ShopCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           CardTitle(
-            'عيار ${widget.karat}',
+            tr('عيار {0}', [widget.karat]),
             trailing: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
               decoration: BoxDecoration(color: c.value, borderRadius: BorderRadius.circular(999)),
@@ -272,7 +272,7 @@ class _KaratCardState extends State<_KaratCard> {
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: PillButton(
-                _savedNow ? 'تم الحفظ ✓' : 'حفظ',
+                _savedNow ? tr('تم الحفظ ✓') : tr('حفظ'),
                 key: ValueKey('saveOpening${widget.karat}'),
                 size: BtnSize.sm,
                 block: true,
@@ -282,23 +282,23 @@ class _KaratCardState extends State<_KaratCard> {
           if (!asksOpening)
             Row(
               children: [
-                Expanded(child: KvRow('الرصيد الافتتاحي', '${f2(widget.saved)} جم')),
-                if (widget.canEdit) QuietIcon(Icons.edit_outlined, key: ValueKey('editOpening${widget.karat}'), tooltip: 'تعديل', onPressed: () => setState(() => _editing = true)),
+                Expanded(child: KvRow(tr('الرصيد الافتتاحي'), tr('{0} جم', [f2(widget.saved)]))),
+                if (widget.canEdit) QuietIcon(Icons.edit_outlined, key: ValueKey('editOpening${widget.karat}'), tooltip: tr('تعديل'), onPressed: () => setState(() => _editing = true)),
               ],
             ),
-          if (widget.mode == StockMode.both && widget.pieceCount != null) KvRow('عدد القطع', '${widget.pieceCount} قطعة'),
-          if (widget.moved != 0) KvRow('± المنقول', '${f2(widget.moved)} جم'),
-          KvRow('+ المشتريات', tx('${f2(line.purchased)} غ', '${f2(line.purchased)} جم')),
-          KvRow('− المبيعات', tx('${f2(line.sold)} غ', '${f2(line.sold)} جم')),
+          if (widget.mode == StockMode.both && widget.pieceCount != null) KvRow(tr('عدد القطع'), tr('{0} قطعة', [widget.pieceCount])),
+          if (widget.moved != 0) KvRow(tr('± المنقول'), tr('{0} جم', [f2(widget.moved)])),
+          KvRow(tr('+ المشتريات'), tx('${f2(line.purchased)} غ', tr('{0} جم', [f2(line.purchased)]))),
+          KvRow(tr('− المبيعات'), tx('${f2(line.sold)} غ', tr('{0} جم', [f2(line.sold)]))),
           const SizedBox(height: 6),
           GestureDetector(
             key: ValueKey('stockNow${widget.karat}'),
             behavior: HitTestBehavior.opaque,
             onTap: widget.onWeigh,
             child: HeroValue(
-              label: 'المخزون الحالي',
-              value: tx('${f2(line.current)} غ', '${f2(line.current)} جم'),
-              caption: [weightWords(line.current.abs()), if (notes.isNotEmpty) '(${notes.join('، ')})'].join('\n'),
+              label: tr('المخزون الحالي'),
+              value: tx('${f2(line.current)} غ', tr('{0} جم', [f2(line.current)])),
+              caption: [weightWords(line.current.abs()), if (notes.isNotEmpty) '(${notes.join(tr('، '))})'].join('\n'),
               negative: line.current < 0,
             ),
           ),

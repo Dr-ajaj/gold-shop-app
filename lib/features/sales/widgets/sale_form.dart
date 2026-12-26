@@ -174,7 +174,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     _picked = d.picked;
     _priceAuto = d.priceAuto;
     _autoPrice(); // today's price, unless it was typed by hand
-    if (!d.priceAuto) _priceHint = 'سعر يدوي';
+    if (!d.priceAuto) _priceHint = tr('سعر يدوي');
   }
 
   /// What the user typed or picked (not what the app fills in by itself).
@@ -234,8 +234,8 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
         messenger
           ..hideCurrentSnackBar()
           ..showSnackBar(
-            const SnackBar(
-              content: Text('تم حفظ المسودة تلقائيًا ✓', textAlign: TextAlign.center),
+            SnackBar(
+              content: Text(tr('تم حفظ المسودة تلقائيًا ✓'), textAlign: TextAlign.center),
               duration: Duration(milliseconds: 2200),
               shape: StadiumBorder(),
             ),
@@ -248,7 +248,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     if (_busy) return;
     final d = _snapshot();
     if (!d.hasContent) {
-      setState(() => _err = 'أدخل وزن القطعة أو وصفها أو اختر العميل لحفظ المسودة');
+      setState(() => _err = tr('أدخل وزن القطعة أو وصفها أو اختر العميل لحفظ المسودة'));
       return;
     }
     _saved = true;
@@ -260,7 +260,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
       return;
     }
     if (!mounted) return;
-    showToast(context, 'تم حفظ المسودة ✓');
+    showToast(context, tr('تم حفظ المسودة ✓'));
     ref.read(saleFormProvider.notifier).close();
   }
 
@@ -339,7 +339,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
 
   /// An owed amount needs a customer to be kept on.
   String? _owedError() => LocalCur.showcase && _settle().remaining > 0 && (_customerId ?? '').isEmpty
-      ? 'اختر العميل لتسجيل المبلغ المتبقي عليه، أو عدّل المبلغ الإجمالي'
+      ? tr('اختر العميل لتسجيل المبلغ المتبقي عليه، أو عدّل المبلغ الإجمالي')
       : null;
 
   String get _priceUsd => LocalCur.usdText(_price.text);
@@ -610,7 +610,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     }
     final pay = readPayments(_finalLines(), _rate.text, _defRate(_date) ?? ps.fx?.sell ?? 1, perUsd: _perUsd);
     if (!pay.sum.isFinite) {
-      setState(() => _err = pay.error ?? 'أدخل المبلغ المستلم');
+      setState(() => _err = pay.error ?? tr('أدخل المبلغ المستلم'));
       return;
     }
     final cid = (_customerId == null || _customerId!.isEmpty) ? null : _customerId;
@@ -622,7 +622,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     final owedRaw = _owedText().trim();
     final owed = (cid == null || owedRaw.isEmpty) ? 0.0 : parseNum(owedRaw);
     if (!(owed.isFinite && owed >= 0)) {
-      setState(() => _err = 'المبلغ المتبقي غير صحيح');
+      setState(() => _err = tr('المبلغ المتبقي غير صحيح'));
       return;
     }
     final split = splitBasket(pieces, pay.lines, pay.sum, owed);
@@ -666,7 +666,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     ref.read(selDateProvider.notifier).set(_date);
     ref.read(saleModeProvider.notifier).set(SaleMode.day);
     _draftIssued();
-    showToast(context, _draft == null ? 'تم حفظ ${saved.length} قطع ✓' : 'تم تحويل المسودة إلى فاتورة ✓');
+    showToast(context, _draft == null ? tr('تم حفظ {0} قطع ✓', [saved.length]) : tr('تم تحويل المسودة إلى فاتورة ✓'));
     ref.read(lastBasketProvider.notifier).set(saved);
     ref.read(saleFormProvider.notifier).close();
   }
@@ -704,8 +704,8 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     if (dup != null) {
       final ok = await askConfirm(
         context,
-        title: 'عملية مكررة؟',
-        message: tx('توجد عملية محفوظة بنفس التاريخ والوزن والمبلغ والسعر${dup.note.isNotEmpty ? ' (${dup.note})' : ''}. هل تريد حفظها مرة أخرى؟', 'توجد عملية محفوظة بنفس التاريخ والوزن والمبلغ والسعر${dup.note.isNotEmpty ? ' (${dup.note})' : ''}. هل تريد حفظها مرة أخرى؟'),
+        title: tr('عملية مكررة؟'),
+        message: tx('توجد عملية محفوظة بنفس التاريخ والوزن والمبلغ والسعر${dup.note.isNotEmpty ? ' (${dup.note})' : ''}. هل تريد حفظها مرة أخرى؟', tr('توجد عملية محفوظة بنفس التاريخ والوزن والمبلغ والسعر{0}. هل تريد حفظها مرة أخرى؟', [dup.note.isNotEmpty ? ' (${dup.note})' : ''])),
         okText: tx('احفظها', 'حفظ'),
       );
       if (!mounted) return;
@@ -777,11 +777,11 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     ref.read(saleModeProvider.notifier).set(SaleMode.day);
     _draftIssued();
     if (_draft == null) {
-      showToast(context, 'تم الحفظ ✓');
+      showToast(context, tr('تم الحفظ ✓'));
     } else {
       // Its card opens on the list, with «إرسال الفاتورة» ready.
       if (ref.read(openSaleCardProvider) != id) ref.read(openSaleCardProvider.notifier).toggle(id);
-      showToast(context, 'تم تحويل المسودة إلى فاتورة ✓');
+      showToast(context, tr('تم تحويل المسودة إلى فاتورة ✓'));
     }
     ref.read(saleFormProvider.notifier).close();
   }
@@ -800,10 +800,10 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
       if (_editing == null && _priceAuto) setState(_autoPrice);
     });
     return GCard(
-      semanticsLabel: 'نموذج البيع',
+      semanticsLabel: tr('نموذج البيع'),
       title: _draft != null
-          ? (_draftOnly ? 'تعديل المسودة' : 'تحويل المسودة إلى فاتورة')
-          : (_editing == null ? 'بيع جديد' : 'تعديل عملية'),
+          ? (_draftOnly ? tr('تعديل المسودة') : tr('تحويل المسودة إلى فاتورة'))
+          : (_editing == null ? tr('بيع جديد') : tr('تعديل عملية')),
       trailing: isSaudiMode(context) && !isDesktopLayout(context)
           ? CloseX(onPressed: () => ref.read(saleFormProvider.notifier).close())
           : null,
@@ -812,39 +812,39 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
         children: [
           TwoCols(
             Field(
-              label: 'اليوم',
-              child: ReadOnlyBox(dayNameAr(_date), numeric: false, semanticsLabel: 'اليوم'),
+              label: tr('اليوم'),
+              child: ReadOnlyBox(dayNameAr(_date), numeric: false, semanticsLabel: tr('اليوم')),
             ),
             Field(
-              label: 'التاريخ',
+              label: tr('التاريخ'),
               child: PickerBox(
                 text: _date,
                 onTap: _pickDate,
                 icon: Icons.calendar_today_outlined,
-                semanticsLabel: 'التاريخ',
+                semanticsLabel: tr('التاريخ'),
               ),
             ),
           ),
           TwoCols(
             Field(
-              label: 'العيار',
+              label: tr('العيار'),
               child: SelectBox<int>(
                 value: _karat,
                 items: [for (final k in formKarats) (k, '$k')],
                 onChanged: _setKarat,
                 numeric: true,
-                semanticsLabel: 'العيار',
+                semanticsLabel: tr('العيار'),
               ),
             ),
             Field(
-              label: tx('سعر الغرام ${LocalCur.sym}', 'سعر الجرام ${LocalCur.sym}'),
+              label: tx('سعر الغرام ${LocalCur.sym}', tr('سعر الجرام {0}', [LocalCur.sym])),
               child: AppInput(
                 controller: _price,
                 numeric: true,
-                semanticsLabel: tx('سعر الغرام ${LocalCur.nameAr}', 'سعر الجرام ${LocalCur.nameAr}'),
+                semanticsLabel: tx('سعر الغرام ${LocalCur.nameAr}', tr('سعر الجرام {0}', [LocalCur.nameAr])),
                 onChanged: (_) => setState(() {
                   _priceAuto = false;
-                  _priceHint = 'سعر يدوي';
+                  _priceHint = tr('سعر يدوي');
                 }),
               ),
             ),
@@ -866,7 +866,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
             child: AppInput(controller: _weight, numeric: true, semanticsLabel: tx('وزن القطعة بالغرام', 'وزن القطعة بالجرام'), onChanged: (_) => _fillPayment()),
           ),
           Field(
-            label: 'الدفعات',
+            label: tr('الدفعات'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -882,11 +882,11 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: LocalCur.showcase
-                      ? PillButton(label: '+ دفعة', kind: BtnKind.ghost, small: true, onPressed: _addLine)
+                      ? PillButton(label: tr('+ دفعة'), kind: BtnKind.ghost, small: true, onPressed: _addLine)
                       : TwoCols(
-                    PillButton(label: '+ دفعة', kind: BtnKind.ghost, small: true, onPressed: _addLine),
+                    PillButton(label: tr('+ دفعة'), kind: BtnKind.ghost, small: true, onPressed: _addLine),
                     PillButton(
-                      label: '+ الباقي للزبون',
+                      label: tr('+ الباقي للزبون'),
                       kind: BtnKind.ghost,
                       small: true,
                       onPressed: () => _addLine(change: true),
@@ -899,44 +899,44 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
           if (LocalCur.showcase) ...[
             if (_lines.any((l) => l.currency == Currency.eur))
               Field(
-                label: 'سعر صرف اليورو (ر.س / €)',
-                child: AppInput(key: const ValueKey('saleEurRate'), controller: _eur, numeric: true, semanticsLabel: 'سعر صرف اليورو بالريال'),
+                label: tr('سعر صرف اليورو (ر.س / €)'),
+                child: AppInput(key: const ValueKey('saleEurRate'), controller: _eur, numeric: true, semanticsLabel: tr('سعر صرف اليورو بالريال')),
               ),
             if (_lines.any((l) => l.currency == Currency.syp))
               Field(
-                label: 'سعر السوق (ل.س جديدة / \$)',
-                child: AppInput(controller: _rate, numeric: true, semanticsLabel: 'سعر السوق ليرة جديدة لكل دولار'),
+                label: tr('سعر السوق (ل.س جديدة / \$)'),
+                child: AppInput(controller: _rate, numeric: true, semanticsLabel: tr('سعر السوق ليرة جديدة لكل دولار')),
               ),
             TwoCols(
               Field(
-                label: 'المبلغ الإجمالي ${LocalCur.sym}',
+                label: tr('المبلغ الإجمالي {0}', [LocalCur.sym]),
                 child: AppInput(
                   key: const ValueKey('saleTotal'),
                   controller: _total,
                   numeric: true,
-                  semanticsLabel: 'المبلغ الإجمالي ${LocalCur.nameAr}',
+                  semanticsLabel: tr('المبلغ الإجمالي {0}', [LocalCur.nameAr]),
                   onChanged: (t) {
                     _totalAuto = t.trim().isEmpty;
                     _tick.value++;
                   },
                 ),
               ),
-              Field(label: 'المبلغ المستلم ${LocalCur.sym}', child: _receivedBox()),
+              Field(label: tr('المبلغ المستلم {0}', [LocalCur.sym]), child: _receivedBox()),
             ),
             ValueListenableBuilder(valueListenable: _tick, builder: (_, _, _) => _SettleBox(_settle())),
           ] else
           TwoCols(
             Field(
-              label: 'سعر السوق (ل.س جديدة / \$)',
-              child: AppInput(controller: _rate, numeric: true, semanticsLabel: 'سعر السوق ليرة جديدة لكل دولار'),
+              label: tr('سعر السوق (ل.س جديدة / \$)'),
+              child: AppInput(controller: _rate, numeric: true, semanticsLabel: tr('سعر السوق ليرة جديدة لكل دولار')),
             ),
             Field(
-              label: 'المبلغ المستلم \$',
+              label: tr('المبلغ المستلم \$'),
               child: _receivedBox(),
             ),
           ),
           Field(
-            label: _feeUsd ? tx('أجرة الورشة لكل غرام (${LocalCur.sym}) — اختياري', 'أجرة الورشة لكل جرام (${LocalCur.sym}) — اختياري') : tx('أجرة الورشة لكل غرام (غ ذهب) — اختياري', 'أجرة الورشة لكل جرام (جم ذهب) — اختياري'),
+            label: _feeUsd ? tx('أجرة الورشة لكل غرام (${LocalCur.sym}) — اختياري', tr('أجرة الورشة لكل جرام ({0}) — اختياري', [LocalCur.sym])) : tx('أجرة الورشة لكل غرام (غ ذهب) — اختياري', 'أجرة الورشة لكل جرام (جم ذهب) — اختياري'),
             below: ValueListenableBuilder(
               valueListenable: _tick,
               builder: (_, _, _) => LiveText(_preview().feeNote),
@@ -959,14 +959,14 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
                     selected: _feeUsd,
                     onChanged: _setFeeUsd,
                     margin: EdgeInsets.zero,
-                    semanticsLabel: 'وحدة أجرة الورشة',
+                    semanticsLabel: tr('وحدة أجرة الورشة'),
                   ),
                 ),
               ],
             ),
           ),
           Field(
-            label: 'اسم / وصف القطعة (اختياري)',
+            label: tr('اسم / وصف القطعة (اختياري)'),
             child: _editing == null && ref.watch(piecesRepoProvider) != null
                 ? PieceNameField(
                     controller: _note,
@@ -976,7 +976,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
                     onTag: _fillTag,
                     onClear: () => setState(() => _picked = null),
                   )
-                : AppInput(controller: _note, semanticsLabel: 'اسم أو وصف القطعة'),
+                : AppInput(controller: _note, semanticsLabel: tr('اسم أو وصف القطعة')),
           ),
           if (_editing == null) ...[
             for (var i = 0; i < _pieces.length; i++) _PieceRow(index: i + 1, piece: _pieces[i], onRemove: () {
@@ -1003,7 +1003,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
           ],
           if (LocalCur.showcase)
             Field(
-              label: 'العميل (اختياري)',
+              label: tr('العميل (اختياري)'),
               child: CustomerPickerField(value: _customerId, onChanged: (v) => setState(() => _customerId = v)),
             )
           else
@@ -1018,8 +1018,8 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
               maintainAnimation: true,
               maintainState: true,
               child: Field(
-                label: 'المبلغ المتبقي \$',
-                child: AppInput(controller: _owed, numeric: true, hint: '0', semanticsLabel: 'المبلغ المتبقي بالدولار'),
+                label: tr('المبلغ المتبقي \$'),
+                child: AppInput(controller: _owed, numeric: true, hint: '0', semanticsLabel: tr('المبلغ المتبقي بالدولار')),
               ),
             ),
           ),
@@ -1034,17 +1034,17 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
                 final total = _pieces.fold<double>(0, (a, p) => a + p.weight) + (w.isFinite && w > 0 ? w : 0);
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Kv('مجموع السلة', tx('$n قطع · ${fw(total)} غ', '$n قطع · ${fw(total)} جم')),
+                  child: Kv(tr('مجموع السلة'), tx('$n قطع · ${fw(total)} غ', tr('{0} قطع · {1} جم', [n, fw(total)]))),
                 );
               },
             ),
           ErrText(_err),
           TwoCols(
             _draftOnly
-                ? PillButton(label: 'حفظ المسودة', key: const ValueKey('saleSaveDraft'), onPressed: _busy ? null : _saveDraft)
-                : PillButton(label: _draft == null ? 'حفظ' : 'إصدار الفاتورة', onPressed: _busy ? null : _save),
+                ? PillButton(label: tr('حفظ المسودة'), key: const ValueKey('saleSaveDraft'), onPressed: _busy ? null : _saveDraft)
+                : PillButton(label: _draft == null ? tr('حفظ') : tr('إصدار الفاتورة'), onPressed: _busy ? null : _save),
             PillButton(
-              label: 'إلغاء',
+              label: tr('إلغاء'),
               kind: BtnKind.ghost,
               onPressed: () => ref.read(saleFormProvider.notifier).close(),
             ),
@@ -1052,7 +1052,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
           if (_editing == null && !_draftOnly && ref.watch(draftsEnabledProvider)) ...[
             const SizedBox(height: 8),
             PillButton(
-              label: 'حفظ كمسودة',
+              label: tr('حفظ كمسودة'),
               key: const ValueKey('saleSaveDraft'),
               kind: BtnKind.ghost,
               onPressed: _busy ? null : _saveDraft,
@@ -1065,7 +1065,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
 
   Widget _receivedBox() => ValueListenableBuilder(
     valueListenable: _tick,
-    builder: (_, _, _) => ReadOnlyBox(_preview().receivedText, semanticsLabel: 'المبلغ المستلم ${LocalCur.nameAr}'),
+    builder: (_, _, _) => ReadOnlyBox(_preview().receivedText, semanticsLabel: tr('المبلغ المستلم {0}', [LocalCur.nameAr])),
   );
 
   SaleFormPreview _preview() {
@@ -1100,7 +1100,7 @@ class _Results extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SmallText('ستظهر النتيجة بعد تعبئة السعر والوزن والدفعات'),
+            SmallText(tr('ستظهر النتيجة بعد تعبئة السعر والوزن والدفعات')),
             if (preview.payError != null) Text(preview.payError!, style: TextStyle(fontSize: 13, color: c.danger)),
           ],
         ),
@@ -1110,15 +1110,15 @@ class _Results extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Kv(tx('قيمة الدهب ${LocalCur.sym}', 'قيمة الذهب ${LocalCur.sym}'), LocalCur.n2(k.base)),
-          Kv('الربح الإجمالي ${LocalCur.sym}', LocalCur.n2(k.grossUSD)),
-          Kv(tx('سعر بيع الغرام ${LocalCur.sym} (شامل الأجور)', 'سعر بيع الجرام ${LocalCur.sym} (شامل الأجور)'), LocalCur.n4(k.sellPerGram)),
-          Kv(tx('أجور الغرام ${LocalCur.sym}', 'أجور الجرام ${LocalCur.sym}'), LocalCur.n4(k.markupPerGram)),
+          Kv(tx('قيمة الدهب ${LocalCur.sym}', tr('قيمة الذهب {0}', [LocalCur.sym])), LocalCur.n2(k.base)),
+          Kv(tr('الربح الإجمالي {0}', [LocalCur.sym]), LocalCur.n2(k.grossUSD)),
+          Kv(tx('سعر بيع الغرام ${LocalCur.sym} (شامل الأجور)', tr('سعر بيع الجرام {0} (شامل الأجور)', [LocalCur.sym])), LocalCur.n4(k.sellPerGram)),
+          Kv(tx('أجور الغرام ${LocalCur.sym}', tr('أجور الجرام {0}', [LocalCur.sym])), LocalCur.n4(k.markupPerGram)),
           Kv(tx('الربح الإجمالي (غ)', 'الربح الإجمالي (جم)'), f4(k.grossGrams)),
           if (preview.hasFee) Kv(tx('أجور الورشة الإجمالية (غ)', 'أجور الورشة الإجمالية (جم)'), '- ${f4(k.feeGrams)}'),
           HeroBox(
             label: tx('صافي الربح (غرام)', 'صافي الربح (جرام)'),
-            child: Semantics(label: 'صافي الربح', child: NetText(k.net, key: const ValueKey('saleFormNet'))),
+            child: Semantics(label: tr('صافي الربح'), child: NetText(k.net, key: const ValueKey('saleFormNet'))),
           ),
           Container(
             margin: const EdgeInsets.only(top: 8),
@@ -1131,7 +1131,7 @@ class _Results extends ConsumerWidget {
             ),
           ),
           if (dayRate != null && preview.receivedSyp != null)
-            Kv('المستلم بالليرة الجديدة', liraText(preview.pay.sum * dayRate!, mode), numeric: false),
+            Kv(tr('المستلم بالليرة الجديدة'), liraText(preview.pay.sum * dayRate!, mode), numeric: false),
         ],
       ),
     );
@@ -1173,7 +1173,7 @@ class PayLineRow extends StatelessWidget {
                     value: line.method,
                     dense: true,
                     items: LocalCur.saudi
-                        ? [for (final m in saudiPayMethods) (m, m.labelAr), (_group(line.method) ?? otherPayMethods.first, 'أخرى')]
+                        ? [for (final m in saudiPayMethods) (m, m.labelAr), (_group(line.method) ?? otherPayMethods.first, tr('أخرى'))]
                         : [for (final m in [PayMethod.cash, PayMethod.shamcash, PayMethod.card]) (m, m.labelAr)],
                     onChanged: (m) {
                       onChanged(line.copyWith(method: m));
@@ -1182,7 +1182,7 @@ class PayLineRow extends StatelessWidget {
                         showShamCashQr(context, qr);
                       }
                     },
-                    semanticsLabel: 'طريقة الدفع',
+                    semanticsLabel: tr('طريقة الدفع'),
                   ),
           ),
           const SizedBox(width: 6),
@@ -1192,13 +1192,13 @@ class PayLineRow extends StatelessWidget {
               value: line.currency,
               dense: true,
               items: LocalCur.saudi
-                  ? const [(Currency.sar, 'ريال سعودي'), (Currency.usd, 'دولار أمريكي'), (Currency.eur, 'يورو أوروبي')]
-                  : const [(Currency.usd, '\$'), (Currency.syp, 'ل.س')],
+                  ? [(Currency.sar, tr('ريال سعودي')), (Currency.usd, tr('دولار أمريكي')), (Currency.eur, tr('يورو أوروبي'))]
+                  : [(Currency.usd, '\$'), (Currency.syp, tr('ل.س'))],
               fieldLabel: LocalCur.saudi
-                  ? switch (line.currency) { Currency.sar => 'ريال', Currency.usd => 'دولار', Currency.eur => 'يورو', Currency.syp => 'ل.س' }
+                  ? switch (line.currency) { Currency.sar => tr('ريال'), Currency.usd => tr('دولار'), Currency.eur => tr('يورو'), Currency.syp => tr('ل.س') }
                   : null,
               onChanged: (cur) => onChanged(line.copyWith(currency: cur)),
-              semanticsLabel: 'العملة',
+              semanticsLabel: tr('العملة'),
             ),
           ),
           const SizedBox(width: 6),
@@ -1211,13 +1211,13 @@ class PayLineRow extends StatelessWidget {
               dense: true,
               hint: '0',
               textColor: line.isChange ? c.danger : null,
-              semanticsLabel: line.isChange ? 'الباقي للزبون' : 'المبلغ',
+              semanticsLabel: line.isChange ? tr('الباقي للزبون') : tr('المبلغ'),
             ),
           ),
           const SizedBox(width: 6),
           IconCircleButton(
             icon: Icons.close_rounded,
-            label: 'حذف الدفعة',
+            label: tr('حذف الدفعة'),
             onTap: onRemove,
             child: Text('×', style: TextStyle(fontSize: 16, color: c.value)),
           ),
@@ -1237,7 +1237,7 @@ class PayLineRow extends StatelessWidget {
                   dense: true,
                   items: [for (final m in otherPayMethods) (m, m.labelAr)],
                   onChanged: (m) => onChanged(line.copyWith(method: m)),
-                  semanticsLabel: 'طريقة الدفع الأخرى',
+                  semanticsLabel: tr('طريقة الدفع الأخرى'),
                 ),
               ],
             ),
@@ -1262,7 +1262,7 @@ class _SettleBox extends StatelessWidget {
     final c = context.shop;
     final back = s.change > 0;
     final due = s.remaining > 0;
-    final label = back ? 'المبلغ المُعاد للعميل' : 'المتبقي على العميل';
+    final label = back ? tr('المبلغ المُعاد للعميل') : tr('المتبقي على العميل');
     return Container(
       key: const ValueKey('saleSettle'),
       margin: const EdgeInsets.only(bottom: 12),
@@ -1305,11 +1305,11 @@ class _PieceRow extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              tx('القطعة $index${piece.note.isEmpty ? '' : ' · ${piece.note}'} · عيار ${piece.karat} · ${fw(piece.weight)} غ · ${LocalCur.money(piece.price)}', 'القطعة $index${piece.note.isEmpty ? '' : ' · ${piece.note}'} · عيار ${piece.karat} · ${fw(piece.weight)} جم · ${LocalCur.money(piece.price)}'),
+              tx('القطعة $index${piece.note.isEmpty ? '' : ' · ${piece.note}'} · عيار ${piece.karat} · ${fw(piece.weight)} غ · ${LocalCur.money(piece.price)}', tr('القطعة {0}{1} · عيار {2} · {3} جم · {4}', [index, piece.note.isEmpty ? '' : ' · ${piece.note}', piece.karat, fw(piece.weight), LocalCur.money(piece.price)])),
               style: const TextStyle(fontSize: 13),
             ),
           ),
-          IconButton(onPressed: onRemove, icon: const Icon(Icons.close, size: 18), tooltip: 'حذف القطعة'),
+          IconButton(onPressed: onRemove, icon: const Icon(Icons.close, size: 18), tooltip: tr('حذف القطعة')),
         ],
       ),
     );

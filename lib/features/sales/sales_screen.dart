@@ -75,10 +75,10 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                         const SiteWarnBanner(),
                         const PricesCard(),
                         SegControl<MainSegment>(
-                          semanticsLabel: 'القسم',
+                          semanticsLabel: tr('القسم'),
                           options: [
-                            (MainSegment.sale, 'بيع'),
-                            if (canBuy) (MainSegment.buy, 'شراء'),
+                            (MainSegment.sale, tr('بيع')),
+                            if (canBuy) (MainSegment.buy, tr('شراء')),
                             if (canBuy) (MainSegment.exchange, tx('تبديل', 'استبدال')),
                           ],
                           selected: showBuy ? MainSegment.buy : (showEx ? MainSegment.exchange : MainSegment.sale),
@@ -120,10 +120,10 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                 const SiteWarnBanner(),
                 const PricesCard(),
                 SegControl<MainSegment>(
-                  semanticsLabel: 'القسم',
+                  semanticsLabel: tr('القسم'),
                   options: [
-                    (MainSegment.sale, 'بيع'),
-                    if (canBuy) (MainSegment.buy, 'شراء'),
+                    (MainSegment.sale, tr('بيع')),
+                    if (canBuy) (MainSegment.buy, tr('شراء')),
                     if (canBuy) (MainSegment.exchange, tx('تبديل', 'استبدال')),
                   ],
                   selected: showBuy ? MainSegment.buy : (showEx ? MainSegment.exchange : MainSegment.sale),
@@ -154,10 +154,10 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
   Widget _desktop(BuildContext context, {required bool canBuy, required bool showBuy, required bool showEx}) {
     final c = context.shop;
     final seg = SegControl<MainSegment>(
-      semanticsLabel: 'القسم',
+      semanticsLabel: tr('القسم'),
       options: [
-        (MainSegment.sale, 'بيع'),
-        if (canBuy) (MainSegment.buy, 'شراء'),
+        (MainSegment.sale, tr('بيع')),
+        if (canBuy) (MainSegment.buy, tr('شراء')),
         if (canBuy) (MainSegment.exchange, tx('تبديل', 'استبدال')),
       ],
       selected: showBuy ? MainSegment.buy : (showEx ? MainSegment.exchange : MainSegment.sale),

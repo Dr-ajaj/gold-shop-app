@@ -19,7 +19,7 @@ Future<bool> confirmDeleteCustomer(BuildContext context, WidgetRef ref, Customer
     context,
     title: tx('حذف الزبون نهائياً', 'حذف العميل نهائياً'),
     message:
-        tx('سيُحذف «${cust.name}» مع جميع سجلاته: ${fCount(sales)} عملية بيع، ${fCount(purchases)} عملية شراء، وكل مستحقاته ودفعاته.\n\nلا يمكن التراجع عن هذه العملية.', 'سيتم حذف «${cust.name}» وجميع سجلاته: ${fCount(sales)} عملية بيع، ${fCount(purchases)} عملية شراء، وجميع مستحقاته ودفعاته.\n\nلا يمكن التراجع عن هذه العملية.'),
+        tx('سيُحذف «${cust.name}» مع جميع سجلاته: ${fCount(sales)} عملية بيع، ${fCount(purchases)} عملية شراء، وكل مستحقاته ودفعاته.\n\nلا يمكن التراجع عن هذه العملية.', tr('سيتم حذف «{0}» وجميع سجلاته: {1} عملية بيع، {2} عملية شراء، وجميع مستحقاته ودفعاته.\n\nلا يمكن التراجع عن هذه العملية.', [cust.name, fCount(sales), fCount(purchases)])),
     confirmLabel: tx('احذف نهائياً', 'حذف نهائي'),
     danger: true,
   );
@@ -27,7 +27,7 @@ Future<bool> confirmDeleteCustomer(BuildContext context, WidgetRef ref, Customer
   final again = await confirmDialog(
     context,
     title: tx('هل أنت متأكد؟', 'هل أنت متأكد؟'),
-    message: tx('آخر تأكيد: حذف ${cust.name} وكل سجلاته بدون رجعة.', 'التأكيد الأخير: حذف ${cust.name} وجميع سجلاته نهائياً دون إمكانية التراجع.'),
+    message: tx('آخر تأكيد: حذف ${cust.name} وكل سجلاته بدون رجعة.', tr('التأكيد الأخير: حذف {0} وجميع سجلاته نهائياً دون إمكانية التراجع.', [cust.name])),
     confirmLabel: tx('نعم، احذف', 'نعم، حذف'),
     danger: true,
   );
@@ -77,7 +77,7 @@ class _RecordFormState extends ConsumerState<_RecordForm> {
   Future<void> _save() async {
     if (refuseHiddenWrite(context)) return;
     final w = parseNum(_weight.text), p = LocalCur.parse(_price.text);
-    if (!(w > 0)) return setState(() => _error = 'أدخل الوزن');
+    if (!(w > 0)) return setState(() => _error = tr('أدخل الوزن'));
     if (!(p > 0)) return setState(() => _error = tx('أدخل سعر الغرام', 'أدخل سعر الجرام'));
     setState(() {
       _busy = true;
@@ -106,17 +106,17 @@ class _RecordFormState extends ConsumerState<_RecordForm> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      SheetTitle(_isSale ? 'تعديل عملية بيع' : 'تعديل عملية شراء'),
+      SheetTitle(_isSale ? tr('تعديل عملية بيع') : tr('تعديل عملية شراء')),
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Seg<int>(key: const ValueKey('recKarat'), options: [for (final k in _karats) (k, '$k')], value: _karat, onChanged: (k) => setState(() => _karat = k)),
       ),
       LabeledField(label: tx('الوزن (غ)', 'الوزن (جم)'), controller: _weight, numeric: true, fieldKey: const ValueKey('recWeight')),
-      LabeledField(label: _isSale ? tx('سعر غرام الدهب ${LocalCur.sym} (الأساس)', 'سعر جرام الذهب ${LocalCur.sym} (الأساس)') : tx('سعر غرام الشراء ${LocalCur.sym}', 'سعر جرام الشراء ${LocalCur.sym}'), controller: _price, numeric: true, fieldKey: const ValueKey('recPrice')),
-      DateField(label: 'التاريخ', value: _date, onChanged: (v) => setState(() => _date = v)),
-      LabeledField(label: 'ملاحظة', controller: _note, fieldKey: const ValueKey('recNote')),
+      LabeledField(label: _isSale ? tx('سعر غرام الدهب ${LocalCur.sym} (الأساس)', tr('سعر جرام الذهب {0} (الأساس)', [LocalCur.sym])) : tx('سعر غرام الشراء ${LocalCur.sym}', tr('سعر جرام الشراء {0}', [LocalCur.sym])), controller: _price, numeric: true, fieldKey: const ValueKey('recPrice')),
+      DateField(label: tr('التاريخ'), value: _date, onChanged: (v) => setState(() => _date = v)),
+      LabeledField(label: tr('ملاحظة'), controller: _note, fieldKey: const ValueKey('recNote')),
       ErrorLine(_error),
-      PillButton(_busy ? tx('جارٍ الحفظ…', 'جارٍ الحفظ…') : 'حفظ', key: const ValueKey('recSave'), block: true, onPressed: _busy ? null : _save),
+      PillButton(_busy ? tx('جارٍ الحفظ…', 'جارٍ الحفظ…') : tr('حفظ'), key: const ValueKey('recSave'), block: true, onPressed: _busy ? null : _save),
     ],
   );
 }

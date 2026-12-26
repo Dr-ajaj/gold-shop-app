@@ -1,6 +1,7 @@
 /// «تصدير السجل»: from / to dates and the PDF / Excel buttons.
 library;
 
+import 'package:gold_shop_app/features/export/file_delivery.dart' show deliveryText;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -42,7 +43,7 @@ class _ExportCardState extends ConsumerState<ExportCard> {
       initialDate: cur,
       firstDate: DateTime(2020),
       lastDate: today,
-      locale: const Locale('ar'),
+      locale: Locale(Terms.english ? 'en' : 'ar'),
     );
     if (d == null) return;
     final iso = isoDate(d);
@@ -122,13 +123,13 @@ class _ExportCardState extends ConsumerState<ExportCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('تصدير السجل', style: Theme.of(context).textTheme.titleMedium),
+          Text(tr('تصدير السجل'), style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 14),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [field('من تاريخ', _from, true), const SizedBox(width: 12), field('إلى تاريخ', _to, false)]),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [field(tr('من تاريخ'), _from, true), const SizedBox(width: 12), field(tr('إلى تاريخ'), _to, false)]),
           if (_out != null)
             Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: Text(_out!.message, style: TextStyle(fontSize: 13, color: _out!.ok ? c.ok : c.danger), semanticsLabel: _out!.message),
+              child: Text(deliveryText(_out!.message), style: TextStyle(fontSize: 13, color: _out!.ok ? c.ok : c.danger), semanticsLabel: deliveryText(_out!.message)),
             ),
           if (NumMask.on)
             Padding(
@@ -145,7 +146,7 @@ class _ExportCardState extends ConsumerState<ExportCard> {
           ),
           if (widget.onClose != null) ...[
             const SizedBox(height: 12),
-            PillButton(label: 'إغلاق', kind: PillKind.ghost, expand: true, onPressed: widget.onClose),
+            PillButton(label: tr('إغلاق'), kind: PillKind.ghost, expand: true, onPressed: widget.onClose),
           ],
         ],
       ),

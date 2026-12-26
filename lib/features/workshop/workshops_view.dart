@@ -50,7 +50,7 @@ class _WorkshopsViewState extends ConsumerState<WorkshopsView> {
     final head = <Widget>[
         StatGrid(tiles: [
           StatTile(label: tx('ذهب عند الورشات (غ)', 'الذهب لدى الورش (جم)'), value: f4(gold)),
-          StatTile(label: 'أجور مستحقة', value: wagesText(wages)),
+          StatTile(label: tr('أجور مستحقة'), value: wagesText(wages)),
         ]),
         const SizedBox(height: 12),
         Padding(
@@ -58,7 +58,7 @@ class _WorkshopsViewState extends ConsumerState<WorkshopsView> {
           child: TwoCols(
             PillButton(
               key: const ValueKey('wsAddMove'),
-              label: '+ حركة',
+              label: tr('+ حركة'),
               onPressed: () {
                 if (shops.isEmpty) {
                   showToast(context, tx('أضف ورشة أولاً', 'أضف ورشة أولاً'));
@@ -69,7 +69,7 @@ class _WorkshopsViewState extends ConsumerState<WorkshopsView> {
             ),
             PillButton(
               key: const ValueKey('wsAddShop'),
-              label: '+ ورشة',
+              label: tr('+ ورشة'),
               kind: BtnKind.ghost,
               onPressed: () => showWorkshopForm(context, ref),
             ),
@@ -138,14 +138,14 @@ class _WorkshopCard extends StatelessWidget {
               children: [
                 Row(children: [
                   Expanded(child: Text(w.name, style: TextStyle(fontWeight: FontWeight.w700, color: c.text))),
-                  if (w.number != null) Badge2('رقم الورشة ${w.number}'),
+                  if (w.number != null) Badge2(tr('رقم الورشة {0}', [w.number])),
                 ]),
                 if (w.phone != null) Kv(tx('موبايل', 'جوال'), w.phone!),
                 Kv(tx('ذهب عندها (غ)', 'الذهب لدى الورشة (جم)'), f4(bal.gold)),
                 Kv(tx('أجور عليك', 'أجور مستحقة عليك'), wagesText(bal)),
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: SmallText(bal.settled && last != null ? tx('كشف مغلق · ${last!.date}', 'كشف مُغلق · ${last!.date}') : lastMoveLine(last), size: 12),
+                  child: SmallText(bal.settled && last != null ? tx('كشف مغلق · ${last!.date}', tr('كشف مُغلق · {0}', [last!.date])) : lastMoveLine(last), size: 12),
                 ),
               ],
             ),
@@ -161,13 +161,13 @@ class _WorkshopCard extends StatelessWidget {
 String wagesText(WorkshopBalance b) {
   final parts = [
     if (b.wageCents != 0 || b.wageGoldUnits == 0) '\u2066${LocalCur.n2(b.wage)}\u2069 ${LocalCur.sym}',
-    if (b.wageGoldUnits != 0) tx('\u2066${f4(b.wageGold)}\u2069 غ', '\u2066${f4(b.wageGold)}\u2069 جم'),
+    if (b.wageGoldUnits != 0) tx('\u2066${f4(b.wageGold)}\u2069 غ', tr('\u2066{0}\u2069 جم', [f4(b.wageGold)])),
   ];
   return parts.join(' · ');
 }
 
 /// Amount in its wage unit: «12.50 $» or «0.8500 غ».
-String wageAmountText(double v, WageUnit u) => u == WageUnit.usd ? '\u2066${LocalCur.n2(v)}\u2069 ${LocalCur.sym}' : tx('\u2066${f4(v)}\u2069 غ', '\u2066${f4(v)}\u2069 جم');
+String wageAmountText(double v, WageUnit u) => u == WageUnit.usd ? '\u2066${LocalCur.n2(v)}\u2069 ${LocalCur.sym}' : tx('\u2066${f4(v)}\u2069 غ', tr('\u2066{0}\u2069 جم', [f4(v)]));
 
 /// A rate as typed (0.085), empty when 0.
 String rateText(double v) => v > 0 ? jsNum(v) : '';
@@ -200,7 +200,7 @@ class UnitInput extends StatelessWidget {
           selected: unit,
           onChanged: onUnit,
           margin: EdgeInsets.zero,
-          semanticsLabel: 'وحدة الأجور',
+          semanticsLabel: tr('وحدة الأجور'),
         ),
       ),
     ],
@@ -325,9 +325,9 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
     final m = _draft(date: ref.read(clockProvider).today());
     if (m == null) {
       setState(() => _err = switch (_kind) {
-            MoveKind.goldOut => 'أدخل الوزن',
+            MoveKind.goldOut => tr('أدخل الوزن'),
             MoveKind.workIn => tx('أدخل الوزن المستلم (ونسبة الذهب المكسور والأجرة أرقام)', 'أدخل الوزن المستلم (ويجب أن تكون نسبة الذهب المكسور والأجرة أرقاماً)'),
-            MoveKind.wagePaid => 'أدخل المبلغ',
+            MoveKind.wagePaid => tr('أدخل المبلغ'),
           });
       return;
     }
@@ -344,7 +344,7 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
       return;
     }
     if (!mounted) return;
-    showToast(context, 'تم الحفظ ✓');
+    showToast(context, tr('تم الحفظ ✓'));
     widget.onClose();
   }
 
@@ -360,14 +360,14 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
       if (LocalCur.showcase) widget.onClose();
     });
     return GCard(
-      title: 'حركة ورشة',
-      semanticsLabel: 'نموذج حركة ورشة',
+      title: tr('حركة ورشة'),
+      semanticsLabel: tr('نموذج حركة ورشة'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SegControl<MoveKind>(
             small: true,
-            semanticsLabel: 'نوع الحركة',
+            semanticsLabel: tr('نوع الحركة'),
             options: [for (final k in MoveKind.values) (k, k.label)],
             selected: _kind,
             onChanged: (k) => setState(() {
@@ -377,10 +377,10 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
           ),
           TwoCols(
             Field(
-              label: 'الورشة',
+              label: tr('الورشة'),
               child: SelectBox<String>(
                 value: _ws,
-                semanticsLabel: 'الورشة',
+                semanticsLabel: tr('الورشة'),
                 items: [for (final w in widget.workshops) (w.id, w.name)],
                 onChanged: (v) => _redraw(() {
                   _ws = v;
@@ -391,11 +391,11 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
             _kind == MoveKind.wagePaid
                 ? const SizedBox.shrink()
                 : Field(
-                    label: 'العيار',
+                    label: tr('العيار'),
                     child: SelectBox<int>(
                       value: _karat,
                       numeric: true,
-                      semanticsLabel: 'العيار',
+                      semanticsLabel: tr('العيار'),
                       items: [for (final k in formKarats) (k, '$k')],
                       onChanged: (k) => setState(() => _karat = k),
                     ),
@@ -416,12 +416,12 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
                 final ok = _n(_weight) > 0 && r.loss.isFinite;
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: LiveText(ok ? tx('الذهب المكسور \u2066${f4(r.loss)}\u2069 غ · المطلوب من الورشة \u2066${f4(r.owed)}\u2069 غ', 'الذهب المكسور \u2066${f4(r.loss)}\u2069 جم · المطلوب من الورشة \u2066${f4(r.owed)}\u2069 جم') : ''),
+                  child: LiveText(ok ? tx('الذهب المكسور \u2066${f4(r.loss)}\u2069 غ · المطلوب من الورشة \u2066${f4(r.owed)}\u2069 غ', tr('الذهب المكسور \u2066{0}\u2069 جم · المطلوب من الورشة \u2066{1}\u2069 جم', [f4(r.loss), f4(r.owed)])) : ''),
                 );
               },
             ),
             Field(
-              label: _unit == WageUnit.usd ? tx('أجرة الورشة لكل غرام (${LocalCur.sym})', 'أجرة الورشة لكل جرام (${LocalCur.sym})') : tx('أجرة الورشة لكل غرام (غ ذهب)', 'أجرة الورشة لكل جرام (جم ذهب)'),
+              label: _unit == WageUnit.usd ? tx('أجرة الورشة لكل غرام (${LocalCur.sym})', tr('أجرة الورشة لكل جرام ({0})', [LocalCur.sym])) : tx('أجرة الورشة لكل غرام (غ ذهب)', 'أجرة الورشة لكل جرام (جم ذهب)'),
               child: UnitInput(
                 controller: _wageRate,
                 unit: _unit,
@@ -431,20 +431,20 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
               ),
             ),
             Field(
-              label: 'الأجرة محسوبة على',
+              label: tr('الأجرة محسوبة على'),
               child: SegControl<WageBasis>(
                 small: true,
-                semanticsLabel: 'الأجرة محسوبة على',
+                semanticsLabel: tr('الأجرة محسوبة على'),
                 options: [for (final b in WageBasis.values) (b, b.label)],
                 selected: _basis,
                 onChanged: (b) => _redraw(() => _basis = b),
               ),
             ),
             Field(
-              label: 'الأجور',
+              label: tr('الأجور'),
               child: SegControl<bool>(
                 small: true,
-                semanticsLabel: 'الأجور',
+                semanticsLabel: tr('الأجور'),
                 options: [(false, tx('المتبقي عليّ', 'تبقى مستحقة')), (true, tx('قُبضت كاملة', 'دُفعت كاملة'))],
                 selected: _paidNow,
                 onChanged: (v) => _redraw(() => _paidNow = v),
@@ -455,15 +455,15 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
             Field(label: tx('الوزن (غ)', 'الوزن (جم)'), child: AppInput(controller: _weight, numeric: true, semanticsLabel: tx('الوزن بالغرام', 'الوزن بالجرام'))),
           if (_kind == MoveKind.wagePaid)
             Field(
-              label: _unit == WageUnit.usd ? 'المبلغ (${LocalCur.sym})' : tx('المبلغ (غ ذهب)', 'المبلغ (جم ذهب)'),
+              label: _unit == WageUnit.usd ? tr('المبلغ ({0})', [LocalCur.sym]) : tx('المبلغ (غ ذهب)', 'المبلغ (جم ذهب)'),
               child: UnitInput(
                 controller: _amount,
                 unit: _unit,
-                semanticsLabel: 'المبلغ',
+                semanticsLabel: tr('المبلغ'),
                 onUnit: (u) => _redraw(() => _unit = u),
               ),
             ),
-          Field(label: 'ملاحظة', child: AppInput(controller: _note, semanticsLabel: 'ملاحظة')),
+          Field(label: tr('ملاحظة'), child: AppInput(controller: _note, semanticsLabel: tr('ملاحظة'))),
           ValueListenableBuilder(
             valueListenable: _tick,
             builder: (_, _, _) {
@@ -474,7 +474,7 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
                 final v = _unit == WageUnit.usd ? after.wage : after.wageGold;
                 return ResultBox(
                   child: HeroBox(
-                    label: _unit == WageUnit.usd ? tx('المتبقي عليك أجور ${LocalCur.sym}', 'الأجور المتبقية عليك ${LocalCur.sym}') : tx('المتبقي عليك أجور (غ)', 'الأجور المتبقية عليك (جم)'),
+                    label: _unit == WageUnit.usd ? tx('المتبقي عليك أجور ${LocalCur.sym}', tr('الأجور المتبقية عليك {0}', [LocalCur.sym])) : tx('المتبقي عليك أجور (غ)', 'الأجور المتبقية عليك (جم)'),
                     child: NetText(v, text: _unit == WageUnit.usd ? LocalCur.n2(v) : f4(v), suffix: ''),
                   ),
                 );
@@ -486,7 +486,7 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
                   footer: _kind == MoveKind.workIn
                       ? Padding(
                           padding: const EdgeInsets.only(top: 4),
-                          child: SmallText(tx('والمتبقي عليك أجور: ${wagesText(after)}', 'والأجور المتبقية عليك: ${wagesText(after)}'), size: 12),
+                          child: SmallText(tx('والمتبقي عليك أجور: ${wagesText(after)}', tr('والأجور المتبقية عليك: {0}', [wagesText(after)])), size: 12),
                         )
                       : null,
                   child: NetText(g, text: f4(g), suffix: ''),
@@ -496,8 +496,8 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
           ),
           ErrText(_err),
           TwoCols(
-            PillButton(key: const ValueKey('wsMoveSave'), label: 'حفظ', onPressed: _busy ? null : _save),
-            PillButton(label: 'إلغاء', kind: BtnKind.ghost, onPressed: widget.onClose),
+            PillButton(key: const ValueKey('wsMoveSave'), label: tr('حفظ'), onPressed: _busy ? null : _save),
+            PillButton(label: tr('إلغاء'), kind: BtnKind.ghost, onPressed: widget.onClose),
           ),
         ],
       ),
@@ -510,7 +510,7 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
 /// the wage is counted on, and whether it takes its wages at pickup.
 Future<void> showWorkshopForm(BuildContext context, WidgetRef ref, {Workshop? editing}) => showAppSheet<void>(
   context,
-  title: editing == null ? 'ورشة جديدة' : 'تعديل الورشة',
+  title: editing == null ? tr('ورشة جديدة') : tr('تعديل الورشة'),
   builder: (_) => _WorkshopForm(editing: editing),
 );
 
@@ -545,7 +545,7 @@ class _WorkshopFormState extends ConsumerState<_WorkshopForm> {
   Future<void> _save() async {
     if (refuseHiddenWrite(context)) return;
     if (_name.text.trim().isEmpty) {
-      setState(() => _err = 'اكتب اسم الورشة');
+      setState(() => _err = tr('اكتب اسم الورشة'));
       return;
     }
     final lr = _opt(_lossRate), wr = wageInUsd(_opt(_wageRate), _unit);
@@ -582,7 +582,7 @@ class _WorkshopFormState extends ConsumerState<_WorkshopForm> {
       return;
     }
     if (!mounted) return;
-    showToast(context, 'تم الحفظ ✓');
+    showToast(context, tr('تم الحفظ ✓'));
     Navigator.of(context).pop();
   }
 
@@ -590,9 +590,9 @@ class _WorkshopFormState extends ConsumerState<_WorkshopForm> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Field(label: 'اسم الورشة', child: AppInput(key: const ValueKey('wsName'), controller: _name, semanticsLabel: 'اسم الورشة')),
+      Field(label: tr('اسم الورشة'), child: AppInput(key: const ValueKey('wsName'), controller: _name, semanticsLabel: tr('اسم الورشة'))),
       TwoCols(
-        Field(label: 'رقم الورشة (اختياري)', child: AppInput(controller: _number, semanticsLabel: 'رقم الورشة')),
+        Field(label: tr('رقم الورشة (اختياري)'), child: AppInput(controller: _number, semanticsLabel: tr('رقم الورشة'))),
         Field(label: tx('موبايل (اختياري)', 'جوال (اختياري)'), child: AppInput(controller: _phone, semanticsLabel: tx('موبايل الورشة', 'جوال الورشة'))),
       ),
       Padding(
@@ -604,7 +604,7 @@ class _WorkshopFormState extends ConsumerState<_WorkshopForm> {
         child: AppInput(key: const ValueKey('wsLossRate'), controller: _lossRate, numeric: true, hint: '0.085', semanticsLabel: tx('نسبة الذهب المكسور لكل غرام', 'نسبة الذهب المكسور لكل جرام')),
       ),
       Field(
-        label: _unit == WageUnit.usd ? tx('أجرة الورشة لكل غرام (${LocalCur.sym}) — اختياري', 'أجرة الورشة لكل جرام (${LocalCur.sym}) — اختياري') : tx('أجرة الورشة لكل غرام (غ ذهب) — اختياري', 'أجرة الورشة لكل جرام (جم ذهب) — اختياري'),
+        label: _unit == WageUnit.usd ? tx('أجرة الورشة لكل غرام (${LocalCur.sym}) — اختياري', tr('أجرة الورشة لكل جرام ({0}) — اختياري', [LocalCur.sym])) : tx('أجرة الورشة لكل غرام (غ ذهب) — اختياري', 'أجرة الورشة لكل جرام (جم ذهب) — اختياري'),
         child: UnitInput(
           controller: _wageRate,
           unit: _unit,
@@ -614,10 +614,10 @@ class _WorkshopFormState extends ConsumerState<_WorkshopForm> {
         ),
       ),
       Field(
-        label: 'الأجرة محسوبة على',
+        label: tr('الأجرة محسوبة على'),
         child: SegControl<WageBasis>(
           small: true,
-          semanticsLabel: 'الأجرة محسوبة على',
+          semanticsLabel: tr('الأجرة محسوبة على'),
           options: [for (final b in WageBasis.values) (b, b.label)],
           selected: _basis,
           onChanged: (b) => setState(() => _basis = b),
@@ -635,8 +635,8 @@ class _WorkshopFormState extends ConsumerState<_WorkshopForm> {
       ),
       ErrText(_err),
       TwoCols(
-        PillButton(key: const ValueKey('wsSave'), label: 'حفظ', onPressed: _save),
-        PillButton(label: 'إلغاء', kind: BtnKind.ghost, onPressed: () => Navigator.of(context).pop()),
+        PillButton(key: const ValueKey('wsSave'), label: tr('حفظ'), onPressed: _save),
+        PillButton(label: tr('إلغاء'), kind: BtnKind.ghost, onPressed: () => Navigator.of(context).pop()),
       ),
     ],
   );

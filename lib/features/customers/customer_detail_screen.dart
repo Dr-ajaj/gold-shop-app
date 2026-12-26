@@ -1,3 +1,4 @@
+import 'package:gold_shop_app/features/export/file_delivery.dart' show deliveryText;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/features/tools/locked_tool.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
@@ -26,7 +27,7 @@ class CustomerDetailScreen extends ConsumerWidget {
       final r = await job();
       if (r is Object && context.mounted) {
         final msg = (r as dynamic).message as String?;
-        if (msg != null && msg.isNotEmpty) showToast(context, msg);
+        if (msg != null && msg.isNotEmpty) showToast(context, deliveryText(msg));
       }
     } on Object catch (e) {
       if (context.mounted) showToast(context, sendErrorText(e));
@@ -57,7 +58,7 @@ class CustomerDetailScreen extends ConsumerWidget {
           ShopCard(
             child: Row(
               children: [
-                IconBox(null, soft: true, text: cust.name.isEmpty ? '؟' : String.fromCharCode(cust.name.runes.first)),
+                IconBox(null, soft: true, text: cust.name.isEmpty ? tr('؟') : String.fromCharCode(cust.name.runes.first)),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -68,21 +69,21 @@ class CustomerDetailScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                if (role?.canEditCustomers ?? false) PillButton('تعديل', key: const ValueKey('cuEdit'), kind: BtnKind.ghost, size: BtnSize.xs, onPressed: () => showCustomerForm(context, ref, customer: cust)),
+                if (role?.canEditCustomers ?? false) PillButton(tr('تعديل'), key: const ValueKey('cuEdit'), kind: BtnKind.ghost, size: BtnSize.xs, onPressed: () => showCustomerForm(context, ref, customer: cust)),
               ],
             ),
           ),
           Row(
             children: [
-              Expanded(child: StatTile(label: 'المشتريات', value: '${fCount(sales.length)} · ${DispCur.money(totalRecv)}')),
+              Expanded(child: StatTile(label: tr('المشتريات'), value: '${fCount(sales.length)} · ${DispCur.money(totalRecv)}')),
               const SizedBox(width: 10),
-              Expanded(child: StatTile(label: tx('الباقي عليه ${DispCur.sym}', 'المتبقي عليه ${DispCur.sym}'), value: DispCur.amt(owed), negative: owed > 0.005)),
+              Expanded(child: StatTile(label: tx('الباقي عليه ${DispCur.sym}', tr('المتبقي عليه {0}', [DispCur.sym])), value: DispCur.amt(owed), negative: owed > 0.005)),
             ],
           ),
           const SizedBox(height: 16),
           Row(
             children: [
-              Expanded(child: SendLock(child: PillButton('كشف حساب', key: const ValueKey('cuState'), kind: BtnKind.wa, onPressed: NumMask.on ? null : () => _share(context, () => shareCustomerStatement(ref, cust))))),
+              Expanded(child: SendLock(child: PillButton(tr('كشف حساب'), key: const ValueKey('cuState'), kind: BtnKind.wa, onPressed: NumMask.on ? null : () => _share(context, () => shareCustomerStatement(ref, cust))))),
               const SizedBox(width: 10),
               if (role?.canAddSales ?? false)
                 Expanded(child: PillButton(tx('+ بيع لهذا الزبون', '+ بيع جديد'), key: const ValueKey('cuSale'), onPressed: () {
@@ -95,16 +96,16 @@ class CustomerDetailScreen extends ConsumerWidget {
           ),
           if (role?.canRecordDebtPayments ?? false) ...[
             const SizedBox(height: 10),
-            PillButton('+ تسجيل دفعة', key: const ValueKey('cuDebt'), kind: BtnKind.ghost, block: true, onPressed: () => showDebtForm(context, cust)),
+            PillButton(tr('+ تسجيل دفعة'), key: const ValueKey('cuDebt'), kind: BtnKind.ghost, block: true, onPressed: () => showDebtForm(context, cust)),
           ],
           const SizedBox(height: 16),
           ShopCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const CardTitle('المستحقات'),
+                CardTitle(tr('المستحقات')),
                 if (sortedDebts.isEmpty)
-                  Padding(padding: const EdgeInsets.all(10), child: Center(child: Text('لا توجد مستحقات', style: TextStyle(color: c.label))))
+                  Padding(padding: const EdgeInsets.all(10), child: Center(child: Text(tr('لا توجد مستحقات'), style: TextStyle(color: c.label))))
                 else
                   for (final d in sortedDebts)
                     Container(
@@ -116,18 +117,18 @@ class CustomerDetailScreen extends ConsumerWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(d.note.isEmpty ? (d.isStandalone ? 'دفعة مؤجلة' : tx('باقي ثمن قطعة', 'المتبقي من ثمن قطعة')) : d.note),
+                                Text(d.note.isEmpty ? (d.isStandalone ? tr('دفعة مؤجلة') : tx('باقي ثمن قطعة', 'المتبقي من ثمن قطعة')) : d.note),
                                 Text(d.date, textDirection: TextDirection.ltr, style: TextStyle(fontSize: 12, color: c.label)),
                               ],
                             ),
                           ),
                           if (d.isPaid)
-                            const TagPill('مدفوع', kind: TagKind.paid)
+                            TagPill(tr('مدفوع'), kind: TagKind.paid)
                           else ...[
                             Text(DispCur.money(d.remainingUsd), style: const TextStyle(fontWeight: FontWeight.w700)),
                             if (role?.canRecordDebtPayments ?? false) ...[
                               const SizedBox(width: 8),
-                              PillButton('تم الدفع', key: ValueKey('pay_${d.key}'), size: BtnSize.xs, onPressed: () => showDebtPaymentSheet(context, cust, d)),
+                              PillButton(tr('تم الدفع'), key: ValueKey('pay_${d.key}'), size: BtnSize.xs, onPressed: () => showDebtPaymentSheet(context, cust, d)),
                             ],
                           ],
                         ],
@@ -136,7 +137,7 @@ class CustomerDetailScreen extends ConsumerWidget {
               ],
             ),
           ),
-          Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 8), child: Text('سجل المشتريات', style: TextStyle(fontWeight: FontWeight.w700, color: c.label))),
+          Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 8), child: Text(tr('سجل المشتريات'), style: TextStyle(fontWeight: FontWeight.w700, color: c.label))),
           if (sales.isEmpty)
             Padding(padding: const EdgeInsets.all(16), child: Center(child: Text(tx('لا توجد عمليات لهذا الزبون', 'لا توجد عمليات لهذا العميل'), style: TextStyle(color: c.label))))
           else
@@ -154,7 +155,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                 for (final p in purchases)
                   ListRow(
                     key: ValueKey('cp_${p.id}'),
-                    title: tx('${fw(p.weight)} غ عيار ${p.karat} · ${DispCur.money(p.total)}', '${fw(p.weight)} جم عيار ${p.karat} · ${DispCur.money(p.total)}'),
+                    title: tx('${fw(p.weight)} غ عيار ${p.karat} · ${DispCur.money(p.total)}', tr('{0} جم عيار {1} · {2}', [fw(p.weight), p.karat, DispCur.money(p.total)])),
                     subtitle: [p.date, if (p.note.isNotEmpty) maskDigits(p.note)].join(' · '),
                     onTap: () => showEditPurchaseRecord(context, p),
                   ),
@@ -200,31 +201,31 @@ class _SaleTile extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(sale.note.isEmpty ? 'قطعة' : sale.note, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: c.value))),
-              if (sale.isReturned) ...[const TagPill('مرتجع', kind: TagKind.debt), const SizedBox(width: 6)],
-              TagPill('عيار ${sale.karat}'),
+              Expanded(child: Text(sale.note.isEmpty ? tr('قطعة') : sale.note, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: c.value))),
+              if (sale.isReturned) ...[TagPill(tr('مرتجع'), kind: TagKind.debt), const SizedBox(width: 6)],
+              TagPill(tr('عيار {0}', [sale.karat])),
             ],
           ),
           if (debt != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Align(alignment: AlignmentDirectional.centerStart, child: debt!.isPaid ? const TagPill('تم السداد', kind: TagKind.paid) : TagPill(tx('باقي ${ltr(LocalCur.n2(debt!.remainingUsd))} ${LocalCur.sym}', 'المتبقي ${ltr(LocalCur.n2(debt!.remainingUsd))} ${LocalCur.sym}'), kind: TagKind.debt)),
+              child: Align(alignment: AlignmentDirectional.centerStart, child: debt!.isPaid ? TagPill(tr('تم السداد'), kind: TagKind.paid) : TagPill(tx('باقي ${ltr(LocalCur.n2(debt!.remainingUsd))} ${LocalCur.sym}', tr('المتبقي {0} {1}', [ltr(LocalCur.n2(debt!.remainingUsd)), LocalCur.sym])), kind: TagKind.debt)),
             ),
-          KvRow('التاريخ', sale.date),
-          KvRow('الوزن', tx('${fw(sale.weight)} غ', '${fw(sale.weight)} جم')),
+          KvRow(tr('التاريخ'), sale.date),
+          KvRow(tr('الوزن'), tx('${fw(sale.weight)} غ', tr('{0} جم', [fw(sale.weight)]))),
           Text(weightWords(sale.weight), style: TextStyle(fontSize: 12, color: c.label)),
-          KvRow('المستلم', DispCur.money(sale.receivedUsd)),
-          KvRow('الربح الإجمالي ${DispCur.sym}', DispCur.amt(e.grossUSD)),
+          KvRow(tr('المستلم'), DispCur.money(sale.receivedUsd)),
+          KvRow(tr('الربح الإجمالي {0}', [DispCur.sym]), DispCur.amt(e.grossUSD)),
           KvRow(tx('الربح الإجمالي (غ)', 'الربح الإجمالي (جم)'), f4(e.grossGrams)),
           const SizedBox(height: 6),
-          HeroValue(label: tx('صافي الربح (غرام)', 'صافي الربح (جرام)'), value: tx('${f4(e.net)} غ', '${f4(e.net)} جم'), negative: e.net < 0, size: 22),
+          HeroValue(label: tx('صافي الربح (غرام)', 'صافي الربح (جرام)'), value: tx('${f4(e.net)} غ', tr('{0} جم', [f4(e.net)])), negative: e.net < 0, size: 22),
           const SizedBox(height: 10),
           Row(
             children: [
-              SendLock(child: PillButton('إرسال الفاتورة', key: ValueKey('inv_${sale.id}'), kind: BtnKind.wa, size: BtnSize.sm, onPressed: NumMask.on ? null : onInvoice)),
+              SendLock(child: PillButton(tr('إرسال الفاتورة'), key: ValueKey('inv_${sale.id}'), kind: BtnKind.wa, size: BtnSize.sm, onPressed: NumMask.on ? null : onInvoice)),
               if (onEdit != null) ...[
                 const SizedBox(width: 8),
-                PillButton('تعديل', key: ValueKey('recEdit_${sale.id}'), kind: BtnKind.ghost, size: BtnSize.sm, onPressed: onEdit),
+                PillButton(tr('تعديل'), key: ValueKey('recEdit_${sale.id}'), kind: BtnKind.ghost, size: BtnSize.sm, onPressed: onEdit),
               ],
             ],
           ),

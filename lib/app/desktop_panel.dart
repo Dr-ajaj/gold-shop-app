@@ -1,3 +1,4 @@
+import 'package:gold_core/gold_core.dart' show tr;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -52,7 +53,7 @@ class DesktopSidePanel extends ConsumerWidget {
             child: Column(
               children: [
                 GoldLogo(width: 150, maskAsset: shop.logoMaskAsset, semanticLabel: shop.nameAr),
-                Text(shop.taglineAr, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
+                Text(tr(shop.taglineAr), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
               ],
             ),
           ),

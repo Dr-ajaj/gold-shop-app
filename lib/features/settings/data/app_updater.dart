@@ -17,7 +17,7 @@ import 'dart:io';
 
 import 'package:cryptography/cryptography.dart' show Sha256;
 import 'package:flutter/services.dart';
-import 'package:gold_core/gold_core.dart' show tx;
+import 'package:gold_core/gold_core.dart' show tx, tr;
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -184,7 +184,7 @@ class HttpUpdateDownloader implements UpdateDownloader {
         } else {
           if (res.statusCode != HttpStatus.ok && !append) {
             await res.drain<void>();
-            throw UpdateDownloadException(tx('السيرفر ردّ ${res.statusCode}', 'استجابة الخادم ${res.statusCode}'));
+            throw UpdateDownloadException(tx('السيرفر ردّ ${res.statusCode}', tr('استجابة الخادم {0}', [res.statusCode])));
           }
           if (!append) start = 0;
           final total = expectedSize ?? (res.contentLength >= 0 ? start + res.contentLength : null);
@@ -226,7 +226,7 @@ Future<void> verifyDownload(File file, String expected) async {
   final got = [for (final b in (await sink.hash()).bytes) b.toRadixString(16).padLeft(2, '0')].join();
   if (got == expected.toLowerCase()) return;
   file.deleteSync();
-  throw const UpdateDownloadException('الملف غير مطابق للإصدار المنشور');
+  throw UpdateDownloadException(tr('الملف غير مطابق للإصدار المنشور'));
 }
 
 // ---------------------------------------------------------------------------
@@ -306,9 +306,9 @@ class RealUpdatePlatformOps implements UpdatePlatformOps {
 
 /// User-facing reason of a failed download / install.
 String updateErrorAr(Object e) => switch (e) {
-  UpdateDownloadException(:final messageAr) => 'تعذّر تنزيل التحديث: $messageAr',
+  UpdateDownloadException(:final messageAr) => tr('تعذّر تنزيل التحديث: {0}', [messageAr]),
   SocketException() || HttpException() || TimeoutException() => tx('تعذّر تنزيل التحديث — تأكد من الاتصال ثم حاول مرة أخرى', 'تعذّر تنزيل التحديث — تأكد من الاتصال بالإنترنت ثم حاول مرة أخرى'),
-  FileSystemException() => 'تعذّر حفظ ملف التحديث على الجهاز',
-  ProcessException() => 'تعذّر تشغيل المثبّت',
+  FileSystemException() => tr('تعذّر حفظ ملف التحديث على الجهاز'),
+  ProcessException() => tr('تعذّر تشغيل المثبّت'),
   _ => tx('حدث خطأ أثناء التحديث، حاول مرة أخرى', 'حدث خطأ أثناء التحديث، حاول مرة أخرى'),
 };

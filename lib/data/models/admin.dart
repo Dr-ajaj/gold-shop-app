@@ -1,3 +1,4 @@
+import 'package:gold_core/gold_core.dart' show tr;
 import 'dart:math';
 
 import 'common.dart';
@@ -235,9 +236,10 @@ enum AuthOutcome {
   blocked('denied_blocked', 'مرفوض — موقوف'),
   license('denied_license', 'مرفوض — الترخيص');
 
-  const AuthOutcome(this.key, this.labelAr);
+  const AuthOutcome(this.key, this._labelAr);
   final String key;
-  final String labelAr;
+  final String _labelAr;
+  String get labelAr => tr(_labelAr);
   bool get denied => this != success;
   static AuthOutcome fromKey(String? k) => AuthOutcome.values.firstWhere((o) => o.key == k, orElse: () => AuthOutcome.notMember);
 }
@@ -272,17 +274,17 @@ class AuthEvent {
   final String detail;
 
   String get outcomeAr => switch (detail) {
-    'access_expired' => 'مرفوض — انتهت الصلاحية',
-    'device_pending' || 'device_unregistered' => 'مرفوض — الجهاز بانتظار الموافقة',
-    'device_blocked' => 'مرفوض — الجهاز محظور',
-    'owner_locked' => 'مرفوض — قفله صاحب المحل',
+    'access_expired' => tr('مرفوض — انتهت الصلاحية'),
+    'device_pending' || 'device_unregistered' => tr('مرفوض — الجهاز بانتظار الموافقة'),
+    'device_blocked' => tr('مرفوض — الجهاز محظور'),
+    'owner_locked' => tr('مرفوض — قفله صاحب المحل'),
     _ => outcome.labelAr,
   };
 
   String get providerAr => switch (provider) {
     'google' => 'Google',
-    'email' => 'إيميل',
-    _ => 'غير ذلك',
+    'email' => tr('إيميل'),
+    _ => tr('غير ذلك'),
   };
 
   factory AuthEvent.fromRow(Map<String, Object?> r) => AuthEvent(

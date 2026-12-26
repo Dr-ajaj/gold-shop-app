@@ -43,11 +43,11 @@ class _FreeVersionPageState extends ConsumerState<FreeVersionPage> {
     final c = context.shop;
     final exp = ref.watch(freeExpiryProvider).value;
     return SubPage(
-      title: 'النسخة المجانية',
+      title: tr('النسخة المجانية'),
       child: Builder(
         builder: (context) {
           if (exp == null) {
-            return ShopCard(child: Center(child: Padding(padding: const EdgeInsets.all(10), child: Text('هذه نسخة مدفوعة، لا تحتاج إلى تجديد ✓', style: TextStyle(color: c.label)))));
+            return ShopCard(child: Center(child: Padding(padding: const EdgeInsets.all(10), child: Text(tr('هذه نسخة مدفوعة، لا تحتاج إلى تجديد ✓'), style: TextStyle(color: c.label)))));
           }
           final left = freeLeft(exp.expiresAt, ref.read(clockProvider).now());
           Widget unit(int v, String label) => Container(
@@ -67,19 +67,19 @@ class _FreeVersionPageState extends ConsumerState<FreeVersionPage> {
               ShopCard(
                 child: Column(
                   children: [
-                    Text('النسخة المجانية · تنتهي بعد', style: TextStyle(fontSize: 13, color: c.label)),
+                    Text(tr('النسخة المجانية · تنتهي بعد'), style: TextStyle(fontSize: 13, color: c.label)),
                     const SizedBox(height: 8),
                     Row(
                       key: const ValueKey('countdown'),
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        unit(left.unitDays, 'يوم'),
+                        unit(left.unitDays, tr('يوم')),
                         const SizedBox(width: 10),
-                        unit(left.unitHours, 'ساعة'),
+                        unit(left.unitHours, tr('ساعة')),
                         const SizedBox(width: 10),
-                        unit(left.unitMinutes, 'دقيقة'),
+                        unit(left.unitMinutes, tr('دقيقة')),
                         const SizedBox(width: 10),
-                        unit(left.unitSeconds, 'ثانية'),
+                        unit(left.unitSeconds, tr('ثانية')),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -88,21 +88,21 @@ class _FreeVersionPageState extends ConsumerState<FreeVersionPage> {
                       child: LinearProgressIndicator(value: left.fraction, minHeight: 8, backgroundColor: c.soft, color: left.low ? c.danger : c.primary),
                     ),
                     const SizedBox(height: 6),
-                    Text('${left.label} من 7 أيام', key: const ValueKey('daysLeft'), style: TextStyle(fontSize: 13, color: c.label)),
+                    Text(tr('{0} من 7 أيام', [left.label]), key: const ValueKey('daysLeft'), style: TextStyle(fontSize: 13, color: c.label)),
                   ],
                 ),
               ),
-              PillButton('تجديد', block: true, onPressed: () => showRenewSheet(context, ref)),
+              PillButton(tr('تجديد'), block: true, onPressed: () => showRenewSheet(context, ref)),
               Padding(
                 padding: const EdgeInsets.only(top: 6, bottom: 4),
-                child: Text('سيُفتح SideStore ويجدّد تلقائياً، ثم عُد', key: const ValueKey('renewNote'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
+                child: Text(tr('سيُفتح SideStore ويجدّد تلقائياً، ثم عُد'), key: const ValueKey('renewNote'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
               ),
-              PillButton('تجهيز التجديد التلقائي (مرة واحدة)', kind: BtnKind.ghost, size: BtnSize.sm, block: true, onPressed: () => showRenewSetupSheet(context)),
+              PillButton(tr('تجهيز التجديد التلقائي (مرة واحدة)'), kind: BtnKind.ghost, size: BtnSize.sm, block: true, onPressed: () => showRenewSetupSheet(context)),
               const SizedBox(height: 10),
-              PillButton('شرح تفعيل النسخة المجانية', kind: BtnKind.ghost, size: BtnSize.sm, block: true, onPressed: () => showFreeExplainer(context)),
+              PillButton(tr('شرح تفعيل النسخة المجانية'), kind: BtnKind.ghost, size: BtnSize.sm, block: true, onPressed: () => showFreeExplainer(context)),
               Padding(
                 padding: const EdgeInsets.only(top: 10),
-                child: Text('يجب تجديد النسخة المجانية كل 7 أيام عبر SideStore. النسخة المدفوعة لا تحتاج إلى تجديد.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
+                child: Text(tr('يجب تجديد النسخة المجانية كل 7 أيام عبر SideStore. النسخة المدفوعة لا تحتاج إلى تجديد.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
               ),
             ],
           );
@@ -130,16 +130,16 @@ Future<void> showRenewSetupSheet(BuildContext context) => showShopSheet<void>(co
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const SheetTitle('تجهيز التجديد التلقائي'),
-      step('1', 'افتح تطبيق «الاختصارات» واعمل اختصار جديد.'),
-      step('2', 'أضف إجراء SideStore ← «Refresh All Apps».'),
-      step('3', 'سمّي الاختصار بالضبط: «$kRenewShortcutName»'),
+      SheetTitle(tr('تجهيز التجديد التلقائي')),
+      step('1', tr('افتح تطبيق «الاختصارات» واعمل اختصار جديد.')),
+      step('2', tr('أضف إجراء SideStore ← «Refresh All Apps».')),
+      step('3', tr('سمّي الاختصار بالضبط: «{0}»', [kRenewShortcutName])),
       const SizedBox(height: 6),
-      PillButton('فتح الاختصارات', block: true, onPressed: () => launchUrl(Uri.parse('shortcuts://create-shortcut'), mode: LaunchMode.externalApplication)),
+      PillButton(tr('فتح الاختصارات'), block: true, onPressed: () => launchUrl(Uri.parse('shortcuts://create-shortcut'), mode: LaunchMode.externalApplication)),
       const SizedBox(height: 10),
-      PillButton('نسخ الاسم', kind: BtnKind.ghost, block: true, onPressed: () async {
+      PillButton(tr('نسخ الاسم'), kind: BtnKind.ghost, block: true, onPressed: () async {
         await Clipboard.setData(const ClipboardData(text: kRenewShortcutName));
-        if (ctx.mounted) showToast(ctx, 'تم النسخ ✓');
+        if (ctx.mounted) showToast(ctx, tr('تم النسخ ✓'));
       }),
     ],
   );
@@ -177,7 +177,7 @@ class _RenewSheetState extends State<_RenewSheet> with SingleTickerProviderState
       if (!mounted) return;
       if (!ok) {
         _bar.stop();
-        setState(() => _error = 'تعذّر فتح SideStore، تأكد من تثبيته وحاول مرة أخرى');
+        setState(() => _error = tr('تعذّر فتح SideStore، تأكد من تثبيته وحاول مرة أخرى'));
         return;
       }
       await _bar.animateTo(1, duration: const Duration(milliseconds: 300));
@@ -187,11 +187,11 @@ class _RenewSheetState extends State<_RenewSheet> with SingleTickerProviderState
       await Future<void>.delayed(const Duration(milliseconds: 900));
       if (!mounted) return;
       Navigator.pop(context);
-      showToast(context, 'بدأ التجديد · عُد إلى التطبيق بعد انتهائه ✓');
+      showToast(context, tr('بدأ التجديد · عُد إلى التطبيق بعد انتهائه ✓'));
     } on Object {
       if (mounted) {
         _bar.stop();
-        setState(() => _error = 'تعذّر التجديد، جرّب مرة ثانية');
+        setState(() => _error = tr('تعذّر التجديد، جرّب مرة ثانية'));
       }
     }
   }
@@ -206,12 +206,12 @@ class _RenewSheetState extends State<_RenewSheet> with SingleTickerProviderState
   Widget build(BuildContext context) {
     final c = context.shop;
     final pct = (_bar.value * 100).round();
-    final msg = _done ? 'فُتح SideStore ✓' : (_bar.value > .15 ? 'SideStore يجدّد توقيع التطبيق…' : 'جارٍ فتح SideStore…');
+    final msg = _done ? tr('فُتح SideStore ✓') : (_bar.value > .15 ? tr('SideStore يجدّد توقيع التطبيق…') : tr('جارٍ فتح SideStore…'));
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SheetTitle('تجديد النسخة المجانية'),
+        SheetTitle(tr('تجديد النسخة المجانية')),
         Center(
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -228,7 +228,7 @@ class _RenewSheetState extends State<_RenewSheet> with SingleTickerProviderState
         ),
         if (_error != null) ...[
           const SizedBox(height: 10),
-          PillButton('إغلاق', kind: BtnKind.ghost, onPressed: () => Navigator.pop(context)),
+          PillButton(tr('إغلاق'), kind: BtnKind.ghost, onPressed: () => Navigator.pop(context)),
         ],
       ],
     );

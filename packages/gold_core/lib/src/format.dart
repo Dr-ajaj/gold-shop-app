@@ -3,6 +3,7 @@ library;
 
 import 'js_num.dart';
 import 'num_mask.dart';
+import 'terms.dart';
 
 // Every display formatter answers [NumMask.text] while [NumMask.on].
 
@@ -122,15 +123,15 @@ enum LiraMode { newLira, oldLira, both }
 
 /// Text form used in payment lines / invoices (JS `lira`).
 String liraText(num n, LiraMode mode) {
-  final nw = '${fmtL(n)} ل.س جديدة';
+  final nw = tr('{0} ل.س جديدة', [fmtL(n)]);
   final od = fmtOldL(n);
   switch (mode) {
     case LiraMode.newLira:
       return nw;
     case LiraMode.oldLira:
-      return '$od ل.س قديمة';
+      return tr('{0} ل.س قديمة', [od]);
     case LiraMode.both:
-      return '$nw · $od قديمة';
+      return tr('{0} · {1} قديمة', [nw, od]);
   }
 }
 
@@ -143,6 +144,6 @@ String liraNumText(num n, LiraMode mode) {
     case LiraMode.newLira:
       return fmtL(n);
     case LiraMode.both:
-      return '${fmtL(n)} · ${fmtL(n * 100)} قديمة';
+      return tr('{0} · {1} قديمة', [fmtL(n), fmtL(n * 100)]);
   }
 }

@@ -44,7 +44,7 @@ class PayOutField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Field(
-          label: 'طريقة الدفع',
+          label: tr('طريقة الدفع'),
           child: SelectBox<String>(
             key: const ValueKey('payOut'),
             value: b.key,
@@ -53,13 +53,13 @@ class PayOutField extends StatelessWidget {
               controller.key = k;
               onChanged();
             },
-            semanticsLabel: 'طريقة الدفع',
+            semanticsLabel: tr('طريقة الدفع'),
           ),
         ),
         if (b.isSyp)
           Field(
-            label: 'سعر السوق (ل.س جديدة / \$)',
-            child: AppInput(key: const ValueKey('payOutRate'), controller: controller.rate, numeric: true, semanticsLabel: 'سعر السوق ليرة جديدة لكل دولار'),
+            label: tr('سعر السوق (ل.س جديدة / \$)'),
+            child: AppInput(key: const ValueKey('payOutRate'), controller: controller.rate, numeric: true, semanticsLabel: tr('سعر السوق ليرة جديدة لكل دولار')),
           ),
       ],
     );

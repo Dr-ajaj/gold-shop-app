@@ -13,10 +13,19 @@ import 'dart:ui' show Rect;
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gold_core/gold_core.dart' show tx;
+import 'package:gold_core/gold_core.dart' show tr, tx;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+
+/// A line of [DeliveryResult] / the export, in the app's language: the files
+/// are made in Arabic, so the line comes in Arabic too.
+String deliveryText(String ar) {
+  const saved = 'تم الحفظ في: ';
+  if (ar.startsWith(saved)) return tr('تم الحفظ في: {0}', [ar.substring(saved.length)]);
+  final m = RegExp(r'^(.*?) \((.*)\)$', dotAll: true).firstMatch(ar);
+  return m == null ? tr(ar) : '${tr(m[1]!)} (${m[2]})';
+}
 
 /// What happened to a delivered file.
 class DeliveryResult {

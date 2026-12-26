@@ -1,3 +1,5 @@
+import 'package:gold_core/gold_core.dart' show tr, dayUnit;
+
 /// Length of the sideloaded (free) build's signature.
 const freePeriod = Duration(days: 7);
 
@@ -23,9 +25,7 @@ class FreeLeft {
   bool get low => days <= 2;
 
   /// `باقي 5 أيام` / `باقي يوم` / `باقي 2 يوم`.
-  String get label => 'باقي $days ${_unit(days)}';
-
-  static String _unit(int d) => (d >= 3 && d <= 10) ? 'أيام' : 'يوم';
+  String get label => tr('باقي {0} {1}', [days, dayUnit(days)]);
 }
 
 FreeLeft freeLeft(DateTime expiry, DateTime now) {

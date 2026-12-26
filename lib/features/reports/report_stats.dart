@@ -5,7 +5,7 @@ import '../../data/data.dart';
 import '../export/export_models.dart';
 
 /// "كانون ٢" style short month names of the chart.
-String shortMonth(int m) => switch (m) {
+String shortMonth(int m) => Terms.english ? monthsAr[m - 1].substring(0, 3) : switch (m) {
       1 => tx('كانون ٢', 'يناير'),
       10 => tx('تشرين ١', 'أكتوبر'),
       11 => tx('تشرين ٢', 'نوفمبر'),

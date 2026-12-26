@@ -5,6 +5,7 @@
 /// these when this was written. Swap for lib/core widgets when they land.
 library;
 
+import 'package:gold_shop_app/core/layout/direction.dart';
 import 'package:gold_shop_app/core/layout/discard_guard.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
@@ -266,7 +267,7 @@ class Kv extends StatelessWidget {
               child: Text(
                 value,
                 textDirection: numeric ? TextDirection.ltr : null,
-                textAlign: TextAlign.left,
+                textAlign: endSide,
                 style: numeric
                     ? numberStyle(c, size: 14, weight: FontWeight.w500)
                     : TextStyle(fontSize: 14, color: c.value, fontWeight: FontWeight.w500),
@@ -442,7 +443,7 @@ class _SegButton extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: locked ? tx('$label، مقفل', '$label، غير مفعّل') : null,
+      label: locked ? tx('$label، مقفل', tr('{0}، غير مفعّل', [label])) : null,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
@@ -583,7 +584,7 @@ class AppInput extends StatelessWidget {
         onChanged: onChanged,
         onSubmitted: onSubmitted,
         textDirection: numeric || ltr ? TextDirection.ltr : null,
-        textAlign: numeric || ltr ? TextAlign.right : TextAlign.start,
+        textAlign: numeric || ltr ? startSide : TextAlign.start,
         keyboardType: numeric ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
         inputFormatters: numeric ? numInputFormatters : null,
         // «وضع الخصوصية»: a number field shows ★ for the developer account
@@ -657,7 +658,7 @@ class PickerBox extends StatelessWidget {
                 child: Text(
                   text,
                   textDirection: numeric ? TextDirection.ltr : null,
-                  textAlign: TextAlign.right,
+                  textAlign: startSide,
                   overflow: TextOverflow.ellipsis,
                   style: numeric
                       ? numberStyle(c, size: 16, weight: FontWeight.w400).copyWith(color: c.text)
@@ -708,7 +709,7 @@ class NavArrow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: c.line, width: .5),
               ),
-              child: Text(glyph, style: TextStyle(fontSize: 20, color: c.value, height: 1)),
+              child: Text(Directionality.of(context) == TextDirection.rtl ? glyph : (glyph == '›' ? '‹' : '›'), style: TextStyle(fontSize: 20, color: c.value, height: 1)),
             ),
           ),
         ),
@@ -827,7 +828,7 @@ Future<bool> askConfirm(
   BuildContext context, {
   required String title,
   required String message,
-  String okText = 'تأكيد',
+  String? okText,
   bool danger = false,
 }) async {
   final r = await showDialog<bool>(
@@ -864,7 +865,7 @@ Future<bool> askConfirm(
                   children: [
                     Expanded(
                       child: PillButton(
-                        label: okText,
+                        label: okText ?? tr('تأكيد'),
                         kind: danger ? BtnKind.danger : BtnKind.primary,
                         onPressed: () => Navigator.of(ctx).pop(true),
                       ),
@@ -872,7 +873,7 @@ Future<bool> askConfirm(
                     const SizedBox(width: 8),
                     Expanded(
                       child: PillButton(
-                        label: 'إلغاء',
+                        label: tr('إلغاء'),
                         kind: BtnKind.ghost,
                         onPressed: () => Navigator.of(ctx).pop(false),
                       ),
@@ -996,12 +997,12 @@ class LiraNum extends StatelessWidget {
       LiraMode.newLira => [TextSpan(text: fmtL(amount), style: main)],
       LiraMode.both => [
         TextSpan(text: fmtL(amount), style: main),
-        TextSpan(text: ' · ${fmtL(amount * 100)} قديمة', style: old),
+        TextSpan(text: tr(' · {0} قديمة', [fmtL(amount * 100)]), style: old),
       ],
     };
     return Text.rich(
       TextSpan(children: [...spans, if (suffix.isNotEmpty) TextSpan(text: suffix, style: old)]),
-      textAlign: TextAlign.right,
+      textAlign: startSide,
     );
   }
 }
@@ -1116,7 +1117,7 @@ String isoDateOf(DateTime d) => '${d.year}-${pad2(d.month)}-${pad2(d.day)}';
 Future<String?> pickMonth(BuildContext context, String ym, {String? max}) => showAppSheet<String>(
   context,
   closeButton: false,
-  title: 'اختر الشهر',
+  title: tr('اختر الشهر'),
   builder: (ctx) => _MonthPicker(initial: ym, max: max),
 );
 
@@ -1140,11 +1141,11 @@ class _MonthPickerState extends State<_MonthPicker> {
       children: [
         Row(
           children: [
-            NavArrow(glyph: '›', label: 'السنة السابقة', onTap: () => setState(() => year--)),
+            NavArrow(glyph: '›', label: tr('السنة السابقة'), onTap: () => setState(() => year--)),
             Expanded(child: Center(child: NumText('$year', size: 18))),
             NavArrow(
               glyph: '‹',
-              label: 'السنة التالية',
+              label: tr('السنة التالية'),
               enabled: year < maxYear,
               onTap: () => setState(() => year++),
             ),

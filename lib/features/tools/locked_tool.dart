@@ -194,7 +194,7 @@ class LockedToolPage extends ConsumerWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: GCard(
-              semanticsLabel: tx('$title مقفلة', '$title غير مفعّلة'),
+              semanticsLabel: tx('$title مقفلة', tr('{0} غير مفعّلة', [title])),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -210,10 +210,10 @@ class LockedToolPage extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Text(tx('$title مقفلة لهذا المحل', '$title غير مفعّلة لهذا المحل'), textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: c.value)),
+                  Text(tx('$title مقفلة لهذا المحل', tr('{0} غير مفعّلة لهذا المحل', [title])), textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: c.value)),
                   const SizedBox(height: 8),
                   Text(
-                    support ? tx('$about لتفعيلها راسل الدعم.', '$about لتفعيلها تواصل مع الدعم.') : '$about لتفعيلها تواصل مع صاحب المحل.',
+                    support ? tx('$about لتفعيلها راسل الدعم.', tr('{0} لتفعيلها تواصل مع الدعم.', [about])) : tr('{0} لتفعيلها تواصل مع صاحب المحل.', [about]),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 14, height: 1.7, color: c.label),
                   ),

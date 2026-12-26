@@ -33,11 +33,11 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                       for (final b in rows)
                         ListRow(
                           key: ValueKey('cust_${b.customer.id}'),
-                          leading: IconBox(null, soft: true, round: true, text: b.customer.name.trim().isEmpty ? '؟' : String.fromCharCode(b.customer.name.trim().runes.first)),
+                          leading: IconBox(null, soft: true, round: true, text: b.customer.name.trim().isEmpty ? tr('؟') : String.fromCharCode(b.customer.name.trim().runes.first)),
                           title: b.customer.name,
                           subtitle: b.customer.phone.isEmpty ? null : b.customer.phone,
                           subtitleLtr: true,
-                          trailing: b.balanceUsd > 0.005 ? TagPill(tx('باقي ${ltr(LocalCur.n2(b.balanceUsd))} ${LocalCur.sym}', 'المتبقي ${ltr(LocalCur.n2(b.balanceUsd))} ${LocalCur.sym}'), kind: TagKind.debt) : Text('${fCount(b.salesCount)} عملية', style: TextStyle(fontSize: 12, color: c.label)),
+                          trailing: b.balanceUsd > 0.005 ? TagPill(tx('باقي ${ltr(LocalCur.n2(b.balanceUsd))} ${LocalCur.sym}', tr('المتبقي {0} {1}', [ltr(LocalCur.n2(b.balanceUsd)), LocalCur.sym])), kind: TagKind.debt) : Text(tr('{0} عملية', [fCount(b.salesCount)]), style: TextStyle(fontSize: 12, color: c.label)),
                           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CustomerDetailScreen(customerId: b.customer.id))),
                         ),
                     ],
@@ -59,7 +59,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   children: [
                     Expanded(child: Text(tx('الزبائن', 'العملاء'), style: Theme.of(context).textTheme.headlineLarge)),
                     if (branches != null)
-                      QuietIcon(Icons.search_rounded, key: const ValueKey('cSearchOpen'), tooltip: 'بحث', onPressed: () => setState(() {
+                      QuietIcon(Icons.search_rounded, key: const ValueKey('cSearchOpen'), tooltip: tr('بحث'), onPressed: () => setState(() {
                         _searching = !_searching;
                         if (!_searching) _q = '';
                       })),
@@ -73,7 +73,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   autofocus: _searching,
                   onChanged: (v) => setState(() => _q = v),
                   decoration: InputDecoration(
-                    hintText: 'ابحث بالاسم أو الرقم',
+                    hintText: tr('ابحث بالاسم أو الرقم'),
                     prefixIcon: const Icon(Icons.search),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide(color: c.line, width: .5)),
                     enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide(color: c.line, width: .5)),
@@ -84,7 +84,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   children: [
                     Expanded(child: StatTile(label: tx('عدد الزبائن', 'عدد العملاء'), value: fCount(all.length))),
                     const SizedBox(width: 10),
-                    Expanded(child: StatTile(label: 'مستحقات غير مسددة ${DispCur.sym}', value: DispCur.amt(owed), negative: owed > 0)),
+                    Expanded(child: StatTile(label: tr('مستحقات غير مسددة {0}', [DispCur.sym]), value: DispCur.amt(owed), negative: owed > 0)),
                   ],
                 ),
     ];

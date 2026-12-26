@@ -10,6 +10,7 @@ export 'fake/fake_backend.dart' show FakeBackend, FakeAuthService, FakePricesSer
 export 'chat/chat.dart';
 export 'fake/fake_branches.dart' show BranchStore, Movement, MovementKind, StockMode, Transfer;
 export 'providers.dart';
+export 'sync/app_language.dart' show AppLanguage, englishProvider, languageOpenProvider;
 export 'sync/feature_store.dart' show FeatureStore, Features, StaffQuota, staffLimitMessage, staffLimitError, isStaffLimitMessage, pieceLimitMessage, isFeatureLimitMessage;
 export 'sync/whats_new_store.dart' show WhatsNewStore, WhatsNewItem, WhatsNewState;
 export 'sync/seasonal_theme_store.dart' show SeasonalThemeState, SeasonalThemeStore;

@@ -12,7 +12,7 @@ import '../sales/widgets/ui.dart';
 /// Validation of the «+ دين» form: `null` when fine, else the Arabic error.
 String? validateStandaloneDebt(String amountText) {
   final a = parseNum(amountText);
-  if (!(a.isFinite && a > 0)) return 'اكتب مبلغ الدفعة المؤجلة';
+  if (!(a.isFinite && a > 0)) return tr('اكتب مبلغ الدفعة المؤجلة');
   return null;
 }
 
@@ -30,14 +30,14 @@ class DebtPayRead {
 DebtPayRead readDebtPayment(List<PayLineDraft> drafts, String rateText, double defaultRate, double remainingUsd, {Map<Currency, double> perUsd = const {}}) {
   final r = readPayments([for (final d in drafts) d.copyWith(method: d.isChange ? PayMethod.cash : d.method)], rateText, defaultRate, perUsd: perUsd);
   if (!r.ok) return DebtPayRead(error: r.error);
-  if (r.sum <= 0.000001) return const DebtPayRead(error: 'أدخل المبلغ المدفوع');
-  if (r.sum > remainingUsd + 0.005) return DebtPayRead(error: tx('المبلغ أكبر من الباقي (${LocalCur.money(remainingUsd)})', 'المبلغ أكبر من المتبقي (${LocalCur.money(remainingUsd)})'));
+  if (r.sum <= 0.000001) return DebtPayRead(error: tr('أدخل المبلغ المدفوع'));
+  if (r.sum > remainingUsd + 0.005) return DebtPayRead(error: tx('المبلغ أكبر من الباقي (${LocalCur.money(remainingUsd)})', tr('المبلغ أكبر من المتبقي ({0})', [LocalCur.money(remainingUsd)])));
   return DebtPayRead(lines: r.lines, rate: r.rate, sumUsd: r.sum);
 }
 
 /// «+ دين»: a debt not tied to a sale (amount in USD, date, note).
 Future<void> showDebtForm(BuildContext context, Customer customer) =>
-    showAppSheet<void>(context, title: 'تسجيل دفعة مؤجلة · ${customer.name}', builder: (_) => _DebtForm(customer: customer));
+    showAppSheet<void>(context, title: tr('تسجيل دفعة مؤجلة · {0}', [customer.name]), builder: (_) => _DebtForm(customer: customer));
 
 class _DebtForm extends ConsumerStatefulWidget {
   const _DebtForm({required this.customer});
@@ -77,7 +77,7 @@ class _DebtFormState extends ConsumerState<_DebtForm> {
       );
       if (!mounted) return;
       Navigator.pop(context);
-      showToast(context, 'تم تسجيل الدفعة ✓');
+      showToast(context, tr('تم تسجيل الدفعة ✓'));
     } on DataException catch (e) {
       if (mounted) {
         setState(() {
@@ -93,23 +93,23 @@ class _DebtFormState extends ConsumerState<_DebtForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Field(label: 'المبلغ ${LocalCur.sym}', child: AppInput(controller: _amount, numeric: true, semanticsLabel: 'مبلغ الدفعة المؤجلة ${LocalCur.nameAr}', hint: '0')),
+        Field(label: tr('المبلغ {0}', [LocalCur.sym]), child: AppInput(controller: _amount, numeric: true, semanticsLabel: tr('مبلغ الدفعة المؤجلة {0}', [LocalCur.nameAr]), hint: '0')),
         Field(
-          label: 'التاريخ',
+          label: tr('التاريخ'),
           child: PickerBox(
             text: _date,
-            semanticsLabel: 'تاريخ الاستحقاق',
+            semanticsLabel: tr('تاريخ الاستحقاق'),
             onTap: () async {
               final d = await pickDay(context, _date);
               if (d != null && mounted) setState(() => _date = d);
             },
           ),
         ),
-        Field(label: 'ملاحظة', child: AppInput(controller: _note, semanticsLabel: 'ملاحظة', hint: 'مثلاً: سلفة')),
+        Field(label: tr('ملاحظة'), child: AppInput(controller: _note, semanticsLabel: tr('ملاحظة'), hint: tr('مثلاً: سلفة'))),
         ErrText(_err),
         TwoCols(
-          PillButton(label: 'حفظ', onPressed: _busy ? null : _save),
-          PillButton(label: 'إلغاء', kind: BtnKind.ghost, onPressed: () => Navigator.pop(context)),
+          PillButton(label: tr('حفظ'), onPressed: _busy ? null : _save),
+          PillButton(label: tr('إلغاء'), kind: BtnKind.ghost, onPressed: () => Navigator.pop(context)),
         ),
       ],
     );
@@ -118,7 +118,7 @@ class _DebtFormState extends ConsumerState<_DebtForm> {
 
 /// «تم الدفع»: payment lines (method · currency · amount) against [debt].
 Future<void> showDebtPaymentSheet(BuildContext context, Customer customer, Debt debt) =>
-    showAppSheet<void>(context, title: 'تسجيل دفع · ${customer.name}', builder: (_) => _DebtPaymentForm(customer: customer, debt: debt));
+    showAppSheet<void>(context, title: tr('تسجيل دفع · {0}', [customer.name]), builder: (_) => _DebtPaymentForm(customer: customer, debt: debt));
 
 class _DebtPaymentForm extends ConsumerStatefulWidget {
   const _DebtPaymentForm({required this.customer, required this.debt});
@@ -210,7 +210,7 @@ class _DebtPaymentFormState extends ConsumerState<_DebtPaymentForm> {
       }
       if (!mounted) return;
       Navigator.pop(context);
-      showToast(context, 'تم ✓');
+      showToast(context, tr('تم ✓'));
     } on DataException catch (e) {
       if (mounted) {
         setState(() {
@@ -230,10 +230,10 @@ class _DebtPaymentFormState extends ConsumerState<_DebtPaymentForm> {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: Text(tx('الباقي: ${LocalCur.money(_remaining)}', 'المتبقي: ${LocalCur.money(_remaining)}'), style: TextStyle(fontWeight: FontWeight.w700, color: c.value)),
+          child: Text(tx('الباقي: ${LocalCur.money(_remaining)}', tr('المتبقي: {0}', [LocalCur.money(_remaining)])), style: TextStyle(fontWeight: FontWeight.w700, color: c.value)),
         ),
         Field(
-          label: 'الدفعات',
+          label: tr('الدفعات'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -254,25 +254,25 @@ class _DebtPaymentFormState extends ConsumerState<_DebtPaymentForm> {
                 ),
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: PillButton(label: '+ دفعة', kind: BtnKind.ghost, small: true, onPressed: () => setState(() => _setLines(_drafts..add(PayLineDraft(currency: LocalCur.payCurrency))))),
+                child: PillButton(label: tr('+ دفعة'), kind: BtnKind.ghost, small: true, onPressed: () => setState(() => _setLines(_drafts..add(PayLineDraft(currency: LocalCur.payCurrency))))),
               ),
             ],
           ),
         ),
         if (_lines.any((l) => l.currency == Currency.eur))
           Field(
-            label: 'سعر صرف اليورو (ر.س / €)',
-            child: AppInput(controller: _eur, numeric: true, semanticsLabel: 'سعر صرف اليورو بالريال'),
+            label: tr('سعر صرف اليورو (ر.س / €)'),
+            child: AppInput(controller: _eur, numeric: true, semanticsLabel: tr('سعر صرف اليورو بالريال')),
           ),
         if (hasSyp)
           Field(
-            label: 'سعر السوق (ل.س جديدة / \$)',
-            child: AppInput(controller: _rate, numeric: true, semanticsLabel: 'سعر السوق ليرة جديدة لكل دولار'),
+            label: tr('سعر السوق (ل.س جديدة / \$)'),
+            child: AppInput(controller: _rate, numeric: true, semanticsLabel: tr('سعر السوق ليرة جديدة لكل دولار')),
           ),
         ErrText(_err),
         TwoCols(
-          PillButton(label: 'تم الدفع', onPressed: _busy ? null : _save),
-          PillButton(label: 'إلغاء', kind: BtnKind.ghost, onPressed: () => Navigator.pop(context)),
+          PillButton(label: tr('تم الدفع'), onPressed: _busy ? null : _save),
+          PillButton(label: tr('إلغاء'), kind: BtnKind.ghost, onPressed: () => Navigator.pop(context)),
         ),
       ],
     );

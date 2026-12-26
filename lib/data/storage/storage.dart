@@ -6,7 +6,7 @@
 library;
 
 import 'package:flutter/foundation.dart';
-import 'package:gold_core/gold_core.dart' show tx;
+import 'package:gold_core/gold_core.dart' show tx, tr;
 
 /// Alert levels (percent of the plan's limit).
 const storageWarnPct = 80.0;
@@ -77,9 +77,9 @@ class StorageStatus {
 
 /// `12.4 ميغا` / `850 كيلو`.
 String storageSize(int bytes) {
-  if (bytes >= 1024 * 1024 * 1024) return tx('${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} غيغا', '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} جيجابايت');
-  if (bytes >= 1024 * 1024) return tx('${(bytes / (1024 * 1024)).toStringAsFixed(1)} ميغا', '${(bytes / (1024 * 1024)).toStringAsFixed(1)} ميجابايت');
-  return tx('${(bytes / 1024).ceil()} كيلو', '${(bytes / 1024).ceil()} كيلوبايت');
+  if (bytes >= 1024 * 1024 * 1024) return tx('${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} غيغا', tr('{0} جيجابايت', [(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)]));
+  if (bytes >= 1024 * 1024) return tx('${(bytes / (1024 * 1024)).toStringAsFixed(1)} ميغا', tr('{0} ميجابايت', [(bytes / (1024 * 1024)).toStringAsFixed(1)]));
+  return tx('${(bytes / 1024).ceil()} كيلو', tr('{0} كيلوبايت', [(bytes / 1024).ceil()]));
 }
 
 /// Shop's server space. Online only; throws [DataException] on failure.

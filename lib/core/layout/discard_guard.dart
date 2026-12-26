@@ -1,3 +1,4 @@
+import 'package:gold_core/gold_core.dart' show tr;
 import 'package:gold_shop_app/data/showcase.dart';
 import 'package:gold_shop_app/features/settings/widgets/kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -47,7 +48,7 @@ class _DiscardGuardState extends State<DiscardGuard> {
     final navigator = Navigator.of(context);
     if (_dirty) {
       _asking = true;
-      final discard = await confirmDialog(context, title: 'تجاهل التغييرات؟', message: '', confirmLabel: 'تجاهل', danger: true);
+      final discard = await confirmDialog(context, title: tr('تجاهل التغييرات؟'), message: '', confirmLabel: tr('تجاهل'), danger: true);
       _asking = false;
       if (!discard) return;
     }

@@ -9,9 +9,10 @@ enum PricesSourcePref {
   site('site', 'الموقع'),
   telegram('telegram', 'تيليغرام');
 
-  const PricesSourcePref(this.key, this.labelAr);
+  const PricesSourcePref(this.key, this._labelAr);
   final String key;
-  final String labelAr;
+  final String _labelAr;
+  String get labelAr => tr(_labelAr);
   static PricesSourcePref fromKey(Object? k) => k == 'telegram' ? PricesSourcePref.telegram : PricesSourcePref.site;
 }
 
@@ -120,7 +121,7 @@ class ShopSettings {
       autoRefresh: kv['auto_refresh'] != false,
       refreshMinutes: (numOrNull(kv['refresh_minutes']) ?? 30).toInt(),
       expenseCategories: (kv['expense_categories'] as List?)?.map((e) => '$e').toList() ??
-          const ['إيجار', 'كهرباء', 'رواتب', 'أخرى'],
+          ['إيجار', 'كهرباء', 'رواتب', 'أخرى'],
       manualGold: gold,
       manualFx: fx == null ? null : FxRate(buy: numOr0(fx['buy']), sell: numOr0(fx['sell'])),
       extra: {for (final e in kv.entries) if (!_known.contains(e.key)) e.key: e.value},
@@ -167,10 +168,14 @@ enum DisplayCurrency {
   /// Fixed (pegged) to the dollar by its central bank; others float and the shop can edit the rate.
   bool get pegged => this != syp && this != kwd;
 
-  const DisplayCurrency(this.code, this.labelAr, this.symbol, this.defaultRate);
+  const DisplayCurrency(this.code, this._labelAr, this._symbol, this.defaultRate);
   final String code;
-  final String labelAr;
-  final String symbol;
+  final String _labelAr;
+  String get labelAr => tr(_labelAr);
+  final String _symbol;
+
+  /// «ر.س», or the currency's code in English.
+  String get symbol => Terms.english && this != usd ? code : _symbol;
 
   /// Units per 1 USD (SYP uses the app's own day rate, so 0 here).
   final double defaultRate;

@@ -14,8 +14,11 @@ import 'workshops_view.dart';
 
 /// Page frame with a back link (same look as the settings sub-pages).
 class ToolSubPage extends StatelessWidget {
-  const ToolSubPage({super.key, required this.title, required this.child, this.backLabel = 'الورشة'});
-  final String title, backLabel;
+  const ToolSubPage({super.key, required this.title, required this.child, this.backLabel});
+  final String title;
+
+  /// Null = «الورشة».
+  final String? backLabel;
   final Widget child;
 
   @override
@@ -34,7 +37,7 @@ class ToolSubPage extends StatelessWidget {
           child: TextButton.icon(
             onPressed: () => Navigator.of(context).maybePop(),
             icon: Icon(Icons.chevron_left, color: c.primaryPress),
-            label: Text(backLabel, style: TextStyle(color: c.primaryPress, fontWeight: FontWeight.w700)),
+            label: Text(backLabel ?? tr('الورشة'), style: TextStyle(color: c.primaryPress, fontWeight: FontWeight.w700)),
           ),
         ),
         title: Text(title, style: const TextStyle(fontSize: 17)),
@@ -61,7 +64,7 @@ class _WorkshopPageState extends ConsumerState<WorkshopPage> {
   bool _form = false;
 
   Future<void> _deleteWorkshop(Workshop w) async {
-    final ok = await askConfirm(context, title: 'حذف الورشة', message: tx('هل تريد حذف «${w.name}»؟', 'هل تريد حذف «${w.name}»؟'), okText: 'حذف', danger: true);
+    final ok = await askConfirm(context, title: tr('حذف الورشة'), message: tx('هل تريد حذف «${w.name}»؟', tr('هل تريد حذف «{0}»؟', [w.name])), okText: tr('حذف'), danger: true);
     if (!ok || !mounted || refuseHiddenWrite(context)) return;
     try {
       await ref.read(workshopRepoProvider).deleteWorkshop(w.id);
@@ -70,22 +73,22 @@ class _WorkshopPageState extends ConsumerState<WorkshopPage> {
       return;
     }
     if (!mounted) return;
-    showToast(context, 'تم الحذف ✓');
+    showToast(context, tr('تم الحذف ✓'));
     Navigator.of(context).maybePop();
   }
 
   Future<void> _deleteMove(WorkshopMove m) async {
     final ok = await askConfirm(
       context,
-      title: 'حذف الحركة',
-      message: tx('هل تريد حذف «${m.kind.label}» بتاريخ ${m.date}؟ سيُعاد حساب الرصيد دونها.', 'هل تريد حذف «${m.kind.label}» تاريخ ${m.date}؟ سيُعاد احتساب الرصيد بدونها.'),
-      okText: 'حذف',
+      title: tr('حذف الحركة'),
+      message: tx('هل تريد حذف «${m.kind.label}» بتاريخ ${m.date}؟ سيُعاد حساب الرصيد دونها.', tr('هل تريد حذف «{0}» تاريخ {1}؟ سيُعاد احتساب الرصيد بدونها.', [m.kind.label, m.date])),
+      okText: tr('حذف'),
       danger: true,
     );
     if (!ok || !mounted || refuseHiddenWrite(context)) return;
     try {
       await ref.read(workshopRepoProvider).deleteMove(m.id);
-      if (mounted) showToast(context, 'تم الحذف ✓');
+      if (mounted) showToast(context, tr('تم الحذف ✓'));
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
     }
@@ -94,7 +97,7 @@ class _WorkshopPageState extends ConsumerState<WorkshopPage> {
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
-    if (ref.watch(numbersMaskedProvider)) return const ToolSubPage(title: 'كشف حساب', child: HiddenDataCard());
+    if (ref.watch(numbersMaskedProvider)) return ToolSubPage(title: tr('كشف حساب'), child: HiddenDataCard());
     final shops = ref.watch(workshopsProvider).value ?? const <Workshop>[];
     final w = shops.where((x) => x.id == widget.workshopId).firstOrNull;
     if (w == null) return const ToolSubPage(title: '', child: SizedBox());
@@ -103,7 +106,7 @@ class _WorkshopPageState extends ConsumerState<WorkshopPage> {
     final lines = workshopStatement(mine);
     final bal = lines.isEmpty ? WorkshopBalance.zero : lines.last.after;
     return ToolSubPage(
-      title: 'كشف حساب ${w.name}',
+      title: tr('كشف حساب {0}', [w.name]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -113,7 +116,7 @@ class _WorkshopPageState extends ConsumerState<WorkshopPage> {
               children: [
                 Row(children: [
                   Expanded(child: Text(w.name, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: c.text))),
-                  if (w.number != null) Badge2('رقم الورشة ${w.number}'),
+                  if (w.number != null) Badge2(tr('رقم الورشة {0}', [w.number])),
                 ]),
                 if (w.phone != null) Kv(tx('موبايل', 'جوال'), w.phone!),
                 const SizedBox(height: 8),
@@ -125,14 +128,14 @@ class _WorkshopPageState extends ConsumerState<WorkshopPage> {
                 TwoCols(
                   PillButton(
                     key: const ValueKey('wsEdit'),
-                    label: 'تعديل',
+                    label: tr('تعديل'),
                     kind: BtnKind.ghost,
                     small: true,
                     onPressed: () => showWorkshopForm(context, ref, editing: w),
                   ),
                   PillButton(
                     key: const ValueKey('wsDelete'),
-                    label: 'حذف الورشة',
+                    label: tr('حذف الورشة'),
                     kind: BtnKind.danger,
                     small: true,
                     onPressed: () => _deleteWorkshop(w),
@@ -145,7 +148,7 @@ class _WorkshopPageState extends ConsumerState<WorkshopPage> {
           if (!_form)
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
-              child: PillButton(label: '+ حركة', onPressed: () => setState(() => _form = true)),
+              child: PillButton(label: tr('+ حركة'), onPressed: () => setState(() => _form = true)),
             ),
           if (_form)
             MoveFormCard(
@@ -156,7 +159,7 @@ class _WorkshopPageState extends ConsumerState<WorkshopPage> {
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-            child: SmallText('كشف الحساب · من الأقدم للأحدث', size: 12, bold: true),
+            child: SmallText(tr('كشف الحساب · من الأقدم للأحدث'), size: 12, bold: true),
           ),
           if (lines.isEmpty)
             Padding(
@@ -189,19 +192,19 @@ class _StatementTile extends StatelessWidget {
         children: [
           Row(children: [
             Expanded(child: Text(m.kind.label, style: TextStyle(fontWeight: FontWeight.w700, color: c.text))),
-            Badge2(m.karat == null ? m.date : '${m.date} · عيار ${m.karat}'),
+            Badge2(m.karat == null ? m.date : tr('{0} · عيار {1}', [m.date, m.karat])),
           ]),
           ...switch (m.kind) {
             MoveKind.goldOut => [Kv(tx('الوزن (غ)', 'الوزن (جم)'), f4(m.weight))],
             MoveKind.workIn => [
               Kv(tx('الوزن المستلم (غ)', 'الوزن المستلم (جم)'), f4(m.weight)),
               if (m.loss != 0)
-                Kv(m.lossRate != null && m.lossRate! > 0 ? tx('الذهب المكسور (غ) · ${jsNum(m.lossRate!)} لكل غرام', 'الذهب المكسور (جم) · ${jsNum(m.lossRate!)} لكل جرام') : tx('الذهب المكسور (غ)', 'الذهب المكسور (جم)'), f4(m.loss)),
+                Kv(m.lossRate != null && m.lossRate! > 0 ? tx('الذهب المكسور (غ) · ${jsNum(m.lossRate!)} لكل غرام', tr('الذهب المكسور (جم) · {0} لكل جرام', [jsNum(m.lossRate!)])) : tx('الذهب المكسور (غ)', 'الذهب المكسور (جم)'), f4(m.loss)),
               if (m.loss != 0) Kv(tx('المطلوب من الورشة (غ)', 'المطلوب من الورشة (جم)'), f4(m.weight + m.loss)),
-              Kv(m.wageBasis == null ? 'أجرة الورشة' : 'أجرة الورشة · على ${m.wageBasis!.label}', wageAmountText(m.wage, m.wageUnit)),
+              Kv(m.wageBasis == null ? tr('أجرة الورشة') : tr('أجرة الورشة · على {0}', [m.wageBasis!.label]), wageAmountText(m.wage, m.wageUnit)),
               if (m.amount != 0) Kv(tx('قُبضت عند الاستلام', 'دُفعت عند الاستلام'), wageAmountText(m.amount, m.wageUnit)),
             ],
-            MoveKind.wagePaid => [Kv('المبلغ', wageAmountText(m.amount, m.wageUnit))],
+            MoveKind.wagePaid => [Kv(tr('المبلغ'), wageAmountText(m.amount, m.wageUnit))],
           },
           if (m.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: SmallText(m.note, size: 12)),
           const Divider(height: 14),
@@ -211,7 +214,7 @@ class _StatementTile extends StatelessWidget {
             alignment: AlignmentDirectional.centerEnd,
             child: Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: PillButton(label: 'حذف', kind: BtnKind.danger, small: true, onPressed: onDelete),
+              child: PillButton(label: tr('حذف'), kind: BtnKind.danger, small: true, onPressed: onDelete),
             ),
           ),
         ],

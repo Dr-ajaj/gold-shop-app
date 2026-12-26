@@ -1,5 +1,6 @@
+import 'package:gold_shop_app/core/layout/direction.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gold_core/gold_core.dart' show tx;
+import 'package:gold_core/gold_core.dart' show tx, tr;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/providers.dart';
@@ -28,16 +29,16 @@ class UpdateSheet extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SheetTitle('تحديث جديد'),
+        SheetTitle(tr('تحديث جديد')),
         Text(
-          'v$current  ←  v${info.version}',
+          'v$current  $towards  v${info.version}',
           key: const ValueKey('updateSheetVersions'),
           textAlign: TextAlign.center,
-          textDirection: TextDirection.rtl,
+          textDirection: appDirection,
           style: numberStyle(c, size: 15),
         ),
         const SizedBox(height: 18),
-        UpdateFlowPanel(info: info, idleLabel: 'حدّث', onLater: () => Navigator.of(context).maybePop()),
+        UpdateFlowPanel(info: info, idleLabel: tr('حدّث'), onLater: () => Navigator.of(context).maybePop()),
       ],
     );
   }
@@ -103,7 +104,7 @@ class _UpdateFlowPanelState extends ConsumerState<UpdateFlowPanel> with WidgetsB
         ? const SizedBox.shrink()
         : Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: PillButton('لاحقاً', kind: BtnKind.ghost, block: true, onPressed: widget.onLater),
+            child: PillButton(tr('لاحقاً'), kind: BtnKind.ghost, block: true, onPressed: widget.onLater),
           );
     void startIt() => ctl.start(info, autoInstall: widget.autoInstall);
 
@@ -144,13 +145,13 @@ class _UpdateFlowPanelState extends ConsumerState<UpdateFlowPanel> with WidgetsB
               ),
               const SizedBox(height: 8),
               Text(
-                total == null ? formatMb(received) : '${formatMb(received)} من ${formatMb(total)}',
+                total == null ? formatMb(received) : tr('{0} من {1}', [formatMb(received), formatMb(total)]),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontFamily: AppFonts.body, fontSize: 12.5, color: c.label),
               ),
               const SizedBox(height: 12),
               hint(widget.onLater == null ? tx('أبقِ التطبيق مفتوحاً حتى يكتمل التنزيل.', 'أبقِ التطبيق مفتوحاً حتى يكتمل التنزيل.') : tx('يمكنك إغلاق هذه النافذة ومتابعة عملك — سنخبرك عند الجاهزية.', 'يمكنك إغلاق هذه النافذة ومتابعة عملك — سنخبرك عند الجاهزية.')),
-              if (widget.onLater != null) PillButton('إخفاء', kind: BtnKind.ghost, block: true, onPressed: widget.onLater),
+              if (widget.onLater != null) PillButton(tr('إخفاء'), kind: BtnKind.ghost, block: true, onPressed: widget.onLater),
             ],
           ),
           UpdateReady() || UpdateInstalling() => Column(
@@ -162,7 +163,7 @@ class _UpdateFlowPanelState extends ConsumerState<UpdateFlowPanel> with WidgetsB
                     : tx('ستظهر شاشة التثبيت — اضغط «تثبيت». لن تتأثر بياناتك.', 'ستظهر شاشة التثبيت — اضغط «تثبيت». لن تتأثر بياناتك.'),
               ),
               PillButton(
-                platform == UpdatePlatform.windows ? 'التحديث جاهز — إعادة التشغيل' : 'التحديث جاهز — تثبيت',
+                platform == UpdatePlatform.windows ? tr('التحديث جاهز — إعادة التشغيل') : tr('التحديث جاهز — تثبيت'),
                 key: const ValueKey('updateInstall'),
                 block: true,
                 onPressed: flow is UpdateInstalling ? null : ctl.install,
@@ -176,13 +177,12 @@ class _UpdateFlowPanelState extends ConsumerState<UpdateFlowPanel> with WidgetsB
             children: [
               hint(
                 tx('يجب السماح لـ «${ref.watch(shopConfigProvider).nameAr}» بتثبيت التحديثات مرة واحدة:\n'
-                'افتح الإعدادات ← فعّل «السماح من هذا المصدر» ← ثم عُد إلى هنا.', 'يجب السماح لـ «${ref.watch(shopConfigProvider).nameAr}» بتثبيت التحديثات مرة واحدة:\n'
-                'افتح الإعدادات ← فعّل «السماح من هذا المصدر» ← ارجع إلى هنا.'),
+                'افتح الإعدادات ← فعّل «السماح من هذا المصدر» ← ثم عُد إلى هنا.', tr('يجب السماح لـ «{0}» بتثبيت التحديثات مرة واحدة:\n' 'افتح الإعدادات ← فعّل «السماح من هذا المصدر» ← ارجع إلى هنا.', [ref.watch(shopConfigProvider).nameAr])),
                 color: c.value,
               ),
-              PillButton('فتح الإعدادات', key: const ValueKey('updateOpenSettings'), block: true, onPressed: ctl.openPermissionSettings),
+              PillButton(tr('فتح الإعدادات'), key: const ValueKey('updateOpenSettings'), block: true, onPressed: ctl.openPermissionSettings),
               const SizedBox(height: 8),
-              PillButton('تثبيت', kind: BtnKind.ghost, block: true, onPressed: ctl.install),
+              PillButton(tr('تثبيت'), kind: BtnKind.ghost, block: true, onPressed: ctl.install),
             ],
           ),
           UpdateFailed(:final messageAr) => Column(
@@ -190,9 +190,9 @@ class _UpdateFlowPanelState extends ConsumerState<UpdateFlowPanel> with WidgetsB
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               hint(messageAr, color: c.danger),
-              PillButton('إعادة المحاولة', block: true, onPressed: startIt),
+              PillButton(tr('إعادة المحاولة'), block: true, onPressed: startIt),
               const SizedBox(height: 8),
-              PillButton('فتح صفحة التنزيل', kind: BtnKind.ghost, block: true, onPressed: () => ctl.openPage(info)),
+              PillButton(tr('فتح صفحة التنزيل'), kind: BtnKind.ghost, block: true, onPressed: () => ctl.openPage(info)),
             ],
           ),
         },
@@ -227,9 +227,9 @@ class UpdateChip extends ConsumerWidget {
     final flow = ref.watch(appUpdaterProvider);
     final mine = flow.info?.build == info.build;
     final text = switch (flow) {
-      UpdateDownloading(:final fraction) when mine => fraction == null ? tx('جارٍ التنزيل…', 'جارٍ التنزيل…') : tx('جارٍ التنزيل \u2066${(fraction * 100).floor()}%\u2069', 'جارٍ التنزيل \u2066${(fraction * 100).floor()}%\u2069'),
-      UpdateReady() || UpdateInstalling() when mine => 'التحديث جاهز',
-      _ => 'تحديث جديد',
+      UpdateDownloading(:final fraction) when mine => fraction == null ? tx('جارٍ التنزيل…', 'جارٍ التنزيل…') : tx('جارٍ التنزيل \u2066${(fraction * 100).floor()}%\u2069', tr('جارٍ التنزيل \u2066{0}%\u2069', [(fraction * 100).floor()])),
+      UpdateReady() || UpdateInstalling() when mine => tr('التحديث جاهز'),
+      _ => tr('تحديث جديد'),
     };
     return Padding(
       padding: const EdgeInsetsDirectional.only(end: 8),
@@ -263,7 +263,7 @@ class UpdateChip extends ConsumerWidget {
                         const SizedBox(width: 6),
                         Text(
                           text,
-                          textDirection: TextDirection.rtl,
+                          textDirection: appDirection,
                           style: TextStyle(fontFamily: AppFonts.body, fontSize: 12, color: c.value, fontWeight: FontWeight.w500),
                         ),
                       ],

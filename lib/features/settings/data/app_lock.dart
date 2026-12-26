@@ -1,3 +1,4 @@
+import 'package:gold_core/gold_core.dart' show tr;
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
@@ -102,7 +103,7 @@ class AppLockController extends ChangeNotifier {
   Future<bool> setBiometric(BiometricKind kind, bool on) async {
     if (on) {
       _busy = true;
-      final ok = await _bio.authenticate('تأكيد تفعيل القفل بالبصمة');
+      final ok = await _bio.authenticate(tr('تأكيد تفعيل القفل بالبصمة'));
       _busy = false;
       if (!ok) return false;
     }
@@ -173,7 +174,7 @@ class AppLockController extends ChangeNotifier {
   Future<bool> unlockWithBiometric() async {
     if (!_config.biometric) return false;
     _busy = true;
-    final ok = await _bio.authenticate('افتح التطبيق');
+    final ok = await _bio.authenticate(tr('افتح التطبيق'));
     _busy = false;
     if (ok) _unlock();
     return ok;

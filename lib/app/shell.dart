@@ -30,11 +30,11 @@ const reportsBranch = 1, customersBranch = 2;
 const workshopBranch = 4;
 
 List<AppTab> get allTabs => [
-  AppTab(0, 'الرئيسية', Icons.home_outlined, Icons.home_rounded),
-  AppTab(1, 'التقارير', Icons.bar_chart_outlined, Icons.bar_chart_rounded),
+  AppTab(0, tr('الرئيسية'), Icons.home_outlined, Icons.home_rounded),
+  AppTab(1, tr('التقارير'), Icons.bar_chart_outlined, Icons.bar_chart_rounded),
   AppTab(2, tx('الزبائن', 'العملاء'), Icons.people_outline, Icons.people_rounded),
-  AppTab(4, 'الورشة', Icons.handyman_outlined, Icons.handyman_rounded),
-  AppTab(3, 'الإعدادات', Icons.settings_outlined, Icons.settings_rounded),
+  AppTab(4, tr('الورشة'), Icons.handyman_outlined, Icons.handyman_rounded),
+  AppTab(3, tr('الإعدادات'), Icons.settings_outlined, Icons.settings_rounded),
 ];
 
 /// Branch indexes in the order of the tab bar.

@@ -4,20 +4,21 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_shop_app/app/app.dart';
 import 'package:gold_shop_app/app/router.dart';
 import 'package:gold_shop_app/core/config/shop_config.dart';
 import 'package:gold_shop_app/core/providers.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart' show AppFonts;
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/prices/live_prices_service.dart';
-import 'package:gold_shop_app/data/showcase.dart';
 import 'package:gold_shop_app/features/settings/data/app_lock.dart';
 import 'package:gold_shop_app/features/settings/data/lock_store.dart';
 import 'package:gold_shop_app/features/settings/data/update_service.dart';
 import 'package:gold_shop_app/features/settings/settings_providers.dart';
-import 'package:gold_shop_app/features/settings/updater_providers.dart';
 import 'package:gold_shop_app/features/tools/price_alert_strip.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -35,11 +36,31 @@ Future<void> settle(WidgetTester t) async {
   }
 }
 
+/// The app's real fonts, so a text is as wide as on a phone (the body font
+/// stands in for the phone's own one).
+Future<void> loadFonts() async {
+  final sdk = File(Platform.resolvedExecutable).parent.parent.parent.parent.parent.parent.path;
+  const body = ['assets/fonts/IBMPlexSansArabic-Regular.ttf', 'assets/fonts/IBMPlexSansArabic-Medium.ttf', 'assets/fonts/IBMPlexSansArabic-Bold.ttf'];
+  final families = {
+    for (final f in [AppFonts.body, 'Roboto', 'FlutterTest', 'Ahem']) f: body,
+    AppFonts.heading: ['assets/fonts/NotoNaskhArabic-Variable.ttf'],
+    AppFonts.numbers: ['assets/fonts/Montserrat-Variable.ttf'],
+    'MaterialIcons': ['$sdk/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf'],
+  };
+  for (final MapEntry(key: family, value: files) in families.entries) {
+    final loader = FontLoader(family);
+    for (final f in files) {
+      if (File(f).existsSync()) loader.addFont(File(f).readAsBytes().then(ByteData.sublistView));
+    }
+    await loader.load();
+  }
+}
+
 /// A common phone, sideways and upright.
 const land = Size(915, 412), port = Size(412, 915);
 const shot = ValueKey('screenshotRoot');
 
-Future<ProviderContainer> pumpApp(WidgetTester t, Size size, {FakeBackend? backend, bool saudi = true, String assets = 'shops/dar_dahab'}) async {
+Future<ProviderContainer> pumpApp(WidgetTester t, Size size, {FakeBackend? backend, bool saudi = true, String assets = 'shops/dar_dahab', List<Override> more = const []}) async {
   HomeShop.saudi = Terms.saudi = saudi;
   addTearDown(() => HomeShop.saudi = Terms.saudi = false);
   final shop = ShopConfig.fromJson('saudi_base', (jsonDecode(File('saudi/saudi_base/shop.json').readAsStringSync()) as Map).cast<String, Object?>(), dir: assets);
@@ -65,9 +86,10 @@ Future<ProviderContainer> pumpApp(WidgetTester t, Size size, {FakeBackend? backe
         priceAlertHitsProvider.overrideWithValue(const []),
         lockStoreProvider.overrideWithValue(InMemoryLockStore()),
         biometricProvider.overrideWithValue(_NoBio()),
-        appVersionProvider.overrideWithValue('1.3.33'),
+        appVersionProvider.overrideWithValue('1.3.34'),
         updateCheckerProvider.overrideWithValue(UpdateChecker(fetch: (_) async => throw const SocketException('offline'))),
         dataBackendProvider.overrideWithValue(DataBackend.fake(f, prices: prices)),
+        ...more,
       ],
       child: MediaQuery.fromView(
         view: t.view,

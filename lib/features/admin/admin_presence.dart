@@ -15,19 +15,19 @@ const presenceRefreshEvery = Duration(seconds: 60);
 
 /// `آخر ظهور: قبل X دقيقة/ساعة/يوم` (or never).
 String presenceLastSeenAr(DateTime? lastSeen, DateTime now) {
-  if (lastSeen == null) return 'لم يفتح التطبيق بعد';
+  if (lastSeen == null) return tr('لم يفتح التطبيق بعد');
   final d = now.difference(lastSeen);
   final String ago;
   if (d.inMinutes < 1) {
-    ago = 'أقل من دقيقة';
+    ago = tr('أقل من دقيقة');
   } else if (d.inMinutes < 60) {
-    ago = '${d.inMinutes} دقيقة';
+    ago = tr('{0} دقيقة', [d.inMinutes]);
   } else if (d.inHours < 24) {
-    ago = '${d.inHours} ساعة';
+    ago = tr('{0} ساعة', [d.inHours]);
   } else {
-    ago = '${d.inDays} يوم';
+    ago = tr('{0} يوم', [d.inDays]);
   }
-  return 'آخر ظهور: قبل $ago';
+  return tr('آخر ظهور: قبل {0}', [ago]);
 }
 
 /// ويندوز / أندرويد / آيفون from the platform the app registered.

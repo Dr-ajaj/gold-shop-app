@@ -52,12 +52,12 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
     if (refuseHiddenWrite(context) || _busy) return;
     final a = LocalCur.parse(_amount.text);
     if (!(a > 0)) {
-      setState(() => _error = 'أدخل المبلغ');
+      setState(() => _error = tr('أدخل المبلغ'));
       return;
     }
     final paidBy = _pay.value;
     if (paidBy == null) {
-      setState(() => _error = 'أدخل سعر السوق للّيرة');
+      setState(() => _error = tr('أدخل سعر السوق للّيرة'));
       return;
     }
     final cats = _categories();
@@ -78,7 +78,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
       _error = null;
       _ym = _date.substring(0, 7);
     });
-    showToast(context, 'تمت الإضافة ✓');
+    showToast(context, tr('تمت الإضافة ✓'));
   }
 
   List<String> _categories() {
@@ -87,11 +87,11 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
   }
 
   Future<void> _delete(Expense x) async {
-    final ok = await confirmDialog(context, title: 'حذف المصروف', message: 'حذف ${x.category} (${LocalCur.money(x.amountUsd)})؟', confirmLabel: 'حذف', danger: true);
+    final ok = await confirmDialog(context, title: tr('حذف المصروف'), message: tr('حذف {0} ({1})؟', [tr(x.category), LocalCur.money(x.amountUsd)]), confirmLabel: tr('حذف'), danger: true);
     if (!ok || !mounted) return;
     try {
       await ref.read(expensesRepoProvider).delete(x.id);
-      if (mounted) showToast(context, 'تم الحذف ✓');
+      if (mounted) showToast(context, tr('تم الحذف ✓'));
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
     }
@@ -126,15 +126,15 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                   children: [
                     Row(
                       children: [
-                        _NavBtn(icon: Icons.chevron_left, label: 'الشهر السابق', onTap: () => setState(() => _ym = ymShift(_ym, -1))),
+                        _NavBtn(icon: Icons.chevron_left, label: tr('الشهر السابق'), onTap: () => setState(() => _ym = ymShift(_ym, -1))),
                         Expanded(
                           child: Text(monthLabel(_ym), textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, color: c.value)),
                         ),
-                        _NavBtn(icon: Icons.chevron_right, label: 'الشهر التالي', onTap: _ym.compareTo(thisMonth) >= 0 ? null : () => setState(() => _ym = ymShift(_ym, 1))),
+                        _NavBtn(icon: Icons.chevron_right, label: tr('الشهر التالي'), onTap: _ym.compareTo(thisMonth) >= 0 ? null : () => setState(() => _ym = ymShift(_ym, 1))),
                       ],
                     ),
                     const SizedBox(height: 10),
-                    HeroValue(label: tx('مجموع مصاريف الشهر ${DispCur.sym}', 'مجموع مصروفات الشهر ${DispCur.sym}'), value: DispCur.amt(total), caption: tx('تُخصم من الربح الإجمالي في تقرير الشهر', 'تُخصم من الربح الإجمالي في تقرير الشهر')),
+                    HeroValue(label: tx('مجموع مصاريف الشهر ${DispCur.sym}', tr('مجموع مصروفات الشهر {0}', [DispCur.sym])), value: DispCur.amt(total), caption: tx('تُخصم من الربح الإجمالي في تقرير الشهر', 'تُخصم من الربح الإجمالي في تقرير الشهر')),
                   ],
                 ),
               ),
@@ -142,21 +142,21 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const CardTitle('مصروف جديد'),
-                    Seg<String>(small: true, options: [for (final k in (cats.isEmpty ? Expense.defaultCategories : cats)) (k, k)], value: cat, onChanged: (v) => setState(() => _cat = v)),
+                    CardTitle(tr('مصروف جديد')),
+                    Seg<String>(small: true, options: [for (final k in (cats.isEmpty ? Expense.defaultCategories : cats)) (k, tr(k))], value: cat, onChanged: (v) => setState(() => _cat = v)),
                     const SizedBox(height: 12),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(child: LabeledField(label: 'المبلغ ${LocalCur.sym}', controller: _amount, numeric: true, fieldKey: const ValueKey('xAmt'))),
+                        Expanded(child: LabeledField(label: tr('المبلغ {0}', [LocalCur.sym]), controller: _amount, numeric: true, fieldKey: const ValueKey('xAmt'))),
                         const SizedBox(width: 10),
-                        Expanded(child: DateField(label: 'التاريخ', value: _date, onChanged: (v) => setState(() => _date = v))),
+                        Expanded(child: DateField(label: tr('التاريخ'), value: _date, onChanged: (v) => setState(() => _date = v))),
                       ],
                     ),
                     PayOutField(controller: _pay, onChanged: () => setState(() {})),
-                    LabeledField(label: 'ملاحظة (اختياري)', controller: _note, fieldKey: const ValueKey('xNote')),
+                    LabeledField(label: tr('ملاحظة (اختياري)'), controller: _note, fieldKey: const ValueKey('xNote')),
                     ErrorLine(_error),
-                    PillButton('إضافة', block: true, onPressed: _add),
+                    PillButton(tr('إضافة'), block: true, onPressed: _add),
                   ],
                 ),
               ),
@@ -220,7 +220,7 @@ class _ExpenseItem extends StatelessWidget {
               Expanded(
                 child: Text.rich(
                   TextSpan(
-                    text: x.category,
+                    text: tr(x.category),
                     style: TextStyle(fontWeight: FontWeight.w700, color: c.value, fontSize: 16),
                     children: [if (x.note.isNotEmpty) TextSpan(text: ' · ${x.note}', style: TextStyle(fontWeight: FontWeight.w400, color: c.label, fontSize: 13))],
                   ),
@@ -230,7 +230,7 @@ class _ExpenseItem extends StatelessWidget {
             ],
           ),
           KvRow(dayNameAr(x.date), x.date),
-          Align(alignment: AlignmentDirectional.centerStart, child: PillButton('حذف', kind: BtnKind.danger, size: BtnSize.sm, onPressed: onDelete)),
+          Align(alignment: AlignmentDirectional.centerStart, child: PillButton(tr('حذف'), kind: BtnKind.danger, size: BtnSize.sm, onPressed: onDelete)),
         ],
       ),
     );

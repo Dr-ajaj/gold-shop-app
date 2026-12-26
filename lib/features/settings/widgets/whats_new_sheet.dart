@@ -1,3 +1,4 @@
+import 'package:gold_shop_app/core/layout/direction.dart';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,7 +41,7 @@ class WhatsNewSheet extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SheetTitle(tx('الجديد في \u2066${item.version}\u2069', 'ما الجديد في \u2066${item.version}\u2069')),
+        SheetTitle(tx('الجديد في \u2066${item.version}\u2069', tr('ما الجديد في \u2066{0}\u2069', [item.version]))),
         if (item.titleAr.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
@@ -48,7 +49,7 @@ class WhatsNewSheet extends ConsumerWidget {
               item.titleAr,
               key: const ValueKey('whatsNewTitle'),
               textAlign: TextAlign.center,
-              textDirection: TextDirection.rtl,
+              textDirection: appDirection,
               style: TextStyle(fontFamily: AppFonts.body, fontSize: 14, height: 1.6, color: c.label),
             ),
           ),
@@ -203,7 +204,7 @@ class _WhatsNewVideoState extends State<WhatsNewVideo> {
                               return Center(
                                 child: Semantics(
                                   button: true,
-                                  label: _ended(v) ? 'إعادة' : 'تشغيل',
+                                  label: _ended(v) ? tr('إعادة') : tr('تشغيل'),
                                   child: Container(
                                     width: 52,
                                     height: 52,

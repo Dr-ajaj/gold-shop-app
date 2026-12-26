@@ -68,10 +68,16 @@ class ZakatCurrency {
 
   /// Not pegged (floats against a basket): the rate is approximate.
   final bool approx;
+
+  /// The names follow the language, the code stays.
+  @override
+  bool operator ==(Object other) => other is ZakatCurrency && other.code == code;
+  @override
+  int get hashCode => code.hashCode;
 }
 
 /// Same list as the shop's «عملة الواجهة» (one source of names/symbols/rates).
-final zakatCurrencies = [
+List<ZakatCurrency> get zakatCurrencies => [
   for (final d in DisplayCurrency.values)
     ZakatCurrency(d.code, d.labelAr, d.symbol, d == DisplayCurrency.syp ? null : d.defaultRate, approx: !d.pegged),
 ];

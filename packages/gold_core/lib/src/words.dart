@@ -5,7 +5,7 @@ import 'js_num.dart';
 import 'num_mask.dart';
 import 'terms.dart';
 
-const daysAr = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const _daysAr = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const _monthsShop = [
   'كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', //
   'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول',
@@ -14,7 +14,35 @@ const _monthsSaudi = [
   'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', //
   'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
 ];
-List<String> get monthsAr => Terms.saudi ? _monthsSaudi : _monthsShop;
+List<String> get daysAr => Terms.english ? _daysEn : _daysAr;
+List<String> get monthsAr => Terms.english ? _monthsEn : Terms.saudi ? _monthsSaudi : _monthsShop;
+
+/// «أيام» after 3–10, «يوم» otherwise; day/days in English.
+String dayUnit(int d) => Terms.english ? (d == 1 ? 'day' : 'days') : (d >= 3 && d <= 10 ? 'أيام' : 'يوم');
+
+const _daysEn = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const _monthsEn = [
+  'January', 'February', 'March', 'April', 'May', 'June', //
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+const _onesEn = [
+  '', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', //
+  'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen',
+];
+const _tensEn = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+
+String _englishBelow1000(int n) {
+  final h = n ~/ 100, r = n % 100;
+  final rest = r < 20 ? _onesEn[r] : '${_tensEn[r ~/ 10]}${r % 10 == 0 ? '' : '-${_onesEn[r % 10]}'}';
+  return [if (h > 0) '${_onesEn[h]} hundred', if (r > 0) rest].join(' and ');
+}
+
+/// English reading of [i] (valid below one million).
+String _numWordsEn(int i) {
+  if (i == 0) return 'zero';
+  final th = i ~/ 1000 % 1000, rest = i % 1000;
+  return [if (th > 0) '${_englishBelow1000(th)} thousand', if (rest > 0) _englishBelow1000(rest)].join(rest > 0 && rest < 100 ? ' and ' : ' ');
+}
 
 const _ones = [
   '',
@@ -68,6 +96,7 @@ String _below1000(int n) {
 String numWords(num n) {
   if (NumMask.on) return NumMask.text;
   final i = n.floor();
+  if (Terms.english) return _numWordsEn(i);
   if (i == 0) return 'صفر';
   final th = i ~/ 1000, rest = i % 1000;
   final parts = <String>[];
@@ -95,6 +124,14 @@ String weightWords(num? g) {
   final v = (g == null || g.isNaN) ? 0.0 : g.toDouble();
   final c = jsRound(v * 100).toInt();
   final gi = c ~/ 100, ce = c % 100;
+  if (Terms.english) {
+    final parts = [
+      if (gi > 0) '${_numWordsEn(gi)} ${gi == 1 ? 'gram' : 'grams'}',
+      if (ce > 0) '${_numWordsEn(ce * 10)} milligrams',
+    ];
+    final t = c == 0 ? 'zero' : parts.join(' and ');
+    return '${t[0].toUpperCase()}${t.substring(1)}';
+  }
   if (c == 0) return 'صفر';
   final out = <String>[];
   if (gi > 0) {

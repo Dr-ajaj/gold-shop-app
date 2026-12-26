@@ -4,7 +4,7 @@
 /// the stock or the cash close.
 library;
 
-import 'package:gold_core/gold_core.dart' show tx;
+import 'package:gold_core/gold_core.dart' show tx, tr;
 import 'common.dart';
 import 'paid_by.dart';
 
@@ -219,9 +219,10 @@ enum WageBasis {
   received('received', 'الوزن المستلم'),
   withLoss('with_loss', 'الوزن مع الذهب المكسور');
 
-  const WageBasis(this.code, this.label);
+  const WageBasis(this.code, this._label);
   final String code;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 
   static WageBasis from(Object? v) => v == 'with_loss' ? withLoss : received;
 }

@@ -1,4 +1,4 @@
-import 'package:gold_core/gold_core.dart' show tx;
+import 'package:gold_core/gold_core.dart' show tx, tr;
 import 'records.dart';
 
 /// The signed-in person.
@@ -16,7 +16,7 @@ class AppUser {
   String get displayName => name.isNotEmpty ? name : email.split('@').first;
 
   /// First letter for the account chip.
-  String get initial => displayName.isEmpty ? '؟' : displayName.characters0;
+  String get initial => displayName.isEmpty ? tr('؟') : displayName.characters0;
 }
 
 extension on String {
@@ -113,10 +113,10 @@ enum AuthErrorKind {
 }
 
 /// «بانتظار الموافقة» screen title.
-const pendingApprovalAr = 'حسابك بانتظار الموافقة';
+String get pendingApprovalAr => tr('حسابك بانتظار الموافقة');
 
 /// Shown to members blocked by the developer.
-const blockedMessageAr = 'حسابك موقوف — تواصل مع المطوّر';
+String get blockedMessageAr => tr('حسابك موقوف — تواصل مع المطوّر');
 
 /// The developer's own words in the server's «هالجهاز محظور (…)»; empty when
 /// there are none (the screen's title already says the device is blocked).
@@ -144,7 +144,7 @@ String deviceBlockReason(String reason) {
 String get accessExpiredAr => tx('انتهت صلاحيتك بالمحل — تواصل مع صاحب المحل', 'انتهت صلاحيتك في المحل — تواصل مع صاحب المحل');
 
 /// Full-screen text when the shop license is suspended or expired.
-const licenseStoppedAr = 'الترخيص موقوف — تواصل مع المطوّر';
+String get licenseStoppedAr => tr('الترخيص موقوف — تواصل مع المطوّر');
 
 class AuthException implements Exception {
   const AuthException(this.kind, [this.detail = '']);
@@ -157,7 +157,7 @@ class AuthException implements Exception {
     AuthErrorKind.blocked => blockedMessageAr,
     AuthErrorKind.expired => accessExpiredAr,
     AuthErrorKind.wrongPassword => tx('كلمة السر غلط', 'كلمة المرور غير صحيحة'),
-    AuthErrorKind.wrongCode => 'الرمز غير صحيح',
+    AuthErrorKind.wrongCode => tr('الرمز غير صحيح'),
     AuthErrorKind.emailNotConfirmed => tx('أكّد بريدك من الرسالة التي وصلتك ثم أعد المحاولة', 'أكّد بريدك الإلكتروني من الرسالة التي وصلتك ثم حاول مرة أخرى'),
     AuthErrorKind.network => tx('لا يوجد اتصال — حاول بعد قليل', 'لا يوجد اتصال بالإنترنت — حاول بعد قليل'),
     AuthErrorKind.cancelled => tx('أُلغي تسجيل الدخول', 'أُلغي تسجيل الدخول'),
@@ -204,7 +204,7 @@ class SyncState {
   bool get allSynced => pending == 0;
 
   /// «كل شي متزامن» / «N عمليات ناطرة النت».
-  String get labelAr => pending == 0 ? tx('جميع البيانات متزامنة', 'جميع البيانات متزامنة') : (pending == 1 ? tx('عملية واحدة بانتظار الاتصال', 'عملية واحدة بانتظار الاتصال') : tx('$pending عمليات بانتظار الاتصال', '$pending عمليات بانتظار الاتصال'));
+  String get labelAr => pending == 0 ? tx('جميع البيانات متزامنة', 'جميع البيانات متزامنة') : (pending == 1 ? tx('عملية واحدة بانتظار الاتصال', 'عملية واحدة بانتظار الاتصال') : tx('$pending عمليات بانتظار الاتصال', tr('{0} عمليات بانتظار الاتصال', [pending])));
 
   SyncState copyWith({int? pending, bool? online, bool? syncing, String? Function()? lastError, DateTime? lastSyncedAt}) =>
       SyncState(

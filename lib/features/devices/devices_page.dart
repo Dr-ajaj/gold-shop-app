@@ -46,7 +46,7 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
   }
 
   Future<void> _signOutOthers() async {
-    final ok = await confirmDialog(context, title: 'تسجيل الخروج من كل الأجهزة', message: 'هل تريد تسجيل خروج كل الأجهزة ما عدا هذا الجهاز؟', confirmLabel: 'خروج', danger: true);
+    final ok = await confirmDialog(context, title: tr('تسجيل الخروج من كل الأجهزة'), message: tr('هل تريد تسجيل خروج كل الأجهزة ما عدا هذا الجهاز؟'), confirmLabel: tr('خروج'), danger: true);
     if (!ok) return;
     var done = false;
     await _run((s) async {
@@ -54,14 +54,14 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
       done = true;
       return d;
     });
-    if (done && mounted) showToast(context, 'تم تسجيل الخروج');
+    if (done && mounted) showToast(context, tr('تم تسجيل الخروج'));
   }
 
   @override
   Widget build(BuildContext context) {
     final a = _data;
     return SubPage(
-      title: 'الأجهزة',
+      title: tr('الأجهزة'),
       child: a == null
           ? Center(
               child: Padding(
@@ -71,7 +71,7 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
                     : Column(children: [
                         Text(_error!, textAlign: TextAlign.center),
                         const SizedBox(height: 12),
-                        PillButton('إعادة المحاولة', kind: BtnKind.ghost, onPressed: () => _run((s) => s.load(), first: true)),
+                        PillButton(tr('إعادة المحاولة'), kind: BtnKind.ghost, onPressed: () => _run((s) => s.load(), first: true)),
                       ]),
               ),
             )
@@ -98,7 +98,7 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
                 Text(d.label, style: TextStyle(fontSize: 12, color: c.label)),
                 if (d.status == DeviceStatus.approved && d.lastSeen != null)
                   Text(
-                    presenceOnline(d.lastSeen, DateTime.now()) ? 'متصل الآن' : presenceLastSeenAr(d.lastSeen, DateTime.now()),
+                    presenceOnline(d.lastSeen, DateTime.now()) ? tr('متصل الآن') : presenceLastSeenAr(d.lastSeen, DateTime.now()),
                     style: TextStyle(fontSize: 12, color: c.label),
                   ),
               ],
@@ -112,21 +112,21 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
     PillButton button(String label, VoidCallback onTap, {BtnKind kind = BtnKind.ghost, Key? key}) =>
         PillButton(label, key: key, size: BtnSize.xs, kind: kind, onPressed: onTap);
 
-    final count = a.shopLimit == null ? '${a.approvedCount}' : '${a.approvedCount} من ${a.shopLimit}';
+    final count = a.shopLimit == null ? '${a.approvedCount}' : tr('{0} من {1}', [a.approvedCount, a.shopLimit]);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (a.waiting.isNotEmpty) ...[
-          const CardTitle('بانتظار الموافقة'),
+          CardTitle(tr('بانتظار الموافقة')),
           ListCard(children: [
             for (final d in a.waiting)
               row(d, [
-                button('موافقة', () => decide(d, true), kind: BtnKind.primary, key: ValueKey('approve${d.id}')),
-                button('رفض', () => decide(d, false), kind: BtnKind.danger, key: ValueKey('refuse${d.id}')),
+                button(tr('موافقة'), () => decide(d, true), kind: BtnKind.primary, key: ValueKey('approve${d.id}')),
+                button(tr('رفض'), () => decide(d, false), kind: BtnKind.danger, key: ValueKey('refuse${d.id}')),
               ]),
           ]),
         ],
-        CardTitle('الأجهزة · $count'),
+        CardTitle(tr('الأجهزة · {0}', [count])),
         ListCard(children: [
           for (final d in known)
             row(d, [
@@ -137,11 +137,11 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
               else if (d.current)
                 TagPill(tx('هذا الجهاز', 'هذا الجهاز'))
               else
-                button('حظر', () => decide(d, false), kind: BtnKind.danger, key: ValueKey('block${d.id}')),
+                button(tr('حظر'), () => decide(d, false), kind: BtnKind.danger, key: ValueKey('block${d.id}')),
             ]),
         ]),
         if (a.staff.isNotEmpty) ...[
-          const CardTitle('قفل الحساب'),
+          CardTitle(tr('قفل الحساب')),
           ListCard(children: [
             for (final p in a.staff)
               ToggleRow(
@@ -158,7 +158,7 @@ class _DevicesPageState extends ConsumerState<DevicesPage> {
           ]),
         ],
         const SizedBox(height: 16),
-        PillButton('تسجيل الخروج من كل الأجهزة', key: const ValueKey('signOutAll'), kind: BtnKind.danger, block: true, onPressed: _signOutOthers),
+        PillButton(tr('تسجيل الخروج من كل الأجهزة'), key: const ValueKey('signOutAll'), kind: BtnKind.danger, block: true, onPressed: _signOutOthers),
       ],
     );
   }

@@ -51,7 +51,7 @@ class _CustomerFormState extends State<_CustomerForm> {
       }
       if (!mounted) return;
       Navigator.pop(context, saved);
-      showToast(context, 'تم الحفظ ✓');
+      showToast(context, tr('تم الحفظ ✓'));
     } on DataException catch (e) {
       if (mounted) setState(() => _error = e.messageAr);
     }
@@ -63,14 +63,14 @@ class _CustomerFormState extends State<_CustomerForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SheetTitle(widget.customer == null ? tx('زبون جديد', 'عميل جديد') : tx('تعديل زبون', 'تعديل عميل')),
-        LabeledField(label: 'الاسم', controller: _name, autofocus: true, fieldKey: const ValueKey('cuName')),
+        LabeledField(label: tr('الاسم'), controller: _name, autofocus: true, fieldKey: const ValueKey('cuName')),
         LabeledField(label: tx('رقم الموبايل (واتساب)', 'رقم الجوال (واتساب)'), controller: _phone, numeric: true, keyboardType: TextInputType.phone, hint: '09xx xxx xxx', fieldKey: const ValueKey('cuPhone')),
         ErrorLine(_error),
         Row(
           children: [
-            Expanded(child: PillButton('حفظ', onPressed: _save)),
+            Expanded(child: PillButton(tr('حفظ'), onPressed: _save)),
             const SizedBox(width: 10),
-            Expanded(child: PillButton('إلغاء', kind: BtnKind.ghost, onPressed: () => Navigator.pop(context))),
+            Expanded(child: PillButton(tr('إلغاء'), kind: BtnKind.ghost, onPressed: () => Navigator.pop(context))),
           ],
         ),
       ],

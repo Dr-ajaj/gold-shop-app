@@ -1,3 +1,4 @@
+import 'package:gold_shop_app/core/layout/direction.dart';
 import 'package:gold_shop_app/features/branches/owner_panel.dart';
 import 'package:gold_shop_app/features/branches/transfer_page.dart';
 import 'package:gold_shop_app/features/branches/branch_widgets.dart';
@@ -52,7 +53,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _pickCurrency() async {
     final picked = await showAppSheet<DisplayCurrency>(
       context,
-      title: 'اختيار العملة',
+      title: tr('اختيار العملة'),
       builder: (ctx) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -71,10 +72,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final prefs = ref.read(shopSettingsProvider).value ?? const ShopSettings();
     try {
       await ref.read(settingsRepoProvider).save(prefs.withDisplayCurrency(picked));
-      if (mounted) showToast(context, 'تم حفظ العملة ✓');
+      if (mounted) showToast(context, tr('تم حفظ العملة ✓'));
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
     }
+  }
+
+  Future<void> _pickLanguage() async {
+    final english = ref.read(englishProvider);
+    final picked = await showAppSheet<bool>(
+      context,
+      title: tr('اللغة'),
+      builder: (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (en, name) in const [(false, 'العربية'), (true, 'English')])
+            ListTile(
+              key: ValueKey('language_${en ? 'en' : 'ar'}'),
+              title: Text(name, style: TextStyle(fontWeight: en == english ? FontWeight.w700 : FontWeight.w400)),
+              trailing: en == english ? const Icon(Icons.check_rounded) : null,
+              onTap: () => Navigator.of(ctx).pop(en),
+            ),
+        ],
+      ),
+    );
+    if (picked != null && picked != english) await AppLanguage.choose(toEnglish: picked);
   }
 
   void _push(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
@@ -95,7 +117,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   Future<void> _logout() async {
     final name = ref.read(currentUserProvider)?.displayName ?? '';
-    final ok = await confirmDialog(context, title: 'تسجيل الخروج', message: tx('هل تريد الخروج من حساب $name؟', 'هل تريد تسجيل الخروج من حساب $name؟'), confirmLabel: 'خروج', danger: true);
+    final ok = await confirmDialog(context, title: tr('تسجيل الخروج'), message: tx('هل تريد الخروج من حساب $name؟', tr('هل تريد تسجيل الخروج من حساب {0}؟', [name])), confirmLabel: tr('خروج'), danger: true);
     if (ok) await ref.read(authServiceProvider).signOut();
   }
 
@@ -141,43 +163,45 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           String stockSub() {
             final lines = stockLines(opening: opening, purchases: purchases, sales: sales, moved: (k) => branches?.moved(k, branches.view) ?? 0);
             String g(int k) => f2(lines.firstWhere((l) => l.karat == k).current);
-            return tx('21: ${g(21)} غ · 24: ${g(24)} غ', '21: ${g(21)} جم · 24: ${g(24)} جم');
+            return tx('21: ${g(21)} غ · 24: ${g(24)} غ', tr('21: {0} جم · 24: {1} جم', [g(21), g(24)]));
           }
 
           String lockSub() {
             final cfg = lock.config;
-            final o = [if (cfg.face) 'Face ID', if (cfg.finger) 'البصمة', if (cfg.pin) 'PIN'];
+            final o = [if (cfg.face) 'Face ID', if (cfg.finger) tr('البصمة'), if (cfg.pin) 'PIN'];
             return o.isEmpty ? tx('القفل موقّف', 'القفل متوقف') : o.join(' · ');
           }
 
           final lastLog = activity.isEmpty ? null : (activity.toList()..sort((a, b) => b.at.compareTo(a.at))).first;
 
+          // «اللغة» of this device: everyone has it, also staff who see no other setting.
+          final language = ref.watch(languageOpenProvider) ? _Row(Icons.language_rounded, tr('اللغة'), () => ref.watch(englishProvider) ? 'English' : 'العربية', _pickLanguage) : null;
           final groups = <_Group>[
-            _Group('tools', 'أدوات المحل', [
+            _Group('tools', tr('أدوات المحل'), [
               if (branches != null && isOwner)
-                _Row(Icons.dashboard_outlined, 'لوحة المالك', () => BranchStore.names.values.join('، '), () => _push(const OwnerPanelPage())),
+                _Row(Icons.dashboard_outlined, tr('لوحة المالك'), () => BranchStore.names.values.join(tr('، ')), () => _push(const OwnerPanelPage())),
               if (branches != null && branches.canTransfer)
-                _Row(Icons.swap_horiz, 'نقل بضاعة', () => branches.incoming.isEmpty ? 'بين الأفرع' : 'بانتظار الاستلام: ${branches.incoming.length}', () => _push(const TransferPage())),
-              _Row(Icons.inventory_2_outlined, 'المخزون', stockSub, tool(const StockPage()), locked: !toolsOpen),
+                _Row(Icons.swap_horiz, tr('نقل بضاعة'), () => branches.incoming.isEmpty ? tr('بين الأفرع') : tr('بانتظار الاستلام: {0}', [branches.incoming.length]), () => _push(const TransferPage())),
+              _Row(Icons.inventory_2_outlined, tr('المخزون'), stockSub, tool(const StockPage()), locked: !toolsOpen),
               if (ref.watch(piecesRepoProvider) != null)
-                _Row(Icons.diamond_outlined, 'المعروضات', () => 'القطع المتوفرة: ${fCount(ref.watch(availablePiecesProvider).value?.length ?? 0)}', () => _push(const PiecesPage())),
-              _Row(Icons.receipt_long_outlined, tx('المصاريف', 'المصروفات'), () => tx('هذا الشهر: ${LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))}', 'هذا الشهر: ${LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))}'), tool(const ExpensesPage(), open: expensesOpen), locked: !expensesOpen),
-              _Row(Icons.payments_outlined, 'إغلاق الصندوق اليومي', () => 'مبيعات اليوم: ${LocalCur.money(sales.where((s) => s.date == today && s.counts).fold<double>(0, (a, s) => a + s.receivedUsd))}', tool(const CashClosePage(), open: cashOpen), locked: !cashOpen),
-              _Row(Icons.calculate_outlined, 'حاسبة زكاة الذهب', () => tx('النصاب والحول وموعد الزكاة', 'الحد الأدنى والحول وموعد الزكاة'), tool(const ZakatPage(), open: zakatOpen), locked: !zakatOpen),
+                _Row(Icons.diamond_outlined, tr('المعروضات'), () => tr('القطع المتوفرة: {0}', [fCount(ref.watch(availablePiecesProvider).value?.length ?? 0)]), () => _push(const PiecesPage())),
+              _Row(Icons.receipt_long_outlined, tx('المصاريف', 'المصروفات'), () => tx('هذا الشهر: ${LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))}', tr('هذا الشهر: {0}', [LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))])), tool(const ExpensesPage(), open: expensesOpen), locked: !expensesOpen),
+              _Row(Icons.payments_outlined, tr('إغلاق الصندوق اليومي'), () => tr('مبيعات اليوم: {0}', [LocalCur.money(sales.where((s) => s.date == today && s.counts).fold<double>(0, (a, s) => a + s.receivedUsd))]), tool(const CashClosePage(), open: cashOpen), locked: !cashOpen),
+              _Row(Icons.calculate_outlined, tr('حاسبة زكاة الذهب'), () => tx('النصاب والحول وموعد الزكاة', 'الحد الأدنى والحول وموعد الزكاة'), tool(const ZakatPage(), open: zakatOpen), locked: !zakatOpen),
             ]),
-            _Group('team', 'الأمان والفريق', [
-              _Row(Icons.shield_outlined, 'الأمان', lockSub, () => _push(const SecurityPage())),
-              _Row(Icons.group_outlined, 'الموظفون', () => '${fCount(members.length)} موظفين', () => _push(const EmployeesPage())),
+            _Group('team', tr('الأمان والفريق'), [
+              _Row(Icons.shield_outlined, tr('الأمان'), lockSub, () => _push(const SecurityPage())),
+              _Row(Icons.group_outlined, tr('الموظفون'), () => tr('{0} موظفين', [fCount(members.length)]), () => _push(const EmployeesPage())),
               if (isOwner && (devices?.enabled ?? false))
-                _Row(Icons.devices_rounded, 'الأجهزة', () => 'الموافقة على الأجهزة وقفلها', () => _push(const DevicesPage()), badge: devices!.waiting.isEmpty ? null : '${fCount(devices.waiting.length)} بانتظار الموافقة'),
+                _Row(Icons.devices_rounded, tr('الأجهزة'), () => tr('الموافقة على الأجهزة وقفلها'), () => _push(const DevicesPage()), badge: devices!.waiting.isEmpty ? null : tr('{0} بانتظار الموافقة', [fCount(devices.waiting.length)])),
               if (role?.canSeeActivity ?? false)
-                _Row(Icons.format_list_bulleted, 'سجل النشاط', () => lastLog == null ? '—' : 'آخر نشاط: ${hmOf(lastLog.at)} · ${lastLog.who}', tool(const ActivityPage()), locked: !toolsOpen),
+                _Row(Icons.format_list_bulleted, tr('سجل النشاط'), () => lastLog == null ? '—' : tr('آخر نشاط: {0} · {1}', [hmOf(lastLog.at), lastLog.who]), tool(const ActivityPage()), locked: !toolsOpen),
               // Not in the Saudi app: the developer never sees the numbers.
               if (isOwner && !ref.watch(saudiModeProvider))
                 _Row(
                   Icons.support_agent_outlined,
-                  'الدعم الفني',
-                  () => 'السماح للدعم الفني بالاطلاع على الأرقام',
+                  tr('الدعم الفني'),
+                  () => tr('السماح للدعم الفني بالاطلاع على الأرقام'),
                   () => _toggleSupport(supportVisible),
                   trailing: _EyeToggle(on: supportVisible),
                   chevron: false,
@@ -185,20 +209,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               if (isOwner && ref.watch(supportChatProvider) != null)
                 _Row(Icons.chat_bubble_outline, tx('راسل الدعم', 'مراسلة الدعم'), () => tx('رسالة مباشرة للمطوّر', 'رسالة مباشرة إلى المطوّر'), () => _push(const SupportChatPage())),
             ]),
-            _Group('app', 'التطبيق', [
-              if (LocalCur.showcase) _Row(Icons.payments_outlined, 'العملة', () => DispCur.cur.labelAr, _pickCurrency),
-              _Row(Icons.sell_outlined, tx('الأسعار ومصدرها', 'الأسعار'), () => autoPrices ? tx('الذهب: الليرة اليوم · الصرف: الليرة الآن', 'تحديث تلقائي') : 'إدخال يدوي', () => _push(const PricesPage())),
+            _Group('app', tr('التطبيق'), [
+              ?language,
+              if (LocalCur.showcase) _Row(Icons.payments_outlined, tr('العملة'), () => DispCur.cur.labelAr, _pickCurrency),
+              _Row(Icons.sell_outlined, tx('الأسعار ومصدرها', 'الأسعار'), () => autoPrices ? tx('الذهب: الليرة اليوم · الصرف: الليرة الآن', 'تحديث تلقائي') : tr('إدخال يدوي'), () => _push(const PricesPage())),
               if (canStorage)
                 _Row(
                   Icons.storage_rounded,
                   tx('مساحة السيرفر', 'مساحة الخادم'),
-                  () => storage == null ? 'نسخة احتياطية وتنظيف' : tx('\u2066${storage.pct.toStringAsFixed(1)}%\u2069 مستعملة', '\u2066${storage.pct.toStringAsFixed(1)}%\u2069 مستخدمة'),
+                  () => storage == null ? tr('نسخة احتياطية وتنظيف') : tx('\u2066${storage.pct.toStringAsFixed(1)}%\u2069 مستعملة', tr('\u2066{0}%\u2069 مستخدمة', [storage.pct.toStringAsFixed(1)])),
                   () => _push(const StoragePage()),
                   badge: storage == null || storage.level == StorageLevel.ok ? null : tx('قربت تمتلي', 'أوشكت على الامتلاء'),
                 ),
               if (user?.isDeveloper ?? false)
-                _Row(Icons.admin_panel_settings_outlined, 'لوحة المطوّر', () => tx('الترخيص والموظفين وسجل الدخول', 'الترخيص والموظفون وسجل الدخول'), () => _push(const AdminScreen())),
-              _Row(Icons.info_outline, 'حول التطبيق', () => tx('v$version · الزبون #${shop.customerNo}', 'v$version · العميل #${shop.customerNo}'), () => _push(const AboutPage())),
+                _Row(Icons.admin_panel_settings_outlined, tr('لوحة المطوّر'), () => tx('الترخيص والموظفين وسجل الدخول', 'الترخيص والموظفون وسجل الدخول'), () => _push(const AdminScreen())),
+              _Row(Icons.info_outline, tr('حول التطبيق'), () => tx('v$version · الزبون #${shop.customerNo}', tr('v{0} · العميل #{1}', [version, shop.customerNo])), () => _push(const AboutPage())),
             ]),
           ];
 
@@ -218,7 +243,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(shop.nameAr, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: c.value)),
-                      Text(user == null ? '—' : '${user.displayName} · ${user.email}', key: const ValueKey('setWho'), textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: TextStyle(fontSize: 13, color: c.label)),
+                      Text(user == null ? '—' : '${user.displayName} · ${user.email}', key: const ValueKey('setWho'), textDirection: TextDirection.ltr, textAlign: startSide, style: TextStyle(fontSize: 13, color: c.label)),
                       const SizedBox(height: 4),
                       if (role != null)
                         branches == null ? TagPill(role.labelAr) : Text(branchLine(branches, role), key: const ValueKey('branchLine'), style: TextStyle(fontSize: 11, color: c.label)),
@@ -229,14 +254,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           );
           final groupTiles = <Widget>[
-            if (!canSee)
+            if (!canSee) ...[
               ShopCard(
                 child: Padding(
                   padding: const EdgeInsets.all(10),
-                  child: Text(tx('الإعدادات متاحة لحساب المدير فقط.\nصلاحيتك: ${role?.labelAr ?? '—'}', 'الإعدادات متاحة لحساب المدير فقط.\nصلاحيتك: ${role?.labelAr ?? '—'}'), key: const ValueKey('noSettings'), textAlign: TextAlign.center, style: TextStyle(color: c.label)),
+                  child: Text(tx('الإعدادات متاحة لحساب المدير فقط.\nصلاحيتك: ${role?.labelAr ?? '—'}', tr('الإعدادات متاحة لحساب المدير فقط.\nصلاحيتك: {0}', [role?.labelAr ?? '—'])), key: const ValueKey('noSettings'), textAlign: TextAlign.center, style: TextStyle(color: c.label)),
                 ),
-              )
-            else
+              ),
+              if (language != null) ListCard(children: _groupRows(_Group('app', tr('التطبيق'), [language]))),
+            ] else
               for (final g in groups)
                 _GroupTile(
                   key: ValueKey('group_${g.id}'),
@@ -247,13 +273,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ];
           final accountAndOut = <Widget>[
             if (user != null) AccountCard(email: user.email),
-            PillButton('تسجيل الخروج', kind: BtnKind.danger, block: true, onPressed: _logout),
+            PillButton(tr('تسجيل الخروج'), kind: BtnKind.danger, block: true, onPressed: _logout),
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Text('${shop.nameAr} · v$version', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
             ),
           ];
-          final title = Padding(padding: const EdgeInsets.only(bottom: 14), child: Text('الإعدادات', style: Theme.of(context).textTheme.headlineLarge));
+          final title = Padding(padding: const EdgeInsets.only(bottom: 14), child: Text(tr('الإعدادات'), style: Theme.of(context).textTheme.headlineLarge));
           ref.watch(landscapeProvider);
           if (canSee && isPhoneLandscape(context)) {
             return LandPanes(
@@ -330,7 +356,7 @@ class _EyeToggle extends StatelessWidget {
     final c = context.shop;
     return Semantics(
       toggled: on,
-      label: on ? 'الأرقام ظاهرة للدعم الفني' : 'الأرقام مخفية عن الدعم الفني',
+      label: on ? tr('الأرقام ظاهرة للدعم الفني') : tr('الأرقام مخفية عن الدعم الفني'),
       child: AnimatedContainer(
         key: const ValueKey('supportEye'),
         duration: const Duration(milliseconds: 200),

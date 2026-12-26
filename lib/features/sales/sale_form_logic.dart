@@ -60,19 +60,19 @@ PayRead readPayments(List<PayLineDraft> drafts, String rateText, double defaultR
     if (raw.isEmpty) continue;
     final amt = parseNum(raw);
     if (!(amt.isFinite && amt > 0)) {
-      err ??= 'مبلغ دفعة غير صحيح';
+      err ??= tr('مبلغ دفعة غير صحيح');
       continue;
     }
     final own = d.currency.ownRate ? perUsd[d.currency] : null;
     if (d.currency.ownRate && !(own != null && own.isFinite && own > 0)) {
-      err ??= d.currency == Currency.eur ? 'أدخل سعر صرف اليورو' : 'أدخل سعر صرف الريال';
+      err ??= d.currency == Currency.eur ? tr('أدخل سعر صرف اليورو') : tr('أدخل سعر صرف الريال');
       continue;
     }
     lines.add(PaymentLine(method: d.method, currency: d.currency, amount: amt, perUsd: own));
   }
   final rateOk = typedRate.isFinite && typedRate > 0;
-  if (err == null && lines.any((l) => l.currency == Currency.syp) && !rateOk) err = 'أدخل سعر السوق للّيرة';
-  if (err == null && !lines.any((l) => !l.isChange)) err = 'أدخل المبلغ المستلم';
+  if (err == null && lines.any((l) => l.currency == Currency.syp) && !rateOk) err = tr('أدخل سعر السوق للّيرة');
+  if (err == null && !lines.any((l) => !l.isChange)) err = tr('أدخل المبلغ المستلم');
   // The page sums with the typed rate (or 1 when only USD lines are present).
   final sumRate = rateOk ? typedRate : 1.0;
   final storedRate = rateOk ? typedRate : defaultRate;
@@ -141,8 +141,8 @@ SaleFormPreview previewSale({
   final pOk = p.isFinite && p > 0;
   final fv = feeToGrams(parseNum(feeText), p, feeUsd);
   final fee = (fv.isFinite && fv > 0) ? fv : 0.0;
-  final perGram = feeUsd && fee > 0 ? tx('= ${f4(fee)} غ/غ · ', '= ${f4(fee)} جم/جم · ') : '= ';
-  final feeNote = (fee > 0 && wOk) ? tx('$perGram${f4(fee * w)} غ على القطعة${pOk ? ' (≈ ${LocalCur.money(fee * w * p)})' : ''}', '$perGram${f4(fee * w)} جم على القطعة${pOk ? ' (≈ ${LocalCur.money(fee * w * p)})' : ''}') : '';
+  final perGram = feeUsd && fee > 0 ? tx('= ${f4(fee)} غ/غ · ', tr('= {0} جم/جم · ', [f4(fee)])) : '= ';
+  final feeNote = (fee > 0 && wOk) ? tx('$perGram${f4(fee * w)} غ على القطعة${pOk ? ' (≈ ${LocalCur.money(fee * w * p)})' : ''}', tr('{0}{1} جم على القطعة{2}', [perGram, f4(fee * w), pOk ? ' (≈ ${LocalCur.money(fee * w * p)})' : ''])) : '';
   final ready = pOk && wOk && r.isFinite;
   return SaleFormPreview(
     weightReading: wOk ? weightWords(w) : '',
@@ -207,20 +207,20 @@ class SaleFormValues {
   final fee = feeRaw.isEmpty ? 0.0 : feeToGrams(parseNum(feeRaw), price, feeUsd);
   String? e;
   if (date.isEmpty) {
-    e = 'اختر التاريخ';
+    e = tr('اختر التاريخ');
   } else if (!(price > 0)) {
     e = tx('أدخل سعر الغرام', 'أدخل سعر الجرام');
   } else if (!(weight > 0)) {
-    e = 'أدخل وزن القطعة';
+    e = tr('أدخل وزن القطعة');
   } else if (!received.isFinite) {
-    e = pay.error ?? 'أدخل المبلغ المستلم';
+    e = pay.error ?? tr('أدخل المبلغ المستلم');
   } else if (!(fee.isFinite && fee >= 0)) {
-    e = 'أجرة الورشة غير صحيحة';
+    e = tr('أجرة الورشة غير صحيحة');
   }
   final owedRaw = owedText.trim();
   final owed = owedRaw.isEmpty ? 0.0 : parseNum(owedRaw);
   final cid = (customerId == null || customerId.isEmpty) ? null : customerId;
-  if (e == null && cid != null && !(owed.isFinite && owed >= 0)) e = 'المبلغ المتبقي غير صحيح';
+  if (e == null && cid != null && !(owed.isFinite && owed >= 0)) e = tr('المبلغ المتبقي غير صحيح');
   if (e != null) return (error: e, values: null);
   return (
     error: null,

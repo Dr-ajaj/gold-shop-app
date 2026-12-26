@@ -26,19 +26,19 @@ Future<(String, bool)> downloadFullBackup(WidgetRef ref) async {
   if (NumMask.on) return (maskedExportNote, false);
   try {
     final shop = ref.read(shopConfigProvider);
-    final data = await collectBackup(ref, shopName: shop.nameAr);
+    final data = await Terms.inArabic(() => collectBackup(ref, shopName: shop.nameAr));
     final device = (ref.read(currentUserProvider)?.isDeveloper ?? false) ? null : ref.read(deviceBackupProvider);
     final on = device != null && (await device.status()).enabled;
     // Not fresh (nothing synced since the app opened) = left out, and said so.
     final restore = on && await device.run(force: true) ? await device.read((await device.copies()).first.name) : null;
-    final zip = await buildBackupZip(data, stem: shop.shopId.replaceAll('_', ''), assets: await ExportAssets.load(shop), restore: restore);
+    final zip = await Terms.inArabic(() async => buildBackupZip(data, stem: shop.shopId.replaceAll('_', ''), assets: await ExportAssets.load(shop), restore: restore));
     final r = await ref.read(fileDeliveryProvider).deliver(bytes: zip.bytes, filename: zip.filename, mime: 'application/zip');
     if (!r.cancelled && restore != null) await device!.markExported();
-    if (!r.cancelled && on && restore == null) return ('${r.message}\nدون ملف الاسترجاع: لم تكتمل المزامنة بعد.', true);
-    return (r.message, !r.cancelled);
+    if (!r.cancelled && on && restore == null) return (tr('{0}\nدون ملف الاسترجاع: لم تكتمل المزامنة بعد.', [deliveryText(r.message)]), true);
+    return (deliveryText(r.message), !r.cancelled);
   } catch (e, st) {
     debugPrint('backup failed: $e\n$st');
-    return (tx('حدث خطأ أثناء إنشاء النسخة الاحتياطية ($e)', 'حدث خطأ أثناء إنشاء النسخة الاحتياطية ($e)'), false);
+    return (tx('حدث خطأ أثناء إنشاء النسخة الاحتياطية ($e)', tr('حدث خطأ أثناء إنشاء النسخة الاحتياطية ({0})', [e])), false);
   }
 }
 
@@ -70,7 +70,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
   Future<bool> _offerBackup() async {
     final want = await confirmDialog(
       context,
-      title: 'قبل المسح',
+      title: tr('قبل المسح'),
       message: tx('ننصح بتنزيل نسخة احتياطية كاملة (ملف واحد يضم PDF و Excel و Word) قبل المسح. هل تريد تنزيلها الآن؟', 'ننصح بتنزيل نسخة احتياطية كاملة (ملف واحد يضم PDF و Excel و Word) قبل المسح. هل تريد تنزيلها الآن؟'),
       confirmLabel: tx('نزّل النسخة', 'تنزيل النسخة'),
     );
@@ -91,17 +91,17 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     if (!await _offerBackup() || !mounted) return;
     final ok = await confirmDialog(
       context,
-      title: 'تنظيف السجلات القديمة',
+      title: tr('تنظيف السجلات القديمة'),
       message: !_developer
-          ? 'سيتم مسح ما هو أقدم من ${_keepLabel(_keepDays)} من سجلات الأسعار والدخول.\nسجل النشاط والمبيعات والعملاء والمستحقات والمخزون لن تتأثر.'
-          : 'سيتم مسح ما هو أقدم من ${_keepLabel(_keepDays)} من سجلات الأسعار والنشاط والدخول.\nالمبيعات والعملاء والمستحقات والمخزون لن تتأثر.',
-      confirmLabel: 'تنظيف',
+          ? tr('سيتم مسح ما هو أقدم من {0} من سجلات الأسعار والدخول.\nسجل النشاط والمبيعات والعملاء والمستحقات والمخزون لن تتأثر.', [_keepLabel(_keepDays)])
+          : tr('سيتم مسح ما هو أقدم من {0} من سجلات الأسعار والنشاط والدخول.\nالمبيعات والعملاء والمستحقات والمخزون لن تتأثر.', [_keepLabel(_keepDays)]),
+      confirmLabel: tr('تنظيف'),
       danger: true,
     );
     if (!ok) return;
     await _run(() async {
       final n = await ref.read(storageServiceProvider)!.prune(keepDays: _keepDays);
-      return 'تم مسح ${fCount(n)} سجل قديم';
+      return tr('تم مسح {0} سجل قديم', [fCount(n)]);
     });
   }
 
@@ -109,9 +109,9 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     if (!await _offerBackup() || !mounted) return;
     final first = await confirmDialog(
       context,
-      title: 'تصفير كامل',
+      title: tr('تصفير كامل'),
       message: tx('ستُمسح جميع المبيعات والمشتريات والزبائن والمستحقات والمصاريف والمخزون نهائياً.\nتبقى بيانات المحل والموظفين والإعدادات.', 'سيتم مسح جميع المبيعات والمشتريات والعملاء والمستحقات والمصروفات والمخزون نهائياً.\nتبقى بيانات المحل والموظفين والإعدادات كما هي.'),
-      confirmLabel: 'متابعة',
+      confirmLabel: tr('متابعة'),
       danger: true,
     );
     if (!first || !mounted) return;
@@ -125,11 +125,11 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     if (!second) return;
     await _run(() async {
       final n = await ref.read(storageServiceProvider)!.reset();
-      return 'تم التصفير (${fCount(n)} سجل)';
+      return tr('تم التصفير ({0} سجل)', [fCount(n)]);
     });
   }
 
-  static String _keepLabel(int d) => switch (d) { 90 => '3 أشهر', 180 => '6 أشهر', _ => 'سنة' };
+  static String _keepLabel(int d) => switch (d) { 90 => tr('3 أشهر'), 180 => tr('6 أشهر'), _ => tr('سنة') };
 
   @override
   Widget build(BuildContext context) {
@@ -145,7 +145,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
           ShopCard(
             child: st.when(
               loading: () => const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
-              error: (_, _) => const Text('تعذّر الاتصال بالسيرفر'),
+              error: (_, _) => Text(tr('تعذّر الاتصال بالسيرفر')),
               data: (s) => s == null
                   ? Text(tx('تعذّرت قراءة المساحة. تأكد من الاتصال ثم حاول مرة أخرى.', 'تعذّر قراءة المساحة. تأكد من الاتصال بالإنترنت ثم حاول مرة أخرى.'), style: TextStyle(color: c.label))
                   : _Usage(s),
@@ -158,24 +158,24 @@ class _StoragePageState extends ConsumerState<StoragePage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const CardTitle('تنظيف السجلات القديمة'),
+                CardTitle(tr('تنظيف السجلات القديمة')),
                 Text(
                   !(user?.isDeveloper ?? false)
-                      ? 'يمسح الأقدم من سجلات الأسعار والدخول، ويُبقي الأحدث. سجل النشاط والمبيعات والعملاء والمستحقات والمخزون لن تتأثر.'
-                      : 'يمسح الأقدم من سجلات الأسعار والنشاط والدخول، ويُبقي الأحدث. المبيعات والعملاء والمستحقات والمخزون لن تتأثر.',
+                      ? tr('يمسح الأقدم من سجلات الأسعار والدخول، ويُبقي الأحدث. سجل النشاط والمبيعات والعملاء والمستحقات والمخزون لن تتأثر.')
+                      : tr('يمسح الأقدم من سجلات الأسعار والنشاط والدخول، ويُبقي الأحدث. المبيعات والعملاء والمستحقات والمخزون لن تتأثر.'),
                   style: TextStyle(color: c.label, fontSize: 13),
                 ),
                 const SizedBox(height: 10),
-                Text('الاحتفاظ بآخر:', style: TextStyle(color: c.label, fontSize: 13)),
+                Text(tr('الاحتفاظ بآخر:'), style: TextStyle(color: c.label, fontSize: 13)),
                 const SizedBox(height: 6),
                 Seg<int>(
                   key: const ValueKey('stKeep'),
-                  options: const [(90, '3 أشهر'), (180, '6 أشهر'), (365, 'سنة')],
+                  options: [(90, tr('3 أشهر')), (180, tr('6 أشهر')), (365, tr('سنة'))],
                   value: _keepDays,
                   onChanged: (v) => setState(() => _keepDays = v),
                 ),
                 const SizedBox(height: 10),
-                PillButton('تنظيف السجلات الأقدم', key: const ValueKey('stPrune'), kind: BtnKind.ghost, block: true, onPressed: _busy || !isOwner ? null : _prune),
+                PillButton(tr('تنظيف السجلات الأقدم'), key: const ValueKey('stPrune'), kind: BtnKind.ghost, block: true, onPressed: _busy || !isOwner ? null : _prune),
               ],
             ),
           ),
@@ -184,7 +184,7 @@ class _StoragePageState extends ConsumerState<StoragePage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const CardTitle('تصفير كامل'),
+                CardTitle(tr('تصفير كامل')),
                 Text(tx('يعيد التطبيق فارغاً. للمالك فقط، وبعد تأكيدين.', 'يعيد التطبيق فارغاً. للمالك فقط، وبعد تأكيدين.'), style: TextStyle(color: c.label, fontSize: 13)),
                 const SizedBox(height: 10),
                 PillButton(tx('صفّر البرنامج', 'تصفير التطبيق'), key: const ValueKey('stReset'), kind: BtnKind.danger, block: true, onPressed: _busy || !isOwner ? null : _reset),
@@ -214,7 +214,7 @@ class _Usage extends StatelessWidget {
             Text('${s.pct.toStringAsFixed(1)}%', textDirection: TextDirection.ltr, style: numberStyle(c, size: 28).copyWith(color: color)),
             const SizedBox(width: 12),
             Expanded(
-              child: Text('${storageSize(s.usedBytes)} من ${storageSize(s.limitBytes)}',
+              child: Text(tr('{0} من {1}', [storageSize(s.usedBytes), storageSize(s.limitBytes)]),
                   textAlign: TextAlign.end, style: TextStyle(color: c.label, fontSize: 13)),
             ),
           ],
@@ -240,9 +240,9 @@ class _Usage extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 8),
-        KvRow('سجلات ثانوية', storageSize(s.logsBytes)),
-        KvRow('بيانات المحل', storageSize(s.dataBytes)),
-        if (s.oldestLogAt != null) KvRow('أقدم سعر محفوظ', ymdOf(s.oldestLogAt!)),
+        KvRow(tr('سجلات ثانوية'), storageSize(s.logsBytes)),
+        KvRow(tr('بيانات المحل'), storageSize(s.dataBytes)),
+        if (s.oldestLogAt != null) KvRow(tr('أقدم سعر محفوظ'), ymdOf(s.oldestLogAt!)),
       ],
     );
   }

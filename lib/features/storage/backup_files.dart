@@ -2,6 +2,7 @@
 /// ZIP (one tap downloads everything — REFERENCE §21).
 library;
 
+import 'package:gold_core/gold_core.dart' show tr;
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -40,7 +41,7 @@ Uint8List buildBackupXlsx(BackupData d) {
       ..value = xl.TextCellValue('${d.shopName} — ${t.title}')
       ..cellStyle = title;
     s.cell(xl.CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: 1)).value =
-        xl.TextCellValue('نسخة احتياطية: ${_when(d.takenAt)} · ${t.rows.length} سطر');
+        xl.TextCellValue(tr('نسخة احتياطية: {0} · {1} سطر', [_when(d.takenAt), t.rows.length]));
     for (var c = 0; c < t.columns.length; c++) {
       s.cell(xl.CellIndex.indexByColumnRow(columnIndex: c, rowIndex: 3))
         ..value = xl.TextCellValue(t.columns[c])
@@ -77,14 +78,14 @@ String _cell(String text, {bool head = false}) =>
 
 Uint8List buildBackupDocx(BackupData d) {
   final body = StringBuffer()
-    ..write(_p('${d.shopName} — نسخة احتياطية كاملة', bold: true, size: 32))
-    ..write(_p('التاريخ: ${_when(d.takenAt)} · ${d.rowCount} سطر'));
+    ..write(_p(tr('{0} — نسخة احتياطية كاملة', [d.shopName]), bold: true, size: 32))
+    ..write(_p(tr('التاريخ: {0} · {1} سطر', [_when(d.takenAt), d.rowCount])));
   for (final t in d.tables) {
     body
       ..write(_p(''))
       ..write(_p('${t.title} (${t.rows.length})', bold: true, size: 26));
     if (t.rows.isEmpty) {
-      body.write(_p('لا يوجد'));
+      body.write(_p(tr('لا يوجد')));
       continue;
     }
     body.write('<w:tbl><w:tblPr><w:bidiVisual/><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>'
@@ -136,17 +137,17 @@ Future<Uint8List> buildBackupPdf(BackupData d, ExportAssets assets) async {
     margin: const pw.EdgeInsets.all(24),
     footer: (ctx) => pw.Align(
       alignment: pw.Alignment.center,
-      child: pw.Text('${d.shopName} · صفحة ${ctx.pageNumber} من ${ctx.pagesCount}', style: const pw.TextStyle(fontSize: 8)),
+      child: pw.Text(tr('{0} · صفحة {1} من {2}', [d.shopName, ctx.pageNumber, ctx.pagesCount]), style: const pw.TextStyle(fontSize: 8)),
     ),
     build: (ctx) => [
-      pw.Text('${d.shopName} — نسخة احتياطية كاملة', style: pw.TextStyle(font: bold, fontSize: 18)),
-      pw.Text('التاريخ: ${_when(d.takenAt)} · ${d.rowCount} سطر', style: const pw.TextStyle(fontSize: 10)),
+      pw.Text(tr('{0} — نسخة احتياطية كاملة', [d.shopName]), style: pw.TextStyle(font: bold, fontSize: 18)),
+      pw.Text(tr('التاريخ: {0} · {1} سطر', [_when(d.takenAt), d.rowCount]), style: const pw.TextStyle(fontSize: 10)),
       for (final t in d.tables) ...[
         pw.SizedBox(height: 14),
         pw.Text('${t.title} (${t.rows.length})', style: pw.TextStyle(font: bold, fontSize: 13)),
         pw.SizedBox(height: 4),
         if (t.rows.isEmpty)
-          pw.Text('لا يوجد', style: const pw.TextStyle(fontSize: 9))
+          pw.Text(tr('لا يوجد'), style: const pw.TextStyle(fontSize: 9))
         else
           // Right-to-left: the first column sits on the right.
           pw.TableHelper.fromTextArray(

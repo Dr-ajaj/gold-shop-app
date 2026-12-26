@@ -67,7 +67,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage> {
     final body = _text.text.trim();
     if ((body.isEmpty && _photo == null) || _busy) return;
     if (body.length > supportMaxLength) {
-      showToast(context, tx('الرسالة طويلة جداً (الحد ${fCount(supportMaxLength)} حرف)', 'الرسالة طويلة جداً (الحد ${fCount(supportMaxLength)} حرف)'));
+      showToast(context, tx('الرسالة طويلة جداً (الحد ${fCount(supportMaxLength)} حرف)', tr('الرسالة طويلة جداً (الحد {0} حرف)', [fCount(supportMaxLength)])));
       return;
     }
     if (await _deliver(body, _photo)) {
@@ -185,7 +185,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage> {
                     maxLength: supportMaxLength,
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
-                      hintText: _photo == null ? 'رسالة…' : 'أضف تعليقاً…',
+                      hintText: _photo == null ? tr('رسالة…') : tr('أضف تعليقاً…'),
                       counterText: '',
                       isDense: true,
                       filled: false,
@@ -197,7 +197,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage> {
                   ),
                 ),
                 if (rec != null && !empty)
-                  IconButton(key: const ValueKey('supMicInField'), tooltip: 'رسالة صوتية', onPressed: _busy ? null : () => _record(rec), icon: Icon(Icons.mic_none_rounded, color: c.label)),
+                  IconButton(key: const ValueKey('supMicInField'), tooltip: tr('رسالة صوتية'), onPressed: _busy ? null : () => _record(rec), icon: Icon(Icons.mic_none_rounded, color: c.label)),
                 if (rec != null)
                   IconButton(key: const ValueKey('supPhoto'), onPressed: _busy ? null : _pickPhoto, icon: Icon(Icons.photo_outlined, color: c.label))
                 else
@@ -234,7 +234,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage> {
           children: [
             CircleAvatar(radius: 17, backgroundColor: c.soft, child: Icon(Icons.support_agent_rounded, size: 20, color: c.primaryPress)),
             const SizedBox(width: 10),
-            const Text('الدعم الفني', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            Text(tr('الدعم الفني'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
           ],
         ),
         actions: [IconButton(key: const ValueKey('supReload'), onPressed: _busy ? null : _load, icon: Icon(Icons.refresh_rounded, color: c.label))],

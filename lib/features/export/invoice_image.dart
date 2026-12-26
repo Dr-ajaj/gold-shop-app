@@ -258,7 +258,7 @@ Future<DeliveryResult> shareInvoiceImage({
   AssetBundle? bundle,
   Rect? sharePositionOrigin,
   ZatcaSeller? zatca,
-}) async {
+}) => Terms.inArabic(() async {
   final png = await renderInvoicePng(
     sale: sale,
     shop: shop,
@@ -276,7 +276,7 @@ Future<DeliveryResult> shareInvoiceImage({
     text: customerName == null ? null : 'فاتورة: $customerName · ${sale.itemLabel}',
     sharePositionOrigin: sharePositionOrigin,
   );
-}
+});
 
 Future<DeliveryResult> shareStatementImage({
   required ShopConfig shop,
@@ -287,7 +287,7 @@ Future<DeliveryResult> shareStatementImage({
   FileDelivery delivery = const PlatformFileDelivery(),
   AssetBundle? bundle,
   Rect? sharePositionOrigin,
-}) async {
+}) => Terms.inArabic(() async {
   final png = await renderStatementPng(
     shop: shop,
     customerName: customerName,
@@ -303,7 +303,7 @@ Future<DeliveryResult> shareStatementImage({
     text: 'كشف حساب: $customerName',
     sharePositionOrigin: sharePositionOrigin,
   );
-}
+});
 
 /// Export options from the live app state: the lira mode setting and the
 /// current dollar rate for sales that stored none.
@@ -315,7 +315,7 @@ ExportOptions exportOptionsOf(WidgetRef ref) {
 /// One-liner for screens: share the invoice image of [sale].
 ///
 /// Looks up the customer's name and the part of the price still owed itself.
-Future<DeliveryResult> shareSaleInvoice(WidgetRef ref, Sale sale, {Rect? sharePositionOrigin}) async {
+Future<DeliveryResult> shareSaleInvoice(WidgetRef ref, Sale sale, {Rect? sharePositionOrigin}) => Terms.inArabic(() async {
   if (NumMask.on) throw DataException.permission; // «وضع الخصوصية»
   ensureCanSend(ref);
   String? name, phone;
@@ -342,10 +342,10 @@ Future<DeliveryResult> shareSaleInvoice(WidgetRef ref, Sale sale, {Rect? sharePo
     // «حساب العرض» is the Saudi sample: its invoice carries the e-invoice QR.
     zatca: ref.read(featureOpenProvider(Features.zatca)) && ref.read(authServiceProvider).current.user?.email == Showcase.email ? ZatcaSeller.showcase : null,
   );
-}
+});
 
 /// What to say when sending failed.
-String sendErrorText(Object e) => e is DataException && e.code == 'tool_locked' ? e.messageAr : 'تعذّر التصدير';
+String sendErrorText(Object e) => e is DataException && e.code == 'tool_locked' ? e.messageAr : tr('تعذّر التصدير');
 
 /// Sending is part of the shop's package (v172).
 void ensureCanSend(WidgetRef ref) {
@@ -353,7 +353,7 @@ void ensureCanSend(WidgetRef ref) {
 }
 
 /// Shares one invoice for all [sales] (a basket of one customer).
-Future<DeliveryResult> shareBasketInvoice(WidgetRef ref, List<Sale> sales, {Rect? sharePositionOrigin}) async {
+Future<DeliveryResult> shareBasketInvoice(WidgetRef ref, List<Sale> sales, {Rect? sharePositionOrigin}) => Terms.inArabic(() async {
   if (NumMask.on) throw DataException.permission;
   ensureCanSend(ref);
   if (sales.length == 1) return shareSaleInvoice(ref, sales.first, sharePositionOrigin: sharePositionOrigin);
@@ -382,10 +382,10 @@ Future<DeliveryResult> shareBasketInvoice(WidgetRef ref, List<Sale> sales, {Rect
     text: name == null ? null : 'فاتورة: $name · ${sales.length} قطع',
     sharePositionOrigin: sharePositionOrigin,
   );
-}
+});
 
 /// One-liner for the customer page: share the account statement image.
-Future<DeliveryResult> shareCustomerStatement(WidgetRef ref, Customer customer, {Rect? sharePositionOrigin}) async {
+Future<DeliveryResult> shareCustomerStatement(WidgetRef ref, Customer customer, {Rect? sharePositionOrigin}) => Terms.inArabic(() async {
   if (NumMask.on) throw DataException.permission; // «وضع الخصوصية»
   ensureCanSend(ref);
   final sales = await ref.read(salesRepoProvider).watchSales(customerId: customer.id).first;
@@ -399,4 +399,4 @@ Future<DeliveryResult> shareCustomerStatement(WidgetRef ref, Customer customer, 
     delivery: WhatsAppDirectDelivery(base: ref.read(fileDeliveryProvider), phoneDigits: waPhone(customer.phone)),
     sharePositionOrigin: sharePositionOrigin,
   );
-}
+});

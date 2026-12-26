@@ -298,9 +298,10 @@ enum Role {
   sales('sales', 'تسجيل مبيعات فقط'),
   viewer('viewer', 'مشاهدة التقارير');
 
-  const Role(this.key, this.labelAr);
+  const Role(this.key, this._labelAr);
   final String key;
-  final String labelAr;
+  final String _labelAr;
+  String get labelAr => tr(_labelAr);
 
   static Role fromKey(String k) => Role.values.firstWhere((r) => r.key == k, orElse: () => Role.viewer);
 }
@@ -403,9 +404,10 @@ enum ActivityAction {
   login('login', 'دخول'),
   logout('logout', 'خروج');
 
-  const ActivityAction(this.key, this.labelAr);
+  const ActivityAction(this.key, this._labelAr);
   final String key;
-  final String labelAr;
+  final String _labelAr;
+  String get labelAr => tr(_labelAr);
   static ActivityAction fromKey(String k) =>
       ActivityAction.values.firstWhere((a) => a.key == k || (k == 'del' && a == ActivityAction.delete), orElse: () => ActivityAction.edit);
 }
@@ -465,42 +467,42 @@ String activitySummary(String? entity, Map<String, Object?> d) {
       Terms.saudi ? '${n((numOrNull(v) ?? 0) * DisplayCurrency.sar.defaultRate)} ${DisplayCurrency.sar.symbol}' : '${n(v)} \$';
   switch (entity) {
     case 'sales':
-      if (row == null) return 'بيع: تعديل';
-      final note = (row['note'] as String?)?.isNotEmpty == true ? row['note'] : 'قطعة';
-      return tx('بيع: $note · ${n(row['weight'])} غ · ${money(row['received_usd'])}', 'بيع: $note · ${n(row['weight'])} جم · ${money(row['received_usd'])}');
+      if (row == null) return tr('بيع: تعديل');
+      final note = (row['note'] as String?)?.isNotEmpty == true ? row['note'] : tr('قطعة');
+      return tx('بيع: $note · ${n(row['weight'])} غ · ${money(row['received_usd'])}', tr('بيع: {0} · {1} جم · {2}', [note, n(row['weight']), money(row['received_usd'])]));
     case 'purchases':
-      if (row == null) return 'شراء: تعديل';
-      return tx('شراء: ${n(row['weight'])} غ عيار ${row['karat']} · ${money(row['price'])}/غ', 'شراء: ${n(row['weight'])} جم عيار ${row['karat']} · ${money(row['price'])}/جم');
+      if (row == null) return tr('شراء: تعديل');
+      return tx('شراء: ${n(row['weight'])} غ عيار ${row['karat']} · ${money(row['price'])}/غ', tr('شراء: {0} جم عيار {1} · {2}/جم', [n(row['weight']), row['karat'], money(row['price'])]));
     case 'expenses':
-      if (row == null) return 'مصروف: تعديل';
-      return 'مصروف: ${row['category']} · ${money(row['amount_usd'])}';
+      if (row == null) return tr('مصروف: تعديل');
+      return tr('مصروف: {0} · {1}', [row['category'], money(row['amount_usd'])]);
     case 'customers':
-      return tx('زبون: ${row?['name'] ?? 'تعديل'}', 'عميل: ${row?['name'] ?? 'تعديل'}');
+      return tx('زبون: ${row?['name'] ?? 'تعديل'}', tr('عميل: {0}', [row?['name'] ?? tr('تعديل')]));
     case 'members':
-      return 'عضو: ${row?['email'] ?? 'تعديل'}${row?['role'] != null ? ' (${Role.fromKey('${row!['role']}').labelAr})' : ''}';
+      return tr('عضو: {0}{1}', [row?['email'] ?? tr('تعديل'), row?['role'] != null ? ' (${Role.fromKey('${row!['role']}').labelAr})' : '']);
     case 'sale_payments':
-      if (row == null) return 'دفعة بيع: تعديل';
-      return 'دفعة بيع: ${n(row['amount'])} ${row['currency'] == 'USD' ? '\$' : Terms.saudi && row['currency'] == 'SAR' ? DisplayCurrency.sar.symbol : row['currency']}';
+      if (row == null) return tr('دفعة بيع: تعديل');
+      return tr('دفعة بيع: {0} {1}', [n(row['amount']), row['currency'] == 'USD' ? '\$' : Terms.saudi && row['currency'] == 'SAR' ? DisplayCurrency.sar.symbol : row['currency']]);
     case 'cash_closes':
-      return 'إغلاق الصندوق${row?['date'] != null ? ': ${row!['date']}' : ''}';
+      return tr('إغلاق الصندوق{0}', [row?['date'] != null ? ': ${row!['date']}' : '']);
     case 'shop_settings':
-      return 'إعدادات المحل';
+      return tr('إعدادات المحل');
     case 'stock_opening':
-      if (row == null) return 'مخزون البداية: تعديل';
-      return tx('مخزون البداية: عيار ${row['karat']} · ${n(row['grams'])} غ', 'مخزون البداية: عيار ${row['karat']} · ${n(row['grams'])} جم');
+      if (row == null) return tr('مخزون البداية: تعديل');
+      return tx('مخزون البداية: عيار ${row['karat']} · ${n(row['grams'])} غ', tr('مخزون البداية: عيار {0} · {1} جم', [row['karat'], n(row['grams'])]));
     case 'display_pieces':
-      if (row == null) return 'المعروضات: تعديل';
-      return 'المعروضات: ${row['name']} · ${n(row['weight'])} جم';
+      if (row == null) return tr('المعروضات: تعديل');
+      return tr('المعروضات: {0} · {1} جم', [row['name'], n(row['weight'])]);
     default:
       return (Terms.saudi ? _saudiEntities[entity] : null) ?? entity ?? '';
   }
 }
 
-const _saudiEntities = {
-  'customer_debts': 'مستحقات العملاء',
-  'debt_payments': 'دفعة من المستحقات',
-  'scrap_purchases': 'شراء كسر',
-  'workshops': 'الورش',
-  'workshop_moves': 'حركة ورشة',
-  'shop_orders': 'طلبات التفصيل والإصلاح',
+Map<String, String> get _saudiEntities => {
+  'customer_debts': tr('مستحقات العملاء'),
+  'debt_payments': tr('دفعة من المستحقات'),
+  'scrap_purchases': tr('شراء كسر'),
+  'workshops': tr('الورش'),
+  'workshop_moves': tr('حركة ورشة'),
+  'shop_orders': tr('طلبات التفصيل والإصلاح'),
 };
