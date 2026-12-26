@@ -1,6 +1,8 @@
 import 'package:gold_shop_app/core/layout/direction.dart';
 import 'package:gold_shop_app/features/branches/owner_panel.dart';
 import 'package:gold_shop_app/features/branches/transfer_page.dart';
+import 'package:gold_shop_app/features/diamond/shield_page.dart';
+import 'package:gold_shop_app/features/diamond/wealth_page.dart';
 import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
@@ -189,6 +191,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _Row(Icons.payments_outlined, tr('إغلاق الصندوق اليومي'), () => tr('مبيعات اليوم: {0}', [LocalCur.money(sales.where((s) => s.date == today && s.counts).fold<double>(0, (a, s) => a + s.receivedUsd))]), tool(const CashClosePage(), open: cashOpen), locked: !cashOpen),
               _Row(Icons.calculate_outlined, tr('حاسبة زكاة الذهب'), () => tx('النصاب والحول وموعد الزكاة', 'الحد الأدنى والحول وموعد الزكاة'), tool(const ZakatPage(), open: zakatOpen), locked: !zakatOpen),
             ]),
+            if (isOwner && ref.watch(saudiModeProvider))
+              _Group('diamond', tr('الباقة الماسية'), [
+                _Row(Icons.balance_rounded, tr('ميزان الثروة'), () => tr('قيمة ذهبك الآن'), () => _push(const WealthPage())),
+                _Row(Icons.shield_moon_outlined, tr('الدرع الذهبي'), () => tr('الذهب المطلوب لتعويض مبيعاتك'), () => _push(const ShieldPage())),
+              ]),
             _Group('team', tr('الأمان والفريق'), [
               _Row(Icons.shield_outlined, tr('الأمان'), lockSub, () => _push(const SecurityPage())),
               _Row(Icons.group_outlined, tr('الموظفون'), () => tr('{0} موظفين', [fCount(members.length)]), () => _push(const EmployeesPage())),

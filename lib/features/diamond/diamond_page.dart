@@ -1,0 +1,105 @@
+import 'package:gold_shop_app/core/layout/landscape.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/features/settings/widgets/kit.dart';
+import 'package:gold_core/gold_core.dart' show NumMask, tr;
+import 'package:gold_shop_app/core/widgets/display_currency.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// [usd] in the shop's currency as a whole number with thousands apart: these
+/// are totals of the whole shop, too long to read otherwise.
+String wholeMoney(double usd) {
+  if (NumMask.on) return NumMask.text;
+  final v = LocalCur.value(usd).round();
+  return '${v < 0 ? '-' : ''}${v.abs().toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},')}';
+}
+
+String wholeMoneySym(double usd) => '${wholeMoney(usd)} ${LocalCur.sym}';
+
+/// A diamond tool: one column, or two panes when the phone is held sideways.
+class DiamondPage extends StatelessWidget {
+  const DiamondPage({super.key, required this.title, required this.start, this.end = const []});
+  final String title;
+  final List<Widget> start, end;
+
+  @override
+  Widget build(BuildContext context) {
+    if (end.isEmpty || !isPhoneLandscape(context)) {
+      return SubPage(
+        title: title,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...start, ...end]),
+      );
+    }
+    final c = context.shop;
+    return Scaffold(
+      backgroundColor: c.bg,
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        centerTitle: true,
+        toolbarHeight: 46,
+        shape: Border(bottom: BorderSide(color: c.line, width: .5)),
+        leadingWidth: 120,
+        leading: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: Icon(Icons.chevron_left, color: c.primaryPress),
+            label: Text(tr('الإعدادات'), style: TextStyle(color: c.primaryPress, fontWeight: FontWeight.w700)),
+          ),
+        ),
+        title: Text(title, style: const TextStyle(fontSize: 17)),
+      ),
+      body: SafeArea(
+        child: LandPanes(start: start, end: end),
+      ),
+    );
+  }
+}
+
+/// «عيار 21» with a small line under it, a bar, and its number.
+class KaratBar extends StatelessWidget {
+  const KaratBar({super.key, required this.karat, required this.sub, required this.value, required this.fraction, this.valueSub, this.color});
+  final int karat;
+  final String sub, value;
+  final String? valueSub;
+  final double fraction;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr('عيار {0}', [karat]), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.value)),
+                    Text(sub, style: TextStyle(fontSize: 12, color: c.label)),
+                  ],
+                ),
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: color ?? c.value)),
+                  if (valueSub != null) Text(valueSub!, style: TextStyle(fontSize: 12, color: c.label)),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(value: fraction.clamp(0, 1).toDouble(), minHeight: 6, color: c.primary, backgroundColor: c.soft),
+          ),
+        ],
+      ),
+    );
+  }
+}
