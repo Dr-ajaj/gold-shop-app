@@ -27,6 +27,7 @@ import '../sync/whats_new_store.dart';
 import '../sync/sync_errors.dart';
 import '../sync/sync_queue.dart';
 import '../storage/storage.dart';
+import '../support_chat/mic_recorder.dart';
 import '../support_chat/support_chat.dart';
 import '../sync/write_lock.dart';
 import '../watch.dart';
@@ -1466,21 +1467,52 @@ class SupabaseSupportChat implements SupportChatService {
     }
   }
 
-  /// Pictures and voice need the next server stage.
+  /// Pictures and voice: Saudi shops whose server has v178.
+  bool _media = false;
+  final _mic = MicRecorder();
+  final _files = <String, SupportMedia>{};
+
   @override
-  VoiceRecorder? get recorder => null;
+  VoiceRecorder? get recorder => _media ? _mic : null;
+
+  Future<SupportMedia> _file(Map<String, Object?> j) async {
+    final id = '${j['id']}';
+    final known = _files[id];
+    if (known != null) return known;
+    final bytes = base64Decode(await b.client.rpc('support_media', params: {'p_id': id}) as String);
+    return _files[id] = j['media_kind'] == 'voice'
+        ? SupportMedia.voice(bytes, Duration(seconds: (j['media_seconds'] as num? ?? 0).toInt()))
+        : SupportMedia.image(bytes);
+  }
 
   @override
   Future<List<SupportMessage>> thread() => _call(() async {
-        final r = await b.client.rpc('support_thread', params: {'p_shop': _shop()});
-        return [for (final x in (r as List? ?? const [])) SupportMessage.fromJson((x as Map).cast<String, Object?>())];
+        final shop = _shop();
+        if (HomeShop.saudi && !_media) {
+          _media = (await b.client.rpc('server_version') as num) >= 178;
+        }
+        final r = await b.client.rpc('support_thread', params: {'p_shop': shop});
+        final rows = [for (final x in (r as List? ?? const [])) (x as Map).cast<String, Object?>()];
+        // A closed conversation leaves nothing on the device either.
+        _files.removeWhere((id, _) => rows.every((j) => j['id'] != id));
+        return [for (final j in rows) SupportMessage.fromJson(j, media: j['media_kind'] == null ? null : await _file(j))];
       });
 
   @override
   Future<void> send(String body, {SupportMedia? media}) => _call(() async {
         final t = body.trim();
-        if (t.isEmpty || t.length > supportMaxLength) throw const DataException('invalid', 'الرسالة فارغة أو طويلة جداً');
+        if ((t.isEmpty && media == null) || t.length > supportMaxLength) throw const DataException('invalid', 'الرسالة فارغة أو طويلة جداً');
         unawaited(b.registerPush(ask: true)); // so the developer's reply can notify
+        if (media != null) {
+          await b.client.rpc('support_send_media', params: {
+            'p_shop': _shop(),
+            'p_body': body,
+            'p_kind': media.kind.name,
+            'p_data': base64Encode(media.bytes),
+            'p_seconds': media.length.inSeconds,
+          });
+          return;
+        }
         await b.client.rpc('support_send', params: {'p_shop': _shop(), 'p_body': t});
       });
 }

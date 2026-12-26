@@ -4,6 +4,8 @@ library;
 
 import 'dart:async';
 
+import 'package:audioplayers/audioplayers.dart';
+import 'package:gold_shop_app/data/support_chat/mic_recorder.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
@@ -95,8 +97,13 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage> {
   }
 
   Future<void> _record(VoiceRecorder rec) async {
-    await rec.start();
-    if (!mounted) return;
+    try {
+      await rec.start();
+    } on DataException catch (e) {
+      if (mounted) showToast(context, e.messageAr);
+      return;
+    }
+    if (!mounted) return rec.cancel();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) => setState(() => _length += const Duration(seconds: 1)));
     setState(() => (_rec = rec, _length = Duration.zero));
   }
@@ -107,7 +114,11 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage> {
     _tick?.cancel();
     setState(() => _rec = null);
     if (!send) return rec.cancel();
-    await _deliver('', await rec.stop());
+    try {
+      await _deliver('', await rec.stop());
+    } on DataException catch (e) {
+      if (mounted) showToast(context, e.messageAr);
+    }
   }
 
   /// The bar at the bottom: a rounded field and one round button (the
@@ -323,15 +334,7 @@ class _Bubble extends StatelessWidget {
                 if (a.kind == SupportMediaKind.image)
                   ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(a.bytes, height: 180, fit: BoxFit.cover))
                 else
-                  Row(
-                    children: [
-                      CircleAvatar(radius: 17, backgroundColor: ink.withValues(alpha: .16), child: Icon(Icons.play_arrow_rounded, color: ink)),
-                      const SizedBox(width: 10),
-                      SizedBox(width: 130, child: _Wave(color: faint)),
-                      const SizedBox(width: 10),
-                      Text(clockOf(a.length), style: TextStyle(color: ink, fontSize: 12)),
-                    ],
-                  ),
+                  _Voice(a, ink: ink),
               ],
               if (m.body.isNotEmpty) Text(m.body, style: TextStyle(color: ink, height: 1.5)),
               const SizedBox(height: 2),
@@ -340,6 +343,65 @@ class _Bubble extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A recording in a bubble: tap to hear it, tap again to pause.
+class _Voice extends StatefulWidget {
+  const _Voice(this.media, {required this.ink});
+  final SupportMedia media;
+  final Color ink;
+
+  @override
+  State<_Voice> createState() => _VoiceState();
+}
+
+class _VoiceState extends State<_Voice> {
+  AudioPlayer? _player;
+  bool _playing = false;
+
+  Future<void> _toggle() async {
+    var p = _player;
+    if (p == null) {
+      p = _player = AudioPlayer();
+      p.onPlayerStateChanged.listen((s) {
+        if (mounted) setState(() => _playing = s == PlayerState.playing);
+      });
+    }
+    try {
+      if (_playing) {
+        await p.pause();
+      } else if (p.state == PlayerState.paused) {
+        await p.resume();
+      } else {
+        await p.play(BytesSource(widget.media.bytes, mimeType: voiceMime(widget.media.bytes)));
+      }
+    } catch (_) {
+      if (mounted) showToast(context, tx('تعذّر تشغيل التسجيل', 'تعذّر تشغيل التسجيل'));
+    }
+  }
+
+  @override
+  void dispose() {
+    _player?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = widget.ink;
+    return Row(
+      children: [
+        GestureDetector(
+          onTap: _toggle,
+          child: CircleAvatar(radius: 17, backgroundColor: ink.withValues(alpha: .16), child: Icon(_playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: ink)),
+        ),
+        const SizedBox(width: 10),
+        SizedBox(width: 130, child: _Wave(color: ink.withValues(alpha: .7))),
+        const SizedBox(width: 10),
+        Text(clockOf(widget.media.length), style: TextStyle(color: ink, fontSize: 12)),
+      ],
     );
   }
 }

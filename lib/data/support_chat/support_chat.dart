@@ -37,9 +37,13 @@ class SupportMessage {
   final DateTime at;
   final DateTime? readAt;
 
-  factory SupportMessage.fromJson(Map<String, Object?> j) => SupportMessage(
+  /// What the server writes for a message with no words (v178).
+  static const _noWords = {'رسالة صوتية', 'صورة'};
+
+  factory SupportMessage.fromJson(Map<String, Object?> j, {SupportMedia? media}) => SupportMessage(
         id: '${j['id']}',
-        body: '${j['body'] ?? ''}',
+        media: media,
+        body: media != null && _noWords.contains(j['body']) ? '' : '${j['body'] ?? ''}',
         fromDeveloper: j['from_developer'] == true,
         at: DateTime.tryParse('${j['created_at']}')?.toLocal() ?? DateTime.now(),
         readAt: DateTime.tryParse('${j['read_at'] ?? ''}')?.toLocal(),
