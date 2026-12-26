@@ -1,6 +1,8 @@
 /// The real microphone of «مراسلة الدعم».
 library;
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:path_provider/path_provider.dart';
@@ -13,6 +15,12 @@ import 'temp_file_web.dart' if (dart.library.io) 'temp_file_io.dart';
 class MicRecorder implements VoiceRecorder {
   AudioRecorder? _rec;
   final _watch = Stopwatch();
+  final _heard = <double>[];
+  StreamSubscription<Amplitude>? _listen;
+  final _levels = StreamController<double>.broadcast();
+
+  @override
+  Stream<double> get levels => _levels.stream;
 
   @override
   Future<void> start() async {
@@ -27,25 +35,37 @@ class MicRecorder implements VoiceRecorder {
     _watch
       ..reset()
       ..start();
+    _heard.clear();
+    _listen = rec.onAmplitudeChanged(const Duration(milliseconds: 90)).listen((a) {
+      final v = loudness(a.current);
+      _heard.add(v);
+      _levels.add(v);
+    }, onError: (_) {});
   }
 
   @override
   Future<SupportMedia> stop() async {
+    await _listen?.cancel();
     final path = await _rec?.stop();
     _watch.stop();
     if (path == null) throw const DataException('mic', 'تعذّر التسجيل، حاول مرة أخرى');
     final bytes = await XFile(path).readAsBytes();
     await deleteTemp(path); // nothing of a conversation stays behind
     final length = _watch.elapsed < const Duration(seconds: 1) ? const Duration(seconds: 1) : _watch.elapsed;
-    return SupportMedia.voice(bytes, length);
+    return SupportMedia.voice(bytes, length, wave: waveOf(_heard));
   }
 
   @override
   Future<void> cancel() async {
+    await _listen?.cancel();
     await _rec?.cancel();
     _watch.stop();
   }
 }
+
+/// A microphone level in dBFS as 0..1: a quiet room is about -50, speech near
+/// the phone -30 to -8.
+double loudness(double db) => db.isFinite ? ((db + 48) / 40).clamp(0.0, 1.0) : 0;
 
 /// What a recording's first bytes say it is (the players need it on the web).
 String voiceMime(Uint8List b) {

@@ -224,6 +224,14 @@ abstract final class Features {
   /// «المراسلة» (v179, Saudi shops): closed until opened from the hub.
   static const staffChat = 'staff_chat';
 
+  /// «مراسلة الدعم مع الموظفين» (v182, Saudi shops): the developer may write
+  /// to an employee, who then sees «الدعم الفني» in «المراسلة».
+  static const supportStaff = 'support_staff';
+
+  /// «ترجمة المحادثات» (v182): closed until the shop has its own translation
+  /// account; the button is hidden till then.
+  static const chatTranslate = 'chat_translate';
+
   /// «ضغط صور القطع» (v164, default-open): photos of «المعروضات» are saved
   /// as WebP. Closed = JPEG as before.
   static const photoWebp = 'photo_webp';

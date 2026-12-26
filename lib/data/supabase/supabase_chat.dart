@@ -21,6 +21,7 @@ class SupabaseChat implements ChatService {
   static const _open = Duration(seconds: 4);
 
   final _files = <String, SupportMedia>{};
+  Map<String, String> _waves = const {};
   List<ChatContact> _people = const [];
   String? _focus;
   Timer? _timer;
@@ -95,6 +96,11 @@ class SupabaseChat implements ChatService {
   }
 
   void _show(Map<String, Object?> r) {
+    _waves = {
+      for (final p in (r['people'] as List).cast<Map>())
+        for (final m in (p['messages'] as List).cast<Map>())
+          if (m['wave'] != null) '${m['id']}': '${m['wave']}',
+    };
     final people = parseChatState(r, now: DateTime.now(), files: _files);
     final live = {for (final p in people) for (final m in p.messages) m.id};
     _files.removeWhere((id, _) => !live.contains(id));
@@ -107,20 +113,22 @@ class SupabaseChat implements ChatService {
     var got = false;
     for (final m in peer.messages.where((m) => m.loading)) {
       final bytes = base64Decode(await b.client.rpc('chat_media', params: {'p_id': m.id}) as String);
-      _files[m.id] = m.isVoice ? SupportMedia.voice(bytes, m.length) : SupportMedia.image(bytes);
+      _files[m.id] = m.isVoice ? SupportMedia.voice(bytes, m.length, wave: _waves[m.id] ?? '') : SupportMedia.image(bytes);
       got = true;
     }
     if (got) _show(r);
   }
 
   @override
-  Future<void> send(String to, {String text = '', Uint8List? photo, SupportMedia? voice}) async {
+  Future<void> send(String to, {String text = '', Uint8List? photo, SupportMedia? voice, String? replyTo}) async {
     final t = text.trim();
     if ((t.isEmpty && photo == null && voice == null) || t.length > chatMaxLength) throw const DataException('invalid', 'الرسالة فارغة أو طويلة جداً');
     unawaited(b.registerPush(ask: true)); // so the answer can notify
     final bytes = photo ?? voice?.bytes;
     try {
-      await b.client.rpc('chat_send', params: _shop({
+      // Servers before v182 keep neither the shape of the sound nor the reply.
+      final v182 = await b.serverVersion() >= 182;
+      await b.client.rpc(v182 ? 'chat_write' : 'chat_send', params: _shop({
         'p_to': to,
         'p_body': t,
         if (bytes != null) ...{
@@ -128,6 +136,7 @@ class SupabaseChat implements ChatService {
           'p_data': base64Encode(bytes),
           'p_seconds': voice?.length.inSeconds ?? 0,
         },
+        if (v182) ...{'p_wave': voice?.wave, 'p_reply': replyTo},
       }));
     } on sb.PostgrestException catch (e) {
       throw switch (e.code) {

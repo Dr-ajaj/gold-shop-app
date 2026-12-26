@@ -8,10 +8,11 @@ import 'package:gold_shop_app/core/config/shop_config.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/fake/fake_backend.dart' show FakeVoiceRecorder;
+import 'package:gold_shop_app/features/chat/chat_kit.dart';
 import 'package:gold_shop_app/features/chat/chat_pages.dart';
 import 'package:gold_shop_app/features/chat/chat_providers.dart';
 import 'package:gold_shop_app/features/pieces/piece_form.dart' show piecePhotoPickerProvider;
-import 'package:gold_shop_app/features/support_chat/support_chat_page.dart' show SupportChatPage, VoiceBar;
+import 'package:gold_shop_app/features/support_chat/support_chat_page.dart' show SupportChatPage;
 // ignore: depend_on_referenced_packages
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:material_ui/material_ui.dart';
@@ -183,14 +184,14 @@ void main() {
         await t.pumpAndSettle();
       }
       expect(k(support ? 'supPending' : 'chatPending'), findsOneWidget);
-      expect(k(support ? 'supMicInField' : 'chatMicBeside'), findsOneWidget);
+      expect(k(support ? 'supMicBeside' : 'chatMicBeside'), findsOneWidget);
       await t.enterText(k(support ? 'supText' : 'chatText'), 'هذه القطعة');
       await t.pump();
-      expect(k(support ? 'supMicInField' : 'chatMicBeside'), findsOneWidget);
-      await tap(k(support ? 'supMicInField' : 'chatMicBeside'));
+      expect(k(support ? 'supMicBeside' : 'chatMicBeside'), findsOneWidget);
+      await tap(k(support ? 'supMicBeside' : 'chatMicBeside'));
       expect(k(support ? 'supPending' : 'chatPending'), findsOneWidget, reason: 'still seen while recording');
       await t.pump(const Duration(seconds: 2));
-      await tap(k(support ? 'supRecSend' : 'chatSendVoice'));
+      await tap(k(support ? 'supSendVoice' : 'chatSendVoice'));
       await t.pump(const Duration(milliseconds: 100));
       if (support) {
         final m = (await thread()).skip(before).where((x) => !x.fromDeveloper).toList();

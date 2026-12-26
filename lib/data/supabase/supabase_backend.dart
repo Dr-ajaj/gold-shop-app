@@ -27,6 +27,7 @@ import '../sync/whats_new_store.dart';
 import '../sync/sync_errors.dart';
 import '../sync/sync_queue.dart';
 import '../storage/storage.dart';
+import '../chat/translator.dart';
 import '../support_chat/mic_recorder.dart';
 import '../support_chat/support_chat.dart';
 import '../sync/write_lock.dart';
@@ -198,6 +199,7 @@ class SupabaseBackend {
     whatsNew: local.whatsNew,
     storage: SupabaseStorageService(this),
     supportChat: SupabaseSupportChat(this),
+    translator: SupabaseTranslator(this),
     chat: HomeShop.saudi ? SupabaseChat(this) : null,
     devices: SupabaseDevices(this),
     push: webPushSupported() ? SupabasePush(this) : null,
@@ -264,6 +266,20 @@ class SupabaseBackend {
   Future<void> _autoAskPush() async {
     if (!webPushSupported()) return;
     if (await webPushAutoAsk() == 'granted') await registerPush(ask: false);
+  }
+
+
+  int? _version;
+
+  /// `server_version()` of this shop's server; 0 = an old server without it.
+  Future<int> serverVersion() async {
+    if (_version case final v?) return v;
+    try {
+      return _version = (await client.rpc('server_version') as num).toInt();
+    } on sb.PostgrestException catch (e) {
+      if (e.code == 'PGRST202' || e.code == '42883') return _version = 0;
+      rethrow;
+    }
   }
 
   /// Push notifications through «قاعدة البيانات» (v143, web only for now):
@@ -1476,7 +1492,9 @@ class SupabasePush implements PushService {
   Future<bool> enable() => b.registerPush(ask: true);
 }
 
-/// «راسل الدعم» through `support_thread` / `support_send` (v142).
+/// «راسل الدعم» through `support_thread` / `support_send` (v142), and
+/// `support_write` / `support_peek` (v182). The server decides whose
+/// conversation it is: the owner's, or the employee's own.
 class SupabaseSupportChat implements SupportChatService {
   SupabaseSupportChat(this.b);
   final SupabaseBackend b;
@@ -1484,7 +1502,7 @@ class SupabaseSupportChat implements SupportChatService {
   String _shop() {
     final u = b.local.auth.current.user;
     final shop = b.shopId;
-    if (u == null || shop == null || u.isDeveloper || u.role != Role.owner) throw DataException.permission;
+    if (u == null || shop == null || u.isDeveloper) throw DataException.permission;
     return shop;
   }
 
@@ -1504,13 +1522,24 @@ class SupabaseSupportChat implements SupportChatService {
     }
   }
 
-  /// Pictures and voice: Saudi shops whose server has v178.
-  bool _media = false;
+  /// Pictures and voice: Saudi shops whose server has v178; replies: v182.
+  bool _media = false, _v182 = false;
   final _mic = MicRecorder();
   final _files = <String, SupportMedia>{};
 
   @override
   VoiceRecorder? get recorder => _media ? _mic : null;
+
+  @override
+  bool get replies => _v182;
+
+  @override
+  Future<SupportPeek?> peek() => _call(() async {
+        final r = await b.client.rpc('support_peek', params: {'p_shop': _shop()});
+        if (r is! Map) return null;
+        final last = SupportMessage.fromJson({'id': '', 'body': r['body'], 'from_developer': r['mine'] != true, 'created_at': r['at']});
+        return SupportPeek(last: last, unread: (r['unread'] as num? ?? 0).toInt());
+      });
 
   Future<SupportMedia> _file(Map<String, Object?> j) async {
     final id = '${j['id']}';
@@ -1518,15 +1547,17 @@ class SupabaseSupportChat implements SupportChatService {
     if (known != null) return known;
     final bytes = base64Decode(await b.client.rpc('support_media', params: {'p_id': id}) as String);
     return _files[id] = j['media_kind'] == 'voice'
-        ? SupportMedia.voice(bytes, Duration(seconds: (j['media_seconds'] as num? ?? 0).toInt()))
+        ? SupportMedia.voice(bytes, Duration(seconds: (j['media_seconds'] as num? ?? 0).toInt()), wave: '${j['media_wave'] ?? ''}')
         : SupportMedia.image(bytes);
   }
 
   @override
   Future<List<SupportMessage>> thread() => _call(() async {
         final shop = _shop();
-        if (HomeShop.saudi && !_media) {
-          _media = (await b.client.rpc('server_version') as num) >= 178;
+        if (HomeShop.saudi) {
+          final v = await b.serverVersion();
+          _media = v >= 178;
+          _v182 = v >= 182;
         }
         final r = await b.client.rpc('support_thread', params: {'p_shop': shop});
         final rows = [for (final x in (r as List? ?? const [])) (x as Map).cast<String, Object?>()];
@@ -1536,10 +1567,24 @@ class SupabaseSupportChat implements SupportChatService {
       });
 
   @override
-  Future<void> send(String body, {SupportMedia? media}) => _call(() async {
+  Future<void> send(String body, {SupportMedia? media, String? replyTo}) => _call(() async {
         final t = body.trim();
         if ((t.isEmpty && media == null) || t.length > supportMaxLength) throw const DataException('invalid', 'الرسالة فارغة أو طويلة جداً');
         unawaited(b.registerPush(ask: true)); // so the developer's reply can notify
+        if (_v182) {
+          await b.client.rpc('support_write', params: {
+            'p_shop': _shop(),
+            'p_body': t,
+            if (media != null) ...{
+              'p_kind': media.kind.name,
+              'p_data': base64Encode(media.bytes),
+              'p_seconds': media.length.inSeconds,
+              'p_wave': media.wave,
+            },
+            'p_reply': replyTo,
+          });
+          return;
+        }
         if (media != null) {
           await b.client.rpc('support_send_media', params: {
             'p_shop': _shop(),
@@ -1552,6 +1597,29 @@ class SupabaseSupportChat implements SupportChatService {
         }
         await b.client.rpc('support_send', params: {'p_shop': _shop(), 'p_body': t});
       });
+}
+
+/// The words of a chat in another language, through the shop's own `translate`
+/// function (v182). Nothing is kept on the server.
+class SupabaseTranslator implements Translator {
+  SupabaseTranslator(this.b);
+  final SupabaseBackend b;
+
+  @override
+  Future<List<String>> translate(List<String> texts, String to) async {
+    try {
+      final r = await b.client.functions.invoke('translate', body: {'shop': b.shopId, 'to': to, 'texts': texts}).timeout(const Duration(seconds: 20));
+      return [for (final x in (r.data as Map)['texts'] as List) '$x'];
+    } on sb.FunctionException catch (e) {
+      throw DataException('translate', switch (e.status) {
+        429 => tr('انتهى رصيد الترجمة لهذا الشهر'),
+        403 || 404 || 503 => tr('الترجمة غير مفعّلة لهذا المحل بعد'),
+        _ => tr('تعذّرت الترجمة، حاول بعد قليل'),
+      });
+    } catch (_) {
+      throw const DataException('network', 'لا يوجد اتصال — حاول بعد قليل');
+    }
+  }
 }
 
 /// Activity log read from the server (written by DB triggers).
