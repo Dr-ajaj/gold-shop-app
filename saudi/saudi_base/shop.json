@@ -26,8 +26,8 @@
     "on_primary": "#FFFFFF"
   },
   "icon_bg": "#0B3D30",
-  "supabase_url": "",
-  "supabase_anon_key": "",
+  "supabase_url": "https://cucqucdvfmxboltpdirp.supabase.co",
+  "supabase_anon_key": "sb_publishable_LAK58dRXTAVIW1QflYrpSg_V66jk2dK",
   "google_enabled": false,
   "app_id": "app.goldshop.trialsa",
   "exe_name": "SaudiTrial"
