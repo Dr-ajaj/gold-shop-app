@@ -9,7 +9,7 @@ import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/pieces/piece_form.dart' show piecePhotoPickerProvider;
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
-import 'package:gold_shop_app/features/support_chat/support_chat_page.dart' show VoiceBar, clockOf;
+import 'package:gold_shop_app/features/support_chat/support_chat_page.dart' show PendingPhoto, VoiceBar, clockOf;
 import 'package:material_ui/material_ui.dart';
 
 import 'chat_providers.dart';
@@ -130,6 +130,9 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
 
   bool _busy = false;
 
+  /// The picture waiting to be sent with its words.
+  Uint8List? _photo;
+
   /// The microphone while recording, and the seconds so far.
   VoiceRecorder? _mic;
   Timer? _seconds;
@@ -161,7 +164,10 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
     setState(() => _mic = null);
     try {
       if (!send) return await mic.cancel();
-      await ref.read(chatProvider)!.send(widget.peer, voice: await mic.stop());
+      final voice = await mic.stop();
+      // As in WhatsApp: the picture with its words, then the recording.
+      await _send();
+      await _chat!.send(widget.peer, voice: voice);
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
     } on Exception {
@@ -178,14 +184,14 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
     super.dispose();
   }
 
-  Future<void> _send({bool photo = false}) async {
-    if (_busy || (!photo && _text.text.trim().isEmpty)) return;
+  Future<void> _send() async {
+    final photo = _photo;
+    if (_busy || (photo == null && _text.text.trim().isEmpty)) return;
     setState(() => _busy = true);
     try {
-      final bytes = photo ? await _pick() : null;
-      if (photo && bytes == null) return;
-      await ref.read(chatProvider)!.send(widget.peer, text: photo ? '' : _text.text, photo: bytes);
-      if (!photo) _text.clear();
+      await _chat!.send(widget.peer, text: _text.text, photo: photo);
+      _text.clear();
+      _photo = null;
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
     } on Exception {
@@ -195,11 +201,22 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
     }
   }
 
+  Future<void> _pickPhoto() async {
+    try {
+      final bytes = await _pick();
+      if (bytes != null && mounted) setState(() => _photo = bytes);
+    } on DataException catch (e) {
+      if (mounted) showToast(context, e.messageAr);
+    } on Exception {
+      if (mounted) showToast(context, 'تعذّر فتح الصورة');
+    }
+  }
+
   Widget _composer(BuildContext context) {
     final c = context.shop;
     return Row(
       children: [
-        IconButton(tooltip: 'صورة', onPressed: _busy ? null : () => _send(photo: true), icon: Icon(Icons.photo_camera_outlined, color: c.value)),
+        IconButton(tooltip: 'صورة', onPressed: _busy ? null : _pickPhoto, icon: Icon(Icons.photo_camera_outlined, color: c.value)),
         Expanded(
           child: TextField(
             key: const ValueKey('chatText'),
@@ -210,21 +227,28 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
             onChanged: (v) {
               if (v.trim().isNotEmpty) _chat?.typing(widget.peer);
             },
-            decoration: const InputDecoration(hintText: 'اكتب رسالتك…', counterText: ''),
+            decoration: InputDecoration(hintText: _photo == null ? 'اكتب رسالتك…' : 'أضف تعليقاً…', counterText: ''),
           ),
         ),
-        const SizedBox(width: 8),
-        // The microphone while nothing is typed, «إرسال» after.
+        // The microphone alone while there is nothing to send; beside «إرسال»
+        // after that.
         ValueListenableBuilder(
           valueListenable: _text,
           builder: (_, value, _) {
-            final voice = value.text.trim().isEmpty;
-            return _round(
-              context,
-              key: ValueKey(voice ? 'chatMic' : 'chatSend'),
-              tooltip: voice ? 'رسالة صوتية' : 'إرسال',
-              icon: voice ? Icons.mic_none_rounded : Icons.send_rounded,
-              onPressed: _busy ? null : (voice ? _record : _send),
+            final empty = value.text.trim().isEmpty && _photo == null;
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!empty) IconButton(key: const ValueKey('chatMicBeside'), tooltip: 'رسالة صوتية', onPressed: _busy ? null : _record, icon: Icon(Icons.mic_none_rounded, color: c.value)),
+                const SizedBox(width: 8),
+                _round(
+                  context,
+                  key: ValueKey(empty ? 'chatMic' : 'chatSend'),
+                  tooltip: empty ? 'رسالة صوتية' : 'إرسال',
+                  icon: empty ? Icons.mic_none_rounded : Icons.send_rounded,
+                  onPressed: _busy ? null : (empty ? _record : _send),
+                ),
+              ],
             );
           },
         ),
@@ -326,6 +350,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
                 children: [if (p.typing) const _Typing(), for (final m in p.messages.reversed) _Bubble(m)],
               ),
             ),
+            if (_photo case final p?) Padding(padding: const EdgeInsets.only(bottom: 8), child: PendingPhoto(p, key: const ValueKey('chatPending'), onRemove: () => setState(() => _photo = null))),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
               child: _mic == null ? _composer(context) : _recording(context, _recorded),

@@ -35,7 +35,8 @@ class PricesCard extends ConsumerWidget {
     final fx = ps?.fx;
     // Prices already shown in the display currency need no second line.
     final conv = LocalCur.showcase ? null : fx?.pick(ps!.convSide);
-    final unit = saudi ? 'ر.س' : mode == LiraMode.oldLira ? 'ل.س قديمة' : 'ل.س جديدة';
+    final fxUnit = saudi ? _dollarUnit : null;
+    final unit = fxUnit != null ? fxUnit.$1 : mode == LiraMode.oldLira ? 'ل.س قديمة' : 'ل.س جديدة';
     return SnowCap(
       seed: 'pricesCard',
       child: GCard(
@@ -67,8 +68,8 @@ class PricesCard extends ConsumerWidget {
             ),
             _PRow(
               pill: const _KPill(label: 'الدولار', usd: true),
-              a: _FxValue(k: 'شراء ($unit)', v: saudi ? _sarBuy : fx?.buy, mode: mode, sar: saudi),
-              b: _FxValue(k: tx('مبيع ($unit)', 'بيع ($unit)'), v: saudi ? _sarSell : fx?.sell, mode: mode, sar: saudi),
+              a: _FxValue(k: 'شراء ($unit)', v: fxUnit != null ? fxUnit.$2 : fx?.buy, mode: mode, sar: saudi),
+              b: _FxValue(k: tx('مبيع ($unit)', 'بيع ($unit)'), v: fxUnit != null ? fxUnit.$3 : fx?.sell, mode: mode, sar: saudi),
             ),
             if (ps != null && !ps.hasPrices) SmallText(tx('لا توجد أسعار محفوظة بعد', 'لا توجد أسعار محفوظة بعد'), color: c.label),
             if (ps?.fallbackNotice != null) SmallText(ps!.fallbackNotice!, key: const ValueKey('fxFallback'), color: c.label),
@@ -296,6 +297,17 @@ class _KPill extends StatelessWidget {
 /// Typical exchange-shop spread around the peg (sample values).
 const _sarBuy = 3.74, _sarSell = 3.76;
 
+/// «الدولار» in a Saudi shop: (unit, buy, sell) in the currency chosen in the
+/// settings. Riyals while amounts are shown in riyals or in dollars; any other
+/// currency has the one rate the amounts are converted with.
+(String, double, double) get _dollarUnit => switch (DispCur.cur) {
+  DisplayCurrency.sar || DisplayCurrency.usd => (DisplayCurrency.sar.symbol, _sarBuy, _sarSell),
+  _ => (DispCur.sym, DispCur.rate, DispCur.rate),
+};
+
+/// 3.76, 3.6725, 0.709: a rate below one keeps its third decimal.
+String _rateText(double v) => v < 1 ? v.toStringAsFixed(3) : f2(v);
+
 class _PriceValue extends StatelessWidget {
   const _PriceValue({required this.k, required this.usd, required this.conv, required this.mode, this.syp, this.size = 19});
   final String k;
@@ -314,7 +326,7 @@ class _PriceValue extends StatelessWidget {
         Text(k, style: TextStyle(fontSize: 11, color: c.label, height: 1.2)),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: FittedBox(fit: BoxFit.scaleDown, child: NumText(usd == null ? '—' : LocalCur.money(usd), size: size)),
+          child: FittedBox(fit: BoxFit.scaleDown, child: usd == null || !LocalCur.showcase ? NumText(usd == null ? '—' : LocalCur.money(usd), size: size) : _LocalPrice(usd!, size: size)),
         ),
         if (syp != null)
           Align(
@@ -329,6 +341,25 @@ class _PriceValue extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The number in full size, its currency small on its left.
+class _LocalPrice extends StatelessWidget {
+  const _LocalPrice(this.usd, {required this.size});
+  final double usd, size;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    textDirection: TextDirection.rtl,
+    crossAxisAlignment: CrossAxisAlignment.baseline,
+    textBaseline: TextBaseline.alphabetic,
+    children: [
+      NumText(LocalCur.n2(usd), size: size),
+      const SizedBox(width: 4),
+      Text(LocalCur.sym, style: TextStyle(fontSize: size * .55, color: context.shop.label, fontWeight: FontWeight.w500)),
+    ],
+  );
 }
 
 class _FxValue extends StatelessWidget {
@@ -347,7 +378,7 @@ class _FxValue extends StatelessWidget {
         Text(k, style: TextStyle(fontSize: 11, color: c.label, height: 1.2)),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: v == null ? const NumText('—') : sar ? NumText(f2(v!), size: 18) : LiraNum(v!, mode: mode, size: 18),
+          child: v == null ? const NumText('—') : sar ? NumText(_rateText(v!), size: 18) : LiraNum(v!, mode: mode, size: 18),
         ),
       ],
     );

@@ -162,6 +162,32 @@ class ShopConfig {
   final String hubUrl, hubKey;
   bool get hasHub => hubUrl.isNotEmpty && hubKey.isNotEmpty;
 
+  /// The same shop under the name its server gives it ('' = keep).
+  ShopConfig named(String name) => name.isEmpty || name == nameAr
+      ? this
+      : ShopConfig(
+          shopId: shopId,
+          nameAr: name,
+          nameEn: nameEn,
+          customerNo: customerNo,
+          owner: owner,
+          taglineAr: taglineAr,
+          colors: colors,
+          logoAsset: logoAsset,
+          logoMaskAsset: logoMaskAsset,
+          supabaseUrl: supabaseUrl,
+          supabaseAnonKey: supabaseAnonKey,
+          googleEnabled: googleEnabled,
+          hubUrl: hubUrl,
+          hubKey: hubKey,
+          screenThemes: screenThemes,
+          shamcashQrAsset: shamcashQrAsset,
+          country: country,
+          appName: appName,
+          logoGold: logoGold,
+          logoStar: logoStar,
+        );
+
   factory ShopConfig.fromJson(String shopId, Map<String, Object?> j, {String? dir}) {
     dir ??= 'shops/$shopId';
     return ShopConfig(

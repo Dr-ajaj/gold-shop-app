@@ -38,6 +38,8 @@ begin
 
   -- Some migrations keep things open for shops that were already running. This one is new: its plan decides.
   delete from public.shop_features where shop_id = v_shop;
+  -- Every tool is built and tested: the hub's switches and packages decide.
+  update public.features set released = true where not released;
   alter table public.shops disable trigger shops_guard_license;  -- the plan columns are the developer's; put back below
   update public.shops set staff_limit = null, staff_limit_set = false where id = v_shop;
   alter table public.shops enable trigger shops_guard_license;

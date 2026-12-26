@@ -7,8 +7,11 @@ import 'package:gold_shop_app/core/theme/slide_transitions.dart';
 /// sits on in the tab bar (RTL-aware) while the old one shifts
 /// [kSlideParallax] of the width the other way.
 class SlidingBranchContainer extends StatefulWidget {
-  const SlidingBranchContainer({super.key, required this.currentIndex, required this.children});
+  const SlidingBranchContainer({super.key, required this.currentIndex, this.order = const [], required this.children});
   final int currentIndex;
+
+  /// Branch indexes as they stand in the tab bar; empty = 0, 1, 2…
+  final List<int> order;
   final List<Widget> children;
 
   @override
@@ -16,7 +19,7 @@ class SlidingBranchContainer extends StatefulWidget {
 }
 
 class _SlidingBranchContainerState extends State<SlidingBranchContainer> with SingleTickerProviderStateMixin {
-  late final AnimationController _anim = AnimationController(vsync: this, duration: kSlideDuration, value: 1)
+  late final AnimationController _anim = AnimationController(vsync: this, duration: slideDuration, value: 1)
     ..addStatusListener((s) {
       if (s == AnimationStatus.completed && _from != null && mounted) setState(() => _from = null);
     });
@@ -37,9 +40,11 @@ class _SlidingBranchContainerState extends State<SlidingBranchContainer> with Si
       return;
     }
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    // Higher branch index sits further along the reading direction:
-    // to the left in RTL, to the right in LTR.
-    final toLeft = (widget.currentIndex > old.currentIndex) == rtl;
+    // A later tab sits further along the reading direction: to the left in
+    // RTL, to the right in LTR. The branch index is not the place in the bar
+    // («الورشة» is branch 4 but stands before «الإعدادات», branch 3).
+    int place(int branch) => widget.order.contains(branch) ? widget.order.indexOf(branch) : branch;
+    final toLeft = (place(widget.currentIndex) > place(old.currentIndex)) == rtl;
     _enterSide = toLeft ? -1 : 1;
     _from = old.currentIndex;
     _anim.forward(from: 0);
@@ -75,7 +80,8 @@ class _SlidingBranchContainerState extends State<SlidingBranchContainer> with Si
                     : 0.0;
                 return FractionalTranslation(translation: Offset(dx, 0), child: child);
               },
-              child: ColoredBox(color: bg, child: widget.children[i]),
+              // Moved as one picture, not painted again on every frame.
+              child: RepaintBoundary(child: ColoredBox(color: bg, child: widget.children[i])),
             ),
           ),
         ),

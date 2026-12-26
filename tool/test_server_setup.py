@@ -60,6 +60,7 @@ class RunIt(unittest.TestCase):
         self.assertEqual(self.psql("-c", "select value #>> '{}' from public.app_config where key = 'manifest_url'"), "https://dr-ajaj.github.io/myshop/latest.json")
         self.assertEqual(self.psql("-c", "select jobname from cron.job order by 1"), "chat-purge-hourly\nsync_min_build\ntrim-cron-log-daily")
         self.assertEqual(self.psql("-c", "select count(*) from public.shop_features"), "0")
+        self.assertEqual(self.psql("-c", "select count(*) from public.features where not released"), "0")
         self.assertEqual(self.psql("-c", "select count(*) from storage.buckets where not public"), "1")
         # No other shop's name anywhere in the data.
         dump = subprocess.run(["pg_dump", "--data-only", "-d", self.db], capture_output=True, text=True, check=True).stdout

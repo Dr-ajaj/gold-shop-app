@@ -49,8 +49,12 @@ void main() {
     for (final f in ['app_icon.png', 'app_icon_foreground.png', 'logo.png', 'logo_mask.png', for (final n in webIcons) 'web/$n']) {
       expect(File('$dir/$f').existsSync(), isTrue, reason: f);
     }
+    final html = id.indexHtml(read('web/index.html'));
+    expect(html, contains('src="assets/saudi/saudi_base/logo.png"'), reason: 'its logo while the app loads');
+    expect(id.indexHtml(html), html);
     final dar = of('dar_dahab', jsonDecode(read('shops/dar_dahab/shop.json')) as Map<String, dynamic>);
     expect(dar.pubspec(pub), read('pubspec.yaml'));
+    expect(dar.indexHtml(html), read('web/index.html'), reason: 'no splash of another shop');
   });
 
   test('a file that changed shape fails instead of keeping the old name', () {

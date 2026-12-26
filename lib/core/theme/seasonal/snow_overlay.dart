@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,8 +12,11 @@ import 'package:material_ui/material_ui.dart';
 /// repainted. Paused while the app is in the background. With
 /// reduce-motion (`MediaQuery.disableAnimations`) fewer, slower flakes.
 class SnowOverlay extends StatelessWidget {
-  const SnowOverlay({super.key, required this.enabled, required this.child, this.seed = 7});
+  const SnowOverlay({super.key, required this.enabled, required this.child, this.seed = 7, this.light = false});
   final bool enabled;
+
+  /// See [SnowField.light].
+  final bool light;
   final Widget child;
 
   /// Random seed of the flake field (tests / screenshots).
@@ -27,7 +32,7 @@ class SnowOverlay extends StatelessWidget {
         child: IgnorePointer(
           child: AnimatedSwitcher(
             duration: const Duration(milliseconds: 600),
-            child: enabled ? SnowField(key: const ValueKey('snowField'), seed: seed) : const SizedBox.shrink(),
+            child: enabled ? SnowField(key: const ValueKey('snowField'), seed: seed, light: light) : const SizedBox.shrink(),
           ),
         ),
       ),
@@ -37,8 +42,15 @@ class SnowOverlay extends StatelessWidget {
 
 /// The animated flakes (fills its box).
 class SnowField extends StatefulWidget {
-  const SnowField({super.key, this.seed = 7});
+  const SnowField({super.key, this.seed = 7, this.light = false});
   final int seed;
+
+  /// Saudi app (2026-12-26): snow on every screen frame kept the phone drawing
+  /// the whole page without end. Here it moves [lightPerSecond] times a second
+  /// and stands still from a touch until [lightRest] after it, so a swipe or a
+  /// scroll has the phone to itself.
+  final bool light;
+  static const lightPerSecond = 20, lightRest = Duration(milliseconds: 400);
 
   /// Flakes per screen area (clamped to [minFlakes]..[maxFlakes]).
   static const minFlakes = 60, maxFlakes = 90, reducedFlakes = 24;
@@ -52,12 +64,37 @@ class _SnowFieldState extends State<SnowField> with SingleTickerProviderStateMix
   final _time = ValueNotifier<double>(0);
   Duration _last = Duration.zero;
   double _t = 0;
+  Timer? _steps, _rest;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _ticker.start();
+    if (widget.light) GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
+    _run(true);
+  }
+
+  void _run(bool on) {
+    _rest?.cancel();
+    if (widget.light) {
+      _steps?.cancel();
+      const step = 1 / SnowField.lightPerSecond;
+      _steps = on ? Timer.periodic(const Duration(milliseconds: 1000 ~/ SnowField.lightPerSecond), (_) => _time.value = _t += step) : null;
+    } else if (on && !_ticker.isActive) {
+      _last = Duration.zero;
+      _ticker.start();
+    } else if (!on && _ticker.isActive) {
+      _ticker.stop();
+    }
+  }
+
+  void _onPointer(PointerEvent e) {
+    if (e is PointerDownEvent) {
+      _run(false);
+    } else if (e is PointerUpEvent || e is PointerCancelEvent) {
+      _rest?.cancel();
+      _rest = Timer(SnowField.lightRest, () => _run(true));
+    }
   }
 
   void _tick(Duration d) {
@@ -68,19 +105,14 @@ class _SnowFieldState extends State<SnowField> with SingleTickerProviderStateMix
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    final active = state == AppLifecycleState.resumed;
-    if (active && !_ticker.isActive) {
-      _last = Duration.zero;
-      _ticker.start();
-    } else if (!active && _ticker.isActive) {
-      _ticker.stop();
-    }
-  }
+  void didChangeAppLifecycleState(AppLifecycleState state) => _run(state == AppLifecycleState.resumed);
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (widget.light) GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
+    _steps?.cancel();
+    _rest?.cancel();
     _ticker.dispose();
     _time.dispose();
     super.dispose();

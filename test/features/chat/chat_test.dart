@@ -10,13 +10,23 @@ import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/fake/fake_backend.dart' show FakeVoiceRecorder;
 import 'package:gold_shop_app/features/chat/chat_pages.dart';
 import 'package:gold_shop_app/features/chat/chat_providers.dart';
-import 'package:gold_shop_app/features/support_chat/support_chat_page.dart' show VoiceBar;
+import 'package:gold_shop_app/features/pieces/piece_form.dart' show piecePhotoPickerProvider;
+import 'package:gold_shop_app/features/support_chat/support_chat_page.dart' show SupportChatPage, VoiceBar;
+// ignore: depend_on_referenced_packages
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _Clock implements AppClock {
   DateTime at = DateTime(2026, 11, 5, 12);
   @override
   DateTime now() => at;
+}
+
+class _OnePicture extends ImagePickerPlatform {
+  _OnePicture(this.bytes);
+  final Uint8List bytes;
+  @override
+  Future<XFile?> getImageFromSource({required ImageSource source, ImagePickerOptions options = const ImagePickerOptions()}) async => XFile.fromData(bytes);
 }
 
 void main() {
@@ -133,4 +143,65 @@ void main() {
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 1));
   });
+
+  // As in WhatsApp (2026-12-26): a picture waits with its words, and the
+  // microphone never goes away.
+  for (final support in [false, true]) {
+    testWidgets('picture, words and a recording together (${support ? 'support' : 'staff'})', (t) async {
+      final png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+      ImagePickerPlatform.instance = _OnePicture(png);
+      final shop = ShopConfig.fromJson('dar_dahab', (jsonDecode(File('shops/dar_dahab/shop.json').readAsStringSync()) as Map).cast<String, Object?>());
+      final f = FakeBackend(signedInAs: Role.owner, showcase: true);
+      f.chat!.replyAfter = null;
+      await t.pumpWidget(ProviderScope(
+        overrides: [
+          dataBackendProvider.overrideWithValue(DataBackend.fake(f)),
+          chatRecorderProvider.overrideWithValue(FakeVoiceRecorder(f)),
+          piecePhotoPickerProvider.overrideWithValue(({required camera}) async => png),
+        ],
+        child: MaterialApp(
+          theme: buildTheme(shop.colors),
+          home: Directionality(textDirection: TextDirection.rtl, child: support ? const SupportChatPage() : const ChatPage('m1')),
+        ),
+      ));
+      await t.pumpAndSettle();
+      Future<void> tap(Finder x) async {
+        await t.tap(x);
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+        await t.pump();
+        await t.pump();
+      }
+
+      Finder k(String key) => find.byKey(ValueKey(key));
+      Future<List<SupportMessage>> thread() async => (await t.runAsync(() => f.supportChat.thread()))!;
+      Future<List<ChatMessage>> staff() async => (await t.runAsync(() => f.chat!.watch().first))!.firstWhere((c) => c.id == 'm1').messages;
+      final before = support ? (await thread()).length : (await staff()).length;
+      await tap(support ? k('supPhoto') : find.byTooltip('صورة'));
+      if (!support) {
+        await t.pumpAndSettle();
+        await tap(find.text('المعرض'));
+        await t.pumpAndSettle();
+      }
+      expect(k(support ? 'supPending' : 'chatPending'), findsOneWidget);
+      expect(k(support ? 'supMicInField' : 'chatMicBeside'), findsOneWidget);
+      await t.enterText(k(support ? 'supText' : 'chatText'), 'هذه القطعة');
+      await t.pump();
+      expect(k(support ? 'supMicInField' : 'chatMicBeside'), findsOneWidget);
+      await tap(k(support ? 'supMicInField' : 'chatMicBeside'));
+      expect(k(support ? 'supPending' : 'chatPending'), findsOneWidget, reason: 'still seen while recording');
+      await t.pump(const Duration(seconds: 2));
+      await tap(k(support ? 'supRecSend' : 'chatSendVoice'));
+      await t.pump(const Duration(milliseconds: 100));
+      if (support) {
+        final m = (await thread()).skip(before).where((x) => !x.fromDeveloper).toList();
+        expect(m.map((x) => (x.media?.kind, x.body)), [(SupportMediaKind.image, 'هذه القطعة'), (SupportMediaKind.voice, '')]);
+      } else {
+        final m = (await staff()).skip(before).toList();
+        expect(m.map((x) => (x.photo != null, x.voice != null, x.text)), [(true, false, 'هذه القطعة'), (false, true, '')]);
+      }
+      expect(k(support ? 'supPending' : 'chatPending'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 5));
+    });
+  }
 }

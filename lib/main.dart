@@ -7,6 +7,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
+import 'app/back_history_stub.dart' if (dart.library.js_interop) 'app/back_history_web.dart';
 import 'core/config/env.dart';
 import 'core/config/shop_config.dart';
 import 'core/providers.dart';
@@ -25,9 +26,10 @@ Future<void> main() async {
   final shop = await ShopConfig.load();
   HomeShop.saudi = shop.isSaudi;
   Terms.saudi = shop.isSaudi;
+  if (shop.isSaudi) ownBrowserHistory();
   final info = await PackageInfo.fromPlatform();
   final build = resolveAppBuild(info.buildNumber);
-  final overrides = [appVersionProvider.overrideWithValue(info.version), appBuildProvider.overrideWithValue(build), shopConfigProvider.overrideWithValue(shop), homeExportSlotProvider.overrideWithValue(homeExportSlotBuilder)];
+  final overrides = [appVersionProvider.overrideWithValue(info.version), appBuildProvider.overrideWithValue(build), shop.isSaudi ? shopConfigProvider.overrideWith((ref) => shop.named(ref.watch(serverShopNameProvider))) : shopConfigProvider.overrideWithValue(shop), homeExportSlotProvider.overrideWithValue(homeExportSlotBuilder)];
   if (Env.trial) {
     Showcase.start();
   } else if (Env.demo) {
@@ -48,7 +50,7 @@ Future<void> main() async {
     } catch (e) {
       debugPrint('no device backup: $e');
     }
-    final backend = await SupabaseBackend.open(backupVault: vault, client: Supabase.instance.client, store: store, appVersion: info.version, appBuild: build, hubUrl: shop.hubUrl, hubKey: shop.hubKey, hubShopId: shop.shopId);
+    final backend = await SupabaseBackend.open(backupVault: vault, client: Supabase.instance.client, store: store, appVersion: info.version, appBuild: build, hubUrl: shop.hubUrl, hubKey: shop.hubKey, hubShopId: shop.shopId, waitForSignIn: !shop.isSaudi);
     overrides.add(dataBackendProvider.overrideWithValue(backend.data));
     if (backend.local.settingsV.autoRefresh) backend.prices.refresh();
   } else {
