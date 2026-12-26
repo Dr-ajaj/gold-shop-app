@@ -1,3 +1,5 @@
+import 'package:gold_shop_app/features/chat/chat_pages.dart';
+import 'package:gold_shop_app/features/chat/chat_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -66,10 +68,16 @@ class AccountChip extends ConsumerWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircleAvatar(
-                radius: 11,
-                backgroundColor: c.value,
-                child: Text(u.initial, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFF7F3ED))),
+              Badge(
+                key: const ValueKey('chatDot'),
+                isLabelVisible: ref.watch(chatUnreadProvider) > 0,
+                backgroundColor: c.danger,
+                smallSize: 9,
+                child: CircleAvatar(
+                  radius: 11,
+                  backgroundColor: c.value,
+                  child: Text(u.initial, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFF7F3ED))),
+                ),
               ),
               const SizedBox(width: 6),
               Flexible(child: Text(u.displayName, overflow: TextOverflow.ellipsis, maxLines: 1)),
@@ -144,6 +152,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
             ),
             if (sync != null) ...[const SizedBox(height: 16), const SyncChip(expand: true)],
             const SizedBox(height: 16),
+            const _ChatRow(),
             AccountCard(email: u.email),
             const SizedBox(height: 4),
             PillButton(
@@ -164,6 +173,34 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// «المراسلة», while the shop has it and there is someone to write to.
+class _ChatRow extends ConsumerWidget {
+  const _ChatRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if ((ref.watch(chatContactsProvider).value ?? const []).isEmpty) return const SizedBox.shrink();
+    final c = context.shop;
+    final unread = ref.watch(chatUnreadProvider);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: ListTile(
+        key: const ValueKey('openChat'),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+        shape: StadiumBorder(side: BorderSide(color: c.line, width: .5)),
+        leading: Icon(Icons.chat_bubble_outline_rounded, color: c.value),
+        title: Text('المراسلة', style: TextStyle(color: c.value, fontWeight: FontWeight.w700)),
+        trailing: unread == 0 ? null : Badge.count(count: unread, backgroundColor: c.danger),
+        onTap: () {
+          final nav = Navigator.of(context, rootNavigator: true);
+          nav.pop();
+          nav.push(MaterialPageRoute<void>(builder: (_) => const ChatListPage()));
+        },
       ),
     );
   }

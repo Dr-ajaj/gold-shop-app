@@ -10,6 +10,7 @@ import 'storage/storage.dart';
 import 'support_chat/support_chat.dart';
 import 'push/push_service.dart';
 import 'fake/fake_backend.dart';
+import 'chat/chat.dart';
 import 'fake/fake_branches.dart';
 import 'pieces/piece_photos.dart';
 import 'sync/feature_store.dart';
@@ -52,6 +53,7 @@ class DataBackend {
     this.whatsNew,
     this.storage,
     this.supportChat,
+    this.chat,
     this.devices,
     this.push,
     this.deviceBackup,
@@ -93,6 +95,7 @@ class DataBackend {
     whatsNew: f.whatsNew,
     storage: f.storage,
     supportChat: f.supportChat,
+    chat: f.chat,
     devices: f.devices,
     push: f.push,
     developerEmails: f.developerEmails,
@@ -159,6 +162,9 @@ class DataBackend {
 
   /// «راسل الدعم» (owner ↔ developer); null = not offered.
   final SupportChatService? supportChat;
+
+  /// «المراسلة» (owner / manager ↔ staff); null = not offered.
+  final ChatService? chat;
   final DevicesService? devices;
 
   /// The daily encrypted copy kept on this device.
@@ -298,6 +304,7 @@ final shopDevicesProvider = FutureProvider.autoDispose<ShopDevices>((ref) async 
   }
 });
 
+final chatProvider = Provider<ChatService?>((ref) => ref.watch(dataBackendProvider).chat);
 final supportChatProvider = Provider<SupportChatService?>((ref) => ref.watch(dataBackendProvider).supportChat);
 final pushServiceProvider = Provider<PushService?>((ref) => ref.watch(dataBackendProvider).push);
 final deviceBackupProvider = Provider<DeviceBackup?>((ref) => ref.watch(dataBackendProvider).deviceBackup);
