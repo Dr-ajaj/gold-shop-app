@@ -27,3 +27,6 @@ create trigger new_device_push after insert on public.client_devices
   for each row execute function private.new_device_push();
 
 revoke execute on function private.new_device_push() from public, anon, authenticated;
+
+create or replace function public.server_version() returns int
+language sql immutable set search_path = '' as $$ select 174 $$;
