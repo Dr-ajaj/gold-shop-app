@@ -61,7 +61,7 @@ class AccountChip extends ConsumerWidget {
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .6),
       child: _HeaderChip(
-        label: 'الحساب: ${u.displayName}',
+        label: tr('الحساب: {0}', [u.displayName]),
         onTap: onTap ?? () => showAccountSheet(context),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 180),
@@ -156,7 +156,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
             AccountCard(email: u.email),
             const SizedBox(height: 4),
             PillButton(
-              label: 'تسجيل الخروج',
+              label: tr('تسجيل الخروج'),
               kind: PillKind.danger,
               expand: true,
               busy: _busy,
@@ -194,7 +194,7 @@ class _ChatRow extends ConsumerWidget {
         contentPadding: const EdgeInsets.symmetric(horizontal: 14),
         shape: StadiumBorder(side: BorderSide(color: c.line, width: .5)),
         leading: Icon(Icons.chat_bubble_outline_rounded, color: c.value),
-        title: Text('المراسلة', style: TextStyle(color: c.value, fontWeight: FontWeight.w700)),
+        title: Text(tr('المراسلة'), style: TextStyle(color: c.value, fontWeight: FontWeight.w700)),
         trailing: unread == 0 ? null : Badge.count(count: unread, backgroundColor: c.danger),
         onTap: () {
           final nav = Navigator.of(context, rootNavigator: true);
@@ -251,7 +251,7 @@ class FreeBadge extends ConsumerWidget {
     if (exp == null) return const SizedBox.shrink();
     final c = context.shop;
     final d = exp.daysLeft;
-    final text = tx('مجانية · باقي $d ${d >= 3 && d <= 10 ? 'أيام' : 'يوم'}', 'مجانية · المتبقي $d ${d >= 3 && d <= 10 ? 'أيام' : 'يوم'}');
+    final text = tx('مجانية · باقي $d ${d >= 3 && d <= 10 ? 'أيام' : 'يوم'}', tr('مجانية · المتبقي {0} {1}', [d, dayUnit(d)]));
     return _HeaderChip(
       label: text,
       soft: true,

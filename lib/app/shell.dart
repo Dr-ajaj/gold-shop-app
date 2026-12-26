@@ -7,6 +7,8 @@ import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/shops/shop_screens.dart' show NavBuilder;
 
+import 'package:gold_shop_app/core/layout/landscape.dart';
+import 'side_rail.dart';
 import 'bottom_nav.dart';
 import 'desktop_panel.dart';
 
@@ -28,11 +30,11 @@ const reportsBranch = 1, customersBranch = 2;
 const workshopBranch = 4;
 
 List<AppTab> get allTabs => [
-  AppTab(0, 'الرئيسية', Icons.home_outlined, Icons.home_rounded),
-  AppTab(1, 'التقارير', Icons.bar_chart_outlined, Icons.bar_chart_rounded),
+  AppTab(0, tr('الرئيسية'), Icons.home_outlined, Icons.home_rounded),
+  AppTab(1, tr('التقارير'), Icons.bar_chart_outlined, Icons.bar_chart_rounded),
   AppTab(2, tx('الزبائن', 'العملاء'), Icons.people_outline, Icons.people_rounded),
-  AppTab(4, 'الورشة', Icons.handyman_outlined, Icons.handyman_rounded),
-  AppTab(3, 'الإعدادات', Icons.settings_outlined, Icons.settings_rounded),
+  AppTab(4, tr('الورشة'), Icons.handyman_outlined, Icons.handyman_rounded),
+  AppTab(3, tr('الإعدادات'), Icons.settings_outlined, Icons.settings_rounded),
 ];
 
 /// Branch indexes in the order of the tab bar.
@@ -121,6 +123,27 @@ class AppShell extends ConsumerWidget {
       );
     }
     final body = saudi ? TabSwipe(onSwipe: swipe, child: shell) : shell;
+    ref.watch(landscapeProvider);
+    if (isPhoneLandscape(context) && bottomNav == null) {
+      return backHome(
+        Scaffold(
+          body: Row(
+            children: [
+              SideRail(tabs: tabs, index: selected, onTap: go, locked: locked),
+              // The camera cut-out on the bar's side is the bar's business.
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeRight: Directionality.of(context) == TextDirection.rtl,
+                  removeLeft: Directionality.of(context) == TextDirection.ltr,
+                  child: body,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return backHome(Scaffold(body: body, bottomNavigationBar: bottomNav?.call(tabs: tabs, index: selected, onTap: go, locked: locked) ?? BottomNav(tabs: tabs, index: selected, onTap: go, locked: locked)));
   }
 }

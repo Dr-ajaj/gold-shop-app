@@ -99,7 +99,7 @@ class SaleDraft {
 
   String get title {
     final names = [for (final p in pieces) p.note, note].map((s) => s.trim()).where((s) => s.isNotEmpty);
-    return names.isEmpty ? 'مسودة' : names.join('، ');
+    return names.isEmpty ? tr('مسودة') : names.join(tr('، '));
   }
 
   static Map<String, Object?>? _pieceJson(ShopPiece? p) => p?.toJson();

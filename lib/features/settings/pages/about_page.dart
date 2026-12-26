@@ -1,3 +1,4 @@
+import 'package:gold_core/gold_core.dart' show tr;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -22,9 +23,9 @@ class AboutPage extends ConsumerWidget {
     final url = downloadPageUrl(shop.shopId);
     // «حساب العرض»: the real owner's name is not shown to visitors.
     final showcase = ref.watch(authServiceProvider).current.user?.email == Showcase.email;
-    final ownerName = showcase ? 'نسخة عرض' : (shop.owner.isNotEmpty ? shop.owner : shop.nameAr);
+    final ownerName = showcase ? tr('نسخة عرض') : (shop.owner.isNotEmpty ? shop.owner : shop.nameAr);
     return SubPage(
-      title: 'حول التطبيق',
+      title: tr('حول التطبيق'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -35,21 +36,21 @@ class AboutPage extends ConsumerWidget {
                 SizedBox(width: 180, height: 110, child: Image.asset(shop.logoAsset, fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox())),
                 const SizedBox(height: 10),
                 Text('${shop.nameAr} · ${shop.nameEn.toUpperCase()}', style: TextStyle(fontFamily: AppFonts.heading, fontSize: 20, color: c.value)),
-                Text(shop.taglineAr, style: TextStyle(fontSize: 13, color: c.label)),
+                Text(tr(shop.taglineAr), style: TextStyle(fontSize: 13, color: c.label)),
               ],
             ),
           ),
           ListCard(
             children: [
-              ListRow(title: 'الإصدار', trailing: Text('v$version', key: const ValueKey('aboutVersion'), textDirection: TextDirection.ltr, style: numberStyle(c, size: 14, weight: FontWeight.w500))),
-              ListRow(title: 'المالك: $ownerName', trailing: Text('#${shop.customerNo}', key: const ValueKey('aboutCustomer'), style: TextStyle(fontSize: 13, color: c.label))),
-              ListRow(title: 'النوع', trailing: Text('نسخة مدفوعة', style: TextStyle(fontSize: 13, color: c.label))),
+              ListRow(title: tr('الإصدار'), trailing: Text('v$version', key: const ValueKey('aboutVersion'), textDirection: TextDirection.ltr, style: numberStyle(c, size: 14, weight: FontWeight.w500))),
+              ListRow(title: tr('المالك: {0}', [ownerName]), trailing: Text('#${shop.customerNo}', key: const ValueKey('aboutCustomer'), style: TextStyle(fontSize: 13, color: c.label))),
+              ListRow(title: tr('النوع'), trailing: Text(tr('نسخة مدفوعة'), style: TextStyle(fontSize: 13, color: c.label))),
             ],
           ),
           ShopCard(
             child: Column(
               children: [
-                const CardTitle('صفحة تنزيل التطبيق'),
+                CardTitle(tr('صفحة تنزيل التطبيق')),
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.line, width: .5)),

@@ -4,6 +4,7 @@
 /// `homeExportSlotProvider.overrideWithValue(homeExportSlotBuilder)`.
 library;
 
+import 'package:gold_core/gold_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/widgets/widgets.dart';
@@ -25,7 +26,7 @@ class _HomeExportState extends State<_HomeExport> {
     if (_open) return ExportCard(onClose: () => setState(() => _open = false));
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
-      child: PillButton(label: 'تصدير السجل', kind: PillKind.ghost, expand: true, icon: const Icon(Icons.ios_share), onPressed: () => setState(() => _open = true)),
+      child: PillButton(label: tr('تصدير السجل'), kind: PillKind.ghost, expand: true, icon: const Icon(Icons.ios_share), onPressed: () => setState(() => _open = true)),
     );
   }
 }

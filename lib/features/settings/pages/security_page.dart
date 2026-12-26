@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gold_core/gold_core.dart' show tx;
+import 'package:gold_core/gold_core.dart' show tx, tr;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/theme/app_theme.dart';
@@ -16,7 +16,7 @@ class SecurityPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final lock = ref.watch(appLockProvider);
     return SubPage(
-      title: 'الأمان',
+      title: tr('الأمان'),
       child: ListenableBuilder(
         listenable: lock,
         builder: (context, _) {
@@ -30,7 +30,7 @@ class SecurityPage extends ConsumerWidget {
             if (!ok) {
               showToast(context, tx('لم يتم التحقق، ولم يُفعَّل القفل', 'لم يتم التحقق، ولم يُفعّل القفل'));
             } else {
-              showToast(context, on ? 'تم التشغيل ✓' : 'تم الإيقاف');
+              showToast(context, on ? tr('تم التشغيل ✓') : tr('تم الإيقاف'));
             }
           }
 
@@ -39,10 +39,10 @@ class SecurityPage extends ConsumerWidget {
               final pin = await _askNewPin(context);
               if (pin == null || !context.mounted) return;
               await lock.setPin(pin);
-              if (context.mounted) showToast(context, 'تم التشغيل ✓');
+              if (context.mounted) showToast(context, tr('تم التشغيل ✓'));
             } else {
               await lock.disablePin();
-              if (context.mounted) showToast(context, 'تم الإيقاف');
+              if (context.mounted) showToast(context, tr('تم الإيقاف'));
             }
           }
 
@@ -56,7 +56,7 @@ class SecurityPage extends ConsumerWidget {
                     key: const ValueKey('lockFace'),
                     leading: const IconBox(Icons.face_outlined),
                     title: 'Face ID',
-                    subtitle: 'فتح التطبيق بالوجه',
+                    subtitle: tr('فتح التطبيق بالوجه'),
                     value: cfg.face,
                     onChanged: (v) => toggleBio(BiometricKind.face, v),
                   ),
@@ -64,16 +64,16 @@ class SecurityPage extends ConsumerWidget {
                   ToggleRow(
                     key: const ValueKey('lockFinger'),
                     leading: const IconBox(Icons.fingerprint),
-                    title: 'بصمة الإصبع',
-                    subtitle: 'فتح التطبيق بالبصمة',
+                    title: tr('بصمة الإصبع'),
+                    subtitle: tr('فتح التطبيق بالبصمة'),
                     value: cfg.finger,
                     onChanged: (v) => toggleBio(BiometricKind.fingerprint, v),
                   ),
                   ToggleRow(
                     key: const ValueKey('lockPin'),
                     leading: const IconBox(Icons.dialpad),
-                    title: 'رمز PIN',
-                    subtitle: '4 أرقام',
+                    title: tr('رمز PIN'),
+                    subtitle: tr('4 أرقام'),
                     value: cfg.pin,
                     onChanged: togglePin,
                   ),
@@ -82,7 +82,7 @@ class SecurityPage extends ConsumerWidget {
               PillButton(tx('جرّب شاشة القفل الآن', 'تجربة شاشة القفل الآن'), block: true, onPressed: cfg.any ? lock.lockNow : null),
               Padding(
                 padding: const EdgeInsets.only(top: 10),
-                child: Text(tx('يُقفل تلقائياً عند العودة إلى التطبيق بعد بقائه في الخلفية أكثر من ${lock.relockAfter.inSeconds} ثانية.', 'يُقفل التطبيق تلقائياً عند العودة إليه بعد بقائه في الخلفية أكثر من ${lock.relockAfter.inSeconds} ثانية.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
+                child: Text(tx('يُقفل تلقائياً عند العودة إلى التطبيق بعد بقائه في الخلفية أكثر من ${lock.relockAfter.inSeconds} ثانية.', tr('يُقفل التطبيق تلقائياً عند العودة إليه بعد بقائه في الخلفية أكثر من {0} ثانية.', [lock.relockAfter.inSeconds])), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
               ),
             ],
           );
@@ -129,11 +129,11 @@ class _NewPinSheetState extends State<_NewPinSheet> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SheetTitle(_first == null ? 'اختر رمز PIN من 4 أرقام' : 'أعد كتابة الرمز للتأكيد'),
+        SheetTitle(_first == null ? tr('اختر رمز PIN من 4 أرقام') : tr('أعد كتابة الرمز للتأكيد')),
         if (_msg != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_msg!, style: TextStyle(color: c.danger, fontSize: 13))),
         PinPad(key: ValueKey(_first == null), onComplete: _done, errorTick: _err),
         const SizedBox(height: 12),
-        PillButton('إلغاء', kind: BtnKind.ghost, onPressed: () => Navigator.pop(context)),
+        PillButton(tr('إلغاء'), kind: BtnKind.ghost, onPressed: () => Navigator.pop(context)),
       ],
     );
   }

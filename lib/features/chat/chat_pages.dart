@@ -57,7 +57,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage> with _Ticking {
     }
     return Scaffold(
       backgroundColor: c.bg,
-      appBar: AppBar(backgroundColor: c.bg, title: const Text('المراسلة'), centerTitle: true),
+      appBar: AppBar(backgroundColor: c.bg, title: Text(tr('المراسلة')), centerTitle: true),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -84,7 +84,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage> with _Ticking {
       ),
       title: Text(p.name, style: TextStyle(color: c.value, fontWeight: FontWeight.w700, fontSize: 15)),
       subtitle: Text(
-        p.typing ? '${p.role.labelAr}\nيكتب الآن…' : (last == null ? p.role.labelAr : '${p.role.labelAr}\n${last.summary}'),
+        p.typing ? tr('{0}\nيكتب الآن…', [p.role.labelAr]) : (last == null ? p.role.labelAr : '${p.role.labelAr}\n${last.summary}'),
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(color: c.label, fontSize: 12, height: 1.6),
@@ -99,7 +99,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage> with _Ticking {
                   children: [
                     Icon(Icons.timer_outlined, size: 13, color: c.label),
                     const SizedBox(width: 3),
-                    Text('${left(closes).inHours} س', style: TextStyle(fontSize: 12, color: c.label)),
+                    Text(tr('{0} س', [left(closes).inHours]), style: TextStyle(fontSize: 12, color: c.label)),
                   ],
                 ),
                 const SizedBox(height: 4),
@@ -147,7 +147,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
       if (mounted) showToast(context, e.messageAr);
       return;
     } on Exception {
-      if (mounted) showToast(context, 'تعذّر التسجيل، حاول مرة أخرى');
+      if (mounted) showToast(context, tr('تعذّر التسجيل، حاول مرة أخرى'));
       return;
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -171,7 +171,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
     } on Exception {
-      if (mounted) showToast(context, 'تعذّر الإرسال');
+      if (mounted) showToast(context, tr('تعذّر الإرسال'));
     }
   }
 
@@ -195,7 +195,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
     } on Exception {
-      if (mounted) showToast(context, 'تعذّر الإرسال');
+      if (mounted) showToast(context, tr('تعذّر الإرسال'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -208,7 +208,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
     } on Exception {
-      if (mounted) showToast(context, 'تعذّر فتح الصورة');
+      if (mounted) showToast(context, tr('تعذّر فتح الصورة'));
     }
   }
 
@@ -216,7 +216,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
     final c = context.shop;
     return Row(
       children: [
-        IconButton(tooltip: 'صورة', onPressed: _busy ? null : _pickPhoto, icon: Icon(Icons.photo_camera_outlined, color: c.value)),
+        IconButton(tooltip: tr('صورة'), onPressed: _busy ? null : _pickPhoto, icon: Icon(Icons.photo_camera_outlined, color: c.value)),
         Expanded(
           child: TextField(
             key: const ValueKey('chatText'),
@@ -227,7 +227,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
             onChanged: (v) {
               if (v.trim().isNotEmpty) _chat?.typing(widget.peer);
             },
-            decoration: InputDecoration(hintText: _photo == null ? 'اكتب رسالتك…' : 'أضف تعليقاً…', counterText: ''),
+            decoration: InputDecoration(hintText: _photo == null ? tr('اكتب رسالتك…') : tr('أضف تعليقاً…'), counterText: ''),
           ),
         ),
         // The microphone alone while there is nothing to send; beside «إرسال»
@@ -239,12 +239,12 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
             return Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (!empty) IconButton(key: const ValueKey('chatMicBeside'), tooltip: 'رسالة صوتية', onPressed: _busy ? null : _record, icon: Icon(Icons.mic_none_rounded, color: c.value)),
+                if (!empty) IconButton(key: const ValueKey('chatMicBeside'), tooltip: tr('رسالة صوتية'), onPressed: _busy ? null : _record, icon: Icon(Icons.mic_none_rounded, color: c.value)),
                 const SizedBox(width: 8),
                 _round(
                   context,
                   key: ValueKey(empty ? 'chatMic' : 'chatSend'),
-                  tooltip: empty ? 'رسالة صوتية' : 'إرسال',
+                  tooltip: empty ? tr('رسالة صوتية') : tr('إرسال'),
                   icon: empty ? Icons.mic_none_rounded : Icons.send_rounded,
                   onPressed: _busy ? null : (empty ? _record : _send),
                 ),
@@ -260,7 +260,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
     final c = context.shop;
     return Row(
       children: [
-        IconButton(key: const ValueKey('chatDiscard'), tooltip: 'حذف', onPressed: () => _stopRecording(send: false), icon: Icon(Icons.delete_outline, color: c.danger)),
+        IconButton(key: const ValueKey('chatDiscard'), tooltip: tr('حذف'), onPressed: () => _stopRecording(send: false), icon: Icon(Icons.delete_outline, color: c.danger)),
         Expanded(
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -271,7 +271,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
             ],
           ),
         ),
-        _round(context, key: const ValueKey('chatSendVoice'), tooltip: 'إرسال', icon: Icons.send_rounded, onPressed: () => _stopRecording(send: true)),
+        _round(context, key: const ValueKey('chatSendVoice'), tooltip: tr('إرسال'), icon: Icons.send_rounded, onPressed: () => _stopRecording(send: true)),
       ],
     );
   }
@@ -292,8 +292,8 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(leading: const Icon(Icons.photo_camera_outlined), title: const Text('الكاميرا'), onTap: () => Navigator.pop(ctx, true)),
-            ListTile(leading: const Icon(Icons.photo_outlined), title: const Text('المعرض'), onTap: () => Navigator.pop(ctx, false)),
+            ListTile(leading: const Icon(Icons.photo_camera_outlined), title: Text(tr('الكاميرا')), onTap: () => Navigator.pop(ctx, true)),
+            ListTile(leading: const Icon(Icons.photo_outlined), title: Text(tr('المعرض')), onTap: () => Navigator.pop(ctx, false)),
           ],
         ),
       ),
@@ -320,7 +320,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
           children: [
             Text(p.name, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.value)),
             Text(
-              p.typing ? 'يكتب الآن…' : [p.role.labelAr, if (p.branch.isNotEmpty) p.branch].join(' · '),
+              p.typing ? tr('يكتب الآن…') : [p.role.labelAr, if (p.branch.isNotEmpty) p.branch].join(' · '),
               style: TextStyle(fontSize: 12, color: p.typing ? c.ok : c.label),
             ),
           ],
@@ -338,7 +338,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
                   children: [
                     Icon(Icons.timer_outlined, size: 14, color: c.label),
                     const SizedBox(width: 6),
-                    Text('تُغلق خلال ${_two(rest.inHours)}:${_two(rest.inMinutes % 60)}', style: TextStyle(fontSize: 12, color: c.value)),
+                    Text(tr('تُغلق خلال {0}:{1}', [_two(rest.inHours), _two(rest.inMinutes % 60)]), style: TextStyle(fontSize: 12, color: c.value)),
                   ],
                 ),
               ),
@@ -399,7 +399,7 @@ class _Bubble extends StatelessWidget {
                 Text(_hm(m.at), style: TextStyle(fontSize: 11, color: c.label)),
                 if (m.mine) ...[
                   const SizedBox(width: 4),
-                  Icon(m.seen ? Icons.done_all_rounded : Icons.done_rounded, size: 14, color: m.seen ? c.ok : c.label, semanticLabel: m.seen ? 'قُرئت' : 'أُرسلت'),
+                  Icon(m.seen ? Icons.done_all_rounded : Icons.done_rounded, size: 14, color: m.seen ? c.ok : c.label, semanticLabel: m.seen ? tr('قُرئت') : tr('أُرسلت')),
                 ],
               ],
             ),

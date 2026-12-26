@@ -1,3 +1,4 @@
+import 'package:gold_core/gold_core.dart' show tr;
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -202,7 +203,7 @@ class ShopConfig {
       nameEn: (j['name_en'] as String?) ?? shopId,
       customerNo: (j['customer_no'] as num?)?.toInt() ?? 0,
       owner: (j['owner'] as String?) ?? '',
-      taglineAr: (j['tagline_ar'] as String?) ?? 'حسابات المبيعات والمشتريات',
+      taglineAr: (j['tagline_ar'] as String?) ?? tr('حسابات المبيعات والمشتريات'),
       colors: ShopColors.fromJson((j['colors'] as Map?)?.cast<String, Object?>() ?? const {}),
       logoAsset: '$dir/${(j['logo'] as String?) ?? 'logo.png'}',
       logoMaskAsset: '$dir/${(j['logo_mask'] as String?) ?? 'logo_mask.png'}',

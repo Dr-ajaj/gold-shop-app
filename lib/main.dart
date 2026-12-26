@@ -1,3 +1,5 @@
+import 'package:gold_shop_app/core/layout/direction.dart';
+import 'package:gold_core/gold_core.dart' show tr;
 import 'data/backup/backup_vault.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,6 +20,8 @@ import 'data/providers.dart';
 import 'data/supabase/supabase_backend.dart';
 import 'features/export/home_export_slot.dart';
 import 'features/sales/widgets/sales_view.dart' show homeExportSlotProvider;
+import 'data/sync/app_language.dart' show AppLanguage;
+import 'l10n/en.dart';
 import 'data/sync/device_store.dart';
 import 'features/settings/settings_providers.dart' show appBuildProvider, appVersionProvider;
 
@@ -26,11 +30,13 @@ Future<void> main() async {
   final shop = await ShopConfig.load();
   HomeShop.saudi = shop.isSaudi;
   Terms.saudi = shop.isSaudi;
+  Terms.dictionary = english;
   if (shop.isSaudi) ownBrowserHistory();
   final info = await PackageInfo.fromPlatform();
   final build = resolveAppBuild(info.buildNumber);
   final overrides = [appVersionProvider.overrideWithValue(info.version), appBuildProvider.overrideWithValue(build), shop.isSaudi ? shopConfigProvider.overrideWith((ref) => shop.named(ref.watch(serverShopNameProvider))) : shopConfigProvider.overrideWithValue(shop), homeExportSlotProvider.overrideWithValue(homeExportSlotBuilder)];
   if (Env.trial) {
+    if (shop.isSaudi) await AppLanguage.load(await openDeviceStore(shop.shopId));
     Showcase.start();
   } else if (Env.demo) {
     // Explicit `--dart-define=DEMO=true` (tests / development only).
@@ -44,6 +50,7 @@ Future<void> main() async {
       authOptions: const FlutterAuthClientOptions(authFlowType: AuthFlowType.implicit),
     );
     final store = await openDeviceStore(shop.shopId);
+    if (shop.isSaudi) await AppLanguage.load(store);
     BackupVault? vault;
     try {
       vault = await openDeviceVault(shop.shopId);
@@ -81,16 +88,16 @@ class ConfigErrorApp extends StatelessWidget {
   const ConfigErrorApp({super.key});
 
   @override
-  Widget build(BuildContext context) => const MaterialApp(
+  Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
     home: Directionality(
-      textDirection: TextDirection.rtl,
+      textDirection: appDirection,
       child: Scaffold(
         body: Center(
           child: Padding(
             padding: EdgeInsets.all(24),
             child: Text(
-              'إعدادات الاتصال بالخادم ناقصة.\nلا يعمل التطبيق دونها — تواصل مع الدعم.',
+              tr('إعدادات الاتصال بالخادم ناقصة.\nلا يعمل التطبيق دونها — تواصل مع الدعم.'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 16, height: 1.8),
             ),

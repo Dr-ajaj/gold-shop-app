@@ -4,6 +4,7 @@
 /// app theme — plus optional thin rings on days that have sales.
 library;
 
+import 'package:gold_core/gold_core.dart' show Terms;
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -26,7 +27,7 @@ Future<DateTime?> showDayPicker({
 }) {
   final Widget dialog = Localizations.override(
     context: context,
-    locale: const Locale('ar'),
+    locale: Locale(Terms.english ? 'en' : 'ar'),
     child: DayPickerDialog(
       initialDate: initialDate,
       firstDate: firstDate,

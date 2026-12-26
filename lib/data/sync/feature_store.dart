@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:gold_core/gold_core.dart' show tx;
+import 'package:gold_core/gold_core.dart' show tx, tr;
 import '../models/common.dart';
 import '../watch.dart';
 import 'sync_queue.dart';
@@ -169,7 +169,7 @@ class StaffQuota {
 
 /// «وصلت لحد الموظفين بخطتك (N). لزيادة العدد كلّم المطوّر.»
 String staffLimitMessage(int? limit) =>
-    limit == null ? tx('وصلت لحد الموظفين بخطتك. لزيادة العدد كلّم المطوّر.', 'وصلت إلى الحد الأقصى للموظفين في خطتك. لزيادة العدد تواصل مع المطوّر.') : tx('وصلت لحد الموظفين بخطتك ($limit). لزيادة العدد كلّم المطوّر.', 'وصلت إلى الحد الأقصى للموظفين في خطتك ($limit). لزيادة العدد تواصل مع المطوّر.');
+    limit == null ? tx('وصلت لحد الموظفين بخطتك. لزيادة العدد كلّم المطوّر.', 'وصلت إلى الحد الأقصى للموظفين في خطتك. لزيادة العدد تواصل مع المطوّر.') : tx('وصلت لحد الموظفين بخطتك ($limit). لزيادة العدد كلّم المطوّر.', tr('وصلت إلى الحد الأقصى للموظفين في خطتك ({0}). لزيادة العدد تواصل مع المطوّر.', [limit]));
 
 /// The server's `staff_limit_reached` (P0001) as the app's refusal.
 DataException staffLimitError(int? limit) => DataException('staff_limit', staffLimitMessage(limit));
@@ -182,11 +182,11 @@ bool isStaffLimitMessage(String? message) => message != null && message.contains
 String pieceLimitMessage(String? what, Object? limit) {
   final n = limit == null ? '' : ' ($limit)';
   return switch (what) {
-    'categories' => 'وصلت إلى الحد الأقصى للتصنيفات في نسختك$n. اختر تصنيفاً مستخدماً، أو تواصل مع المطوّر لزيادة العدد.',
-    'designs' => 'وصلت إلى الحد الأقصى للأشكال في نسختك$n. لزيادة العدد تواصل مع المطوّر.',
-    'workshops' => 'وصلت إلى الحد الأقصى للورش في نسختك$n. لزيادة العدد تواصل مع المطوّر.',
-    'karats' => 'وصلت إلى الحد الأقصى للعيارات في نسختك$n. اختر عياراً مستخدماً، أو تواصل مع المطوّر لزيادة العدد.',
-    _ => 'وصلت إلى الحد الأقصى للقطع المعروضة في نسختك$n. لزيادة العدد تواصل مع المطوّر.',
+    'categories' => tr('وصلت إلى الحد الأقصى للتصنيفات في نسختك{0}. اختر تصنيفاً مستخدماً، أو تواصل مع المطوّر لزيادة العدد.', [n]),
+    'designs' => tr('وصلت إلى الحد الأقصى للأشكال في نسختك{0}. لزيادة العدد تواصل مع المطوّر.', [n]),
+    'workshops' => tr('وصلت إلى الحد الأقصى للورش في نسختك{0}. لزيادة العدد تواصل مع المطوّر.', [n]),
+    'karats' => tr('وصلت إلى الحد الأقصى للعيارات في نسختك{0}. اختر عياراً مستخدماً، أو تواصل مع المطوّر لزيادة العدد.', [n]),
+    _ => tr('وصلت إلى الحد الأقصى للقطع المعروضة في نسختك{0}. لزيادة العدد تواصل مع المطوّر.', [n]),
   };
 }
 
@@ -242,11 +242,17 @@ abstract final class Features {
   /// The e-invoice code on the invoice.
   static const zatca = 'zatca';
 
+  /// «واجهة الجوال بالعرض» (v181, Saudi shops, default-open).
+  static const landscape = 'phone_landscape';
+
+  /// «اللغة» (v181, Saudi shops, default-open): English beside Arabic.
+  static const language = 'app_language';
+
   /// Only carries limits (`karats`).
   static const shopLimits = 'shop_limits';
 
   /// Keys open unless the server knows them and keeps them closed.
-  static const defaultOpen = {autoPrices, settingsTools, photoWebp, cashbox, expenses, customers, reports, zakat, whatsapp, zatca};
+  static const defaultOpen = {autoPrices, settingsTools, photoWebp, cashbox, expenses, customers, reports, zakat, whatsapp, zatca, landscape, language};
 
   /// Follow another key on a server that does not know them.
   static const partOf = {cashbox: settingsTools, expenses: settingsTools};

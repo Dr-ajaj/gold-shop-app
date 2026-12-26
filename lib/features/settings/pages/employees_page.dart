@@ -1,3 +1,4 @@
+import 'package:gold_shop_app/core/layout/direction.dart';
 import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -119,7 +120,7 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
   Future<void> _setRole(Member m, Role r) async {
     try {
       await ref.read(membersRepoProvider).update(m.copyWith(role: r));
-      if (mounted) showToast(context, 'تم ✓');
+      if (mounted) showToast(context, tr('تم ✓'));
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
     }
@@ -131,18 +132,18 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
     if (next == null) return; // dismissed
     try {
       await ref.read(membersRepoProvider).update(u.copyWith(accessUntil: () => next.isEmpty ? null : next));
-      if (mounted) showToast(context, 'تم ✓');
+      if (mounted) showToast(context, tr('تم ✓'));
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
     }
   }
 
   Future<void> _remove(Member u) async {
-    final ok = await confirmDialog(context, title: 'إزالة موظف', message: tx('إزالة ${u.email}؟ لن يتمكن من الدخول إلى المحل.', 'إزالة ${u.email}؟ لن يتمكن بعدها من الدخول إلى حساب المحل.'), confirmLabel: 'إزالة', danger: true);
+    final ok = await confirmDialog(context, title: tr('إزالة موظف'), message: tx('إزالة ${u.email}؟ لن يتمكن من الدخول إلى المحل.', tr('إزالة {0}؟ لن يتمكن بعدها من الدخول إلى حساب المحل.', [u.email])), confirmLabel: tr('إزالة'), danger: true);
     if (!ok) return;
     try {
       await ref.read(membersRepoProvider).remove(u.id);
-      if (mounted) showToast(context, 'تمت الإزالة');
+      if (mounted) showToast(context, tr('تمت الإزالة'));
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
     }
@@ -155,7 +156,7 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
             SheetTitle(m.label),
             for (final e in BranchStore.names.entries) ListTile(key: ValueKey('mb_${e.key}'), title: Text(e.value), onTap: () => Navigator.pop(ctx, e.key)),
             // «مشاهدة التقارير»: the owner chooses one branch or all of them.
-            if (m.role == Role.viewer) ListTile(key: const ValueKey('mb_all'), title: const Text('كل الأفرع'), onTap: () => Navigator.pop(ctx, '')),
+            if (m.role == Role.viewer) ListTile(key: const ValueKey('mb_all'), title: Text(tr('كل الأفرع')), onTap: () => Navigator.pop(ctx, '')),
           ],
         ));
     if (picked == null) return;
@@ -182,7 +183,7 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
     // A picked branch lists its own people and whoever sees every branch.
     if (branches?.view case final v?) members.removeWhere((m) => m.role != Role.owner && !branches!.allBranchMembers.contains(m.id) && branches.of(m.id) != v);
     return SubPage(
-      title: 'الموظفون',
+      title: tr('الموظفون'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -192,31 +193,31 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
               for (final u in members)
                 ListRow(
                   key: ValueKey('member_${u.id}'),
-                  leading: IconBox(null, soft: true, round: true, text: u.label.isEmpty ? '؟' : String.fromCharCode(u.label.runes.first).toUpperCase()),
-                  title: u.role == Role.owner ? '${u.label} · صاحب المحل' : u.label,
+                  leading: IconBox(null, soft: true, round: true, text: u.label.isEmpty ? tr('؟') : String.fromCharCode(u.label.runes.first).toUpperCase()),
+                  title: u.role == Role.owner ? tr('{0} · صاحب المحل', [u.label]) : u.label,
                   onTap: branches != null && owner && u.role != Role.owner ? () => _pickBranch(branches, u) : null,
                   subtitle: [
-                    if (branches != null) u.role == Role.owner || branches.allBranchMembers.contains(u.id) ? 'كل الأفرع' : BranchStore.names[branches.of(u.id)]!.replaceFirst('فرع ', ''),
-                    u.pending ? '${u.email} · بانتظار أول دخول' : u.email,
+                    if (branches != null) u.role == Role.owner || branches.allBranchMembers.contains(u.id) ? tr('كل الأفرع') : BranchStore.names[branches.of(u.id)]!.replaceFirst('فرع ', ''),
+                    u.pending ? tr('{0} · بانتظار أول دخول', [u.email]) : u.email,
                     if (u.accessUntil != null) accessUntilLabel(u, ref.watch(todayProvider)),
                   ].join('\n'),
                   subtitleLtr: true,
                   chevron: false,
                   trailing: u.role == Role.owner || !manage || u.blockedByDeveloper
-                      ? TagPill(u.blockedByDeveloper ? 'موقوف من المطوّر' : u.role.labelAr, kind: u.blockedByDeveloper ? TagKind.debt : TagKind.neutral)
+                      ? TagPill(u.blockedByDeveloper ? tr('موقوف من المطوّر') : u.role.labelAr, kind: u.blockedByDeveloper ? TagKind.debt : TagKind.neutral)
                       : Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             RoleSelect(value: u.role, roles: ownerGrantableRoles, onChanged: (r) => _setRole(u, r)),
                             IconButton(
                               key: ValueKey('acc_${u.id}'),
-                              tooltip: 'مدة الصلاحية',
+                              tooltip: tr('مدة الصلاحية'),
                               icon: Icon(Icons.event_outlined, color: u.accessUntil != null && u.expiredOn(ref.watch(todayProvider)) ? c.danger : c.label),
                               onPressed: () => _editAccess(u),
                             ),
                             IconButton(
                               key: ValueKey('rm_${u.id}'),
-                              tooltip: 'إزالة',
+                              tooltip: tr('إزالة'),
                               icon: Icon(Icons.close, color: c.danger),
                               onPressed: () => _remove(u),
                             ),
@@ -230,12 +231,12 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const CardTitle('نقل البضاعة'),
+                  CardTitle(tr('نقل البضاعة')),
                   for (final m in members.where((m) => m.role == Role.manager))
                     Row(
                       children: [
                         Expanded(child: Text(m.label)),
-                        for (final (title, set, id) in [('إرسال', branches.senders, 'send'), ('استلام', branches.receivers, 'recv')]) ...[
+                        for (final (title, set, id) in [(tr('إرسال'), branches.senders, 'send'), (tr('استلام'), branches.receivers, 'recv')]) ...[
                           Text(title, style: TextStyle(fontSize: 13, color: c.label)),
                           Checkbox(
                             key: ValueKey('${id}_${m.id}'),
@@ -255,7 +256,7 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
           if (quota.limit != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(6, 0, 6, 12),
-              child: Text(tx('الموظفين: ${quota.used ?? 0} من ${quota.limit}', 'الموظفون: ${quota.used ?? 0} من ${quota.limit}'), key: const ValueKey('staffQuota'), style: TextStyle(fontSize: 12, color: c.label)),
+              child: Text(tx('الموظفين: ${quota.used ?? 0} من ${quota.limit}', tr('الموظفون: {0} من {1}', [quota.used ?? 0, quota.limit])), key: const ValueKey('staffQuota'), style: TextStyle(fontSize: 12, color: c.label)),
             ),
           if (manage) ...[
             const JoinRequestsCard(),
@@ -264,13 +265,13 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const CardTitle('إضافة موظف'),
+                  CardTitle(tr('إضافة موظف')),
                   LabeledField(label: tx('إيميل الموظف', 'البريد الإلكتروني للموظف'), controller: _email, numeric: true, keyboardType: TextInputType.emailAddress, hint: 'name@example.com', fieldKey: const ValueKey('emEmail')),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Row(
                       children: [
-                        Text('الصلاحية', style: TextStyle(color: c.label)),
+                        Text(tr('الصلاحية'), style: TextStyle(color: c.label)),
                         const Spacer(),
                         RoleSelect(key: const ValueKey('emRole'), value: _role, roles: ownerGrantableRoles, onChanged: (r) => setState(() => _role = r)),
                       ],
@@ -283,22 +284,22 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
                     onChanged: (v) => setState(() => _until = v),
                   ),
                   ErrorLine(_error),
-                  PillButton('إرسال دعوة', block: true, onPressed: _invite),
+                  PillButton(tr('إرسال دعوة'), block: true, onPressed: _invite),
                   if (!Terms.saudi) Padding(
                     padding: const EdgeInsets.only(top: 10),
-                    child: Text('يدخل الموظف بالبريد نفسه (Google أو بريد وكلمة سر) ولا يرى إلا ما تسمح له به.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
+                    child: Text(tr('يدخل الموظف بالبريد نفسه (Google أو بريد وكلمة سر) ولا يرى إلا ما تسمح له به.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
                   ),
                 ],
               ),
             ),
-            PillButton('دعوة موظف (QR)', block: true, onPressed: () {
+            PillButton(tr('دعوة موظف (QR)'), block: true, onPressed: () {
               if (!staffLimitBlocks(context, ref)) showInviteQr(context, ref);
             }),
             const SizedBox(height: 10),
           ],
           if (role?.canSeeActivity ?? false)
             PillButton(
-              'سجل النشاط',
+              tr('سجل النشاط'),
               kind: BtnKind.ghost,
               block: true,
               // Plan (`settings_tools` closed): the log stays shut.
@@ -327,13 +328,13 @@ Future<void> showInviteQr(BuildContext context, WidgetRef ref) async {
   }
   if (!context.mounted) return;
   final url = inviteUrl(shop.shopId, code);
-  final msg = 'انضم لمحل ${shop.nameAr} على التطبيق: $url — رمز الدعوة: $code';
+  final msg = tr('انضم لمحل {0} على التطبيق: {1} — رمز الدعوة: {2}', [shop.nameAr, url, code]);
   await showShopSheet<void>(context, (ctx) {
     final c = ctx.shop;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SheetTitle('دعوة موظف'),
+        SheetTitle(tr('دعوة موظف')),
         Text(tx('خلّي الموظف يصوّر الرمز بكاميرا الموبايل', 'اطلب من الموظف مسح الرمز بكاميرا الجوال'), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: c.label)),
         const SizedBox(height: 10),
         Center(
@@ -354,19 +355,19 @@ Future<void> showInviteQr(BuildContext context, WidgetRef ref) async {
         const SizedBox(height: 10),
         Text(code, key: const ValueKey('inviteCode'), textAlign: TextAlign.center, textDirection: TextDirection.ltr, style: numberStyle(c, size: 26).copyWith(letterSpacing: 4)),
         const SizedBox(height: 12),
-        PillButton('مشاركة الرابط', kind: BtnKind.wa, block: true, onPressed: () => SharePlus.instance.share(ShareParams(text: msg))),
+        PillButton(tr('مشاركة الرابط'), kind: BtnKind.wa, block: true, onPressed: () => SharePlus.instance.share(ShareParams(text: msg))),
         const SizedBox(height: 10),
         PillButton(
-          'نسخ الرابط',
+          tr('نسخ الرابط'),
           kind: BtnKind.ghost,
           block: true,
           onPressed: () async {
             await Clipboard.setData(ClipboardData(text: url));
-            if (ctx.mounted) showToast(ctx, 'تم النسخ ✓');
+            if (ctx.mounted) showToast(ctx, tr('تم النسخ ✓'));
           },
         ),
         const SizedBox(height: 10),
-        PillButton('إغلاق', kind: BtnKind.ghost, block: true, onPressed: () => Navigator.pop(ctx)),
+        PillButton(tr('إغلاق'), kind: BtnKind.ghost, block: true, onPressed: () => Navigator.pop(ctx)),
         Padding(
           padding: const EdgeInsets.only(top: 10),
           child: Text(tx('الرمز لمرة واحدة ولمدة 7 أيام. يُنزّل الموظف التطبيق وينشئ حساباً ويكتب الرمز — ثم توافق عليه من «طلبات الانضمام».', 'الرمز صالح لاستخدام واحد ولمدة 7 أيام. يحمّل الموظف التطبيق وينشئ حساباً ثم يُدخل الرمز، وبعدها توافق عليه من «طلبات الانضمام».'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
@@ -395,7 +396,7 @@ class JoinRequestsCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const CardTitle('طلبات الانضمام'),
+          CardTitle(tr('طلبات الانضمام')),
           for (final r in list)
             Padding(
               key: ValueKey('jr_${r.userId}'),
@@ -407,23 +408,23 @@ class JoinRequestsCard extends ConsumerWidget {
                         ? Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Text(r.email, textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w500, color: c.value)),
+                              Text(r.email, textDirection: TextDirection.ltr, textAlign: startSide, style: TextStyle(fontWeight: FontWeight.w500, color: c.value)),
                               Text(tx('سجّل بالبرنامج', 'سجّل في التطبيق'), key: ValueKey('jrSignup_${r.userId}'), style: TextStyle(fontSize: 11, color: c.label)),
                             ],
                           )
-                        : Text(r.email, textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w500, color: c.value)),
+                        : Text(r.email, textDirection: TextDirection.ltr, textAlign: startSide, style: TextStyle(fontWeight: FontWeight.w500, color: c.value)),
                   ),
-                  PillButton('موافقة', key: ValueKey('jrOk_${r.userId}'), size: BtnSize.xs, onPressed: () {
+                  PillButton(tr('موافقة'), key: ValueKey('jrOk_${r.userId}'), size: BtnSize.xs, onPressed: () {
                     if (!staffLimitBlocks(context, ref)) showShopSheet<void>(context, (_) => _ApproveJoinSheet(request: r));
                   }),
                   const SizedBox(width: 6),
                   PillButton(
-                    'رفض',
+                    tr('رفض'),
                     key: ValueKey('jrNo_${r.userId}'),
                     kind: BtnKind.danger,
                     size: BtnSize.xs,
                     onPressed: () async {
-                      final ok = await confirmDialog(context, title: 'رفض الطلب', message: 'رفض ${r.email}؟', confirmLabel: 'رفض', danger: true);
+                      final ok = await confirmDialog(context, title: tr('رفض الطلب'), message: tr('رفض {0}؟', [r.email]), confirmLabel: tr('رفض'), danger: true);
                       if (!ok) return;
                       try {
                         await ref.read(invitesRepoProvider).reject(r.userId);
@@ -482,18 +483,18 @@ class _ApproveJoinSheetState extends ConsumerState<_ApproveJoinSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SheetTitle('موافقة على موظف'),
+        SheetTitle(tr('موافقة على موظف')),
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Text(widget.request.email, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w500)),
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Row(children: [Text('الصلاحية', style: TextStyle(color: c.label)), const Spacer(), RoleSelect(key: const ValueKey('jrRole'), value: _role, roles: ownerGrantableRoles, onChanged: (r) => setState(() => _role = r))]),
+          child: Row(children: [Text(tr('الصلاحية'), style: TextStyle(color: c.label)), const Spacer(), RoleSelect(key: const ValueKey('jrRole'), value: _role, roles: ownerGrantableRoles, onChanged: (r) => setState(() => _role = r))]),
         ),
         AccessUntilPicker(value: _until, today: ref.watch(todayProvider), onChanged: (v) => setState(() => _until = v)),
         ErrorLine(_error),
-        PillButton(_busy ? tx('جارٍ الحفظ…', 'جارٍ الحفظ…') : 'موافقة', key: const ValueKey('jrSave'), block: true, onPressed: _busy ? null : _save),
+        PillButton(_busy ? tx('جارٍ الحفظ…', 'جارٍ الحفظ…') : tr('موافقة'), key: const ValueKey('jrSave'), block: true, onPressed: _busy ? null : _save),
       ],
     );
   }
@@ -517,7 +518,7 @@ class UnconfirmedStaffCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const CardTitle('حسابات غير مؤكدة'),
+          CardTitle(tr('حسابات غير مؤكدة')),
           if (list.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
@@ -533,12 +534,12 @@ class UnconfirmedStaffCard extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(u.email, textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w500, color: c.value)),
+                        Text(u.email, textDirection: TextDirection.ltr, textAlign: startSide, style: TextStyle(fontWeight: FontWeight.w500, color: c.value)),
                         Text(u.added ? tx('مضاف عندك — ما أكّد إيميله', 'مضاف لديك — لم يؤكد بريده الإلكتروني') : tx('سجّل وما أكّد إيميله', 'مسجّل — لم يؤكد بريده الإلكتروني'), key: ValueKey('ucNote_${u.userId}'), style: TextStyle(fontSize: 11, color: c.label)),
                       ],
                     ),
                   ),
-                  PillButton('تأكيد', key: ValueKey('ucOk_${u.userId}'), size: BtnSize.xs, onPressed: () {
+                  PillButton(tr('تأكيد'), key: ValueKey('ucOk_${u.userId}'), size: BtnSize.xs, onPressed: () {
                     if (u.added || !staffLimitBlocks(context, ref)) showShopSheet<void>(context, (_) => _ConfirmAccountSheet(account: u));
                   }),
                 ],
@@ -592,7 +593,7 @@ class _ConfirmAccountSheetState extends ConsumerState<_ConfirmAccountSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SheetTitle('تأكيد حساب موظف'),
+        SheetTitle(tr('تأكيد حساب موظف')),
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(widget.account.email, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w500)),
@@ -603,11 +604,11 @@ class _ConfirmAccountSheetState extends ConsumerState<_ConfirmAccountSheet> {
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Row(children: [Text('الصلاحية', style: TextStyle(color: c.label)), const Spacer(), RoleSelect(key: const ValueKey('ucRole'), value: _role, roles: ownerGrantableRoles, onChanged: (r) => setState(() => _role = r))]),
+          child: Row(children: [Text(tr('الصلاحية'), style: TextStyle(color: c.label)), const Spacer(), RoleSelect(key: const ValueKey('ucRole'), value: _role, roles: ownerGrantableRoles, onChanged: (r) => setState(() => _role = r))]),
         ),
         AccessUntilPicker(value: _until, today: ref.watch(todayProvider), onChanged: (v) => setState(() => _until = v)),
         ErrorLine(_error),
-        PillButton(_busy ? tx('جارٍ الحفظ…', 'جارٍ الحفظ…') : 'تأكيد', key: const ValueKey('ucSave'), block: true, onPressed: _busy ? null : _save),
+        PillButton(_busy ? tx('جارٍ الحفظ…', 'جارٍ الحفظ…') : tr('تأكيد'), key: const ValueKey('ucSave'), block: true, onPressed: _busy ? null : _save),
       ],
     );
   }
@@ -615,7 +616,7 @@ class _ConfirmAccountSheetState extends ConsumerState<_ConfirmAccountSheet> {
 
 /// «صلاحية لحد 2026-12-31» / «انتهت صلاحيته (2026-11-28)».
 String accessUntilLabel(Member m, String today) =>
-    m.expiredOn(today) ? 'انتهت صلاحيته (${m.accessUntil})' : tx('صلاحية لحد ${m.accessUntil}', 'الصلاحية حتى ${m.accessUntil}');
+    m.expiredOn(today) ? tr('انتهت صلاحيته ({0})', [m.accessUntil]) : tx('صلاحية لحد ${m.accessUntil}', tr('الصلاحية حتى {0}', [m.accessUntil]));
 
 /// «مدة الصلاحية: مفتوحة / لتاريخ معيّن» with a date when limited.
 class AccessUntilPicker extends StatelessWidget {
@@ -634,16 +635,16 @@ class AccessUntilPicker extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: Text('مدة الصلاحية', style: TextStyle(color: c.label)),
+          child: Text(tr('مدة الصلاحية'), style: TextStyle(color: c.label)),
         ),
         Seg<bool>(
           key: const ValueKey('accKind'),
-          options: [(false, 'مفتوحة'), (true, tx('لتاريخ معيّن', 'حتى تاريخ محدد'))],
+          options: [(false, tr('مفتوحة')), (true, tx('لتاريخ معيّن', 'حتى تاريخ محدد'))],
           value: value != null,
           onChanged: (limited) => onChanged(limited ? (value ?? today) : null),
         ),
         const SizedBox(height: 12),
-        if (value != null) DateField(key: const ValueKey('accDate'), label: 'آخر يوم', value: value!, onChanged: onChanged),
+        if (value != null) DateField(key: const ValueKey('accDate'), label: tr('آخر يوم'), value: value!, onChanged: onChanged),
       ],
     );
   }
@@ -657,13 +658,13 @@ Future<String?> showAccessUntilSheet(BuildContext context, {required String? cur
     builder: (ctx, set) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SheetTitle('مدة الصلاحية'),
+        SheetTitle(tr('مدة الصلاحية')),
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Text(email, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: TextStyle(color: ctx.shop.label, fontSize: 13)),
         ),
         AccessUntilPicker(value: v, today: today, onChanged: (x) => set(() => v = x)),
-        PillButton('حفظ', key: const ValueKey('accSave'), block: true, onPressed: () => Navigator.pop(ctx, v ?? '')),
+        PillButton(tr('حفظ'), key: const ValueKey('accSave'), block: true, onPressed: () => Navigator.pop(ctx, v ?? '')),
       ],
     ),
   ), closeButton: false);

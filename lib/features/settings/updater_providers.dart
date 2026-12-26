@@ -1,3 +1,4 @@
+import 'package:gold_core/gold_core.dart' show tr;
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -164,7 +165,7 @@ class AppUpdater extends Notifier<UpdateFlow> {
           final opened = await _ops.openApk(file);
           // Back in the app: cancelled or still on the installer screen → the
           // button stays available.
-          state = opened ? UpdateReady(info, file) : UpdateFailed(info, 'تعذّر فتح شاشة التثبيت');
+          state = opened ? UpdateReady(info, file) : UpdateFailed(info, tr('تعذّر فتح شاشة التثبيت'));
         case UpdatePlatform.ios || UpdatePlatform.web || UpdatePlatform.other:
           await openPage(info);
       }
@@ -206,4 +207,4 @@ class AppUpdater extends Notifier<UpdateFlow> {
 }
 
 /// Formats bytes as «12.3 م.ب».
-String formatMb(int bytes) => '${(bytes / (1024 * 1024)).toStringAsFixed(1)} م.ب';
+String formatMb(int bytes) => tr('{0} م.ب', [(bytes / (1024 * 1024)).toStringAsFixed(1)]);

@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
+import 'package:gold_shop_app/core/layout/landscape.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 import 'package:gold_shop_app/data/data.dart';
@@ -25,7 +26,10 @@ String nextStepLabel(OrderStatus s) => switch (s) {
 };
 
 class OrdersView extends ConsumerStatefulWidget {
-  const OrdersView({super.key, required this.kind});
+  const OrdersView({super.key, required this.kind, this.lead});
+
+  /// Phone held sideways: the page's head, above this view's own on the start pane.
+  final List<Widget>? lead;
   final OrderKind kind;
   @override
   ConsumerState<OrdersView> createState() => _OrdersViewState();
@@ -52,8 +56,8 @@ class _OrdersViewState extends ConsumerState<OrdersView> {
     if (next == OrderStatus.delivered) {
       final ok = await askConfirm(
         context,
-        title: _repair ? tx('تسليم التصليح', 'تسليم الإصلاح') : 'تسليم الطلب',
-        message: tx('هل استلم الزبون «${o.title}»؟\nلا يُسجَّل التسليم كعملية بيع. سجّل عملية البيع من المبيعات عند الحاجة', 'هل استلم العميل «${o.title}»؟\nلا يُسجَّل التسليم كعملية بيع. سجّل عملية البيع من المبيعات عند الحاجة'),
+        title: _repair ? tx('تسليم التصليح', 'تسليم الإصلاح') : tr('تسليم الطلب'),
+        message: tx('هل استلم الزبون «${o.title}»؟\nلا يُسجَّل التسليم كعملية بيع. سجّل عملية البيع من المبيعات عند الحاجة', tr('هل استلم العميل «{0}»؟\nلا يُسجَّل التسليم كعملية بيع. سجّل عملية البيع من المبيعات عند الحاجة', [o.title])),
         okText: tx('تسلّم', 'تم التسليم'),
       );
       if (!ok || !mounted) return;
@@ -70,15 +74,15 @@ class _OrdersViewState extends ConsumerState<OrdersView> {
   Future<void> _delete(ShopOrder o) async {
     final ok = await askConfirm(
       context,
-      title: _repair ? tx('حذف التصليح', 'حذف الإصلاح') : 'حذف الطلب',
-      message: tx('هل تريد حذف «${o.title}»؟', 'هل تريد حذف «${o.title}»؟'),
-      okText: 'حذف',
+      title: _repair ? tx('حذف التصليح', 'حذف الإصلاح') : tr('حذف الطلب'),
+      message: tx('هل تريد حذف «${o.title}»؟', tr('هل تريد حذف «{0}»؟', [o.title])),
+      okText: tr('حذف'),
       danger: true,
     );
     if (!ok || !mounted || refuseHiddenWrite(context)) return;
     try {
       await ref.read(ordersRepoProvider).delete(o.id);
-      if (mounted) showToast(context, 'تم الحذف ✓');
+      if (mounted) showToast(context, tr('تم الحذف ✓'));
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
     }
@@ -96,12 +100,10 @@ class _OrdersViewState extends ConsumerState<OrdersView> {
     final open = list.where((o) => o.status != OrderStatus.delivered).toList();
     final done = list.where((o) => o.status == OrderStatus.delivered).toList();
     final f = _form;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+    final head = <Widget>[
         StatGrid(tiles: [
-          StatTile(label: _repair ? tx('تصليحات مفتوحة', 'طلبات إصلاح مفتوحة') : 'طلبات مفتوحة', value: fCount(open.length)),
-          StatTile(label: tx('المتبقي على الزبائن ${DispCur.sym}', 'المتبقي على العملاء ${DispCur.sym}'), value: DispCur.amt(open.fold<double>(0, (a, o) => a + o.remaining))),
+          StatTile(label: _repair ? tx('تصليحات مفتوحة', 'طلبات إصلاح مفتوحة') : tr('طلبات مفتوحة'), value: fCount(open.length)),
+          StatTile(label: tx('المتبقي على الزبائن ${DispCur.sym}', tr('المتبقي على العملاء {0}', [DispCur.sym])), value: DispCur.amt(open.fold<double>(0, (a, o) => a + o.remaining))),
         ]),
         const SizedBox(height: 12),
         if (f == null)
@@ -109,10 +111,12 @@ class _OrdersViewState extends ConsumerState<OrdersView> {
             padding: const EdgeInsets.only(bottom: 16),
             child: PillButton(
               key: ValueKey(_repair ? 'addRepair' : 'addCustom'),
-              label: _repair ? tx('+ تصليح', '+ طلب إصلاح') : '+ طلب تفصيل',
+              label: _repair ? tx('+ تصليح', '+ طلب إصلاح') : tr('+ طلب تفصيل'),
               onPressed: () => _open(null),
             ),
           ),
+    ];
+    final rows = <Widget>[
         if (f != null)
           OrderFormCard(
             key: _formKey,
@@ -136,8 +140,9 @@ class _OrdersViewState extends ConsumerState<OrdersView> {
             onEdit: () => _open(o),
             onDelete: () => _delete(o),
           ),
-      ],
-    );
+    ];
+    if (widget.lead != null) return LandPanes(start: [...widget.lead!, ...head], end: rows);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...head, ...rows]);
   }
 }
 
@@ -187,27 +192,27 @@ class OrderCard extends StatelessWidget {
           Row(children: [
             Expanded(child: Text(o.title, style: TextStyle(fontWeight: FontWeight.w700, color: c.text))),
             if (late) ...[
-              Badge2('متأخر', bg: const Color(0xFFF3E3D6), fg: c.danger),
+              Badge2(tr('متأخر'), bg: const Color(0xFFF3E3D6), fg: c.danger),
               const SizedBox(width: 6),
             ],
             Badge2(o.status.label, bg: bg, fg: fg),
           ]),
           Kv(tx('الزبون', 'العميل'), customer ?? '—', numeric: false),
-          if (o.karat != null) Kv('العيار', '${o.karat}'),
+          if (o.karat != null) Kv(tr('العيار'), '${o.karat}'),
           if (o.weight > 0) Kv(repair ? tx('الوزن (غ)', 'الوزن (جم)') : tx('الوزن التقريبي (غ)', 'الوزن التقريبي (جم)'), f2(o.weight)),
-          if (repair && o.problem.isNotEmpty) Kv('المشكلة', o.problem, numeric: false),
+          if (repair && o.problem.isNotEmpty) Kv(tr('المشكلة'), o.problem, numeric: false),
           if (repair) ...[
-            if (o.price > 0) Kv('الأجرة ${DispCur.sym}', DispCur.amt(o.price)),
-            if (o.deposit > 0) Kv(tx('مدفوع سلف ${DispCur.sym}', 'مدفوع مقدماً ${DispCur.sym}'), DispCur.amt(o.deposit)),
+            if (o.price > 0) Kv(tr('الأجرة {0}', [DispCur.sym]), DispCur.amt(o.price)),
+            if (o.deposit > 0) Kv(tx('مدفوع سلف ${DispCur.sym}', tr('مدفوع مقدماً {0}', [DispCur.sym])), DispCur.amt(o.deposit)),
           ] else ...[
-            Kv('العربون ${DispCur.sym}', DispCur.amt(o.deposit)),
-            if (o.price > 0) Kv('السعر ${DispCur.sym}', DispCur.amt(o.price)),
+            Kv(tr('العربون {0}', [DispCur.sym]), DispCur.amt(o.deposit)),
+            if (o.price > 0) Kv(tr('السعر {0}', [DispCur.sym]), DispCur.amt(o.price)),
           ],
-          if (o.price > 0) Kv(tx('باقي ${DispCur.sym}', 'المتبقي ${DispCur.sym}'), DispCur.amt(o.remaining)),
+          if (o.price > 0) Kv(tx('باقي ${DispCur.sym}', tr('المتبقي {0}', [DispCur.sym])), DispCur.amt(o.remaining)),
           if (o.dueDate != null)
             MergeSemantics(
               child: Row(children: [
-                Expanded(child: Text('موعد التسليم', style: TextStyle(fontSize: 14, color: late ? c.danger : c.label))),
+                Expanded(child: Text(tr('موعد التسليم'), style: TextStyle(fontSize: 14, color: late ? c.danger : c.label))),
                 Text(
                   o.dueDate!,
                   textDirection: TextDirection.ltr,
@@ -215,7 +220,7 @@ class OrderCard extends StatelessWidget {
                 ),
               ]),
             ),
-          if (workshop != null) Kv('الورشة', workshop!, numeric: false),
+          if (workshop != null) Kv(tr('الورشة'), workshop!, numeric: false),
           if (o.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: SmallText(o.note, size: 12)),
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -224,9 +229,9 @@ class OrderCard extends StatelessWidget {
                 Expanded(flex: 2, child: PillButton(label: nextStepLabel(o.status), small: true, onPressed: onNext)),
                 const SizedBox(width: 8),
               ],
-              Expanded(child: PillButton(label: 'تعديل', kind: BtnKind.ghost, small: true, onPressed: onEdit)),
+              Expanded(child: PillButton(label: tr('تعديل'), kind: BtnKind.ghost, small: true, onPressed: onEdit)),
               const SizedBox(width: 8),
-              Expanded(child: PillButton(label: 'حذف', kind: BtnKind.danger, small: true, onPressed: onDelete)),
+              Expanded(child: PillButton(label: tr('حذف'), kind: BtnKind.danger, small: true, onPressed: onDelete)),
             ]),
           ),
         ],
@@ -300,7 +305,7 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
     } else if (!(deposit >= 0) || !(price >= 0)) {
       e = tx('يجب أن تكون المبالغ أرقاماً', 'يجب أن تكون المبالغ أرقاماً');
     } else if (price > 0 && deposit > price) {
-      e = _repair ? tx('المدفوع سلف أكبر من الأجرة', 'المدفوع مقدماً أكبر من الأجرة') : 'العربون أكبر من السعر';
+      e = _repair ? tx('المدفوع سلف أكبر من الأجرة', 'المدفوع مقدماً أكبر من الأجرة') : tr('العربون أكبر من السعر');
     }
     if (e != null) {
       setState(() => _err = e!);
@@ -347,7 +352,7 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
       return;
     }
     if (!mounted) return;
-    showToast(context, 'تم الحفظ ✓');
+    showToast(context, tr('تم الحفظ ✓'));
     widget.onClose();
   }
 
@@ -368,8 +373,8 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
     final r = _repair;
     final editing = widget.editing != null;
     return GCard(
-      semanticsLabel: r ? tx('نموذج التصليح', 'نموذج الإصلاح') : 'نموذج طلب التفصيل',
-      title: r ? (editing ? tx('تعديل التصليح', 'تعديل طلب الإصلاح') : tx('تصليح جديد', 'طلب إصلاح جديد')) : (editing ? 'تعديل طلب التفصيل' : 'طلب تفصيل جديد'),
+      semanticsLabel: r ? tx('نموذج التصليح', 'نموذج الإصلاح') : tr('نموذج طلب التفصيل'),
+      title: r ? (editing ? tx('تعديل التصليح', 'تعديل طلب الإصلاح') : tx('تصليح جديد', 'طلب إصلاح جديد')) : (editing ? tr('تعديل طلب التفصيل') : tr('طلب تفصيل جديد')),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -378,8 +383,8 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
             child: CustomerPickerField(value: _customerId, onChanged: (v) => setState(() => _customerId = v)),
           ),
           Field(
-            label: r ? 'القطعة' : tx('المطلوب', 'تفاصيل الطلب'),
-            child: AppInput(key: const ValueKey('orderTitle'), controller: _title, semanticsLabel: r ? 'القطعة' : tx('طلب الزبون', 'تفاصيل طلب العميل')),
+            label: r ? tr('القطعة') : tx('المطلوب', 'تفاصيل الطلب'),
+            child: AppInput(key: const ValueKey('orderTitle'), controller: _title, semanticsLabel: r ? tr('القطعة') : tx('طلب الزبون', 'تفاصيل طلب العميل')),
           ),
           TwoCols(
             Field(
@@ -387,33 +392,33 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
               child: AppInput(controller: _weight, numeric: true, semanticsLabel: tx('الوزن بالغرام', 'الوزن بالجرام')),
             ),
             Field(
-              label: 'العيار',
+              label: tr('العيار'),
               child: SelectBox<int>(
                 value: _karat,
                 numeric: true,
-                semanticsLabel: 'العيار',
+                semanticsLabel: tr('العيار'),
                 items: [for (final k in formKarats) (k, '$k')],
                 onChanged: (k) => setState(() => _karat = k),
               ),
             ),
           ),
-          if (r) Field(label: 'المشكلة', child: AppInput(controller: _problem, semanticsLabel: 'المشكلة')),
+          if (r) Field(label: tr('المشكلة'), child: AppInput(controller: _problem, semanticsLabel: tr('المشكلة'))),
           if (r)
             TwoCols(
-              Field(label: 'الأجرة ${LocalCur.sym}', child: AppInput(controller: _price, numeric: true, semanticsLabel: 'الأجرة ${LocalCur.nameAr}')),
-              Field(label: tx('مدفوع سلف ${LocalCur.sym}', 'مدفوع مقدماً ${LocalCur.sym}'), child: AppInput(controller: _deposit, numeric: true, semanticsLabel: tx('المدفوع سلف ${LocalCur.nameAr}', 'المدفوع مقدماً ${LocalCur.nameAr}'))),
+              Field(label: tr('الأجرة {0}', [LocalCur.sym]), child: AppInput(controller: _price, numeric: true, semanticsLabel: tr('الأجرة {0}', [LocalCur.nameAr]))),
+              Field(label: tx('مدفوع سلف ${LocalCur.sym}', tr('مدفوع مقدماً {0}', [LocalCur.sym])), child: AppInput(controller: _deposit, numeric: true, semanticsLabel: tx('المدفوع سلف ${LocalCur.nameAr}', tr('المدفوع مقدماً {0}', [LocalCur.nameAr])))),
             )
           else
             TwoCols(
-              Field(label: 'العربون ${LocalCur.sym}', child: AppInput(controller: _deposit, numeric: true, semanticsLabel: 'العربون ${LocalCur.nameAr}')),
+              Field(label: tr('العربون {0}', [LocalCur.sym]), child: AppInput(controller: _deposit, numeric: true, semanticsLabel: tr('العربون {0}', [LocalCur.nameAr]))),
               Field(
-                label: tx('السعر المتفق ${LocalCur.sym} (اختياري)', 'السعر المتفق عليه ${LocalCur.sym} (اختياري)'),
-                child: AppInput(controller: _price, numeric: true, semanticsLabel: tx('السعر المتفق ${LocalCur.nameAr}', 'السعر المتفق عليه ${LocalCur.nameAr}')),
+                label: tx('السعر المتفق ${LocalCur.sym} (اختياري)', tr('السعر المتفق عليه {0} (اختياري)', [LocalCur.sym])),
+                child: AppInput(controller: _price, numeric: true, semanticsLabel: tx('السعر المتفق ${LocalCur.nameAr}', tr('السعر المتفق عليه {0}', [LocalCur.nameAr]))),
               ),
             ),
           TwoCols(
             Field(
-              label: 'موعد التسليم',
+              label: tr('موعد التسليم'),
               below: _due == null
                   ? null
                   : Align(
@@ -426,25 +431,25 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
               child: PickerBox(
                 text: _due ?? '—',
                 icon: Icons.calendar_today_outlined,
-                semanticsLabel: 'موعد التسليم',
+                semanticsLabel: tr('موعد التسليم'),
                 onTap: _pickDue,
               ),
             ),
             Field(
-              label: 'الورشة (اختياري)',
+              label: tr('الورشة (اختياري)'),
               child: SelectBox<String?>(
                 value: _workshopId,
-                semanticsLabel: 'الورشة',
-                items: [(null, '— بدون —'), for (final w in widget.workshops) (w.id, w.name)],
+                semanticsLabel: tr('الورشة'),
+                items: [(null, tr('— بدون —')), for (final w in widget.workshops) (w.id, w.name)],
                 onChanged: (v) => setState(() => _workshopId = v),
               ),
             ),
           ),
-          Field(label: 'ملاحظة', child: AppInput(controller: _note, semanticsLabel: 'ملاحظة')),
+          Field(label: tr('ملاحظة'), child: AppInput(controller: _note, semanticsLabel: tr('ملاحظة'))),
           ErrText(_err),
           TwoCols(
-            PillButton(key: const ValueKey('orderSave'), label: 'حفظ', onPressed: _busy ? null : _save),
-            PillButton(label: 'إلغاء', kind: BtnKind.ghost, onPressed: widget.onClose),
+            PillButton(key: const ValueKey('orderSave'), label: tr('حفظ'), onPressed: _busy ? null : _save),
+            PillButton(label: tr('إلغاء'), kind: BtnKind.ghost, onPressed: widget.onClose),
           ),
         ],
       ),
@@ -462,8 +467,8 @@ class OrdersLook extends StatelessWidget {
     final r = kind == OrderKind.repair;
     final examples = r
         ? [
-            const ShopOrder(id: 'x1', kind: OrderKind.repair, date: '2026-11-01', title: 'خاتم', karat: 21, weight: 4.2, problem: 'تصغير قياس', price: 10, deposit: 5, dueDate: '2026-11-08', status: OrderStatus.atWorkshop),
-            ShopOrder(id: 'x2', kind: OrderKind.repair, date: '2026-10-28', title: tx('سلسال', 'سلسلة'), karat: 18, weight: 6.1, problem: 'قفل مكسور', price: 6, dueDate: '2026-11-02', status: OrderStatus.ready),
+            ShopOrder(id: 'x1', kind: OrderKind.repair, date: '2026-11-01', title: tr('خاتم'), karat: 21, weight: 4.2, problem: tr('تصغير قياس'), price: 10, deposit: 5, dueDate: '2026-11-08', status: OrderStatus.atWorkshop),
+            ShopOrder(id: 'x2', kind: OrderKind.repair, date: '2026-10-28', title: tx('سلسال', 'سلسلة'), karat: 18, weight: 6.1, problem: tr('قفل مكسور'), price: 6, dueDate: '2026-11-02', status: OrderStatus.ready),
           ]
         : [
             ShopOrder(id: 'x1', kind: OrderKind.custom, date: '2026-11-01', title: tx('خاتم باسم', 'خاتم منقوش باسم'), karat: 21, weight: 5, deposit: 100, price: 450, dueDate: '2026-11-12', status: OrderStatus.atWorkshop),
@@ -473,19 +478,19 @@ class OrdersLook extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         StatGrid(tiles: [
-          StatTile(label: r ? tx('تصليحات مفتوحة', 'طلبات إصلاح مفتوحة') : 'طلبات مفتوحة', value: '2'),
-          StatTile(label: tx('المتبقي على الزبائن ${DispCur.sym}', 'المتبقي على العملاء ${DispCur.sym}'), value: DispCur.amt(r ? 6 : 350)),
+          StatTile(label: r ? tx('تصليحات مفتوحة', 'طلبات إصلاح مفتوحة') : tr('طلبات مفتوحة'), value: '2'),
+          StatTile(label: tx('المتبقي على الزبائن ${DispCur.sym}', tr('المتبقي على العملاء {0}', [DispCur.sym])), value: DispCur.amt(r ? 6 : 350)),
         ]),
         const SizedBox(height: 12),
         Padding(
           padding: const EdgeInsets.only(bottom: 16),
-          child: PillButton(label: r ? tx('+ تصليح', '+ طلب إصلاح') : '+ طلب تفصيل', onPressed: () {}),
+          child: PillButton(label: r ? tx('+ تصليح', '+ طلب إصلاح') : tr('+ طلب تفصيل'), onPressed: () {}),
         ),
         for (final o in examples)
           OrderCard(
             order: o,
-            customer: r ? 'أبو محمد' : 'أم خالد',
-            workshop: o.status == OrderStatus.atWorkshop ? 'ورشة النور' : null,
+            customer: r ? tr('أبو محمد') : tr('أم خالد'),
+            workshop: o.status == OrderStatus.atWorkshop ? tr('ورشة النور') : null,
             today: '2026-11-05',
             onNext: () {},
             onEdit: () {},

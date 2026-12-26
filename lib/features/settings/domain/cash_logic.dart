@@ -3,22 +3,24 @@ import 'package:gold_shop_app/data/data.dart';
 
 /// One (method, currency) drawer of the daily cash close.
 class CashBucket {
-  const CashBucket(this.key, this.method, this.currency, this.label);
+  const CashBucket(this.key, this.method, this.currency, this._label);
 
   /// Key stored in `cash_closes.expected/counted`: `usd_cash`, `syp_cash`,
   /// `shamcash`, `card` (USD) and `shamcash_syp`, `card_syp`.
   final String key;
   final PayMethod method;
   final Currency currency;
-  final String label;
+  /// Arabic name; [label] is what is shown.
+  final String _label;
+  String get label => tr(_label);
 
   bool get isSyp => currency == Currency.syp;
 
   /// Unit shown beside the counted input.
   String get unit => switch (currency) {
-    Currency.syp => 'ل.س جديدة',
+    Currency.syp => tr('ل.س جديدة'),
     Currency.usd => r'$',
-    Currency.sar => 'ر.س',
+    Currency.sar => tr('ر.س'),
     Currency.eur => '€',
   };
 
@@ -39,9 +41,10 @@ const cashBuckets = [
 /// Drawers of the Saudi showcase: one per method in riyal, plus the foreign
 /// currencies (shown only when something was paid that way).
 final saudiBuckets = [
+  // Built once, in Arabic: [CashBucket.label] gives the shown name.
   for (final m in _saudiMethods)
-    for (final (cur, name) in const [(Currency.sar, 'ريال'), (Currency.usd, 'دولار'), (Currency.eur, 'يورو')])
-      CashBucket(m == PayMethod.cash && cur == Currency.usd ? 'usd_cash' : '${m.key}_${cur.code.toLowerCase()}', m, cur, '${m.labelAr} ($name)'),
+    for (final (cur, name) in [(Currency.sar, 'ريال'), (Currency.usd, 'دولار'), (Currency.eur, 'يورو')])
+      CashBucket(m == PayMethod.cash && cur == Currency.usd ? 'usd_cash' : '${m.key}_${cur.code.toLowerCase()}', m, cur, '${Terms.inArabic(() => m.labelAr)} ($name)'),
 ];
 
 const _saudiMethods = [

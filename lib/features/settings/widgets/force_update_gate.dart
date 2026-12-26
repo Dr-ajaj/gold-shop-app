@@ -1,5 +1,6 @@
+import 'package:gold_shop_app/core/layout/direction.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gold_core/gold_core.dart' show tx;
+import 'package:gold_core/gold_core.dart' show tx, tr;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/providers.dart';
@@ -119,7 +120,7 @@ class UpdateRequiredPage extends ConsumerWidget {
                     Icon(Icons.system_update_alt_rounded, size: 56, color: c.primaryPress),
                     const SizedBox(height: 16),
                     Text(
-                      'تحديث مطلوب',
+                      tr('تحديث مطلوب'),
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontFamily: AppFonts.heading, color: c.value, fontWeight: FontWeight.w700),
                     ),
@@ -131,14 +132,14 @@ class UpdateRequiredPage extends ConsumerWidget {
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      'v$current  ←  v${info.version}',
+                      'v$current  $towards  v${info.version}',
                       key: const ValueKey('updateRequiredVersions'),
                       textAlign: TextAlign.center,
-                      textDirection: TextDirection.rtl,
+                      textDirection: appDirection,
                       style: numberStyle(c, size: 15),
                     ),
                     const SizedBox(height: 24),
-                    UpdateFlowPanel(info: info, idleLabel: 'تحديث التطبيق', autoInstall: true),
+                    UpdateFlowPanel(info: info, idleLabel: tr('تحديث التطبيق'), autoInstall: true),
                   ],
                 ),
               ),

@@ -59,9 +59,9 @@ class ExportOutcome {
 }
 
 /// Validates the range, builds the file and delivers it. Never throws.
-Future<ExportOutcome> runExport(WidgetRef ref, ExportKind kind, String? from, String? to) async {
+Future<ExportOutcome> runExport(WidgetRef ref, ExportKind kind, String? from, String? to) => Terms.inArabic(() async {
   // «وضع الخصوصية»: nothing leaves the app while the numbers are hidden.
-  if (NumMask.on) return const ExportOutcome(maskedExportNote);
+  if (NumMask.on) return ExportOutcome(maskedExportNote);
   if (from == null || to == null || from.isEmpty || to.isEmpty) {
     return const ExportOutcome('اختر تاريخ البداية والنهاية');
   }
@@ -107,5 +107,5 @@ Future<ExportOutcome> runExport(WidgetRef ref, ExportKind kind, String? from, St
     final base = kind == ExportKind.pdf ? 'حدث خطأ أثناء إنشاء ملف PDF' : 'حدث خطأ أثناء إنشاء الملف';
     return ExportOutcome('$base ($e)');
   }
-}
+});
 

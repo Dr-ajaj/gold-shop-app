@@ -1,3 +1,4 @@
+import 'package:gold_core/gold_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/theme/app_theme.dart';
@@ -121,7 +122,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
                   Padding(padding: const EdgeInsets.symmetric(horizontal: 11), child: key('0', () => _tap('0'), k: const ValueKey('pin0'))),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 11),
-                    child: key('مسح', () => setState(() => _buf = _buf.isEmpty ? '' : _buf.substring(0, _buf.length - 1)), text: true, k: const ValueKey('pinDel')),
+                    child: key(tr('مسح'), () => setState(() => _buf = _buf.isEmpty ? '' : _buf.substring(0, _buf.length - 1)), text: true, k: const ValueKey('pinDel')),
                   ),
                 ],
               ),

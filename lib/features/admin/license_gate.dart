@@ -15,13 +15,13 @@ String licenseDateAr(String ymd) {
 String expiryBannerAr(LicenseCheck chk, LicenseInfo info) {
   final d = chk.daysLeft ?? 0;
   final when = switch (d) {
-    0 => 'اليوم',
-    1 => 'بكرا',
-    2 => 'بعد يومين',
-    _ => 'بعد ${d <= 10 ? '$d أيام' : '$d يوم'}',
+    0 => Terms.english ? 'today' : tr('اليوم'),
+    1 => tr('بكرا'),
+    2 => tr('بعد يومين'),
+    _ => tr('بعد {0}', [d <= 10 ? tr('{0} أيام', [d]) : tr('{0} يوم', [d])]),
   };
   final date = info.until == null ? '' : ' (${licenseDateAr(info.until!)})';
-  return 'ينتهي الترخيص $when$date — تواصل مع المطوّر للتجديد';
+  return tr('ينتهي الترخيص {0}{1} — تواصل مع المطوّر للتجديد', [when, date]);
 }
 
 /// Locks the app for a signed-in member when the shop license is suspended,
@@ -118,7 +118,7 @@ class _LicenseGateState extends ConsumerState<LicenseGate> with WidgetsBindingOb
                       // No Tooltip/IconButton here: this sits above the Navigator's Overlay.
                       Semantics(
                         button: true,
-                        label: 'إغلاق',
+                        label: tr('إغلاق'),
                         excludeSemantics: true,
                         child: InkResponse(
                           key: const ValueKey('ownerMessageClose'),
@@ -177,12 +177,12 @@ class LicenseLockedView extends StatelessWidget {
     final c = context.shop;
     final needsCheck = check.verdict == LicenseVerdict.needsCheck;
     final paused = check.verdict == LicenseVerdict.paused;
-    final title = needsCheck ? 'يجب التحقق من الترخيص' : (paused ? 'التطبيق متوقف مؤقتاً' : licenseStoppedAr);
+    final title = needsCheck ? tr('يجب التحقق من الترخيص') : (paused ? tr('التطبيق متوقف مؤقتاً') : licenseStoppedAr);
     final sub = switch (check.verdict) {
-      LicenseVerdict.expired => 'انتهى الترخيص${info.until == null ? '' : ' بتاريخ ${licenseDateAr(info.until!)}'}.',
-      LicenseVerdict.paused => 'نعتذر عن الإزعاج، أوقف المطوّر التطبيق مؤقتاً وسيعود قريباً.',
-      LicenseVerdict.needsCheck => 'لم يتصل التطبيق بالخادم منذ أكثر من ${licenseOfflineGrace.inDays} أيام. اتصل بالإنترنت وحاول مرة أخرى.',
-      _ => 'الترخيص متوقف حالياً.',
+      LicenseVerdict.expired => tr('انتهى الترخيص{0}.', [info.until == null ? '' : tr(' بتاريخ {0}', [licenseDateAr(info.until!)])]),
+      LicenseVerdict.paused => tr('نعتذر عن الإزعاج، أوقف المطوّر التطبيق مؤقتاً وسيعود قريباً.'),
+      LicenseVerdict.needsCheck => tr('لم يتصل التطبيق بالخادم منذ أكثر من {0} أيام. اتصل بالإنترنت وحاول مرة أخرى.', [licenseOfflineGrace.inDays]),
+      _ => tr('الترخيص متوقف حالياً.'),
     };
     return Scaffold(
       key: const ValueKey('licenseLocked'),
@@ -201,15 +201,15 @@ class LicenseLockedView extends StatelessWidget {
                   const SizedBox(height: 16),
                   Text(title, textAlign: TextAlign.center, style: TextStyle(fontFamily: AppFonts.heading, fontSize: 22, fontWeight: FontWeight.w700, color: c.value)),
                   const SizedBox(height: 10),
-                  Text('$sub\nبيانات المحل محفوظة ولم يُمسح منها شيء.', textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 14, height: 1.7)),
+                  Text(tr('{0}\nبيانات المحل محفوظة ولم يُمسح منها شيء.', [sub]), textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 14, height: 1.7)),
                   const SizedBox(height: 22),
-                  PillButton(checking ? 'جارٍ التحقق…' : 'إعادة المحاولة', block: true, onPressed: checking ? null : onRetry),
+                  PillButton(checking ? tr('جارٍ التحقق…') : tr('إعادة المحاولة'), block: true, onPressed: checking ? null : onRetry),
                   if (onReadOnly != null) ...[
                     const SizedBox(height: 10),
                     PillButton(tx('افتح للقراءة فقط', 'فتح للقراءة فقط'), key: const ValueKey('licenseReadOnly'), kind: BtnKind.ghost, block: true, onPressed: onReadOnly),
                   ],
                   const SizedBox(height: 10),
-                  PillButton('تسجيل الخروج', kind: BtnKind.ghost, block: true, onPressed: onSignOut),
+                  PillButton(tr('تسجيل الخروج'), kind: BtnKind.ghost, block: true, onPressed: onSignOut),
                 ],
               ),
             ),

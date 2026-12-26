@@ -1,3 +1,4 @@
+import 'package:gold_core/gold_core.dart' show tr;
 import 'dart:typed_data';
 
 import 'common.dart';
@@ -16,9 +17,11 @@ enum PieceCategory {
 
   static PieceCategory fromName(String? n) => values.firstWhere((c) => c.name == n, orElse: () => rings);
 
-  const PieceCategory(this.labelAr, this.singularAr);
-  final String labelAr;
-  final String singularAr;
+  const PieceCategory(this._labelAr, this._singularAr);
+  final String _labelAr;
+  String get labelAr => tr(_labelAr);
+  final String _singularAr;
+  String get singularAr => tr(_singularAr);
 }
 
 /// One physical piece on display in the shop.

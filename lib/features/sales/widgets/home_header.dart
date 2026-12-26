@@ -49,7 +49,41 @@ class HomeHeader extends ConsumerWidget {
               semanticLabel: shop.nameAr,
             ),
           ),
-          Text(shop.taglineAr, style: TextStyle(fontSize: 13, color: c.label)),
+          Text(tr(shop.taglineAr), style: TextStyle(fontSize: 13, color: c.label)),
+        ],
+      ),
+    );
+  }
+}
+
+/// The header and the month-net bar in one line (phone held sideways).
+class LandHomeBar extends ConsumerWidget {
+  const LandHomeBar({super.key, required this.showNet});
+  final bool showNet;
+
+  static const height = 52.0;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.shop;
+    final shop = ref.watch(shopConfigProvider);
+    return Container(
+      height: height,
+      decoration: BoxDecoration(color: c.soft, border: Border(bottom: BorderSide(color: c.line, width: .5))),
+      child: Row(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 12, 0),
+              child: Row(
+                children: [
+                  Expanded(child: SizedBox(height: 32, child: _chips(context, themed: ref.watch(activeSeasonalThemeProvider) != null))),
+                  GoldLogo(width: 62, maskAsset: shop.logoMaskAsset, semanticLabel: shop.nameAr),
+                ],
+              ),
+            ),
+          ),
+          Expanded(child: showNet ? const MonthNetBar(plain: true) : const SizedBox()),
         ],
       ),
     );
@@ -86,7 +120,10 @@ void _openFreeVersion(BuildContext context) =>
 
 /// Sticky «صافي MM/YYYY (غ)» bar with month arrows.
 class MonthNetBar extends ConsumerWidget {
-  const MonthNetBar({super.key});
+  const MonthNetBar({super.key, this.plain = false});
+
+  /// Inside [LandHomeBar]: no background of its own.
+  final bool plain;
 
   static const height = 53.0;
 
@@ -100,23 +137,23 @@ class MonthNetBar extends ConsumerWidget {
     final sel = ref.read(selDateProvider.notifier);
     return Semantics(
       container: true,
-      label: 'صافي الشهر',
+      label: tr('صافي الشهر'),
       child: Container(
         height: height,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
+        padding: plain ? const EdgeInsetsDirectional.fromSTEB(4, 0, 11, 0) : const EdgeInsets.symmetric(horizontal: 12),
+        decoration: plain ? null : BoxDecoration(
           color: c.soft,
           border: Border.symmetric(horizontal: BorderSide(color: c.line, width: .5)),
         ),
         child: Row(
           children: [
-            NavArrow(glyph: '›', label: 'الشهر السابق', onTap: () => sel.shiftMonth(-1)),
+            NavArrow(glyph: '›', label: tr('الشهر السابق'), onTap: () => sel.shiftMonth(-1)),
             const SizedBox(width: 4),
             Expanded(
               child: Tooltip(
-                message: tx('${ym == cur ? 'التراكمي حتى اليوم · ' : 'الشهر كامل · '}${fCount(t.count)} عملية · الصافي بالغرام', '${ym == cur ? 'التراكمي حتى اليوم · ' : 'الشهر كامل · '}${fCount(t.count)} عملية · الصافي بالجرام'),
+                message: tx('${ym == cur ? 'التراكمي حتى اليوم · ' : 'الشهر كامل · '}${fCount(t.count)} عملية · الصافي بالغرام', tr('{0}{1} عملية · الصافي بالجرام', [ym == cur ? tr('التراكمي حتى اليوم · ') : tr('الشهر كامل · '), fCount(t.count)])),
                 child: Text(
-                  tx('صافي ${p[1]}/${p[0]} (غ)', 'صافي ${p[1]}/${p[0]} (جم)'),
+                  tx('صافي ${p[1]}/${p[0]} (غ)', tr('صافي {0}/{1} (جم)', [p[1], p[0]])),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 13, color: c.label),
@@ -127,7 +164,7 @@ class MonthNetBar extends ConsumerWidget {
             const SizedBox(width: 4),
             NavArrow(
               glyph: '‹',
-              label: 'الشهر التالي',
+              label: tr('الشهر التالي'),
               enabled: ym.compareTo(cur) < 0,
               onTap: () => sel.shiftMonth(1),
             ),

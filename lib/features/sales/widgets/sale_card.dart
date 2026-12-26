@@ -1,6 +1,7 @@
 /// One sale (`saleCard` of the prototype) and the month view's day row.
 library;
 
+import 'package:gold_shop_app/features/export/file_delivery.dart' show deliveryText;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/features/tools/locked_tool.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
@@ -30,11 +31,11 @@ class SaleCard extends ConsumerWidget {
     final s = sale;
     final e = s.calc_;
     final mode = ref.watch(liraModeProvider);
-    final name = s.note.isEmpty ? 'قطعة' : s.note;
+    final name = s.note.isEmpty ? tr('قطعة') : s.note;
     final rate = s.rate ?? 1;
     return Semantics(
       container: true,
-      label: 'عملية بيع: $name',
+      label: tr('عملية بيع: {0}', [name]),
       child: HoverBuilder(
         builder: (context, hover) => GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -63,20 +64,20 @@ class SaleCard extends ConsumerWidget {
                 ),
                 const SizedBox(width: 8),
                 if (s.isReturned) ...[
-                  Badge2('مرتجع', key: const ValueKey('returnedTag'), bg: const Color(0xFFF3E3D6), fg: const Color(0xFF6B2E1F)),
+                  Badge2(tr('مرتجع'), key: const ValueKey('returnedTag'), bg: const Color(0xFFF3E3D6), fg: const Color(0xFF6B2E1F)),
                   const SizedBox(width: 6),
                 ],
                 if (s.exchangeId != null) ...[Badge2(tx('تبديل', 'استبدال')), const SizedBox(width: 6)],
-                Badge2('عيار ${s.karat}'),
+                Badge2(tr('عيار {0}', [s.karat])),
               ],
             ),
             if (s.customerId != null) _CustomerLine(sale: s),
             if (expanded) ...[
-            Kv('الوزن', tx('${fw(s.weight)} غ', '${fw(s.weight)} جم')),
+            Kv(tr('الوزن'), tx('${fw(s.weight)} غ', tr('{0} جم', [fw(s.weight)]))),
             SmallText(weightWords(s.weight)),
-            Kv('المستلم', DispCur.money(s.receivedUsd)),
-            SmallText('الدفع: ${paymentsText(s.lines, rate, mode, money: LocalCur.money)}'),
-            Kv('الربح الإجمالي ${LocalCur.sym}', LocalCur.n2(e.grossUSD)),
+            Kv(tr('المستلم'), DispCur.money(s.receivedUsd)),
+            SmallText(tr('الدفع: {0}', [paymentsText(s.lines, rate, mode, money: LocalCur.money)])),
+            Kv(tr('الربح الإجمالي {0}', [LocalCur.sym]), LocalCur.n2(e.grossUSD)),
             Kv(tx('الربح الإجمالي (غ)', 'الربح الإجمالي (جم)'), f4(e.grossGrams)),
             if (s.fee > 0) ...[
               Kv(tx('أجرة الورشة (غ/غ)', 'أجرة الورشة (جم/جم)'), NumMask.or(() => jsNum(s.fee))),
@@ -88,15 +89,15 @@ class SaleCard extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: SendLock(child: PillButton(
-                label: 'إرسال الفاتورة',
+                label: tr('إرسال الفاتورة'),
                 kind: BtnKind.wa,
                 small: true,
-                semanticsLabel: 'إرسال فاتورة $name',
+                semanticsLabel: tr('إرسال فاتورة {0}', [name]),
                 onPressed: NumMask.on ? null : () async {
                   try {
                     final r = await shareSaleInvoice(ref, s);
                     if (context.mounted && r.path != null && !r.cancelled && (r.message.startsWith('تم الحفظ') || r.message.contains('Ctrl+V'))) {
-                      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(r.message)));
+                      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(deliveryText(r.message))));
                     }
                   } on Object catch (e) {
                     if (context.mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(sendErrorText(e))));
@@ -113,10 +114,10 @@ class SaleCard extends ConsumerWidget {
                       Expanded(
                         child: PillButton(
                           key: ValueKey('return_${s.id}'),
-                          label: 'مرتجع',
+                          label: tr('مرتجع'),
                           kind: BtnKind.ghost,
                           small: true,
-                          semanticsLabel: 'مرتجع $name',
+                          semanticsLabel: tr('مرتجع {0}', [name]),
                           onPressed: () => _returnSale(context, ref, s),
                         ),
                       ),
@@ -125,10 +126,10 @@ class SaleCard extends ConsumerWidget {
                     if (onEdit != null && !s.isReturned && s.exchangeId == null)
                       Expanded(
                         child: PillButton(
-                          label: 'تعديل',
+                          label: tr('تعديل'),
                           kind: BtnKind.ghost,
                           small: true,
-                          semanticsLabel: 'تعديل $name',
+                          semanticsLabel: tr('تعديل {0}', [name]),
                           onPressed: onEdit,
                         ),
                       ),
@@ -136,10 +137,10 @@ class SaleCard extends ConsumerWidget {
                     if (onDelete != null)
                       Expanded(
                         child: PillButton(
-                          label: 'حذف',
+                          label: tr('حذف'),
                           kind: BtnKind.danger,
                           small: true,
-                          semanticsLabel: 'حذف $name',
+                          semanticsLabel: tr('حذف {0}', [name]),
                           onPressed: onDelete,
                         ),
                       ),
@@ -159,12 +160,12 @@ class SaleCard extends ConsumerWidget {
 
 /// مرتجع: back to stock, kept in history, out of totals.
 Future<void> _returnSale(BuildContext context, WidgetRef ref, Sale sale) async {
-  final name = sale.note.isEmpty ? 'قطعة' : sale.note;
+  final name = sale.note.isEmpty ? tr('قطعة') : sale.note;
   final ok = await askConfirm(
     context,
-    title: 'مرتجع',
-    message: tx('إرجاع «$name» (${fw(sale.weight)} غ عيار ${sale.karat}) إلى المخزون؟\nتبقى العملية في السجل بعلامة «مرتجع» ولا تُحتسب في المجاميع والتقارير.', 'هل تريد إرجاع «$name» (${fw(sale.weight)} جم عيار ${sale.karat}) إلى المخزون؟\nتبقى العملية في السجل بعلامة «مرتجع» ولا تُحتسب في المجاميع والتقارير.'),
-    okText: 'تأكيد المرتجع',
+    title: tr('مرتجع'),
+    message: tx('إرجاع «$name» (${fw(sale.weight)} غ عيار ${sale.karat}) إلى المخزون؟\nتبقى العملية في السجل بعلامة «مرتجع» ولا تُحتسب في المجاميع والتقارير.', tr('هل تريد إرجاع «{0}» ({1} جم عيار {2}) إلى المخزون؟\nتبقى العملية في السجل بعلامة «مرتجع» ولا تُحتسب في المجاميع والتقارير.', [name, fw(sale.weight), sale.karat])),
+    okText: tr('تأكيد المرتجع'),
   );
   if (!ok) return;
   try {
@@ -204,8 +205,8 @@ class _CustomerLine extends ConsumerWidget {
           ),
           if (debt != null)
             debt.isPaid
-                ? Badge2('تم السداد', bg: const Color(0xFFE5EAD9), fg: c.ok)
-                : Badge2(tx('باقي ${DispCur.money(debt.remainingUsd)}', 'المتبقي ${DispCur.money(debt.remainingUsd)}'), bg: const Color(0xFFF3E3D6), fg: const Color(0xFF6B2E1F)),
+                ? Badge2(tr('تم السداد'), bg: const Color(0xFFE5EAD9), fg: c.ok)
+                : Badge2(tx('باقي ${DispCur.money(debt.remainingUsd)}', tr('المتبقي {0}', [DispCur.money(debt.remainingUsd)])), bg: const Color(0xFFF3E3D6), fg: const Color(0xFF6B2E1F)),
         ],
       ),
     );
@@ -233,7 +234,7 @@ class DayRow extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: Semantics(
           button: true,
-          label: tx('${dayNameAr(date)} $date · ${fCount(t.count)} عملية · الصافي ${f4(t.net)} غ', '${dayNameAr(date)} $date · ${fCount(t.count)} عملية · الصافي ${f4(t.net)} جم'),
+          label: tx('${dayNameAr(date)} $date · ${fCount(t.count)} عملية · الصافي ${f4(t.net)} غ', tr('{0} {1} · {2} عملية · الصافي {3} جم', [dayNameAr(date), date, fCount(t.count), f4(t.net)])),
           excludeSemantics: true,
           child: InkWell(
             onTap: onTap,
@@ -248,13 +249,13 @@ class DayRow extends StatelessWidget {
                       Text('${dayNameAr(date)} ', style: TextStyle(fontWeight: FontWeight.w700, color: c.text)),
                       Text(date, textDirection: TextDirection.ltr, style: TextStyle(fontWeight: FontWeight.w700, color: c.text)),
                       const Spacer(),
-                      Text('${fCount(t.count)} عملية', style: TextStyle(fontWeight: FontWeight.w700, color: c.text)),
+                      Text(tr('{0} عملية', [fCount(t.count)]), style: TextStyle(fontWeight: FontWeight.w700, color: c.text)),
                     ],
                   ),
                   Text.rich(
                     TextSpan(
                       children: [
-                        const TextSpan(text: 'الوزن '),
+                        TextSpan(text: tr('الوزن ')),
                         _ltr(fw(t.weight)),
                         TextSpan(text: tx(' غ · الصافي ', ' جم · الصافي ')),
                         _ltr(f4(t.net)),

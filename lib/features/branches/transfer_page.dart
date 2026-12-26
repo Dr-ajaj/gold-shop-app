@@ -27,7 +27,7 @@ class _TransferPageState extends ConsumerState<TransferPage> {
     super.dispose();
   }
 
-  String _g(double v) => '${f2(v)} جم';
+  String _g(double v) => tr('{0} جم', [f2(v)]);
 
   void _send(BranchStore s, String from, String to) {
     try {
@@ -36,7 +36,7 @@ class _TransferPageState extends ConsumerState<TransferPage> {
         _picked.clear();
         _grams.clear();
       });
-      showToast(context, 'تم الإرسال، بانتظار الاستلام');
+      showToast(context, tr('تم الإرسال، بانتظار الاستلام'));
     } on DataException catch (e) {
       showToast(context, e.messageAr);
     }
@@ -45,7 +45,7 @@ class _TransferPageState extends ConsumerState<TransferPage> {
   @override
   Widget build(BuildContext context) {
     final s = watchBranches(ref);
-    if (s == null) return const SubPage(title: 'نقل بضاعة', child: SizedBox.shrink());
+    if (s == null) return SubPage(title: tr('نقل بضاعة'), child: SizedBox.shrink());
     final c = context.shop;
     final senders = s.sendFrom;
     final from = senders.isEmpty ? null : (senders.contains(_from) ? _from! : senders.first);
@@ -60,7 +60,7 @@ class _TransferPageState extends ConsumerState<TransferPage> {
     final waiting = [for (final t in s.transfers) if (!t.received && senders.contains(t.from) && !s.canReceive(t.to)) t];
 
     return SubPage(
-      title: senders.isEmpty ? 'استلام بضاعة' : 'نقل بضاعة',
+      title: senders.isEmpty ? tr('استلام بضاعة') : tr('نقل بضاعة'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -69,20 +69,20 @@ class _TransferPageState extends ConsumerState<TransferPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  CardTitle('من ${BranchStore.names[t.from]} إلى ${BranchStore.names[t.to]}'),
-                  for (final (k, g) in t.grams) KvRow('عيار $k', _g(g)),
-                  if (t.grams.length > 1) KvRow('المجموع', _g(t.total)),
+                  CardTitle(tr('من {0} إلى {1}', [BranchStore.names[t.from], BranchStore.names[t.to]])),
+                  for (final (k, g) in t.grams) KvRow(tr('عيار {0}', [k]), _g(g)),
+                  if (t.grams.length > 1) KvRow(tr('المجموع'), _g(t.total)),
                   const SizedBox(height: 10),
-                  PillButton('تأكيد الاستلام', key: ValueKey('confirm_${t.id}'), block: true, onPressed: () {
+                  PillButton(tr('تأكيد الاستلام'), key: ValueKey('confirm_${t.id}'), block: true, onPressed: () {
                     s.confirm(t.id);
-                    showToast(context, 'تم الاستلام ✓');
+                    showToast(context, tr('تم الاستلام ✓'));
                   }),
                 ],
               ),
             ),
           if (from != null && to != null) ...[
             if (senders.length > 1) ...[
-              label('من'),
+              label(tr('من')),
               gap(Seg<String>(
                 options: [for (final k in senders) (k, BranchStore.names[k]!)],
                 value: from,
@@ -92,13 +92,13 @@ class _TransferPageState extends ConsumerState<TransferPage> {
                 }),
               )),
             ],
-            label('إلى ${BranchStore.names[to]}'),
-            gap(Seg<bool>(options: const [(true, 'بالقطع'), (false, 'بالجرام')], value: _byPiece, onChanged: (v) => setState(() => _byPiece = v))),
+            label(tr('إلى {0}', [BranchStore.names[to]])),
+            gap(Seg<bool>(options: [(true, tr('بالقطع')), (false, tr('بالجرام'))], value: _byPiece, onChanged: (v) => setState(() => _byPiece = v))),
             if (_byPiece)
               ShopCard(
                 child: Column(
                   children: [
-                    if (pieces.isEmpty) Text('لا توجد قطع', style: TextStyle(color: c.label)),
+                    if (pieces.isEmpty) Text(tr('لا توجد قطع'), style: TextStyle(color: c.label)),
                     for (final p in pieces)
                       Material(type: MaterialType.transparency, child: CheckboxListTile(
                         key: ValueKey('tp_${p.id}'),
@@ -106,7 +106,7 @@ class _TransferPageState extends ConsumerState<TransferPage> {
                         contentPadding: EdgeInsets.zero,
                         controlAffinity: ListTileControlAffinity.leading,
                         value: _picked.contains(p.id),
-                        title: Text('${p.name} · عيار ${p.karat}'),
+                        title: Text(tr('{0} · عيار {1}', [p.name, p.karat])),
                         secondary: Text(_g(p.weight)),
                         onChanged: (v) => setState(() => v! ? _picked.add(p.id) : _picked.remove(p.id)),
                       )),
@@ -119,15 +119,15 @@ class _TransferPageState extends ConsumerState<TransferPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     gap(Seg<int>(options: [for (final k in karats) (k, '$k')], value: _karat, onChanged: (v) => setState(() => _karat = v))),
-                    LabeledField(label: 'الوزن (جم)', controller: _grams, numeric: true, hint: '0', fieldKey: const ValueKey('trGrams'), onChanged: (_) => setState(() {})),
-                    KvRow('المتوفر', _g(s.stockOf(from, _karat))),
+                    LabeledField(label: tr('الوزن (جم)'), controller: _grams, numeric: true, hint: '0', fieldKey: const ValueKey('trGrams'), onChanged: (_) => setState(() {})),
+                    KvRow(tr('المتوفر'), _g(s.stockOf(from, _karat))),
                   ],
                 ),
               ),
-            PillButton('إرسال النقل', key: const ValueKey('trSend'), block: true, onPressed: (_byPiece ? _picked.isEmpty : _grams.text.trim().isEmpty) ? null : () => _send(s, from, to)),
+            PillButton(tr('إرسال النقل'), key: const ValueKey('trSend'), block: true, onPressed: (_byPiece ? _picked.isEmpty : _grams.text.trim().isEmpty) ? null : () => _send(s, from, to)),
           ],
           for (final t in waiting)
-            Padding(padding: const EdgeInsets.only(top: 12), child: KvRow('بانتظار استلام ${BranchStore.names[t.to]}', _g(t.total))),
+            Padding(padding: const EdgeInsets.only(top: 12), child: KvRow(tr('بانتظار استلام {0}', [BranchStore.names[t.to]]), _g(t.total))),
         ],
       ),
     );

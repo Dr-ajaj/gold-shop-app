@@ -27,11 +27,12 @@ abstract final class DispCur {
 
   /// [usd] shown in the display currency, e.g. `1835.00 $` or `6,881.25 ر.س`.
   static String money(num? usd) {
-    if (NumMask.on) return '${NumMask.text} $sym';
+    if (NumMask.on) return Terms.english ? '$sym ${NumMask.text}' : '${NumMask.text} $sym';
     final v = (usd ?? 0).toDouble();
     if (cur == DisplayCurrency.usd || !(rate > 0)) return '${f2(v)} \$';
     final x = v * rate;
-    return cur == DisplayCurrency.syp ? '${fmtL(x)} $sym' : '${f2(x)} $sym';
+    final n = cur == DisplayCurrency.syp ? fmtL(x) : f2(x);
+    return Terms.english ? '$sym $n' : '$n $sym';
   }
 }
 
@@ -53,7 +54,7 @@ abstract final class LocalCur {
 
   static double get _rate => on ? DispCur.rate : 1;
   static String get sym => on ? DispCur.sym : r'$';
-  static String get nameAr => on ? 'ب${DispCur.cur.labelAr}' : 'بالدولار';
+  static String get nameAr => on ? tr('ب{0}', [DispCur.cur.labelAr]) : tr('بالدولار');
 
   /// [usd] as a bare number with 2 or 4 decimals.
   static String n2(num? usd) => on ? DispCur.amt(usd) : f2(usd);

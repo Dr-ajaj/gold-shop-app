@@ -61,8 +61,7 @@ class _StorageBannerState extends ConsumerState<StorageBanner> with WidgetsBindi
                   Expanded(
                     child: Text(
                       tx('${crit ? 'مساحة السيرفر شبه ممتلئة' : 'مساحة السيرفر قربت تمتلي'} (\u2066${s.pct.toStringAsFixed(0)}%\u2069). '
-                      'الإعدادات ← مساحة السيرفر.', '${crit ? 'مساحة الخادم شبه ممتلئة' : 'أوشكت مساحة الخادم على الامتلاء'} (\u2066${s.pct.toStringAsFixed(0)}%\u2069). '
-                      'الإعدادات ← مساحة الخادم.'),
+                      'الإعدادات ← مساحة السيرفر.', tr('{0} (\u2066{1}%\u2069). ' 'الإعدادات ← مساحة الخادم.', [crit ? tr('مساحة الخادم شبه ممتلئة') : tr('أوشكت مساحة الخادم على الامتلاء'), s.pct.toStringAsFixed(0)])),
                       style: TextStyle(color: c.bg, fontSize: 13, height: 1.4),
                     ),
                   ),

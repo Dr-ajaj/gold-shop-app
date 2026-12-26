@@ -40,25 +40,25 @@ class _PiecesPageState extends ConsumerState<PiecesPage> {
     final canEdit = ref.watch(currentRoleProvider)?.canEditStock ?? false;
     final grams = hits.fold<double>(0, (a, p) => a + p.weight);
     return SubPage(
-      title: 'المعروضات',
+      title: tr('المعروضات'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (canEdit) ...[
-            PillButton(key: const ValueKey('pieceAdd'), label: '+ إضافة قطعة جديدة', onPressed: _add),
+            PillButton(key: const ValueKey('pieceAdd'), label: tr('+ إضافة قطعة جديدة'), onPressed: _add),
             const SizedBox(height: 12),
           ],
-          AppInput(controller: _q, hint: 'ابحث بالاسم أو الرقم أو الوزن', semanticsLabel: 'بحث في المعروضات', onChanged: (_) => setState(() {})),
+          AppInput(controller: _q, hint: tr('ابحث بالاسم أو الرقم أو الوزن'), semanticsLabel: tr('بحث في المعروضات'), onChanged: (_) => setState(() {})),
           const SizedBox(height: 10),
           CategoryChips(pieces: all, value: _category, onChanged: (k) => setState(() => _category = k)),
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 10, 4, 10),
-            child: SmallText('عدد القطع: ${hits.length} · مجموع الوزن: ${f2(grams)} جم'),
+            child: SmallText(tr('عدد القطع: {0} · مجموع الوزن: {1} جم', [hits.length, f2(grams)])),
           ),
           if (hits.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 32),
-              child: Text(all.isEmpty ? 'لا توجد قطع معروضة بعد' : 'لا توجد قطعة مطابقة للبحث', textAlign: TextAlign.center, style: TextStyle(color: c.label)),
+              child: Text(all.isEmpty ? tr('لا توجد قطع معروضة بعد') : tr('لا توجد قطعة مطابقة للبحث'), textAlign: TextAlign.center, style: TextStyle(color: c.label)),
             )
           else
             PieceGrid(

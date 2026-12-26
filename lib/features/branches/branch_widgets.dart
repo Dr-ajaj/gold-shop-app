@@ -25,7 +25,7 @@ class BranchPicker extends ConsumerWidget {
       child: Seg<String>(
         key: const ValueKey('branchPicker'),
         small: true,
-        options: [('', 'كل الأفرع'), for (final e in BranchStore.names.entries) (e.key, e.value)],
+        options: [('', tr('كل الأفرع')), for (final e in BranchStore.names.entries) (e.key, e.value)],
         value: s.view ?? '',
         onChanged: (v) => s.show(v.isEmpty ? null : v),
       ),
@@ -52,5 +52,5 @@ class QuietIcon extends StatelessWidget {
 /// Under the account: «المالك · فرع العليا، فرع الملز».
 String branchLine(BranchStore s, Role role) {
   final locked = s.lockedTo;
-  return '${role.labelAr} · ${locked == null ? BranchStore.names.values.join('، ') : BranchStore.names[locked]}';
+  return '${role.labelAr} · ${locked == null ? BranchStore.names.values.join(tr('، ')) : BranchStore.names[locked]}';
 }

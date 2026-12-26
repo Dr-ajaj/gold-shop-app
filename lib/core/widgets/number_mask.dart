@@ -53,7 +53,7 @@ class _NumberMaskScopeState extends ConsumerState<NumberMaskScope> {
 }
 
 /// Export / print / share are off while the numbers are hidden.
-const maskedExportNote = 'التصدير والمشاركة موقّفة — الأرقام مخفية';
+String get maskedExportNote => tr('التصدير والمشاركة موقّفة — الأرقام مخفية');
 
 /// Free text that may carry stored numbers (activity log lines, the note of
 /// an exchange purchase): every number except a karat («عيار 21») becomes
@@ -66,10 +66,10 @@ String maskDigits(String text) =>
 String masked(String shown) => NumMask.on ? NumMask.text : shown;
 
 /// What the developer sees in place of any business list while hidden.
-const hiddenDataText = 'البيانات مخفية — صاحب المحل ما سمح بعرضها';
+String get hiddenDataText => tr('البيانات مخفية — صاحب المحل ما سمح بعرضها');
 
 /// Toast / refusal for a write from the developer while hidden.
-const maskedWriteText = 'مخفي بطلب صاحب المحل';
+String get maskedWriteText => tr('مخفي بطلب صاحب المحل');
 
 /// Lists (sales, purchases, customers, debts, expenses, activity…) are
 /// replaced by [HiddenDataCard] while the numbers are hidden: the developer
@@ -131,10 +131,10 @@ bool refuseHiddenWrite(BuildContext context) {
   m
     ?..hideCurrentSnackBar()
     ..showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text(maskedWriteText, textAlign: TextAlign.center),
-        duration: Duration(milliseconds: 2200),
-        shape: StadiumBorder(),
+        duration: const Duration(milliseconds: 2200),
+        shape: const StadiumBorder(),
       ),
     );
   return true;

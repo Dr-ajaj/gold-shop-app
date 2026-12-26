@@ -1,3 +1,4 @@
+import 'package:gold_shop_app/core/layout/direction.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
@@ -19,7 +20,7 @@ class OwnerPanelPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.shop;
     final store = watchBranches(ref);
-    if (store == null || !store.isOwner) return const SubPage(title: 'لوحة المالك', child: SizedBox.shrink());
+    if (store == null || !store.isOwner) return SubPage(title: tr('لوحة المالك'), child: SizedBox.shrink());
     final ym = ref.watch(reportMonthProvider);
     final cur = ref.watch(todayProvider).substring(0, 7);
     final hidden = ref.watch(numbersMaskedProvider);
@@ -33,7 +34,7 @@ class OwnerPanelPage extends ConsumerWidget {
     final byStaff = <String, List<Sale>>{};
     for (final s in sales) {
       final name = store.who(s.createdBy, s.createdByEmail);
-      (byStaff[name.isEmpty ? 'غير محدد' : name] ??= []).add(s);
+      (byStaff[name.isEmpty ? tr('غير محدد') : name] ??= []).add(s);
     }
     Widget label(String text, String? sub) => Text.rich(
       TextSpan(text: text, children: [if (sub != null) TextSpan(text: ' · $sub', style: TextStyle(fontSize: 12, color: c.label))]),
@@ -41,7 +42,7 @@ class OwnerPanelPage extends ConsumerWidget {
     );
     List<Widget> ranks(Map<String, List<Sale>> by) {
       if (hidden) return const [HiddenDataCard(plain: true)];
-      if (sales.isEmpty) return [Center(child: Text('لا توجد مبيعات في هذا الشهر', style: TextStyle(color: c.label)))];
+      if (sales.isEmpty) return [Center(child: Text(tr('لا توجد مبيعات في هذا الشهر'), style: TextStyle(color: c.label)))];
       final rows = [for (final e in by.entries) (e.key, _sum(e.value))]..sort((x, y) => y.$2.net.compareTo(x.$2.net));
       final top = rows.fold(.0001, (a, r) => r.$2.net.abs() > a ? r.$2.net.abs() : a);
       return [
@@ -50,7 +51,7 @@ class OwnerPanelPage extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Row(
               children: [
-                Expanded(child: label(name, '${fCount(x.count)} عملية')),
+                Expanded(child: label(name, tr('{0} عملية', [fCount(x.count)]))),
                 Expanded(
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(999),
@@ -58,7 +59,7 @@ class OwnerPanelPage extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: 10),
-                SizedBox(width: 86, child: NumText('${f4(x.net)} جم', size: 14, weight: FontWeight.w500, align: TextAlign.left)),
+                SizedBox(width: 86, child: NumText(tr('{0} جم', [f4(x.net)]), size: 14, weight: FontWeight.w500, align: endSide)),
               ],
             ),
           ),
@@ -72,32 +73,32 @@ class OwnerPanelPage extends ConsumerWidget {
           if (store.stockOf(id, k) case final g when g != 0) (id, k, g),
     ];
     return SubPage(
-      title: 'لوحة المالك',
+      title: tr('لوحة المالك'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const BranchPicker(),
           Row(
             children: [
-              RoundIconButton(icon: Icons.chevron_left, tooltip: 'الشهر السابق', onPressed: () => go(-1)),
+              RoundIconButton(icon: Icons.chevron_left, tooltip: tr('الشهر السابق'), onPressed: () => go(-1)),
               Expanded(child: Center(child: Text(monthLabel(ym), style: TextStyle(fontWeight: FontWeight.w700, color: c.value)))),
-              RoundIconButton(icon: Icons.chevron_right, tooltip: 'الشهر التالي', onPressed: ym.compareTo(cur) < 0 ? () => go(1) : null),
+              RoundIconButton(icon: Icons.chevron_right, tooltip: tr('الشهر التالي'), onPressed: ym.compareTo(cur) < 0 ? () => go(1) : null),
             ],
           ),
           const SizedBox(height: 12),
           StatGrid(
             wide: const {0},
             children: [
-              StatCard(label: 'صافي الربح (جرام)', value: f4(t.net), unit: 'جم', valueColor: t.net < 0 ? c.danger : c.value),
-              StatCard(label: 'المبيعات ${LocalCur.sym}', value: LocalCur.n2(sales.fold<double>(0, (a, s) => a + s.receivedUsd))),
-              StatCard(label: 'عدد العمليات', value: fCount(t.count)),
+              StatCard(label: tr('صافي الربح (جرام)'), value: f4(t.net), unit: tr('جم'), valueColor: t.net < 0 ? c.danger : c.value),
+              StatCard(label: tr('المبيعات {0}', [LocalCur.sym]), value: LocalCur.n2(sales.fold<double>(0, (a, s) => a + s.receivedUsd))),
+              StatCard(label: tr('عدد العمليات'), value: fCount(t.count)),
             ],
           ),
           const SizedBox(height: 16),
-          if (all) _Card('الأفرع', ranks(byBranch), key: const ValueKey('ownerBranches')),
-          _Card('الموظفون', ranks(byStaff), key: const ValueKey('ownerStaff')),
+          if (all) _Card(tr('الأفرع'), ranks(byBranch), key: const ValueKey('ownerBranches')),
+          _Card(tr('الموظفون'), ranks(byStaff), key: const ValueKey('ownerStaff')),
           _Card(
-            'المخزون',
+            tr('المخزون'),
             hidden
                 ? const [HiddenDataCard(plain: true)]
                 : [
@@ -106,8 +107,8 @@ class OwnerPanelPage extends ConsumerWidget {
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Row(
                           children: [
-                            Expanded(child: label('عيار $k', all ? BranchStore.names[id] : null)),
-                            NumText('${f2(g)} جم', size: 14, weight: FontWeight.w500),
+                            Expanded(child: label(tr('عيار {0}', [k]), all ? BranchStore.names[id] : null)),
+                            NumText(tr('{0} جم', [f2(g)]), size: 14, weight: FontWeight.w500),
                           ],
                         ),
                       ),

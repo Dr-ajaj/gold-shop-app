@@ -147,7 +147,7 @@ class LivePricesService implements PricesService {
       if (r.fxOk) {
         final pref = settings.current.pricesSource;
         final want = pref == PricesSourcePref.telegram ? 'telegram' : 'sp_today';
-        final notice = (r.fxSource == null || r.fxSource == want) ? null : 'تعذّر ${pref.labelAr} — الصرف من ${pref == PricesSourcePref.telegram ? PricesSourcePref.site.labelAr : PricesSourcePref.telegram.labelAr}';
+        final notice = (r.fxSource == null || r.fxSource == want) ? null : tr('تعذّر {0} — الصرف من {1}', [pref.labelAr, pref == PricesSourcePref.telegram ? PricesSourcePref.site.labelAr : PricesSourcePref.telegram.labelAr]);
         _set(_state.copyWith(fxStatus: SourceStatus.ok, fallbackNotice: () => notice));
       }
     }
@@ -202,7 +202,7 @@ class LivePricesService implements PricesService {
       final r = await _fetchFx(src);
       if (r is FxOk) {
         final now = clock.now();
-        final notice = src == pref ? null : 'تعذّر ${pref.labelAr} — الصرف من ${src.labelAr}';
+        final notice = src == pref ? null : tr('تعذّر {0} — الصرف من {1}', [pref.labelAr, src.labelAr]);
         _set(_state.copyWith(fx: () => r.usd, fxUpdatedAt: () => now, fxStatus: SourceStatus.ok, fallbackNotice: () => notice));
         final kind = src == PricesSourcePref.site ? PriceSourceKind.spToday : PriceSourceKind.telegram;
         await _store(PriceSnapshot(id: newId(), takenAt: now, source: kind, fx: r.usd));

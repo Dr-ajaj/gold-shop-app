@@ -30,13 +30,13 @@ class DraftsCard extends ConsumerWidget {
 
     return GCard(
       key: const ValueKey('draftsCard'),
-      semanticsLabel: 'المسودات',
-      title: 'المسودات',
+      semanticsLabel: tr('المسودات'),
+      title: tr('المسودات'),
       trailing: drafts.isEmpty ? null : Badge2('${drafts.length}', key: const ValueKey('draftsCount')),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (drafts.isEmpty) const SmallText('لا توجد مسودات. يمكنك حفظ أي عملية بيع كمسودة وإكمالها لاحقًا.'),
+          if (drafts.isEmpty) SmallText(tr('لا توجد مسودات. يمكنك حفظ أي عملية بيع كمسودة وإكمالها لاحقًا.')),
           for (final (i, d) in drafts.indexed) ...[
             if (i > 0) Divider(height: 24, thickness: .5, color: context.shop.line),
             _DraftRow(
@@ -57,15 +57,15 @@ class DraftsCard extends ConsumerWidget {
   Future<void> _delete(BuildContext context, WidgetRef ref, SaleDraft d) async {
     final ok = await askConfirm(
       context,
-      title: 'حذف المسودة',
-      message: 'هل تريد حذف هذه المسودة؟',
-      okText: 'حذف',
+      title: tr('حذف المسودة'),
+      message: tr('هل تريد حذف هذه المسودة؟'),
+      okText: tr('حذف'),
       danger: true,
     );
     if (!ok) return;
     try {
       await ref.read(saleDraftsProvider.notifier).remove(d.id);
-      if (context.mounted) showToast(context, 'تم حذف المسودة ✓');
+      if (context.mounted) showToast(context, tr('تم حذف المسودة ✓'));
     } on DataException catch (e) {
       if (context.mounted) showToast(context, e.messageAr);
     }
@@ -102,24 +102,24 @@ class _DraftRow extends ConsumerWidget {
               child: Text(d.title, style: TextStyle(fontWeight: FontWeight.w700, color: c.text)),
             ),
             const SizedBox(width: 8),
-            Badge2(d.pieces.isEmpty ? 'عيار ${d.karat}' : 'عدد القطع: ${d.pieceCount}'),
+            Badge2(d.pieces.isEmpty ? tr('عيار {0}', [d.karat]) : tr('عدد القطع: {0}', [d.pieceCount])),
           ],
         ),
-        if (customer != null) Kv('العميل', customer, numeric: false),
-        Kv('التاريخ', d.date),
-        if (d.totalWeight > 0) Kv('الوزن', '${fw(d.totalWeight)} جم'),
-        if (d.goldValue > 0) Kv('قيمة الذهب', DispCur.money(d.goldValue)),
+        if (customer != null) Kv(tr('العميل'), customer, numeric: false),
+        Kv(tr('التاريخ'), d.date),
+        if (d.totalWeight > 0) Kv(tr('الوزن'), tr('{0} جم', [fw(d.totalWeight)])),
+        if (d.goldValue > 0) Kv(tr('قيمة الذهب'), DispCur.money(d.goldValue)),
         const SizedBox(height: 8),
         PillButton(
-          label: 'تحويل إلى فاتورة',
+          label: tr('تحويل إلى فاتورة'),
           small: true,
-          semanticsLabel: 'تحويل ${d.title} إلى فاتورة',
+          semanticsLabel: tr('تحويل {0} إلى فاتورة', [d.title]),
           onPressed: locked ? null : onIssue,
         ),
         const SizedBox(height: 8),
         TwoCols(
-          PillButton(label: 'تعديل', kind: BtnKind.ghost, small: true, semanticsLabel: 'تعديل ${d.title}', onPressed: locked ? null : onEdit),
-          PillButton(label: 'حذف', kind: BtnKind.danger, small: true, semanticsLabel: 'حذف ${d.title}', onPressed: locked ? null : onDelete),
+          PillButton(label: tr('تعديل'), kind: BtnKind.ghost, small: true, semanticsLabel: tr('تعديل {0}', [d.title]), onPressed: locked ? null : onEdit),
+          PillButton(label: tr('حذف'), kind: BtnKind.danger, small: true, semanticsLabel: tr('حذف {0}', [d.title]), onPressed: locked ? null : onDelete),
         ),
       ],
     );

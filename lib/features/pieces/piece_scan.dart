@@ -91,7 +91,7 @@ class CodeButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.shop;
     return Tooltip(
-      message: 'قراءة الباركود',
+      message: tr('قراءة الباركود'),
       child: SizedBox.square(
         dimension: 48,
         child: IconButton(
@@ -105,7 +105,7 @@ class CodeButton extends StatelessWidget {
 }
 
 /// Opens the sheet; the code as read, or null when closed.
-Future<String?> readCode(BuildContext context) => showAppSheet<String>(context, title: 'قراءة الباركود', builder: (_) => const _CodeSheet());
+Future<String?> readCode(BuildContext context) => showAppSheet<String>(context, title: tr('قراءة الباركود'), builder: (_) => const _CodeSheet());
 
 class _CodeSheet extends ConsumerStatefulWidget {
   const _CodeSheet();
@@ -158,7 +158,7 @@ class _CodeSheetState extends ConsumerState<_CodeSheet> {
             const SizedBox(height: 12),
           ],
           Field(
-            label: 'رقم الباركود',
+            label: tr('رقم الباركود'),
             child: AppInput(
               key: const ValueKey('codeText'),
               controller: _text,
@@ -166,10 +166,10 @@ class _CodeSheetState extends ConsumerState<_CodeSheet> {
               ltr: true,
               onSubmitted: _use,
               onChanged: (_) => setState(() {}),
-              semanticsLabel: 'رقم الباركود',
+              semanticsLabel: tr('رقم الباركود'),
             ),
           ),
-          PillButton(label: 'بحث', key: const ValueKey('codeSearch'), onPressed: cleanCode(_text.text).isEmpty ? null : () => _use(_text.text)),
+          PillButton(label: tr('بحث'), key: const ValueKey('codeSearch'), onPressed: cleanCode(_text.text).isEmpty ? null : () => _use(_text.text)),
         ],
       ),
     );
@@ -192,25 +192,25 @@ Future<void> useCodeInSale(
   if (!context.mounted) return;
   switch (findByCode(raw, all)) {
     case CodeFound(:final piece):
-      taken.contains(piece.id) ? showToast(context, 'القطعة مضافة إلى هذا البيع') : onPick(piece);
+      taken.contains(piece.id) ? showToast(context, tr('القطعة مضافة إلى هذا البيع')) : onPick(piece);
     case CodeSeveral(:final pieces):
       final left = [for (final p in pieces) if (!taken.contains(p.id)) p];
-      if (left.isEmpty) return showToast(context, 'القطعة مضافة إلى هذا البيع');
+      if (left.isEmpty) return showToast(context, tr('القطعة مضافة إلى هذا البيع'));
       final p = left.length == 1
           ? left.single
-          : await showAppSheet<ShopPiece>(context, title: 'اختر القطعة', builder: (ctx) => PieceGrid(pieces: left, onTap: (p) => Navigator.of(ctx).pop(p)));
+          : await showAppSheet<ShopPiece>(context, title: tr('اختر القطعة'), builder: (ctx) => PieceGrid(pieces: left, onTap: (p) => Navigator.of(ctx).pop(p)));
       if (p != null && context.mounted) onPick(p);
     case CodeUnknown(:final code, :final data):
       if (code.isEmpty) return;
       final gone = await repo.isGone(code);
       if (!context.mounted) return;
       if (!(ref.read(currentRoleProvider)?.canEditStock ?? false)) {
-        if (gone || data == null) return showToast(context, gone ? 'هذه القطعة مباعة أو غير متوفرة' : 'لا توجد قطعة بهذا الباركود');
+        if (gone || data == null) return showToast(context, gone ? tr('هذه القطعة مباعة أو غير متوفرة') : tr('لا توجد قطعة بهذا الباركود'));
         return onTag(data);
       }
       final full = repo.addBlocked;
       if (full != null) return showToast(context, full);
-      if (gone && !await askConfirm(context, title: 'القطعة غير متوفرة', message: 'هذه القطعة مباعة أو غير متوفرة. هل تريد إضافة قطعة جديدة بالباركود نفسه؟', okText: 'إضافة')) return;
+      if (gone && !await askConfirm(context, title: tr('القطعة غير متوفرة'), message: tr('هذه القطعة مباعة أو غير متوفرة. هل تريد إضافة قطعة جديدة بالباركود نفسه؟'), okText: tr('إضافة'))) return;
       if (!context.mounted) return;
       final p = await showPieceForm(context, code: code, data: data);
       if (p != null && context.mounted) onPick(p);

@@ -31,7 +31,7 @@ class PieceNameField extends ConsumerWidget {
   final VoidCallback onClear;
 
   Future<void> _open(BuildContext context) async {
-    final p = await showAppSheet<ShopPiece>(context, title: 'اختيار قطعة من المعروضات', builder: (_) => _PiecePicker(taken: taken));
+    final p = await showAppSheet<ShopPiece>(context, title: tr('اختيار قطعة من المعروضات'), builder: (_) => _PiecePicker(taken: taken));
     if (p != null && context.mounted) onPick(p);
   }
 
@@ -60,14 +60,14 @@ class PieceNameField extends ConsumerWidget {
       children: [
         Row(
           children: [
-            Expanded(child: AppInput(key: const ValueKey('saleNote'), controller: controller, hint: codes ? 'اكتب الاسم أو اختر قطعة' : 'اكتب الاسم أو اختر من المعروضات', semanticsLabel: 'اسم أو وصف القطعة')),
+            Expanded(child: AppInput(key: const ValueKey('saleNote'), controller: controller, hint: codes ? tr('اكتب الاسم أو اختر قطعة') : tr('اكتب الاسم أو اختر من المعروضات'), semanticsLabel: tr('اسم أو وصف القطعة'))),
             if (codes) ...[
               const SizedBox(width: 8),
               CodeButton(key: const ValueKey('saleReadCode'), onPressed: () => _read(context, ref)),
             ],
             const SizedBox(width: 8),
             Tooltip(
-              message: 'اختيار قطعة من المعروضات',
+              message: tr('اختيار قطعة من المعروضات'),
               child: SizedBox.square(
                 dimension: 48,
                 child: IconButton(
@@ -156,7 +156,7 @@ class _PieceLines extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(piece.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w700, color: c.text)),
-        Text('عيار ${piece.karat} · ${f2(piece.weight)} جم', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, height: 1.35, color: c.label)),
+        Text(tr('عيار {0} · {1} جم', [piece.karat, f2(piece.weight)]), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, height: 1.35, color: c.label)),
         Text(price == null ? '—' : DispCur.money(price), maxLines: 1, overflow: TextOverflow.ellipsis, style: numberStyle(c, size: 13).copyWith(height: 1.35)),
       ],
     );
@@ -183,7 +183,7 @@ class _Selected extends ConsumerWidget {
           SizedBox(width: 76, height: 76, child: PiecePicture(piece)),
           const SizedBox(width: 10),
           Expanded(child: _PieceLines(piece, ref.watch(piecePriceProvider(piece)))),
-          IconButton(onPressed: onClear, icon: const Icon(Icons.close, size: 18), tooltip: 'إلغاء ربط القطعة'),
+          IconButton(onPressed: onClear, icon: const Icon(Icons.close, size: 18), tooltip: tr('إلغاء ربط القطعة')),
         ],
       ),
     );
@@ -225,20 +225,20 @@ class _PiecePickerState extends ConsumerState<_PiecePicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppInput(key: const ValueKey('pieceSearch'), controller: _q, hint: 'ابحث بالاسم أو الرقم أو الوزن', semanticsLabel: 'بحث في المعروضات', onChanged: (_) => setState(() {})),
+        AppInput(key: const ValueKey('pieceSearch'), controller: _q, hint: tr('ابحث بالاسم أو الرقم أو الوزن'), semanticsLabel: tr('بحث في المعروضات'), onChanged: (_) => setState(() {})),
         const SizedBox(height: 10),
         CategoryChips(pieces: all, value: _category, onChanged: (k) => setState(() => _category = k)),
         const SizedBox(height: 12),
         if (hits.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Text('لا توجد قطعة مطابقة للبحث', textAlign: TextAlign.center, style: TextStyle(color: context.shop.label)),
+            child: Text(tr('لا توجد قطعة مطابقة للبحث'), textAlign: TextAlign.center, style: TextStyle(color: context.shop.label)),
           )
         else
           PieceGrid(pieces: hits, onTap: (p) => Navigator.of(context).pop(p)),
         if (canAdd) ...[
           const SizedBox(height: 14),
-          PillButton(label: '+ إضافة قطعة جديدة', kind: BtnKind.ghost, onPressed: _addNew),
+          PillButton(label: tr('+ إضافة قطعة جديدة'), kind: BtnKind.ghost, onPressed: _addNew),
         ],
       ],
     );

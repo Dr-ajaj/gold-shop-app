@@ -66,7 +66,7 @@ class CustomerPickerField extends ConsumerWidget {
     final name = value == null ? null : customers.where((c) => c.id == value).firstOrNull?.name;
     return PickerBox(
       key: const ValueKey('customerPicker'),
-      text: name ?? '— بدون —',
+      text: name ?? tr('— بدون —'),
       numeric: false,
       semanticsLabel: tx('الزبون', 'العميل'),
       onTap: () => _open(context, ref),
@@ -106,7 +106,7 @@ class _PickerSheetState extends ConsumerState<_PickerSheet> {
         AppInput(
           key: const ValueKey('customerSearch'),
           controller: _q,
-          hint: 'ابحث بالاسم أو الرقم',
+          hint: tr('ابحث بالاسم أو الرقم'),
           semanticsLabel: tx('بحث عن زبون', 'بحث عن عميل'),
           onChanged: (_) => setState(() {}),
         ),
@@ -114,11 +114,11 @@ class _PickerSheetState extends ConsumerState<_PickerSheet> {
         if (canAdd)
           _Row(
             key: const ValueKey('customerAddNew'),
-            text: typedNew ? '+ إضافة "$q"' : tx('+ زبون جديد', '+ عميل جديد'),
+            text: typedNew ? tr('+ إضافة "{0}"', [q]) : tx('+ زبون جديد', '+ عميل جديد'),
             accent: true,
             onTap: () => Navigator.of(context).pop(_AddNew(typedNew ? q : '')),
           ),
-        if (q.isEmpty) _Row(text: '— بدون —', selected: widget.selected == null, onTap: () => Navigator.of(context).pop(const _Chosen(null))),
+        if (q.isEmpty) _Row(text: tr('— بدون —'), selected: widget.selected == null, onTap: () => Navigator.of(context).pop(const _Chosen(null))),
         for (final cu in hits)
           _Row(
             text: cu.name,

@@ -3,6 +3,7 @@
 /// lines (the owner asked to drop them).
 library;
 
+import 'package:gold_shop_app/core/layout/direction.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
@@ -36,19 +37,19 @@ class PricesCard extends ConsumerWidget {
     // Prices already shown in the display currency need no second line.
     final conv = LocalCur.showcase ? null : fx?.pick(ps!.convSide);
     final fxUnit = saudi ? _dollarUnit : null;
-    final unit = fxUnit != null ? fxUnit.$1 : mode == LiraMode.oldLira ? 'ل.س قديمة' : 'ل.س جديدة';
+    final unit = fxUnit != null ? fxUnit.$1 : mode == LiraMode.oldLira ? tr('ل.س قديمة') : tr('ل.س جديدة');
     return SnowCap(
       seed: 'pricesCard',
       child: GCard(
-        semanticsLabel: 'أسعار اليوم',
-        title: 'أسعار اليوم',
+        semanticsLabel: tr('أسعار اليوم'),
+        title: tr('أسعار اليوم'),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (canEdit) ...[
               IconCircleButton(
                 icon: Icons.edit_outlined,
-                label: 'تعديل يدوي',
+                label: tr('تعديل يدوي'),
                 onTap: ps == null ? null : () => openPriceEdit(context, ref, ps),
               ),
               if (auto) const SizedBox(width: 8),
@@ -61,15 +62,15 @@ class PricesCard extends ConsumerWidget {
           children: [
             _PRow(
               onTap: ps == null ? null : () => openKaratPicker(context, ref),
-              semanticsLabel: 'اختيار العيار',
-              pill: _KPill(label: 'عيار $karat', chevron: true),
+              semanticsLabel: tr('اختيار العيار'),
+              pill: _KPill(label: tr('عيار {0}', [karat]), chevron: true),
               a: _PriceValue(k: tx('شراء / غ', 'شراء / جم'), usd: p?.usdBuy, syp: LocalCur.showcase ? null : p?.sypBuy, conv: conv, mode: mode),
               b: _PriceValue(k: tx('مبيع / غ', 'بيع / جم'), usd: p?.usdSell, syp: LocalCur.showcase ? null : p?.sypSell, conv: conv, mode: mode),
             ),
             _PRow(
-              pill: const _KPill(label: 'الدولار', usd: true),
-              a: _FxValue(k: 'شراء ($unit)', v: fxUnit != null ? fxUnit.$2 : fx?.buy, mode: mode, sar: saudi),
-              b: _FxValue(k: tx('مبيع ($unit)', 'بيع ($unit)'), v: fxUnit != null ? fxUnit.$3 : fx?.sell, mode: mode, sar: saudi),
+              pill: _KPill(label: tr('الدولار'), usd: true),
+              a: _FxValue(k: tr('شراء ({0})', [unit]), v: fxUnit != null ? fxUnit.$2 : fx?.buy, mode: mode, sar: saudi),
+              b: _FxValue(k: tx('مبيع ($unit)', tr('بيع ({0})', [unit])), v: fxUnit != null ? fxUnit.$3 : fx?.sell, mode: mode, sar: saudi),
             ),
             if (ps != null && !ps.hasPrices) SmallText(tx('لا توجد أسعار محفوظة بعد', 'لا توجد أسعار محفوظة بعد'), color: c.label),
             if (ps?.fallbackNotice != null) SmallText(ps!.fallbackNotice!, key: const ValueKey('fxFallback'), color: c.label),
@@ -120,13 +121,13 @@ class _SiteWarnBannerState extends ConsumerState<SiteWarnBanner> {
               child: Text.rich(
                 TextSpan(
                   children: [
-                    const TextSpan(
+                    TextSpan(
                       text: '${PricesState.formatChangedMessage}\n',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     TextSpan(
                       text:
-                          tx('تعذّرت قراءة ${fails.join(' و')}، وأبقينا على آخر سعر محفوظ. يمكنك إدخاله يدوياً حتى يصل التحديث.', 'تعذّرت قراءة ${fails.join(' و')}، وتم الإبقاء على آخر سعر محفوظ. يمكنك إدخال الأسعار يدوياً إلى حين وصول التحديث.'),
+                          tx('تعذّرت قراءة ${fails.join(' و')}، وأبقينا على آخر سعر محفوظ. يمكنك إدخاله يدوياً حتى يصل التحديث.', tr('تعذّرت قراءة {0}، وتم الإبقاء على آخر سعر محفوظ. يمكنك إدخال الأسعار يدوياً إلى حين وصول التحديث.', [fails.join(tr(' و'))])),
                     ),
                   ],
                 ),
@@ -136,7 +137,7 @@ class _SiteWarnBannerState extends ConsumerState<SiteWarnBanner> {
             const SizedBox(width: 10),
             Semantics(
               button: true,
-              label: 'إخفاء',
+              label: tr('إخفاء'),
               excludeSemantics: true,
               child: InkResponse(
                 onTap: () => setState(() => _hidden = true),
@@ -204,14 +205,14 @@ class _RefreshButtonState extends ConsumerState<_RefreshButton> with SingleTicke
     if (s.goldStatus == SourceStatus.offline || s.fxStatus == SourceStatus.offline) {
       showToast(context, tx('لا يوجد اتصال — أبقينا على آخر أسعار محفوظة', 'لا يوجد اتصال بالإنترنت — تم الإبقاء على آخر الأسعار المحفوظة'));
     } else if (!s.formatChanged) {
-      showToast(context, 'تم تحديث الأسعار ✓');
+      showToast(context, tr('تم تحديث الأسعار ✓'));
     }
   }
 
   @override
   Widget build(BuildContext context) => IconCircleButton(
     icon: Icons.refresh_rounded,
-    label: widget.loading ? tx('جارٍ تحديث الأسعار', 'جارٍ تحديث الأسعار') : 'تحديث الأسعار',
+    label: widget.loading ? tx('جارٍ تحديث الأسعار', 'جارٍ تحديث الأسعار') : tr('تحديث الأسعار'),
     onTap: _refresh,
     child: RotationTransition(
       turns: ReverseAnimation(_spin),
@@ -332,9 +333,9 @@ class _PriceValue extends StatelessWidget {
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: Text(
-              '${official == null ? '≈ ' : ''}${liraNumText(syp, mode)} ل.س',
+              tr('{0}{1} ل.س', [official == null ? '≈ ' : '', liraNumText(syp, mode)]),
               textDirection: TextDirection.ltr,
-              textAlign: TextAlign.right,
+              textAlign: startSide,
               style: numberStyle(c, size: 11).copyWith(color: c.label.withValues(alpha: .8), height: 1.4),
             ),
           ),
@@ -351,7 +352,7 @@ class _LocalPrice extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
-    textDirection: TextDirection.rtl,
+    textDirection: appDirection,
     crossAxisAlignment: CrossAxisAlignment.baseline,
     textBaseline: TextBaseline.alphabetic,
     children: [
@@ -390,7 +391,7 @@ Future<void> openKaratPicker(BuildContext context, WidgetRef ref) async {
   final picked = await showAppSheet<int>(
     context,
     closeButton: false,
-    title: 'اختر العيار',
+    title: tr('اختر العيار'),
     builder: (ctx) => Consumer(
       builder: (ctx, ref, _) {
         final c = ctx.shop;
@@ -419,11 +420,11 @@ Future<void> openKaratPicker(BuildContext context, WidgetRef ref) async {
                         padding: const EdgeInsets.all(12),
                         child: Row(
                           children: [
-                            _KPill(label: 'عيار $k'),
+                            _KPill(label: tr('عيار {0}', [k])),
                             const SizedBox(width: 10),
                             Expanded(
                               child: _PriceValue(
-                                k: 'شراء',
+                                k: tr('شراء'),
                                 usd: ps?.gold[k]?.usdBuy,
                                 syp: LocalCur.showcase ? null : ps?.gold[k]?.sypBuy,
                                 conv: conv,
@@ -463,12 +464,12 @@ Future<void> openKaratPicker(BuildContext context, WidgetRef ref) async {
   );
   if (picked == null) return;
   ref.read(selKaratProvider.notifier).set(picked);
-  if (context.mounted) showToast(context, 'عيار $picked ✓');
+  if (context.mounted) showToast(context, tr('عيار {0} ✓', [picked]));
 }
 
 /// Manual price override sheet (`openPriceEdit`).
 Future<void> openPriceEdit(BuildContext context, WidgetRef ref, PricesState ps) =>
-    showAppSheet<void>(context, title: 'تعديل الأسعار يدوياً', builder: (_) => _PriceEditForm(ps: ps));
+    showAppSheet<void>(context, title: tr('تعديل الأسعار يدوياً'), builder: (_) => _PriceEditForm(ps: ps));
 
 class _PriceEditForm extends ConsumerStatefulWidget {
   const _PriceEditForm({required this.ps});
@@ -525,7 +526,7 @@ class _PriceEditFormState extends ConsumerState<_PriceEditForm> {
       if (!mounted) return;
       final messenger = ScaffoldMessenger.maybeOf(context);
       Navigator.of(context).pop();
-      messenger?.showSnackBar(const SnackBar(content: Text('تم الحفظ ✓', textAlign: TextAlign.center)));
+      messenger?.showSnackBar(SnackBar(content: Text(tr('تم الحفظ ✓'), textAlign: TextAlign.center)));
     } on DataException catch (e) {
       setState(() {
         _busy = false;
@@ -544,21 +545,21 @@ class _PriceEditFormState extends ConsumerState<_PriceEditForm> {
         for (final k in karats) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
-            child: SmallText('عيار $k', size: 12, bold: true),
+            child: SmallText(tr('عيار {0}', [k]), size: 12, bold: true),
           ),
-          TwoCols(inp('شراء ${LocalCur.sym}', _k[k]!.$1), inp(tx('مبيع ${LocalCur.sym}', 'بيع ${LocalCur.sym}'), _k[k]!.$2)),
+          TwoCols(inp(tr('شراء {0}', [LocalCur.sym]), _k[k]!.$1), inp(tx('مبيع ${LocalCur.sym}', tr('بيع {0}', [LocalCur.sym])), _k[k]!.$2)),
         ],
         if (!LocalCur.saudi) ...[
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(4, 6, 4, 6),
-            child: SmallText('الدولار (ل.س جديدة)', size: 12, bold: true),
+            child: SmallText(tr('الدولار (ل.س جديدة)'), size: 12, bold: true),
           ),
-          TwoCols(inp('شراء', _ub), inp(tx('مبيع', 'بيع'), _us)),
+          TwoCols(inp(tr('شراء'), _ub), inp(tx('مبيع', 'بيع'), _us)),
         ],
         ErrText(_err),
         TwoCols(
-          PillButton(label: 'حفظ', onPressed: _busy ? null : _save),
-          PillButton(label: 'إلغاء', kind: BtnKind.ghost, onPressed: () => Navigator.of(context).pop()),
+          PillButton(label: tr('حفظ'), onPressed: _busy ? null : _save),
+          PillButton(label: tr('إلغاء'), kind: BtnKind.ghost, onPressed: () => Navigator.of(context).pop()),
         ),
       ],
     );

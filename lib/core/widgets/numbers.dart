@@ -1,3 +1,4 @@
+import 'package:gold_shop_app/core/layout/direction.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_core/gold_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,7 +15,7 @@ class NumText extends StatelessWidget {
     this.size = 18,
     this.weight = FontWeight.w700,
     this.color,
-    this.align = TextAlign.right,
+    this.align,
     this.unit,
     this.semanticsLabel,
   });
@@ -23,7 +24,7 @@ class NumText extends StatelessWidget {
   final double size;
   final FontWeight weight;
   final Color? color;
-  final TextAlign align;
+  final TextAlign? align;
 
   /// Small label-coloured suffix, e.g. `غ` or `$`.
   final String? unit;
@@ -47,7 +48,7 @@ class NumText extends StatelessWidget {
           ],
         ),
         style: style,
-        textAlign: align,
+        textAlign: align ?? startSide,
         semanticsLabel: semanticsLabel,
         maxLines: 1,
         overflow: TextOverflow.fade,
@@ -107,8 +108,8 @@ class LiraAmount extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final m = mode ?? ref.watch(shopSettingsProvider).value?.liraMode ?? LiraMode.newLira;
     final c = context.shop;
-    final newLine = NumText(fmtL(newLira), size: size, unit: 'ل.س');
-    final oldLine = NumText(fmtOldL(newLira), size: m == LiraMode.oldLira ? size : size * .7, weight: m == LiraMode.oldLira ? FontWeight.w700 : FontWeight.w500, color: m == LiraMode.oldLira ? null : c.label, unit: 'قديمة');
+    final newLine = NumText(fmtL(newLira), size: size, unit: tr('ل.س'));
+    final oldLine = NumText(fmtOldL(newLira), size: m == LiraMode.oldLira ? size : size * .7, weight: m == LiraMode.oldLira ? FontWeight.w700 : FontWeight.w500, color: m == LiraMode.oldLira ? null : c.label, unit: tr('قديمة'));
     return Semantics(
       label: liraText(newLira, m),
       excludeSemantics: true,

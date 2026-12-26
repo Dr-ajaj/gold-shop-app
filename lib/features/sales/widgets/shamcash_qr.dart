@@ -1,3 +1,4 @@
+import 'package:gold_core/gold_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 
 /// Shows the shop's Sham Cash receive code over the screen so the customer
@@ -16,7 +17,7 @@ Future<void> showShamCashQr(BuildContext context, String asset) => showDialog<vo
             maxScale: 4,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(20),
-              child: Image.asset(asset, fit: BoxFit.contain, semanticLabel: 'كود شام كاش'),
+              child: Image.asset(asset, fit: BoxFit.contain, semanticLabel: tr('كود شام كاش')),
             ),
           ),
         ),
@@ -29,7 +30,7 @@ Future<void> showShamCashQr(BuildContext context, String asset) => showDialog<vo
             shape: const StadiumBorder(),
             padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 12),
           ),
-          child: const Text('إغلاق'),
+          child: Text(tr('إغلاق')),
         ),
       ],
     ),

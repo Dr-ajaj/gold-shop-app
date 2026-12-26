@@ -3,6 +3,7 @@
 /// deleted [chatLifetime] after its last message.
 library;
 
+import 'package:gold_core/gold_core.dart' show tr;
 import 'dart:typed_data';
 
 import '../models/records.dart';
@@ -44,7 +45,7 @@ class ChatMessage {
   final bool seen;
 
   /// What the list shows under the name.
-  String get summary => isVoice ? 'رسالة صوتية' : (text.isEmpty ? 'صورة' : text);
+  String get summary => isVoice ? tr('رسالة صوتية') : (text.isEmpty ? tr('صورة') : text);
 }
 
 /// One person I may write to, with what is open between us.

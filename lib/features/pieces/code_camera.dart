@@ -2,6 +2,7 @@
 /// has no camera reader: a USB / Bluetooth reader or typing is used there.
 library;
 
+import 'package:gold_core/gold_core.dart' show tr;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -59,7 +60,7 @@ class _CodeCameraState extends State<CodeCamera> {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Text(
-            e.errorCode == MobileScannerErrorCode.permissionDenied ? 'اسمح للتطبيق باستخدام الكاميرا من إعدادات الجهاز' : 'الكاميرا غير متاحة',
+            e.errorCode == MobileScannerErrorCode.permissionDenied ? tr('اسمح للتطبيق باستخدام الكاميرا من إعدادات الجهاز') : tr('الكاميرا غير متاحة'),
             textAlign: TextAlign.center,
             style: TextStyle(color: context.shop.label),
           ),

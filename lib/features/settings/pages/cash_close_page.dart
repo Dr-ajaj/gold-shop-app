@@ -61,7 +61,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
             ? CashClose.create(date: _date, expected: expected, counted: counted)
             : CashClose(id: prev.id, date: _date, expected: expected, counted: counted, note: prev.note),
       );
-      if (mounted) showToast(context, 'تم الإغلاق ✓');
+      if (mounted) showToast(context, tr('تم الإغلاق ✓'));
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
     } finally {
@@ -86,7 +86,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
     final prev = ref.watch(closeOfDayProvider(_date)).value;
     final hidden = ref.watch(numbersMaskedProvider);
     return SubPage(
-      title: 'إغلاق الصندوق اليومي',
+      title: tr('إغلاق الصندوق اليومي'),
       child: Builder(
         builder: (context) {
           final expected = expectedByBucket(day, dayDebts, out);
@@ -99,8 +99,8 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    DateField(label: 'اليوم', value: _date, onChanged: _setDate, last: DateTime.parse(ref.watch(todayProvider))),
-                    Text('${dayNameAr(_date)} · ${fCount(day.length)} عملية · المجموع ${LocalCur.money(total)}', style: TextStyle(fontSize: 13, color: c.primaryPress, fontWeight: FontWeight.w700)),
+                    DateField(label: tr('اليوم'), value: _date, onChanged: _setDate, last: DateTime.parse(ref.watch(todayProvider))),
+                    Text(tr('{0} · {1} عملية · المجموع {2}', [dayNameAr(_date), fCount(day.length), LocalCur.money(total)]), style: TextStyle(fontSize: 13, color: c.primaryPress, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
                     Text(tx('المفروض لكل طريقة دفع وعملة (من دفعات مبيعات اليوم ودفعات السداد، بعد خصم الباقي للزبون والمشتريات والمصاريف)', 'المتوقع لكل طريقة دفع وعملة (من دفعات مبيعات اليوم ودفعات السداد، بعد خصم المبلغ المُعاد للعميل والمشتريات والمصروفات)'), style: TextStyle(fontSize: 13, color: c.label)),
                   ],
@@ -124,11 +124,11 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
                   ],
                 ),
               ),
-              PillButton(prev != null && !hidden ? 'تحديث الإغلاق' : 'إغلاق الصندوق', block: true, onPressed: () => _save(expected, prev)),
+              PillButton(prev != null && !hidden ? tr('تحديث الإغلاق') : tr('إغلاق الصندوق'), block: true, onPressed: () => _save(expected, prev)),
               if (prev != null && !hidden)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
-                  child: Text(tx('أُغلق الصندوق ${prev.createdAt == null ? prev.date : '${prev.date} ${prev.createdAt!.hour.toString().padLeft(2, '0')}:${prev.createdAt!.minute.toString().padLeft(2, '0')}'}', 'تم إغلاق الصندوق ${prev.createdAt == null ? prev.date : '${prev.date} ${prev.createdAt!.hour.toString().padLeft(2, '0')}:${prev.createdAt!.minute.toString().padLeft(2, '0')}'}'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
+                  child: Text(tx('أُغلق الصندوق ${prev.createdAt == null ? prev.date : '${prev.date} ${prev.createdAt!.hour.toString().padLeft(2, '0')}:${prev.createdAt!.minute.toString().padLeft(2, '0')}'}', tr('تم إغلاق الصندوق {0}', [prev.createdAt == null ? prev.date : '${prev.date} ${prev.createdAt!.hour.toString().padLeft(2, '0')}:${prev.createdAt!.minute.toString().padLeft(2, '0')}'])), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
                 ),
             ],
           );
@@ -163,7 +163,8 @@ class _BucketRowState extends State<_BucketRow> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(b.label, style: TextStyle(fontWeight: FontWeight.w700, color: c.value)),
+            Flexible(child: Text(b.label, style: TextStyle(fontWeight: FontWeight.w700, color: c.value))),
+            const SizedBox(width: 8),
             Text(expText, textDirection: TextDirection.ltr, style: TextStyle(fontWeight: FontWeight.w700, color: c.value)),
           ],
         ),
@@ -173,7 +174,7 @@ class _BucketRowState extends State<_BucketRow> {
           children: [
             Expanded(
               child: LabeledField(
-                label: 'المعدود ${b.unit}',
+                label: tr('المعدود {0}', [b.unit]),
                 controller: widget.controller,
                 numeric: true,
                 hint: '0',
@@ -186,7 +187,7 @@ class _BucketRowState extends State<_BucketRow> {
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: HeroValue(
-                  label: 'الفرق',
+                  label: tr('الفرق'),
                   size: 20,
                   value: diff == null ? '—' : diffText(diff, syp: b.isSyp),
                   negative: diff != null && diff < -0.004,

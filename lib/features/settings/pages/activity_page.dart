@@ -1,3 +1,4 @@
+import 'package:gold_shop_app/core/layout/direction.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart' show HiddenDataCard, maskDigits;
@@ -22,12 +23,12 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
   Set<ActivityAction>? _actions;
   String? _who;
 
-  static const _chips = <(String, Set<ActivityAction>?, String)>[
-    ('الكل', null, 'fAll'),
-    ('إضافة', {ActivityAction.add}, 'fAdd'),
-    ('تعديل', {ActivityAction.edit}, 'fEdit'),
-    ('حذف', {ActivityAction.delete}, 'fDel'),
-    ('دخول وخروج', {ActivityAction.login, ActivityAction.logout}, 'fSessions'),
+  static List<(String, Set<ActivityAction>?, String)> get _chips => <(String, Set<ActivityAction>?, String)>[
+    (tr('الكل'), null, 'fAll'),
+    (tr('إضافة'), {ActivityAction.add}, 'fAdd'),
+    (tr('تعديل'), {ActivityAction.edit}, 'fEdit'),
+    (tr('حذف'), {ActivityAction.delete}, 'fDel'),
+    (tr('دخول وخروج'), {ActivityAction.login, ActivityAction.logout}, 'fSessions'),
   ];
 
   bool _same(Set<ActivityAction>? a, Set<ActivityAction>? b) =>
@@ -58,8 +59,8 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
       ),
     );
     return SubPage(
-      backLabel: 'الموظفون',
-      title: 'سجل النشاط',
+      backLabel: tr('الموظفون'),
+      title: tr('سجل النشاط'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -77,7 +78,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  chip('كل الأشخاص', _who == null, () => setState(() => _who = null)),
+                  chip(tr('كل الأشخاص'), _who == null, () => setState(() => _who = null)),
                   for (final p in people) chip(p, _who == p, () => setState(() => _who = _who == p ? null : p)),
                 ],
               ),
@@ -120,9 +121,9 @@ class _LogLine extends StatelessWidget {
       ActivityAction.logout => '↪',
     };
     final verb = switch (entry.action) {
-      ActivityAction.add => 'أضاف',
-      ActivityAction.edit => 'عدّل',
-      ActivityAction.delete => 'حذف',
+      ActivityAction.add => tr('أضاف'),
+      ActivityAction.edit => tr('عدّل'),
+      ActivityAction.delete => Terms.english ? 'deleted' : tr('حذف'),
       ActivityAction.login => tx('سجّل دخول', 'سجّل الدخول'),
       ActivityAction.logout => tx('سجّل خروج', 'سجّل الخروج'),
     };
@@ -153,7 +154,7 @@ class _LogLine extends StatelessWidget {
                   ),
                   style: const TextStyle(fontSize: 14),
                 ),
-                Text(when, textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: TextStyle(fontSize: 12, color: c.label)),
+                Text(when, textDirection: TextDirection.ltr, textAlign: startSide, style: TextStyle(fontSize: 12, color: c.label)),
               ],
             ),
           ),

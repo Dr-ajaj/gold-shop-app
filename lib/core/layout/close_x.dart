@@ -2,6 +2,7 @@
 /// («حساب العرض»). Elsewhere nothing changes.
 library;
 
+import 'package:gold_core/gold_core.dart' show tr;
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/showcase.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,7 +19,7 @@ class CloseX extends StatelessWidget {
     final c = context.shop;
     return IconButton(
       key: const ValueKey('closeX'),
-      tooltip: 'إغلاق',
+      tooltip: tr('إغلاق'),
       onPressed: onPressed ?? () => Navigator.of(context).maybePop(),
       icon: const Icon(Icons.close_rounded, size: 20),
       style: IconButton.styleFrom(

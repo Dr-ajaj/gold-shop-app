@@ -50,7 +50,7 @@ class SalesSummaryCard extends ConsumerWidget {
     return SnowCap(
       seed: 'summaryCard',
       child: GCard(
-        semanticsLabel: 'الملخص',
+        semanticsLabel: tr('الملخص'),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -85,7 +85,7 @@ class SalesListPane extends ConsumerWidget {
               seed: 'newSale',
               radius: 24,
               child: PillButton(
-                label: '+ بيع جديد',
+                label: tr('+ بيع جديد'),
                 onPressed: () {
                   ref.read(saleFormProvider.notifier).open(const SaleFormRequest.create());
                   _reveal(formKey);
@@ -129,19 +129,19 @@ class _ModeAndPicker extends ConsumerWidget {
       children: [
         SegControl<SaleMode>(
           small: true,
-          semanticsLabel: 'نوع الملخص',
-          options: const [(SaleMode.day, 'يومي'), (SaleMode.month, 'شهري')],
+          semanticsLabel: tr('نوع الملخص'),
+          options: [(SaleMode.day, tr('يومي')), (SaleMode.month, tr('شهري'))],
           selected: mode,
           onChanged: ref.read(saleModeProvider.notifier).set,
         ),
         Field(
-          label: isDay ? 'اليوم' : 'الشهر',
+          label: isDay ? tr('اليوم') : tr('الشهر'),
           below: LiveText(isDay ? dayNameAr(d) : ''),
           child: isDay
               ? PickerBox(
                   text: d,
                   icon: Icons.calendar_today_outlined,
-                  semanticsLabel: 'اليوم',
+                  semanticsLabel: tr('اليوم'),
                   onTap: () async {
                     final x = await pickDay(
                       context,
@@ -155,7 +155,7 @@ class _ModeAndPicker extends ConsumerWidget {
               : PickerBox(
                   text: monthLabel(d.substring(0, 7)),
                   numeric: false,
-                  semanticsLabel: 'الشهر',
+                  semanticsLabel: tr('الشهر'),
                   onTap: () async {
                     final ym = await pickMonth(context, d.substring(0, 7), max: today.substring(0, 7));
                     if (ym != null) ref.read(selDateProvider.notifier).set(ym == today.substring(0, 7) ? today : '$ym-01');
@@ -183,12 +183,12 @@ class _Summary extends ConsumerWidget {
           label: tx('صافي الربح (غرام)', 'صافي الربح (جرام)'),
           child: NetText(t.net, key: const ValueKey('summaryNet')),
         ),
-        StatTile(label: 'عدد العمليات', value: fCount(t.count)),
+        StatTile(label: tr('عدد العمليات'), value: fCount(t.count)),
         StatTile(label: tx('الوزن الكلي (غ)', 'الوزن الإجمالي (جم)'), value: fw(t.weight)),
         StatTile(wide: true, child: SmallText(weightWords(t.weight), color: Theme.of(context).colorScheme.onSurface)),
-        StatTile(label: 'المستلم ${LocalCur.sym}', value: LocalCur.n2(t.received)),
-        StatTile(label: tx('قيمة الدهب ${LocalCur.sym}', 'قيمة الذهب ${LocalCur.sym}'), value: LocalCur.n2(t.base)),
-        StatTile(label: 'الربح الإجمالي ${LocalCur.sym}', value: LocalCur.n2(t.profit)),
+        StatTile(label: tr('المستلم {0}', [LocalCur.sym]), value: LocalCur.n2(t.received)),
+        StatTile(label: tx('قيمة الدهب ${LocalCur.sym}', tr('قيمة الذهب {0}', [LocalCur.sym])), value: LocalCur.n2(t.base)),
+        StatTile(label: tr('الربح الإجمالي {0}', [LocalCur.sym]), value: LocalCur.n2(t.profit)),
         StatTile(label: tx('الربح الإجمالي (غ)', 'الربح الإجمالي (جم)'), value: f4(t.grossGrams)),
         StatTile(wide: true, label: tx('أجور الورشة الإجمالية (غ)', 'أجور الورشة الإجمالية (جم)'), value: f4(t.feeGrams)),
       ],
@@ -211,7 +211,7 @@ class _SalesList extends ConsumerWidget {
     final openId = ref.watch(openSaleCardProvider);
     if (ref.watch(numbersMaskedProvider)) return const HiddenDataCard();
     if (mode == SaleMode.day) {
-      if (list.isEmpty) return const _Empty('لا توجد عمليات في هذا اليوم');
+      if (list.isEmpty) return _Empty(tr('لا توجد عمليات في هذا اليوم'));
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -237,7 +237,7 @@ class _SalesList extends ConsumerWidget {
       (by[s.date] ??= []).add(s);
     }
     final days = by.keys.toList()..sort((a, b) => b.compareTo(a));
-    if (days.isEmpty) return const _Empty('لا توجد عمليات في هذا الشهر');
+    if (days.isEmpty) return _Empty(tr('لا توجد عمليات في هذا الشهر'));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -259,16 +259,16 @@ class _SalesList extends ConsumerWidget {
   Future<void> _delete(BuildContext context, WidgetRef ref, Sale s) async {
     final ok = await askConfirm(
       context,
-      title: 'حذف العملية',
-      message: 'هل تريد حذف هذه العملية؟',
-      okText: 'حذف',
+      title: tr('حذف العملية'),
+      message: tr('هل تريد حذف هذه العملية؟'),
+      okText: tr('حذف'),
       danger: true,
     );
     if (!ok) return;
     try {
       await ref.read(salesRepoProvider).delete(s.id);
       if (ref.read(saleFormProvider)?.editing?.id == s.id) ref.read(saleFormProvider.notifier).close();
-      if (context.mounted) showToast(context, 'تم الحذف ✓');
+      if (context.mounted) showToast(context, tr('تم الحذف ✓'));
     } on DataException catch (e) {
       if (context.mounted) showToast(context, e.messageAr);
     }
@@ -306,19 +306,19 @@ class BasketInvoiceBar extends ConsumerWidget {
     }
 
     return GCard(
-      semanticsLabel: 'فواتير السلة',
-      title: 'تم بيع ${sales.length} قطع',
+      semanticsLabel: tr('فواتير السلة'),
+      title: tr('تم بيع {0} قطع', [sales.length]),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           TwoCols(
             SendLock(child: PillButton(
-              label: 'فاتورة واحدة للكل',
+              label: tr('فاتورة واحدة للكل'),
               kind: BtnKind.wa,
               onPressed: NumMask.on ? null : () => run(() => shareBasketInvoice(ref, sales)),
             )),
             SendLock(child: PillButton(
-              label: 'فواتير منفصلة',
+              label: tr('فواتير منفصلة'),
               kind: BtnKind.ghost,
               onPressed: NumMask.on
                   ? null
@@ -330,7 +330,7 @@ class BasketInvoiceBar extends ConsumerWidget {
             )),
           ),
           const SizedBox(height: 8),
-          PillButton(label: 'تم', kind: BtnKind.ghost, small: true, onPressed: () => ref.read(lastBasketProvider.notifier).clear()),
+          PillButton(label: tr('تم'), kind: BtnKind.ghost, small: true, onPressed: () => ref.read(lastBasketProvider.notifier).clear()),
         ],
       ),
     );

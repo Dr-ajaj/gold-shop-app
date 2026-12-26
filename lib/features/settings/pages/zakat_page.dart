@@ -59,7 +59,7 @@ class _ZakatPageState extends ConsumerState<ZakatPage> {
     }
 
     return SubPage(
-      title: 'حاسبة زكاة الذهب',
+      title: tr('حاسبة زكاة الذهب'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -67,10 +67,10 @@ class _ZakatPageState extends ConsumerState<ZakatPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const CardTitle('الذهب المملوك'),
+                CardTitle(tr('الذهب المملوك')),
                 for (final k in zakatKarats)
                   LabeledField(
-                    label: tx('الوزن بالغرام · عيار $k', 'الوزن بالجرام · عيار $k'),
+                    label: tx('الوزن بالغرام · عيار $k', tr('الوزن بالجرام · عيار {0}', [k])),
                     controller: _ctls[k],
                     numeric: true,
                     hint: '0',
@@ -78,10 +78,10 @@ class _ZakatPageState extends ConsumerState<ZakatPage> {
                     onChanged: (_) => setState(() {}),
                   ),
                 LabeledField(label: tx('الحد الأدنى لوجوب الزكاة (غرام عيار 24)', 'الحد الأدنى لوجوب الزكاة (جرام عيار 24)'), controller: _nisab, numeric: true, fieldKey: const ValueKey('zakat_min'), onChanged: (_) => setState(() {})),
-                DateField(label: 'تاريخ امتلاك الذهب', value: _since, onChanged: (d) => setState(() => _since = d), last: today),
-                Text(tx('تجب الزكاة إذا بلغ مجموع الذهب ${f2(nisab)} غراماً أو أكثر بعد تحويله إلى عيار 24.', 'تجب الزكاة إذا بلغ مجموع الذهب ${f2(nisab)} جراماً أو أكثر بعد تحويله إلى عيار 24.'), style: TextStyle(fontSize: 12, color: c.label)),
+                DateField(label: tr('تاريخ امتلاك الذهب'), value: _since, onChanged: (d) => setState(() => _since = d), last: today),
+                Text(tx('تجب الزكاة إذا بلغ مجموع الذهب ${f2(nisab)} غراماً أو أكثر بعد تحويله إلى عيار 24.', tr('تجب الزكاة إذا بلغ مجموع الذهب {0} جراماً أو أكثر بعد تحويله إلى عيار 24.', [f2(nisab)])), style: TextStyle(fontSize: 12, color: c.label)),
                 const SizedBox(height: 4),
-                Text('وتُدفع بعد مرور سنة هجرية كاملة (354 يوماً) على امتلاكه، بنسبة 2.5% من وزنه.', style: TextStyle(fontSize: 12, color: c.label)),
+                Text(tr('وتُدفع بعد مرور سنة هجرية كاملة (354 يوماً) على امتلاكه، بنسبة 2.5% من وزنه.'), style: TextStyle(fontSize: 12, color: c.label)),
               ],
             ),
           ),
@@ -89,45 +89,45 @@ class _ZakatPageState extends ConsumerState<ZakatPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const CardTitle('النتيجة'),
+                CardTitle(tr('النتيجة')),
                 DropdownButtonFormField<ZakatCurrency>(
                   key: const ValueKey('zakat_currency'),
                   initialValue: zakatCurrencies.firstWhere((z) => z.code == _cur.code),
-                  decoration: const InputDecoration(labelText: 'عملة النتيجة', floatingLabelBehavior: FloatingLabelBehavior.always),
+                  decoration: InputDecoration(labelText: tr('عملة النتيجة'), floatingLabelBehavior: FloatingLabelBehavior.always),
                   items: [for (final z in zakatCurrencies) DropdownMenuItem(value: z, child: Text('${z.name} (${z.code})'))],
                   onChanged: (v) => setState(() => _cur = v ?? _cur),
                 ),
                 if (_cur.perUsd != null && _cur.code != 'USD')
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Text('1 \$ = ${_cur.perUsd} ${_cur.symbol} ${_cur.approx ? '(سعر تقريبي، غير مربوط)' : '(سعر الربط الرسمي)'}', style: TextStyle(fontSize: 12, color: c.label)),
+                    child: Text('1 \$ = ${_cur.perUsd} ${_cur.symbol} ${_cur.approx ? tr('(سعر تقريبي، غير مربوط)') : tr('(سعر الربط الرسمي)')}', style: TextStyle(fontSize: 12, color: c.label)),
                   ),
                 const SizedBox(height: 10),
-                Seg<Side>(options: [(Side.buy, 'على سعر الشراء'), (Side.sell, tx('على سعر المبيع', 'على سعر البيع'))], value: _side, onChanged: (v) => setState(() => _side = v)),
+                Seg<Side>(options: [(Side.buy, tr('على سعر الشراء')), (Side.sell, tx('على سعر المبيع', 'على سعر البيع'))], value: _side, onChanged: (v) => setState(() => _side = v)),
                 const SizedBox(height: 10),
-                KvRow('الوزن محوّلاً إلى عيار 24', tx('${f2(r.pureGrams)} غ', '${f2(r.pureGrams)} جم')),
-                if (r.valueUsd != null) KvRow('القيمة الإجمالية', money(r.valueUsd!)),
+                KvRow(tr('الوزن محوّلاً إلى عيار 24'), tx('${f2(r.pureGrams)} غ', tr('{0} جم', [f2(r.pureGrams)]))),
+                if (r.valueUsd != null) KvRow(tr('القيمة الإجمالية'), money(r.valueUsd!)),
                 const SizedBox(height: 8),
                 if (!hasInput)
-                  Text('أدخل الأوزان لحساب الزكاة', style: TextStyle(color: c.label))
+                  Text(tr('أدخل الأوزان لحساب الزكاة'), style: TextStyle(color: c.label))
                 else if (!r.reachesNisab)
-                  HeroValue(label: 'لا تجب الزكاة', value: '0', caption: tx('أقل من ${f2(nisab)} غ عيار 24 · ينقصه ${f2(r.missingForNisab)} غ', 'أقل من ${f2(nisab)} جم عيار 24 · ينقصه ${f2(r.missingForNisab)} جم'))
+                  HeroValue(label: tr('لا تجب الزكاة'), value: '0', caption: tx('أقل من ${f2(nisab)} غ عيار 24 · ينقصه ${f2(r.missingForNisab)} غ', tr('أقل من {0} جم عيار 24 · ينقصه {1} جم', [f2(nisab), f2(r.missingForNisab)])))
                 else ...[
-                  HeroValue(label: 'وزن الزكاة (عيار 24)', value: tx('${f2(r.zakatPureGrams)} غ', '${f2(r.zakatPureGrams)} جم')),
+                  HeroValue(label: tr('وزن الزكاة (عيار 24)'), value: tx('${f2(r.zakatPureGrams)} غ', tr('{0} جم', [f2(r.zakatPureGrams)]))),
                   const SizedBox(height: 8),
-                  if (r.zakatUsd != null) KvRow('قيمة الزكاة', money(r.zakatUsd!), bold: true),
-                  KvRow('موعد الزكاة', dueText),
-                  KvRow('المتبقي', daysLeft > 0 ? '$daysLeft يوماً' : 'حان موعدها', bold: true, valueColor: daysLeft <= 30 ? c.primaryPress : null),
+                  if (r.zakatUsd != null) KvRow(tr('قيمة الزكاة'), money(r.zakatUsd!), bold: true),
+                  KvRow(tr('موعد الزكاة'), dueText),
+                  KvRow(tr('المتبقي'), daysLeft > 0 ? tr('{0} يوماً', [daysLeft]) : tr('حان موعدها'), bold: true, valueColor: daysLeft <= 30 ? c.primaryPress : null),
                 ],
                 if (usd24 == null)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text('تظهر القيمة عند توفر أسعار اليوم', style: TextStyle(fontSize: 12, color: c.label)),
+                    child: Text(tr('تظهر القيمة عند توفر أسعار اليوم'), style: TextStyle(fontSize: 12, color: c.label)),
                   )
                 else
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text(tx('القيمة محسوبة على سعر ${_side == Side.buy ? 'شراء' : 'مبيع'} غرام عيار 24 اليوم: ${money(usd24)}', 'القيمة محسوبة على سعر ${_side == Side.buy ? 'شراء' : 'بيع'} جرام عيار 24 اليوم: ${money(usd24)}'), style: TextStyle(fontSize: 12, color: c.label)),
+                    child: Text(tx('القيمة محسوبة على سعر ${_side == Side.buy ? 'شراء' : 'مبيع'} غرام عيار 24 اليوم: ${money(usd24)}', tr('القيمة محسوبة على سعر {0} جرام عيار 24 اليوم: {1}', [_side == Side.buy ? tr('شراء') : tr('بيع'), money(usd24)])), style: TextStyle(fontSize: 12, color: c.label)),
                   ),
               ],
             ),

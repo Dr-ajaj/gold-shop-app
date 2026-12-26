@@ -13,8 +13,8 @@ import '../widgets/kit.dart';
 String freshness(DateTime? at, DateTime now, {bool manual = false}) {
   if (at == null) return '—';
   final sameDay = at.year == now.year && at.month == now.month && at.day == now.day;
-  final t = sameDay ? 'اليوم ${hmOf(at)}' : '${ymdOf(at)} ${hmOf(at)}';
-  return manual ? '$t · يدوي' : t;
+  final t = sameDay ? tr('اليوم {0}', [hmOf(at)]) : '${ymdOf(at)} ${hmOf(at)}';
+  return manual ? tr('{0} · يدوي', [t]) : t;
 }
 
 /// The one line of «الأسعار ومصدرها» when the plan has no automatic prices.
@@ -78,7 +78,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                     children: [
                       Text(manualOnlyLine, style: TextStyle(fontSize: 13, color: c.label, height: 1.6)),
                       const SizedBox(height: 12),
-                      PillButton('تعديل يدوي', key: const ValueKey('prManualEdit'), block: true, onPressed: () => _editManually(context, ref, ps)),
+                      PillButton(tr('تعديل يدوي'), key: const ValueKey('prManualEdit'), block: true, onPressed: () => _editManually(context, ref, ps)),
                     ],
                   ),
                 ),
@@ -86,12 +86,12 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                   children: [
                     ListRow(
                       leading: const IconBox(Icons.sell_outlined, gold: true),
-                      title: 'الذهب',
+                      title: tr('الذهب'),
                       subtitle: freshness(ps.goldUpdatedAt, now, manual: ps.manualGold),
                     ),
                     ListRow(
                       leading: const IconBox(Icons.payments_outlined, gold: true),
-                      title: 'الصرف',
+                      title: tr('الصرف'),
                       subtitle: freshness(ps.fxUpdatedAt ?? (Terms.saudi ? ps.goldUpdatedAt : null), now, manual: ps.manualFx),
                     ),
                   ],
@@ -105,7 +105,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const CardTitle('مصدر الأسعار'),
+                    CardTitle(tr('مصدر الأسعار')),
                     Seg<PricesSourcePref>(
                       key: const ValueKey('prSource'),
                       options: [for (final p in PricesSourcePref.values) (p, p.labelAr)],
@@ -113,12 +113,12 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                       onChanged: (v) {
                         if (v == prefs.pricesSource) return;
                         save(prefs.withPricesSource(v)).then((_) => _refresh());
-                        showToast(context, 'المصدر: ${v.labelAr}');
+                        showToast(context, tr('المصدر: {0}', [v.labelAr]));
                       },
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'إذا تعذّر المصدر المختار، يجرّب التطبيق الآخر تلقائياً ويعرض ملاحظة صغيرة.',
+                      tr('إذا تعذّر المصدر المختار، يجرّب التطبيق الآخر تلقائياً ويعرض ملاحظة صغيرة.'),
                       style: TextStyle(fontSize: 12, color: c.label, height: 1.6),
                     ),
                   ],
@@ -131,18 +131,18 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                     title: tx('الذهب: الليرة اليوم', 'الذهب'),
                     subtitle: '${tx('sp-today.com · ', '')}${freshness(ps.goldUpdatedAt, now, manual: ps.manualGold)}',
                     subtitleLtr: !Terms.saudi,
-                    trailing: Terms.saudi ? null : PillButton('فتح الليرة اليوم', size: BtnSize.xs, kind: BtnKind.ghost, onPressed: () => launchUrl(Uri.parse('https://sp-today.com'), mode: LaunchMode.externalApplication)),
+                    trailing: Terms.saudi ? null : PillButton(tr('فتح الليرة اليوم'), size: BtnSize.xs, kind: BtnKind.ghost, onPressed: () => launchUrl(Uri.parse('https://sp-today.com'), mode: LaunchMode.externalApplication)),
                   ),
                   ListRow(
                     leading: const IconBox(Icons.payments_outlined, gold: true),
-                    title: Terms.saudi ? 'سعر الصرف' : prefs.pricesSource == PricesSourcePref.site ? 'الصرف: الليرة اليوم' : 'الصرف: قناة الليرة الآن',
+                    title: Terms.saudi ? tr('سعر الصرف') : prefs.pricesSource == PricesSourcePref.site ? tr('الصرف: الليرة اليوم') : tr('الصرف: قناة الليرة الآن'),
                     subtitle: '${Terms.saudi ? '' : '${prefs.pricesSource == PricesSourcePref.site ? 'sp-today.com' : 't.me/sy2naw'} · '}${freshness(ps.fxUpdatedAt ?? (Terms.saudi ? ps.goldUpdatedAt : null), now, manual: ps.manualFx)}',
                     subtitleLtr: !Terms.saudi,
-                    trailing: PillButton(_refreshing ? '…' : 'تحديث الآن', size: BtnSize.xs, onPressed: _refreshing ? null : _refresh),
+                    trailing: PillButton(_refreshing ? '…' : tr('تحديث الآن'), size: BtnSize.xs, onPressed: _refreshing ? null : _refresh),
                   ),
                   ToggleRow(
                     key: const ValueKey('prAuto'),
-                    title: 'تحديث تلقائي',
+                    title: tr('تحديث تلقائي'),
                     subtitle: tx('كل ما تفتح التطبيق', 'عند كل فتح للتطبيق'),
                     value: prefs.autoRefresh,
                     onChanged: (v) {
@@ -166,12 +166,12 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                     if (k21 != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(tx('سعر الغرام ${LocalCur.nameAr}: ${auto ? 'من الليرة اليوم ' : ''}(عيار 21: ${LocalCur.n2(k21.usdBuy)} / ${LocalCur.n2(k21.usdSell)} ${LocalCur.sym})', 'سعر الجرام ${LocalCur.nameAr}: (عيار 21: ${LocalCur.n2(k21.usdBuy)} / ${LocalCur.n2(k21.usdSell)} ${LocalCur.sym})'), style: TextStyle(fontSize: 13, color: c.label)),
+                        child: Text(tx('سعر الغرام ${LocalCur.nameAr}: ${auto ? 'من الليرة اليوم ' : ''}(عيار 21: ${LocalCur.n2(k21.usdBuy)} / ${LocalCur.n2(k21.usdSell)} ${LocalCur.sym})', tr('سعر الجرام {0}: (عيار 21: {1} / {2} {3})', [LocalCur.nameAr, LocalCur.n2(k21.usdBuy), LocalCur.n2(k21.usdSell), LocalCur.sym])), style: TextStyle(fontSize: 13, color: c.label)),
                       ),
                     Seg<Side>(
                       key: const ValueKey('prPick'),
                       small: true,
-                      options: [(Side.sell, tx('سعر المبيع', 'سعر البيع')), (Side.buy, 'سعر الشراء')],
+                      options: [(Side.sell, tx('سعر المبيع', 'سعر البيع')), (Side.buy, tr('سعر الشراء'))],
                       value: prefs.pricePick,
                       onChanged: (v) => save(prefs.copyWith(pricePick: v)),
                     ),
@@ -192,7 +192,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                     ),
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
-                      child: Text(Terms.saudi ? '1 \$ = ${prefs.currencyRate(DisplayCurrency.sar)} ر.س (سعر الربط الرسمي)' : 'اليوم: 1 \$ = ${liraText(rate, prefs.liraMode)}', key: const ValueKey('convToday'), style: TextStyle(fontSize: 13, color: c.label)),
+                      child: Text(Terms.saudi ? tr('1 \$ = {0} ر.س (سعر الربط الرسمي)', [prefs.currencyRate(DisplayCurrency.sar)]) : tr('اليوم: 1 \$ = {0}', [liraText(rate, prefs.liraMode)]), key: const ValueKey('convToday'), style: TextStyle(fontSize: 13, color: c.label)),
                     ),
                   ],
                 ),
@@ -201,11 +201,11 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const CardTitle('عملة الواجهة'),
+                    CardTitle(tr('عملة الواجهة')),
                     DropdownButtonFormField<DisplayCurrency>(
                       key: const ValueKey('prDisplayCurrency'),
                       initialValue: prefs.displayCurrency,
-                      decoration: const InputDecoration(labelText: 'المبالغ تظهر بـ', floatingLabelBehavior: FloatingLabelBehavior.always),
+                      decoration: InputDecoration(labelText: tr('المبالغ تظهر بـ'), floatingLabelBehavior: FloatingLabelBehavior.always),
                       items: [for (final d in shownCurrencies) DropdownMenuItem(value: d, child: Text('${d.labelAr} (${d.code})'))],
                       onChanged: (v) => v == null ? null : save(prefs.withDisplayCurrency(v)),
                     ),
@@ -217,7 +217,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
                         child: LabeledField(
-                          label: 'سعر الدولار بالدينار الكويتي',
+                          label: tr('سعر الدولار بالدينار الكويتي'),
                           hint: '${prefs.currencyRate(DisplayCurrency.kwd)}',
                           numeric: true,
                           fieldKey: const ValueKey('kwdRate'),
@@ -235,7 +235,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const CardTitle('ثيم شاشة الأسعار (داخل المتجر)'),
+                      CardTitle(tr('ثيم شاشة الأسعار (داخل المتجر)')),
                       Seg<String>(
                         key: const ValueKey('prScreenTheme'),
                         small: true,
@@ -245,12 +245,12 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                       ),
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
-                        child: Text('سوف يتم تعديل الشاشة تلقائياً في غضون دقيقة واحدة', style: TextStyle(fontSize: 13, color: c.label)),
+                        child: Text(tr('سوف يتم تعديل الشاشة تلقائياً في غضون دقيقة واحدة'), style: TextStyle(fontSize: 13, color: c.label)),
                       ),
                     ],
                   ),
                 ),
-              if (auto) PillButton('تعديل يدوي', kind: BtnKind.ghost, block: true, onPressed: () => _editManually(context, ref, ps)),
+              if (auto) PillButton(tr('تعديل يدوي'), kind: BtnKind.ghost, block: true, onPressed: () => _editManually(context, ref, ps)),
               if (auto && (ps.manualGold || ps.manualFx)) ...[
                 const SizedBox(height: 10),
                 PillButton(tx('رجوع للأسعار المسحوبة', 'العودة إلى الأسعار التلقائية'), kind: BtnKind.ghost, block: true, onPressed: () async {
@@ -271,7 +271,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                     final latest = ref.read(shopSettingsProvider).value ?? prefs;
                     try {
                       await ref.read(settingsRepoProvider).save(latest.withPriceAlerts(a));
-                      if (context.mounted) showToast(context, 'تم حفظ التنبيهات ✓');
+                      if (context.mounted) showToast(context, tr('تم حفظ التنبيهات ✓'));
                     } on DataException catch (e) {
                       if (context.mounted) showToast(context, e.messageAr);
                     }
@@ -288,11 +288,11 @@ class _PricesPageState extends ConsumerState<PricesPage> {
 
 /// «كيف يقرأ التطبيق الأسعار؟» of the Saudi copy.
 List<TextSpan> _howSaudi(TextStyle b) => [
-  TextSpan(text: 'الذهب', style: b),
-  const TextSpan(text: ': يقرأ التطبيق سعر الجرام لكل عيار (24، 22، 21، 18، 14) شراءً وبيعاً، وهو السعر المعتمد في الحساب.\n'),
-  TextSpan(text: 'سعر الصرف', style: b),
-  const TextSpan(text: ': تُعرض المبالغ بالريال السعودي حسب سعر الربط الرسمي (1 دولار = 3.75 ريال).\n'),
-  const TextSpan(text: 'إذا تعذّرت قراءة الأسعار، يُبقي التطبيق على آخر سعر محفوظ ويعرض تنبيهاً، ويمكنك إدخال السعر يدوياً.'),
+  TextSpan(text: tr('الذهب'), style: b),
+  TextSpan(text: tr(': يقرأ التطبيق سعر الجرام لكل عيار (24، 22، 21، 18، 14) شراءً وبيعاً، وهو السعر المعتمد في الحساب.\n')),
+  TextSpan(text: tr('سعر الصرف'), style: b),
+  TextSpan(text: tr(': تُعرض المبالغ بالريال السعودي حسب سعر الربط الرسمي (1 دولار = 3.75 ريال).\n')),
+  TextSpan(text: tr('إذا تعذّرت قراءة الأسعار، يُبقي التطبيق على آخر سعر محفوظ ويعرض تنبيهاً، ويمكنك إدخال السعر يدوياً.')),
 ];
 
 class _HowGroup extends StatelessWidget {
@@ -347,19 +347,19 @@ class _HowGroup extends StatelessWidget {
                 TextSpan(
                   style: style,
                   children: Terms.saudi ? _howSaudi(b) : [
-                    const TextSpan(text: 'الذهب', style: b),
-                    const TextSpan(
+                    TextSpan(text: tr('الذهب'), style: b),
+                    TextSpan(
                       text:
-                          ' من موقع الليرة اليوم: صفحة لكل عيار (24، 22، 21، 18، 14)، يأخذ منها سعر الغرام بالدولار (شراء ومبيع) وهو المعتمد في الحساب. قيمة الغرام بالليرة يحسبها التطبيق = الدولار × سعر الصرف من قناة الليرة الآن (المبيع افتراضياً)، وبالسعر نفسه تُحوَّل دفعات الليرة إلى دولار.\n',
+                          tr(' من موقع الليرة اليوم: صفحة لكل عيار (24، 22، 21، 18، 14)، يأخذ منها سعر الغرام بالدولار (شراء ومبيع) وهو المعتمد في الحساب. قيمة الغرام بالليرة يحسبها التطبيق = الدولار × سعر الصرف من قناة الليرة الآن (المبيع افتراضياً)، وبالسعر نفسه تُحوَّل دفعات الليرة إلى دولار.\n'),
                     ),
-                    const TextSpan(text: 'الصرف', style: b),
-                    const TextSpan(
+                    TextSpan(text: tr('الصرف'), style: b),
+                    TextSpan(
                       text:
-                          ' من قناة «الليرة الآن» على تيليجرام: يقرأ آخر المنشورات من الأحدث إلى الأقدم، ويأخذ أول منشور عنوانه «$fxPostTitle» ويقرأ منه سطر «الدولار الأمريكي: شراء X | مبيع Y». يتجاهل باقي المنشورات (ذهب، محروقات…).\n',
+                          tr(' من قناة «الليرة الآن» على تيليجرام: يقرأ آخر المنشورات من الأحدث إلى الأقدم، ويأخذ أول منشور عنوانه «{0}» ويقرأ منه سطر «الدولار الأمريكي: شراء X | مبيع Y». يتجاهل باقي المنشورات (ذهب، محروقات…).\n', [fxPostTitle]),
                     ),
-                    const TextSpan(
+                    TextSpan(
                       text:
-                          'إذا تعذّرت قراءة أي مصدر (تغيّر شكل الصفحة أو المنشور) يبقى على آخر سعر محفوظ، ويظهر تحذير «تغيّر شكل المصدر — حدّث التطبيق»، ويمكنك إدخال السعر يدوياً.',
+                          tr('إذا تعذّرت قراءة أي مصدر (تغيّر شكل الصفحة أو المنشور) يبقى على آخر سعر محفوظ، ويظهر تحذير «تغيّر شكل المصدر — حدّث التطبيق»، ويمكنك إدخال السعر يدوياً.'),
                     ),
                   ],
                 ),
@@ -381,7 +381,7 @@ Future<void> _editManually(BuildContext context, WidgetRef ref, PricesState ps) 
           await ref.read(pricesServiceProvider).setManual(gold: gold, fx: fx);
           if (ctx.mounted) {
             Navigator.pop(ctx);
-            showToast(context, 'تم الحفظ ✓');
+            showToast(context, tr('تم الحفظ ✓'));
           }
         } on DataException catch (e) {
           if (ctx.mounted) showToast(ctx, e.messageAr);
@@ -441,22 +441,22 @@ class _ManualPricesState extends State<_ManualPrices> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SheetTitle('تعديل الأسعار يدوياً'),
+        SheetTitle(tr('تعديل الأسعار يدوياً')),
         for (final k in karats) ...[
-          Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 6), child: Text('عيار $k', style: TextStyle(fontWeight: FontWeight.w700, color: c.value))),
+          Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 6), child: Text(tr('عيار {0}', [k]), style: TextStyle(fontWeight: FontWeight.w700, color: c.value))),
           Row(
             children: [
-              Expanded(child: LabeledField(label: 'شراء ${LocalCur.sym}', numeric: true, controller: _c('b$k', widget.gold[k]?.usdBuy ?? 0), fieldKey: ValueKey('ep${k}b'))),
+              Expanded(child: LabeledField(label: tr('شراء {0}', [LocalCur.sym]), numeric: true, controller: _c('b$k', widget.gold[k]?.usdBuy ?? 0), fieldKey: ValueKey('ep${k}b'))),
               const SizedBox(width: 10),
-              Expanded(child: LabeledField(label: tx('مبيع ${LocalCur.sym}', 'بيع ${LocalCur.sym}'), numeric: true, controller: _c('s$k', widget.gold[k]?.usdSell ?? 0), fieldKey: ValueKey('ep${k}s'))),
+              Expanded(child: LabeledField(label: tx('مبيع ${LocalCur.sym}', tr('بيع {0}', [LocalCur.sym])), numeric: true, controller: _c('s$k', widget.gold[k]?.usdSell ?? 0), fieldKey: ValueKey('ep${k}s'))),
             ],
           ),
         ],
         if (!_noLira) ...[
-        Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 6), child: Text('الدولار (ل.س جديدة)', style: TextStyle(fontWeight: FontWeight.w700, color: c.value))),
+        Padding(padding: const EdgeInsets.fromLTRB(4, 6, 4, 6), child: Text(tr('الدولار (ل.س جديدة)'), style: TextStyle(fontWeight: FontWeight.w700, color: c.value))),
         Row(
           children: [
-            Expanded(child: LabeledField(label: 'شراء', numeric: true, controller: _c('ub', widget.fx?.buy ?? 0), fieldKey: const ValueKey('epub'))),
+            Expanded(child: LabeledField(label: tr('شراء'), numeric: true, controller: _c('ub', widget.fx?.buy ?? 0), fieldKey: const ValueKey('epub'))),
             const SizedBox(width: 10),
             Expanded(child: LabeledField(label: tx('مبيع', 'بيع'), numeric: true, controller: _c('us', widget.fx?.sell ?? 0), fieldKey: const ValueKey('epus'))),
           ],
@@ -465,9 +465,9 @@ class _ManualPricesState extends State<_ManualPrices> {
         ErrorLine(_error),
         Row(
           children: [
-            Expanded(child: PillButton('حفظ', onPressed: _save)),
+            Expanded(child: PillButton(tr('حفظ'), onPressed: _save)),
             const SizedBox(width: 10),
-            Expanded(child: PillButton('إلغاء', kind: BtnKind.ghost, onPressed: () => Navigator.pop(context))),
+            Expanded(child: PillButton(tr('إلغاء'), kind: BtnKind.ghost, onPressed: () => Navigator.pop(context))),
           ],
         ),
       ],
@@ -520,7 +520,7 @@ class _PriceAlertsCardState extends State<_PriceAlertsCard> {
         return;
       }
       if (up != null && down != null && down >= up) {
-        setState(() => _error = tx('عيار $k: يجب أن يكون حد الانخفاض أقل من حد الارتفاع', 'عيار $k: يجب أن يكون الحد الأدنى أقل من الحد الأعلى'));
+        setState(() => _error = tx('عيار $k: يجب أن يكون حد الانخفاض أقل من حد الارتفاع', tr('عيار {0}: يجب أن يكون الحد الأدنى أقل من الحد الأعلى', [k])));
         return;
       }
       final a = PriceAlert(above: up, below: down);
@@ -541,7 +541,7 @@ class _PriceAlertsCardState extends State<_PriceAlertsCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const CardTitle('تنبيه حركة السعر'),
+          CardTitle(tr('تنبيه حركة السعر')),
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Text(tx('يظهر التنبيه في الواجهة أثناء فتح التطبيق', 'يظهر التنبيه في الواجهة أثناء فتح التطبيق'), style: TextStyle(fontSize: 12, color: c.label, height: 1.6)),
@@ -550,24 +550,24 @@ class _PriceAlertsCardState extends State<_PriceAlertsCard> {
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
               child: Text(
-                widget.current[k] == null ? 'عيار $k' : 'عيار $k · الآن \u2066${LocalCur.n2(widget.current[k])}\u2069 ${LocalCur.sym}',
+                widget.current[k] == null ? tr('عيار {0}', [k]) : tr('عيار {0} · الآن \u2066{1}\u2069 {2}', [k, LocalCur.n2(widget.current[k]), LocalCur.sym]),
                 style: TextStyle(fontWeight: FontWeight.w700, color: c.value),
               ),
             ),
             Row(
               children: [
                 Expanded(
-                  child: LabeledField(label: tx('نبهني إذا طلع فوق ${LocalCur.sym}', 'التنبيه عند تجاوز ${LocalCur.sym}'), numeric: true, controller: _c('u$k', widget.saved[k]?.above), fieldKey: ValueKey('pa${k}u')),
+                  child: LabeledField(label: tx('نبهني إذا طلع فوق ${LocalCur.sym}', tr('التنبيه عند تجاوز {0}', [LocalCur.sym])), numeric: true, controller: _c('u$k', widget.saved[k]?.above), fieldKey: ValueKey('pa${k}u')),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: LabeledField(label: tx('نبهني إذا نزل تحت ${LocalCur.sym}', 'التنبيه عند الانخفاض عن ${LocalCur.sym}'), numeric: true, controller: _c('d$k', widget.saved[k]?.below), fieldKey: ValueKey('pa${k}d')),
+                  child: LabeledField(label: tx('نبهني إذا نزل تحت ${LocalCur.sym}', tr('التنبيه عند الانخفاض عن {0}', [LocalCur.sym])), numeric: true, controller: _c('d$k', widget.saved[k]?.below), fieldKey: ValueKey('pa${k}d')),
                 ),
               ],
             ),
           ],
           ErrorLine(_error),
-          PillButton(_saving ? '…' : 'حفظ التنبيهات', key: const ValueKey('paSave'), block: true, onPressed: _saving ? null : _save),
+          PillButton(_saving ? '…' : tr('حفظ التنبيهات'), key: const ValueKey('paSave'), block: true, onPressed: _saving ? null : _save),
         ],
       ),
     );
@@ -580,7 +580,7 @@ String _rateNote(ShopSettings p) {
   final tail = LocalCur.showcase ? '' : tx(' · للعرض فقط، ويبقى الحساب والحفظ بالدولار', ' · للعرض فقط، ويبقى الحساب والحفظ بالدولار');
   return switch (d) {
     DisplayCurrency.usd => tx('الواجهة بالدولار كما هي الآن', 'الواجهة بالدولار الأمريكي'),
-    DisplayCurrency.syp => tx('بسعر صرف الدولار اليوم بالتطبيق$tail', 'حسب سعر صرف الدولار اليوم في التطبيق$tail'),
-    _ => '1 \$ = ${p.currencyRate(d)} ${d.symbol} ${d.pegged ? '(سعر الربط الرسمي)' : '(سعر تقريبي، قابل للتعديل)'}$tail',
+    DisplayCurrency.syp => tx('بسعر صرف الدولار اليوم بالتطبيق$tail', tr('حسب سعر صرف الدولار اليوم في التطبيق{0}', [tail])),
+    _ => '1 \$ = ${p.currencyRate(d)} ${d.symbol} ${d.pegged ? tr('(سعر الربط الرسمي)') : tr('(سعر تقريبي، قابل للتعديل)')}$tail',
   };
 }

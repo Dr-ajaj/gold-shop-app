@@ -6,6 +6,7 @@
 library;
 
 import 'format.dart';
+import 'terms.dart';
 
 enum PayMethod {
   cash('cash', 'كاش'),
@@ -23,9 +24,10 @@ enum PayMethod {
   /// Change given back to the customer: subtracted from the total.
   change('change', 'الباقي للزبون');
 
-  const PayMethod(this.key, this.labelAr);
+  const PayMethod(this.key, this._labelAr);
   final String key;
-  final String labelAr;
+  final String _labelAr;
+  String get labelAr => tr(_labelAr);
 
   static PayMethod fromKey(String k) => switch (k) {
         'cash' => PayMethod.cash,
@@ -115,9 +117,9 @@ List<PaymentLine> salePayments(List<PaymentLine>? lines, double received) =>
 String paymentLineText(PaymentLine l, double rate, LiraMode mode, {String Function(double usd)? money}) {
   String approx(double usd) => money == null ? '${f2(usd)} \$' : money(usd);
   return switch (l.currency) {
-    Currency.syp => '${liraText(l.amount, mode)} ${l.method.labelAr} (≈ ${approx(l.amount / rate)} على سعر ${fmtL(rate)})',
+    Currency.syp => tr('{0} {1} (≈ {2} على سعر {3})', [liraText(l.amount, mode), l.method.labelAr, approx(l.amount / rate), fmtL(rate)]),
     Currency.usd => '${f2(l.amount)} \$ ${l.method.labelAr}',
-    Currency.sar => '${f2(l.amount)} ر.س ${l.method.labelAr}',
+    Currency.sar => tr('{0} ر.س {1}', [f2(l.amount), l.method.labelAr]),
     Currency.eur => '${f2(l.amount)} € ${l.method.labelAr} (≈ ${approx(l.amount / (l.perUsd ?? double.nan))})',
   };
 }
@@ -137,10 +139,10 @@ String paymentsText(List<PaymentLine> lines, double rate, LiraMode mode, {bool w
 
 /// Validation result of an entered payment form (port of `readPay` rules).
 String? validatePayments(List<PaymentLine> lines, double? rate) {
-  if (lines.any((l) => !(l.amount.isFinite && l.amount > 0))) return 'مبلغ دفعة غير صحيح';
+  if (lines.any((l) => !(l.amount.isFinite && l.amount > 0))) return tr('مبلغ دفعة غير صحيح');
   if (lines.any((l) => l.currency == Currency.syp) && !(rate != null && rate > 0)) {
-    return 'أدخل سعر السوق للّيرة';
+    return tr('أدخل سعر السوق للّيرة');
   }
-  if (!lines.any((l) => !l.isChange)) return 'أدخل المبلغ المستلم';
+  if (!lines.any((l) => !l.isChange)) return tr('أدخل المبلغ المستلم');
   return null;
 }

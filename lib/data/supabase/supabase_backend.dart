@@ -434,7 +434,7 @@ class SupabaseBackend {
         'GS409' => const DataException('not_empty', 'المحل يحتوي على بيانات، والاسترجاع لمحل فارغ فقط'),
         'GS426' => const DataException('update', 'يجب تحديث التطبيق'),
         'PGRST202' => const DataException('server', 'الخادم يحتاج إلى تحديث'),
-        _ => DataException('server', 'لم يتم الاسترجاع (${e.message})'),
+        _ => DataException('server', tr('لم يتم الاسترجاع ({0})', [e.message])),
       };
     } on DataException {
       rethrow;
@@ -601,11 +601,11 @@ class SyncEngine implements SyncService {
       _set(SyncState(pending: b.queue.pending, online: true, lastSyncedAt: DateTime.now(),
           lastError: staffLimit
               ? staffLimitMessage(b.local.features.staffLimit)
-              : toolLimit ?? (b.queue.rejected.isEmpty ? null : '${b.queue.rejected.length} عمليات رفضها الخادم')));
+              : toolLimit ?? (b.queue.rejected.isEmpty ? null : tr('{0} عمليات رفضها الخادم', [b.queue.rejected.length]))));
       if (conflict != null) {
-        _notices.add('عُدّل هذا البيع من جهاز آخر، ولم يُحفظ تعديلك. راجعه ثم أعد التعديل');
+        _notices.add(tr('عُدّل هذا البيع من جهاز آخر، ولم يُحفظ تعديلك. راجعه ثم أعد التعديل'));
       } else if (refused != null) {
-        _notices.add('تعذّر حفظ إحدى العمليات. راجع آخر ما أدخلته');
+        _notices.add(tr('تعذّر حفظ إحدى العمليات. راجع آخر ما أدخلته'));
       }
     } catch (e) {
       // GS426: the server wants a newer build — lock writes here too (kept
@@ -1134,7 +1134,7 @@ class SupabaseAuthService implements AuthService {
     } on sb.AuthRetryableFetchException {
       throw const AuthException(AuthErrorKind.network);
     } on sb.AuthException catch (e) {
-      throw AuthException(AuthErrorKind.other, e.statusCode == '429' ? 'محاولات كثيرة، انتظر قليلاً ثم حاول مرة أخرى' : '');
+      throw AuthException(AuthErrorKind.other, e.statusCode == '429' ? tr('محاولات كثيرة، انتظر قليلاً ثم حاول مرة أخرى') : '');
     } catch (_) {
       throw const AuthException(AuthErrorKind.network);
     }
@@ -1233,7 +1233,7 @@ class SupabaseAuthService implements AuthService {
       // Confirmation disabled: a session exists. _resolve() runs on signedIn.
       return false;
     } on sb.AuthException catch (e) {
-      throw AuthException(AuthErrorKind.other, e.code == 'weak_password' ? 'كلمة السر ضعيفة (6 أحرف على الأقل)' : e.message);
+      throw AuthException(AuthErrorKind.other, e.code == 'weak_password' ? tr('كلمة السر ضعيفة (6 أحرف على الأقل)') : e.message);
     } catch (_) {
       throw const AuthException(AuthErrorKind.network);
     }

@@ -40,7 +40,7 @@ final _cameraAvailableProvider = Provider<bool>((ref) => ImagePicker().supportsI
 /// Opens the form; returns the saved piece (null = cancelled or deleted).
 /// [code], [data]: what was read from the tag of a new piece.
 Future<ShopPiece?> showPieceForm(BuildContext context, {ShopPiece? piece, String? code, TagData? data}) =>
-    showAppSheet<ShopPiece>(context, title: piece == null ? 'إضافة قطعة جديدة' : 'تعديل القطعة رقم ${piece.number}', builder: (_) => _PieceForm(piece, code, data));
+    showAppSheet<ShopPiece>(context, title: piece == null ? tr('إضافة قطعة جديدة') : tr('تعديل القطعة رقم {0}', [piece.number]), builder: (_) => _PieceForm(piece, code, data));
 
 class _PieceForm extends ConsumerStatefulWidget {
   const _PieceForm(this.piece, this.code, this.data);
@@ -107,11 +107,11 @@ class _PieceFormState extends ConsumerState<_PieceForm> {
       createdAt: old?.createdAt,
     );
     final err = p.name.isEmpty
-        ? 'أدخل اسم القطعة'
+        ? tr('أدخل اسم القطعة')
         : !okWeight
-        ? 'أدخل وزن القطعة'
+        ? tr('أدخل وزن القطعة')
         : !okMaking
-        ? 'المصنعية غير صحيحة'
+        ? tr('المصنعية غير صحيحة')
         : null;
     return (p, err);
   }
@@ -123,7 +123,7 @@ class _PieceFormState extends ConsumerState<_PieceForm> {
       final bytes = await ref.read(piecePhotoPickerProvider)(camera: camera);
       if (bytes != null && mounted) setState(() => _photo = bytes);
     } on PlatformException {
-      if (mounted) setState(() => _err = 'تعذّر فتح الصور. تحقق من السماح للتطبيق بالوصول إليها.');
+      if (mounted) setState(() => _err = tr('تعذّر فتح الصور. تحقق من السماح للتطبيق بالوصول إليها.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -156,7 +156,7 @@ class _PieceFormState extends ConsumerState<_PieceForm> {
           : p;
       final saved = await ref.read(piecesRepoProvider)!.save(piece);
       if (!mounted) return;
-      showToast(context, 'تم حفظ القطعة ✓');
+      showToast(context, tr('تم حفظ القطعة ✓'));
       Navigator.of(context).pop(saved);
     } on DataException catch (e) {
       if (mounted) {
@@ -170,7 +170,7 @@ class _PieceFormState extends ConsumerState<_PieceForm> {
 
   Future<void> _delete() async {
     final p = widget.piece!;
-    final ok = await askConfirm(context, title: 'حذف القطعة', message: 'هل تريد حذف «${p.name}» من المعروضات؟', okText: 'حذف');
+    final ok = await askConfirm(context, title: tr('حذف القطعة'), message: tr('هل تريد حذف «{0}» من المعروضات؟', [p.name]), okText: tr('حذف'));
     if (!ok || !mounted) return;
     try {
       await ref.read(piecesRepoProvider)!.delete(p.id);
@@ -197,70 +197,70 @@ class _PieceFormState extends ConsumerState<_PieceForm> {
         const SizedBox(height: 10),
         if (ref.watch(_cameraAvailableProvider))
           TwoCols(
-            PillButton(label: 'التقاط صورة', kind: BtnKind.ghost, small: true, onPressed: () => _pick(camera: true)),
-            PillButton(label: 'اختيار صورة', kind: BtnKind.ghost, small: true, onPressed: () => _pick(camera: false)),
+            PillButton(label: tr('التقاط صورة'), kind: BtnKind.ghost, small: true, onPressed: () => _pick(camera: true)),
+            PillButton(label: tr('اختيار صورة'), kind: BtnKind.ghost, small: true, onPressed: () => _pick(camera: false)),
           )
         else
-          PillButton(label: 'اختيار صورة', kind: BtnKind.ghost, small: true, onPressed: () => _pick(camera: false)),
+          PillButton(label: tr('اختيار صورة'), kind: BtnKind.ghost, small: true, onPressed: () => _pick(camera: false)),
         const SizedBox(height: 12),
         if (ref.watch(pieceCodeOpenProvider))
           Field(
-            label: 'الباركود (اختياري)',
+            label: tr('الباركود (اختياري)'),
             child: Row(
               children: [
-                Expanded(child: AppInput(key: const ValueKey('pieceCode'), controller: _code, ltr: true, semanticsLabel: 'الباركود')),
+                Expanded(child: AppInput(key: const ValueKey('pieceCode'), controller: _code, ltr: true, semanticsLabel: tr('الباركود'))),
                 const SizedBox(width: 8),
                 CodeButton(key: const ValueKey('pieceReadCode'), onPressed: _readCode),
               ],
             ),
           ),
         Field(
-          label: 'اسم القطعة',
-          child: AppInput(key: const ValueKey('pieceName'), controller: _name, semanticsLabel: 'اسم القطعة'),
+          label: tr('اسم القطعة'),
+          child: AppInput(key: const ValueKey('pieceName'), controller: _name, semanticsLabel: tr('اسم القطعة')),
         ),
         TwoCols(
           Field(
-            label: 'الصنف',
+            label: tr('الصنف'),
             child: SelectBox<PieceCategory>(
               value: _category,
               items: [for (final k in PieceCategory.values) (k, k.labelAr)],
               onChanged: (k) => setState(() => _category = k),
-              semanticsLabel: 'الصنف',
+              semanticsLabel: tr('الصنف'),
             ),
           ),
           Field(
-            label: 'العيار',
+            label: tr('العيار'),
             child: SelectBox<int>(
               value: _karat,
               items: [for (final k in formKarats) (k, '$k')],
               onChanged: (k) => setState(() => _karat = k),
               numeric: true,
-              semanticsLabel: 'العيار',
+              semanticsLabel: tr('العيار'),
             ),
           ),
         ),
         TwoCols(
           Field(
-            label: 'الوزن (جم)',
-            child: AppInput(key: const ValueKey('pieceWeight'), controller: _weight, numeric: true, semanticsLabel: 'وزن القطعة بالجرام', onChanged: (_) => setState(() {})),
+            label: tr('الوزن (جم)'),
+            child: AppInput(key: const ValueKey('pieceWeight'), controller: _weight, numeric: true, semanticsLabel: tr('وزن القطعة بالجرام'), onChanged: (_) => setState(() {})),
           ),
           Field(
-            label: 'المصنعية لكل جرام (${DispCur.sym})',
-            child: AppInput(key: const ValueKey('pieceMaking'), controller: _making, numeric: true, hint: '0', semanticsLabel: 'المصنعية لكل جرام', onChanged: (_) => setState(() {})),
+            label: tr('المصنعية لكل جرام ({0})', [DispCur.sym]),
+            child: AppInput(key: const ValueKey('pieceMaking'), controller: _making, numeric: true, hint: '0', semanticsLabel: tr('المصنعية لكل جرام'), onChanged: (_) => setState(() {})),
           ),
         ),
-        Kv('السعر الآن', price == null ? '—' : DispCur.money(price)),
+        Kv(tr('السعر الآن'), price == null ? '—' : DispCur.money(price)),
         const SizedBox(height: 4),
-        SmallText('يُحسب السعر تلقائيًا: الوزن × (سعر الجرام الحالي + المصنعية).', size: 12),
+        SmallText(tr('يُحسب السعر تلقائيًا: الوزن × (سعر الجرام الحالي + المصنعية).'), size: 12),
         ErrText(_err),
         const SizedBox(height: 8),
         TwoCols(
-          PillButton(label: 'حفظ', onPressed: _busy ? null : _save),
-          PillButton(label: 'إلغاء', kind: BtnKind.ghost, onPressed: () => Navigator.of(context).pop()),
+          PillButton(label: tr('حفظ'), onPressed: _busy ? null : _save),
+          PillButton(label: tr('إلغاء'), kind: BtnKind.ghost, onPressed: () => Navigator.of(context).pop()),
         ),
         if (widget.piece != null) ...[
           const SizedBox(height: 10),
-          PillButton(label: 'حذف القطعة', kind: BtnKind.danger, small: true, onPressed: _delete),
+          PillButton(label: tr('حذف القطعة'), kind: BtnKind.danger, small: true, onPressed: _delete),
         ],
       ],
     );

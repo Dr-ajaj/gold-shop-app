@@ -2,11 +2,13 @@
 /// the export card.
 library;
 
+import 'package:gold_shop_app/core/layout/direction.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/layout/adaptive.dart';
+import '../../core/layout/landscape.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/data.dart';
@@ -41,17 +43,28 @@ class ReportsScreen extends ConsumerWidget {
     final ym = ref.watch(reportMonthProvider);
     final cur = ref.watch(todayProvider).substring(0, 7);
     final desktop = isDesktopLayout(context);
+    ref.watch(landscapeProvider);
+    if (isPhoneLandscape(context)) {
+      return SafeArea(
+        bottom: false,
+        child: data.when(
+          data: (d) => _Body(data: d, ym: ym, cur: cur, landscape: true),
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => Center(child: Text(tr('تعذّر تحميل البيانات'))),
+        ),
+      );
+    }
     Widget list(double side) => ListView(
       padding: EdgeInsets.fromLTRB(side, 0, side, 28),
       children: [
         Padding(
           padding: EdgeInsets.fromLTRB(2, desktop ? 22 : 14, 2, 14),
-          child: Text('التقارير', style: Theme.of(context).textTheme.headlineLarge),
+          child: Text(tr('التقارير'), style: Theme.of(context).textTheme.headlineLarge),
         ),
         data.when(
           data: (d) => _Body(data: d, ym: ym, cur: cur, desktop: desktop),
           loading: () => const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
-          error: (e, _) => const Padding(padding: EdgeInsets.all(24), child: Text('تعذّر تحميل البيانات')),
+          error: (e, _) => Padding(padding: EdgeInsets.all(24), child: Text(tr('تعذّر تحميل البيانات'))),
         ),
         ExportCard(initialFrom: '$ym-01'),
       ],
@@ -90,10 +103,10 @@ class _Card extends StatelessWidget {
 }
 
 class _Body extends ConsumerWidget {
-  const _Body({required this.data, required this.ym, required this.cur, this.desktop = false});
+  const _Body({required this.data, required this.ym, required this.cur, this.desktop = false, this.landscape = false});
   final ExportData data;
   final String ym, cur;
-  final bool desktop;
+  final bool desktop, landscape;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -119,7 +132,7 @@ class _Body extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 10),
-          SizedBox(width: 78, child: NumText(value, size: 14, weight: FontWeight.w500, align: TextAlign.left)),
+          SizedBox(width: 78, child: NumText(value, size: 14, weight: FontWeight.w500, align: endSide)),
         ],
       ),
     );
@@ -131,12 +144,12 @@ class _Body extends ConsumerWidget {
         children: [
           Row(
             children: [
-              nav(Icons.chevron_left, 'الشهر السابق', ymShift(ym, -1), true),
+              nav(Icons.chevron_left, tr('الشهر السابق'), ymShift(ym, -1), true),
               Expanded(child: Center(child: Text(monthLabel(ym), style: TextStyle(fontWeight: FontWeight.w700, color: c.value)))),
-              nav(Icons.chevron_right, 'الشهر التالي', ymShift(ym, 1), ym.compareTo(cur) < 0),
+              nav(Icons.chevron_right, tr('الشهر التالي'), ymShift(ym, 1), ym.compareTo(cur) < 0),
             ],
           ),
-          if (ym != cur) Padding(padding: const EdgeInsets.only(top: 10), child: PillButton(label: 'الشهر الحالي', expand: true, onPressed: () => go(cur))),
+          if (ym != cur) Padding(padding: const EdgeInsets.only(top: 10), child: PillButton(label: tr('الشهر الحالي'), expand: true, onPressed: () => go(cur))),
           const SizedBox(height: 12),
           StatGrid(
             wide: const {0, 3, 4},
@@ -146,21 +159,21 @@ class _Body extends ConsumerWidget {
                 value: f4(t.net),
                 unit: tx('غ', 'جم'),
                 valueColor: neg(t.net),
-                reading: tx('${fCount(t.count)} عملية بيع · الوزن ${fw(t.weight)} غ', '${fCount(t.count)} عملية بيع · الوزن ${fw(t.weight)} جم'),
+                reading: tx('${fCount(t.count)} عملية بيع · الوزن ${fw(t.weight)} غ', tr('{0} عملية بيع · الوزن {1} جم', [fCount(t.count), fw(t.weight)])),
               ),
-              StatCard(label: 'الربح الإجمالي ${LocalCur.sym}', value: LocalCur.n2(t.profit), valueColor: neg(t.profit)),
-              StatCard(label: tx('المصاريف ${LocalCur.sym}', 'المصروفات ${LocalCur.sym}'), value: '- ${LocalCur.n2(r.expenses)}', valueColor: c.danger),
+              StatCard(label: tr('الربح الإجمالي {0}', [LocalCur.sym]), value: LocalCur.n2(t.profit), valueColor: neg(t.profit)),
+              StatCard(label: tx('المصاريف ${LocalCur.sym}', tr('المصروفات {0}', [LocalCur.sym])), value: '- ${LocalCur.n2(r.expenses)}', valueColor: c.danger),
               StatCard(
-                label: tx('الربح بعد خصم المصاريف ${LocalCur.sym}', 'الربح بعد خصم المصروفات ${LocalCur.sym}'),
+                label: tx('الربح بعد خصم المصاريف ${LocalCur.sym}', tr('الربح بعد خصم المصروفات {0}', [LocalCur.sym])),
                 value: LocalCur.n2(r.profitAfterExpenses),
                 valueColor: neg(r.profitAfterExpenses),
-                reading: tx('الربح الإجمالي ${LocalCur.sym} ناقص مصاريف الشهر — للاطلاع فقط، ولا يؤثر في صافي الغرامات', 'الربح الإجمالي ${LocalCur.sym} ناقص مصروفات الشهر — للاطلاع فقط، ولا يؤثر في صافي الجرامات'),
+                reading: tx('الربح الإجمالي ${LocalCur.sym} ناقص مصاريف الشهر — للاطلاع فقط، ولا يؤثر في صافي الغرامات', tr('الربح الإجمالي {0} ناقص مصروفات الشهر — للاطلاع فقط، ولا يؤثر في صافي الجرامات', [LocalCur.sym])),
               ),
               StatCard(
                 label: tx('الربح الإضافي من فرق التعويض (غرام)', 'الربح الإضافي من فرق التعويض (جرام)'),
                 value: sg(cmp.extra),
                 reading:
-                    tx('مشتريات ${f4(cmp.boughtW)} غ · مبيعات ${f4(cmp.soldW)} غ · متوسط الشراء ${cmp.avg == null ? '—' : LocalCur.n4(cmp.avg)} ${LocalCur.sym}', 'مشتريات ${f4(cmp.boughtW)} جم · مبيعات ${f4(cmp.soldW)} جم · متوسط الشراء ${cmp.avg == null ? '—' : LocalCur.n4(cmp.avg)} ${LocalCur.sym}'),
+                    tx('مشتريات ${f4(cmp.boughtW)} غ · مبيعات ${f4(cmp.soldW)} غ · متوسط الشراء ${cmp.avg == null ? '—' : LocalCur.n4(cmp.avg)} ${LocalCur.sym}', tr('مشتريات {0} جم · مبيعات {1} جم · متوسط الشراء {2} {3}', [f4(cmp.boughtW), f4(cmp.soldW), cmp.avg == null ? '—' : LocalCur.n4(cmp.avg), LocalCur.sym])),
               ),
             ],
           ),
@@ -178,7 +191,7 @@ class _Body extends ConsumerWidget {
     );
     final hidden = ref.watch(numbersMaskedProvider);
     final karats = _Card(
-      title: 'حسب العيار',
+      title: tr('حسب العيار'),
       child: hidden
           ? const HiddenDataCard(plain: true)
           : r.karats.isEmpty
@@ -186,22 +199,28 @@ class _Body extends ConsumerWidget {
           : Column(
               children: [
                 for (final k in r.karats)
-                  rank('عيار ${k.karat}', tx('${fCount(k.totals.count)} عملية · صافي ${f4(k.totals.net)} غ', '${fCount(k.totals.count)} عملية · صافي ${f4(k.totals.net)} جم'), k.totals.weight / mw, tx('${fw(k.totals.weight)} غ', '${fw(k.totals.weight)} جم')),
+                  rank(tr('عيار {0}', [k.karat]), tx('${fCount(k.totals.count)} عملية · صافي ${f4(k.totals.net)} غ', tr('{0} عملية · صافي {1} جم', [fCount(k.totals.count), f4(k.totals.net)])), k.totals.weight / mw, tx('${fw(k.totals.weight)} غ', tr('{0} جم', [fw(k.totals.weight)]))),
               ],
             ),
     );
     final items = _Card(
-      title: 'أكثر القطع مبيعاً',
+      title: tr('أكثر القطع مبيعاً'),
       child: hidden
           ? const HiddenDataCard(plain: true)
           : r.items.isEmpty
           ? Center(child: Text(tx('لا توجد مبيعات في هذا الشهر', 'لا توجد مبيعات في هذا الشهر'), style: TextStyle(color: c.label)))
           : Column(
               children: [
-                for (final i in r.items) rank(i.name, '${fCount(i.totals.count)} ×', i.totals.net.abs() / mi, tx('${f4(i.totals.net)} غ', '${f4(i.totals.net)} جم')),
+                for (final i in r.items) rank(i.name, '${fCount(i.totals.count)} ×', i.totals.net.abs() / mi, tx('${f4(i.totals.net)} غ', tr('{0} جم', [f4(i.totals.net)]))),
               ],
             ),
     );
+    if (landscape) {
+      return LandPanes(
+        start: [Padding(padding: const EdgeInsets.fromLTRB(2, 0, 2, 10), child: Text(tr('التقارير'), style: Theme.of(context).textTheme.headlineLarge)), summary],
+        end: [chart, karats, items, ExportCard(initialFrom: '$ym-01')],
+      );
+    }
     if (desktop) {
       Widget pair(Widget a, Widget b) => Row(
         crossAxisAlignment: CrossAxisAlignment.start,

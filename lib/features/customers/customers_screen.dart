@@ -2,6 +2,7 @@ import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
+import 'package:gold_shop_app/core/layout/landscape.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,11 +33,11 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                       for (final b in rows)
                         ListRow(
                           key: ValueKey('cust_${b.customer.id}'),
-                          leading: IconBox(null, soft: true, round: true, text: b.customer.name.trim().isEmpty ? '؟' : String.fromCharCode(b.customer.name.trim().runes.first)),
+                          leading: IconBox(null, soft: true, round: true, text: b.customer.name.trim().isEmpty ? tr('؟') : String.fromCharCode(b.customer.name.trim().runes.first)),
                           title: b.customer.name,
                           subtitle: b.customer.phone.isEmpty ? null : b.customer.phone,
                           subtitleLtr: true,
-                          trailing: b.balanceUsd > 0.005 ? TagPill(tx('باقي ${ltr(LocalCur.n2(b.balanceUsd))} ${LocalCur.sym}', 'المتبقي ${ltr(LocalCur.n2(b.balanceUsd))} ${LocalCur.sym}'), kind: TagKind.debt) : Text('${fCount(b.salesCount)} عملية', style: TextStyle(fontSize: 12, color: c.label)),
+                          trailing: b.balanceUsd > 0.005 ? TagPill(tx('باقي ${ltr(LocalCur.n2(b.balanceUsd))} ${LocalCur.sym}', tr('المتبقي {0} {1}', [ltr(LocalCur.n2(b.balanceUsd)), LocalCur.sym])), kind: TagKind.debt) : Text(tr('{0} عملية', [fCount(b.salesCount)]), style: TextStyle(fontSize: 12, color: c.label)),
                           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CustomerDetailScreen(customerId: b.customer.id))),
                         ),
                     ],
@@ -53,23 +54,12 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
     final desktop = isDesktopLayout(context);
     final branches = watchBranches(ref);
     final grouped = branches != null && branches.view == null;
-    return SafeArea(
-      bottom: false,
-      child: SingleChildScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: desktop ? const EdgeInsets.fromLTRB(24, 22, 24, 24) : const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        child: Center(
-          child: ConstrainedBox(
-            // Desktop: wider readable column.
-            constraints: BoxConstraints(maxWidth: desktop ? desktopPageWidth : 560),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+    final head = <Widget>[
                 Row(
                   children: [
                     Expanded(child: Text(tx('الزبائن', 'العملاء'), style: Theme.of(context).textTheme.headlineLarge)),
                     if (branches != null)
-                      QuietIcon(Icons.search_rounded, key: const ValueKey('cSearchOpen'), tooltip: 'بحث', onPressed: () => setState(() {
+                      QuietIcon(Icons.search_rounded, key: const ValueKey('cSearchOpen'), tooltip: tr('بحث'), onPressed: () => setState(() {
                         _searching = !_searching;
                         if (!_searching) _q = '';
                       })),
@@ -83,7 +73,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   autofocus: _searching,
                   onChanged: (v) => setState(() => _q = v),
                   decoration: InputDecoration(
-                    hintText: 'ابحث بالاسم أو الرقم',
+                    hintText: tr('ابحث بالاسم أو الرقم'),
                     prefixIcon: const Icon(Icons.search),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide(color: c.line, width: .5)),
                     enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide(color: c.line, width: .5)),
@@ -94,10 +84,11 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   children: [
                     Expanded(child: StatTile(label: tx('عدد الزبائن', 'عدد العملاء'), value: fCount(all.length))),
                     const SizedBox(width: 10),
-                    Expanded(child: StatTile(label: 'مستحقات غير مسددة ${DispCur.sym}', value: DispCur.amt(owed), negative: owed > 0)),
+                    Expanded(child: StatTile(label: tr('مستحقات غير مسددة {0}', [DispCur.sym]), value: DispCur.amt(owed), negative: owed > 0)),
                   ],
                 ),
-                const SizedBox(height: 16),
+    ];
+    final rows = <Widget>[
                 if (ref.watch(numbersMaskedProvider))
                   const HiddenDataCard()
                 else if (list.isEmpty)
@@ -111,6 +102,26 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   ]
                 else
                   _list(list),
+    ];
+    ref.watch(landscapeProvider);
+    if (isPhoneLandscape(context)) {
+      return SafeArea(bottom: false, child: LandPanes(start: head, end: rows));
+    }
+    return SafeArea(
+      bottom: false,
+      child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: desktop ? const EdgeInsets.fromLTRB(24, 22, 24, 24) : const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        child: Center(
+          child: ConstrainedBox(
+            // Desktop: wider readable column.
+            constraints: BoxConstraints(maxWidth: desktop ? desktopPageWidth : 560),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ...head,
+                const SizedBox(height: 16),
+                ...rows,
               ],
             ),
           ),

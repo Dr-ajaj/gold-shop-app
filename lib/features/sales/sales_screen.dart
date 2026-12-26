@@ -4,6 +4,7 @@ library;
 import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
+import 'package:gold_shop_app/core/layout/landscape.dart';
 import 'package:gold_shop_app/core/layout/desktop_form_dialog.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
@@ -48,6 +49,8 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
     final showBuy = canBuy && seg == MainSegment.buy;
     final showEx = canBuy && seg == MainSegment.exchange;
     if (isDesktopLayout(context)) return _desktop(context, canBuy: canBuy, showBuy: showBuy, showEx: showEx);
+    ref.watch(landscapeProvider);
+    if (isPhoneLandscape(context)) return _landscape(context, canBuy: canBuy, showBuy: showBuy, showEx: showEx);
     const h = EdgeInsets.symmetric(horizontal: 16);
     return ColoredBox(
       color: c.bg,
@@ -72,10 +75,10 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                         const SiteWarnBanner(),
                         const PricesCard(),
                         SegControl<MainSegment>(
-                          semanticsLabel: 'القسم',
+                          semanticsLabel: tr('القسم'),
                           options: [
-                            (MainSegment.sale, 'بيع'),
-                            if (canBuy) (MainSegment.buy, 'شراء'),
+                            (MainSegment.sale, tr('بيع')),
+                            if (canBuy) (MainSegment.buy, tr('شراء')),
                             if (canBuy) (MainSegment.exchange, tx('تبديل', 'استبدال')),
                           ],
                           selected: showBuy ? MainSegment.buy : (showEx ? MainSegment.exchange : MainSegment.sale),
@@ -99,16 +102,62 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
     );
   }
 
+  /// Phone held sideways: one slim bar on top, prices and summary beside the
+  /// list (or the open form), each side scrolling on its own.
+  Widget _landscape(BuildContext context, {required bool canBuy, required bool showBuy, required bool showEx}) => ColoredBox(
+    color: context.shop.bg,
+    child: SafeArea(
+      bottom: false,
+      // The keyboard takes half the height: the bar steps aside meanwhile.
+      child: LayoutBuilder(builder: (context, k) => Column(
+        children: [
+          if (k.maxHeight > 280) LandHomeBar(showNet: !showBuy && !showEx),
+          Expanded(
+            child: LandPanes(
+              endController: _scroll,
+              start: [
+                const PriceAlertStrip(),
+                const SiteWarnBanner(),
+                const PricesCard(),
+                SegControl<MainSegment>(
+                  semanticsLabel: tr('القسم'),
+                  options: [
+                    (MainSegment.sale, tr('بيع')),
+                    if (canBuy) (MainSegment.buy, tr('شراء')),
+                    if (canBuy) (MainSegment.exchange, tx('تبديل', 'استبدال')),
+                  ],
+                  selected: showBuy ? MainSegment.buy : (showEx ? MainSegment.exchange : MainSegment.sale),
+                  onChanged: ref.read(mainSegmentProvider.notifier).set,
+                ),
+                if (!showBuy && !showEx) const SalesSummaryCard(),
+                if (showBuy) const PurchaseSummaryCard(),
+              ],
+              end: [
+                const BranchPicker(),
+                if (showBuy)
+                  PurchasesView(formKey: _buyFormKey, showSummary: false)
+                else if (showEx)
+                  const ExchangeView()
+                else
+                  SalesListPane(scrollToTop: _toTop, formKey: _saleFormKey),
+              ],
+            ),
+          ),
+        ],
+      )),
+    ),
+  );
+
   /// Desktop: prices + summary on the reading-start side, the list (or the
   /// شراء / تبديل view) beside it; each column scrolls on its own. Forms open
   /// as centred dialogs.
   Widget _desktop(BuildContext context, {required bool canBuy, required bool showBuy, required bool showEx}) {
     final c = context.shop;
     final seg = SegControl<MainSegment>(
-      semanticsLabel: 'القسم',
+      semanticsLabel: tr('القسم'),
       options: [
-        (MainSegment.sale, 'بيع'),
-        if (canBuy) (MainSegment.buy, 'شراء'),
+        (MainSegment.sale, tr('بيع')),
+        if (canBuy) (MainSegment.buy, tr('شراء')),
         if (canBuy) (MainSegment.exchange, tx('تبديل', 'استبدال')),
       ],
       selected: showBuy ? MainSegment.buy : (showEx ? MainSegment.exchange : MainSegment.sale),

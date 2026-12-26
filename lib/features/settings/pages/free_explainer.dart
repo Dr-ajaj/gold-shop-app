@@ -1,3 +1,4 @@
+import 'package:gold_core/gold_core.dart' show tr;
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,13 +26,13 @@ class _Step {
 // Home icon of the app: column 1, row 1 of the grid.
 const _homeTarget = Offset(14 + 1 * 46 + 18, 44 + 1 * 66 + 18);
 
-const _steps = [
+List<_Step> get _steps => [
   // {name}: the app's name on the phone.
-  _Step(caption: 'اضغط على أيقونة «{name}» بالشاشة الرئيسية', duration: Duration(milliseconds: 3200), target: _homeTarget),
-  _Step(caption: 'يفتح التطبيق مباشرة ويُظهر عدد الأيام المتبقية', duration: Duration(milliseconds: 2900), target: Offset(98, 133), tap: false),
-  _Step(caption: 'اضغط «تجديد» من داخل التطبيق', duration: Duration(milliseconds: 3100), target: Offset(98, 319)),
-  _Step(caption: 'يفتح SideStore ويجدّد التطبيق تلقائياً', duration: Duration(milliseconds: 3600), hideFinger: true),
-  _Step(caption: 'عدتَ إلى التطبيق: بقي 7 أيام ✓', duration: Duration(milliseconds: 3000), hideFinger: true),
+  _Step(caption: tr('اضغط على أيقونة «{name}» بالشاشة الرئيسية'), duration: Duration(milliseconds: 3200), target: _homeTarget),
+  _Step(caption: tr('يفتح التطبيق مباشرة ويُظهر عدد الأيام المتبقية'), duration: Duration(milliseconds: 2900), target: Offset(98, 133), tap: false),
+  _Step(caption: tr('اضغط «تجديد» من داخل التطبيق'), duration: Duration(milliseconds: 3100), target: Offset(98, 319)),
+  _Step(caption: tr('يفتح SideStore ويجدّد التطبيق تلقائياً'), duration: Duration(milliseconds: 3600), hideFinger: true),
+  _Step(caption: tr('عدتَ إلى التطبيق: بقي 7 أيام ✓'), duration: Duration(milliseconds: 3000), hideFinger: true),
 ];
 
 /// The 5-step animated explainer: a phone mock-up and a fingertip that taps
@@ -148,7 +149,7 @@ class _FreeExplainerState extends ConsumerState<FreeExplainer> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SheetTitle('شرح تفعيل النسخة المجانية'),
+        SheetTitle(tr('شرح تفعيل النسخة المجانية')),
         Text('${_step + 1} / ${_steps.length}', key: const ValueKey('exStep'), textAlign: TextAlign.center, style: numberStyle(c, size: 12, weight: FontWeight.w500).copyWith(color: c.label)),
         const SizedBox(height: 6),
         Center(
@@ -222,9 +223,9 @@ class _FreeExplainerState extends ConsumerState<FreeExplainer> {
         const SizedBox(height: 6),
         Row(
           children: [
-            Expanded(child: PillButton('إعادة من الأول', key: const ValueKey('exReplay'), kind: BtnKind.ghost, onPressed: () => _play(0))),
+            Expanded(child: PillButton(tr('إعادة من الأول'), key: const ValueKey('exReplay'), kind: BtnKind.ghost, onPressed: () => _play(0))),
             const SizedBox(width: 10),
-            Expanded(child: PillButton('تمام', key: const ValueKey('exClose'), onPressed: () => Navigator.pop(context))),
+            Expanded(child: PillButton(tr('تمام'), key: const ValueKey('exClose'), onPressed: () => Navigator.pop(context))),
           ],
         ),
       ],
@@ -233,8 +234,8 @@ class _FreeExplainerState extends ConsumerState<FreeExplainer> {
 
   Widget _screen(int i, String logoAsset, String name) => switch (i) {
     0 => _HomeScreen(logoAsset: logoAsset, name: name),
-    1 => _AppScreen(logoAsset: logoAsset, badge: 'مجانية · باقي 2 يوم', pulse: true),
-    2 => _AppScreen(logoAsset: logoAsset, badge: 'مجانية · باقي 2 يوم', renew: true, renewPressed: _renewPressed),
+    1 => _AppScreen(logoAsset: logoAsset, badge: tr('مجانية · باقي 2 يوم'), pulse: true),
+    2 => _AppScreen(logoAsset: logoAsset, badge: tr('مجانية · باقي 2 يوم'), renew: true, renewPressed: _renewPressed),
     3 => _SideStoreScreen(name: name),
     _ => _DoneScreen(logoAsset: logoAsset),
   };
@@ -275,19 +276,19 @@ class _HomeScreen extends StatelessWidget {
   final String name;
   final String logoAsset;
 
-  static const _apps = [
-    (Color(0xFF6F8F6B), 'الصور'),
-    (Color(0xFF5A6F8F), 'الطقس'),
-    (Color(0xFF8F6B5A), 'الملاحظات'),
-    (Color(0xFF7A6A8F), 'الساعة'),
-    (Color(0xFF8F8A5A), 'الخرائط'),
+  static List<(Color?, String)> get _apps => [
+    (Color(0xFF6F8F6B), tr('الصور')),
+    (Color(0xFF5A6F8F), tr('الطقس')),
+    (Color(0xFF8F6B5A), tr('الملاحظات')),
+    (Color(0xFF7A6A8F), tr('الساعة')),
+    (Color(0xFF8F8A5A), tr('الخرائط')),
     (null, ''), // this app
-    (Color(0xFF5A8F86), 'الحاسبة'),
-    (Color(0xFF8F5A6F), 'الموسيقى'),
+    (Color(0xFF5A8F86), tr('الحاسبة')),
+    (Color(0xFF8F5A6F), tr('الموسيقى')),
     (Color(0xFF4B3A86), 'SideStore'),
-    (Color(0xFF6B7A8F), 'الإعدادات'),
-    (Color(0xFF8F7A5A), 'الكاميرا'),
-    (Color(0xFF5A7F8F), 'التقويم'),
+    (Color(0xFF6B7A8F), tr('الإعدادات')),
+    (Color(0xFF8F7A5A), tr('الكاميرا')),
+    (Color(0xFF5A7F8F), tr('التقويم')),
   ];
 
   @override
@@ -369,7 +370,7 @@ class _AppScreen extends StatelessWidget {
                 child: Container(
                   alignment: Alignment.center,
                   decoration: BoxDecoration(color: renewPressed ? const Color(0xFFB38F3C) : const Color(0xFFC9A44A), borderRadius: BorderRadius.circular(999)),
-                  child: const Text('تجديد', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF2B1F1A))),
+                  child: Text(tr('تجديد'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF2B1F1A))),
                 ),
               ),
             ),
@@ -464,7 +465,7 @@ class _SideStoreScreenState extends State<_SideStoreScreen> with SingleTickerPro
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF222222))),
-                      Text(_done ? 'تم ✓' : 'جارٍ التحديث…', style: const TextStyle(fontSize: 10, color: Color(0xFF666666))),
+                      Text(_done ? tr('تم ✓') : tr('جارٍ التحديث…'), style: const TextStyle(fontSize: 10, color: Color(0xFF666666))),
                       const SizedBox(height: 6),
                       AnimatedBuilder(
                         animation: _bar,
@@ -498,7 +499,7 @@ class _DoneScreen extends StatelessWidget {
         children: [
           _logo(logoAsset),
           const SizedBox(height: 34),
-          const Text('باقي 7 أيام', style: TextStyle(fontFamily: AppFonts.heading, fontSize: 20, color: Color(0xFF4A332C), fontWeight: FontWeight.w700)),
+          Text(tr('باقي 7 أيام'), style: TextStyle(fontFamily: AppFonts.heading, fontSize: 20, color: Color(0xFF4A332C), fontWeight: FontWeight.w700)),
           const SizedBox(height: 16),
           TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: 1),

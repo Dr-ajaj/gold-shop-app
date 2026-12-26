@@ -120,7 +120,7 @@ class PricesState {
   /// (small notice, e.g. «تعذّر الموقع — الصرف من تيليغرام»).
   final String? fallbackNotice;
 
-  static const formatChangedMessage = 'تغيّر شكل المصدر — حدّث التطبيق';
+  static String get formatChangedMessage => tr('تغيّر شكل المصدر — حدّث التطبيق');
 
   bool get hasPrices => gold.isNotEmpty;
   bool get formatChanged => goldStatus == SourceStatus.formatChanged || fxStatus == SourceStatus.formatChanged;

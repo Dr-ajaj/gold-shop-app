@@ -1,4 +1,4 @@
-import 'package:gold_core/gold_core.dart' show tx;
+import 'package:gold_core/gold_core.dart' show tx, tr;
 
 import 'common.dart';
 
@@ -17,12 +17,12 @@ class ShopDevice {
   factory ShopDevice.fromJson(Map<String, Object?> j) {
     final label = ((j['label'] as String?) ?? '').trim();
     final platform = switch (j['platform']) {
-      'web' => 'متصفح',
-      'android' => 'أندرويد',
-      'ios' => 'آيفون',
-      'windows' => 'ويندوز',
-      'macos' => 'ماك',
-      _ => 'جهاز',
+      'web' => tr('متصفح'),
+      'android' => tr('أندرويد'),
+      'ios' => tr('آيفون'),
+      'windows' => tr('ويندوز'),
+      'macos' => tr('ماك'),
+      _ => tr('جهاز'),
     };
     return ShopDevice(
       id: j['id'] as String,

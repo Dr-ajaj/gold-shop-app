@@ -80,7 +80,7 @@ void main() {
       expect(f.isOpen(Features.autoPrices), isFalse);
       expect(f.isOpen(Features.settingsTools), isFalse);
       // The rest are not in this server's list yet; expenses and the drawer follow settings_tools.
-      expect(f.effective, {Features.photoWebp, Features.customers, Features.reports, Features.zakat, Features.whatsapp, Features.zatca});
+      expect(f.effective, {Features.photoWebp, Features.customers, Features.reports, Features.zakat, Features.whatsapp, Features.zatca, Features.landscape, Features.language});
       expect(f.staffLimit, 1);
       expect(f.staffUsed, 1);
       await f.apply({..._basic(), 'open': ['auto_prices', 'scrap']}, now: _now);

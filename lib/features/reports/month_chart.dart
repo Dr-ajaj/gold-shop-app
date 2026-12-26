@@ -1,6 +1,7 @@
 /// 6-month net-grams bar chart (tap a bar to open that month).
 library;
 
+import 'package:gold_shop_app/core/layout/direction.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/config/shop_config.dart';
@@ -25,16 +26,17 @@ class MonthChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.shop;
     return Semantics(
-      label: 'صافي الربح الشهري',
+      label: tr('صافي الربح الشهري'),
       child: AspectRatio(
         aspectRatio: 340 / 190,
         child: LayoutBuilder(
           builder: (context, box) => GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapUp: (d) {
-              // Oldest month is on the right (RTL).
               final slot = box.maxWidth / 6;
-              final i = 5 - (d.localPosition.dx / slot).floor().clamp(0, 5);
+              final at = (d.localPosition.dx / slot).floor().clamp(0, 5);
+              // Oldest month first: on the right in Arabic, on the left in English.
+              final i = Terms.english ? at : 5 - at;
               onSelect(months[i].ym);
             },
             child: CustomPaint(painter: MonthChartPainter(months, selected, c, masked: NumMask.on)),
@@ -54,6 +56,7 @@ class MonthChartPainter extends CustomPainter {
   /// «وضع الخصوصية»: no bars and no values, only the zero line and the
   /// month names (dates are not business numbers).
   final bool masked;
+  final bool english = Terms.english;
 
   /// Layout (in the 340×190 design box): value labels above positive bars
   /// and below negative ones stay inside [plotTop]..[labelBottom]; the month
@@ -98,14 +101,14 @@ class MonthChartPainter extends CustomPainter {
             fontWeight: fw,
           ),
         ),
-        textDirection: num ? TextDirection.ltr : TextDirection.rtl,
+        textDirection: num ? TextDirection.ltr : appDirection,
       )..layout();
       tp.paint(canvas, Offset(cx - tp.width / 2, y - tp.height * .78));
     }
 
     for (var i = 0; i < months.length; i++) {
       final m = months[i], v = masked ? 0.0 : m.net, sel = m.ym == selected;
-      final x = w - 6 - bw - i * (bw + gap);
+      final x = english ? 6 + i * (bw + gap) : w - 6 - bw - i * (bw + gap);
       final bh = v == 0 ? 0.0 : (v.abs() * scale < 2 ? 2.0 : v.abs() * scale);
       final y = v >= 0 ? zero - bh : zero;
       final col = v < 0 ? const Color(0xFFA32D2D) : sel ? c.primary : const Color(0xFFE2D2A8);
@@ -121,5 +124,5 @@ class MonthChartPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(MonthChartPainter o) => o.months != months || o.selected != selected || o.masked != masked;
+  bool shouldRepaint(MonthChartPainter o) => o.months != months || o.selected != selected || o.masked != masked || o.english != english;
 }

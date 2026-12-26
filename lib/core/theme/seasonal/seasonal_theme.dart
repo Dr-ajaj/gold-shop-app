@@ -4,6 +4,7 @@
 /// and its decorations (overlay / caps) keyed by the id.
 library;
 
+import 'package:gold_core/gold_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/config/shop_config.dart';
@@ -13,7 +14,7 @@ enum SeasonalTheme {
   /// Christmas / winter: falling snow, icy-blue palette, snow caps.
   winter('winter', 'ثيم الكريسماس ❄', 'ثلج');
 
-  const SeasonalTheme(this.id, this.nameAr, this.switchLabelAr);
+  const SeasonalTheme(this.id, this.nameAr, this._switchLabelAr);
 
   /// Server id (`shops.active_theme`).
   final String id;
@@ -22,7 +23,8 @@ enum SeasonalTheme {
   final String nameAr;
 
   /// Label of the owner's on/off switch.
-  final String switchLabelAr;
+  final String _switchLabelAr;
+  String get switchLabelAr => tr(_switchLabelAr);
 
   /// Unknown / empty ids (e.g. a theme newer than this build) → null.
   static SeasonalTheme? parse(String? id) {

@@ -30,8 +30,8 @@ class _StockLogPageState extends ConsumerState<StockLogPage> {
     final rows = [for (final m in s?.movements(s.view) ?? const <Movement>[]) if (_karat == 0 || m.karat == _karat) m];
     String two(int n) => n.toString().padLeft(2, '0');
     return SubPage(
-      title: 'سجل الحركة',
-      backLabel: 'المخزون',
+      title: tr('سجل الحركة'),
+      backLabel: tr('المخزون'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -39,12 +39,12 @@ class _StockLogPageState extends ConsumerState<StockLogPage> {
           Seg<int>(
             key: const ValueKey('logKarat'),
             small: true,
-            options: [(0, 'الكل'), for (final k in karats) (k, '$k')],
+            options: [(0, tr('الكل')), for (final k in karats) (k, '$k')],
             value: _karat,
             onChanged: (v) => setState(() => _karat = v),
           ),
           const SizedBox(height: 12),
-          if (rows.isEmpty) const ShopCard(child: Text('لا توجد حركة')),
+          if (rows.isEmpty) ShopCard(child: Text(tr('لا توجد حركة'))),
           for (final m in rows)
             ShopCard(
               margin: const EdgeInsets.only(bottom: 8),
@@ -55,7 +55,7 @@ class _StockLogPageState extends ConsumerState<StockLogPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(m.title, style: TextStyle(color: c.value, fontWeight: FontWeight.w700)),
-                        Text(['عيار ${m.karat}', if (m.by.isNotEmpty) m.by].join(' · '), style: TextStyle(fontSize: 12, color: c.label)),
+                        Text([tr('عيار {0}', [m.karat]), if (m.by.isNotEmpty) m.by].join(' · '), style: TextStyle(fontSize: 12, color: c.label)),
                         Text(m.timed ? '${_day(m.at)} ${two(m.at.hour)}:${two(m.at.minute)}' : _day(m.at), style: TextStyle(fontSize: 12, color: c.label)),
                       ],
                     ),

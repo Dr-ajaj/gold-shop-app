@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:gold_core/gold_core.dart' show tx;
+import 'package:gold_core/gold_core.dart' show tx, tr;
 
 /// GitHub Pages root of the distribution site (`distribution/` is published
 /// as the root of the organisation site).
@@ -77,17 +77,18 @@ class UpdateAvailable extends UpdateResult {
 }
 
 class UpToDate extends UpdateResult {
-  const UpToDate(this.version, {this.comingSoon = kComingSoonFallback});
+  const UpToDate(this.version, {this._comingSoon});
   final String version;
 
   /// Arabic one-liners from `latest.json` `coming_soon` (what is being cooked), or the fallback list.
-  final List<String> comingSoon;
+  List<String> get comingSoon => _comingSoon ?? kComingSoonFallback;
+  final List<String>? _comingSoon;
 }
 
 /// Shown when `latest.json` has no (or an empty) `coming_soon` list.
-const kComingSoonFallback = [
-  'تسجيل الدخول بحساب Google',
-  'الديون المستقلة ودفعاتها بالصندوق',
+List<String> get kComingSoonFallback => [
+  tr('تسجيل الدخول بحساب Google'),
+  tr('الديون المستقلة ودفعاتها بالصندوق'),
 ];
 
 /// The `coming_soon` array of latest.json (strings only), fallback when absent/empty.

@@ -102,8 +102,8 @@ class _BackupCardState extends ConsumerState<BackupCard> {
         (ctx) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SheetTitle('اختر النسخة'),
-            ListCard(children: [ListRow(key: const ValueKey('bkFromFile'), leading: const IconBox(Icons.folder_open_outlined), title: 'ملف محفوظ', onTap: () => Navigator.pop(ctx, 'file'))]),
+            SheetTitle(tr('اختر النسخة')),
+            ListCard(children: [ListRow(key: const ValueKey('bkFromFile'), leading: const IconBox(Icons.folder_open_outlined), title: tr('ملف محفوظ'), onTap: () => Navigator.pop(ctx, 'file'))]),
             ListCard(
               children: [
                 for (final c in copies)
@@ -125,7 +125,7 @@ class _BackupCardState extends ConsumerState<BackupCard> {
       text = await d.read(from);
     }
     if (!mounted) return;
-    if (text == null) return showToast(context, 'لا توجد في هذا الملف نسخة للاسترجاع');
+    if (text == null) return showToast(context, tr('لا توجد في هذا الملف نسخة للاسترجاع'));
     final o = await _open(text);
     if (o == null || !mounted) return;
     final restore = ref.read(shopRestoreProvider);
@@ -133,7 +133,7 @@ class _BackupCardState extends ConsumerState<BackupCard> {
     if (!await _contents(o, can) || !can || !mounted) return;
     await _run(() async {
       await restore!.run(o);
-      return 'تم استرجاع البيانات ✓';
+      return tr('تم استرجاع البيانات ✓');
     });
   }
 
@@ -148,9 +148,9 @@ class _BackupCardState extends ConsumerState<BackupCard> {
         return null;
       } on BackupException catch (e) {
         return switch (e.error) {
-          BackupError.wrongPassword => 'كلمة السر غير صحيحة',
-          BackupError.notABackup => 'لا توجد في هذا الملف نسخة للاسترجاع',
-          BackupError.damaged => 'هذه النسخة تالفة',
+          BackupError.wrongPassword => tr('كلمة السر غير صحيحة'),
+          BackupError.notABackup => tr('لا توجد في هذا الملف نسخة للاسترجاع'),
+          BackupError.damaged => tr('هذه النسخة تالفة'),
         };
       }
     });
@@ -165,38 +165,38 @@ class _BackupCardState extends ConsumerState<BackupCard> {
       builder: (ctx) => AlertDialog(
         backgroundColor: c.card,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('محتوى النسخة', style: TextStyle(fontFamily: AppFonts.heading, fontSize: 18)),
+        title: Text(tr('محتوى النسخة'), style: TextStyle(fontFamily: AppFonts.heading, fontSize: 18)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            KvRow('تاريخ النسخة', _when(o.at.toLocal())),
+            KvRow(tr('تاريخ النسخة'), _when(o.at.toLocal())),
             for (final (label, table) in [
-              ('المبيعات', 'sales'),
-              ('المشتريات', 'purchases'),
+              (tr('المبيعات'), 'sales'),
+              (tr('المشتريات'), 'purchases'),
               (tx('الزبائن', 'العملاء'), 'customers'),
               (tx('المصاريف', 'المصروفات'), 'expenses'),
-              ('المستحقات', 'customer_debts'),
-              ('إغلاقات الصندوق', 'cash_closes'),
-              if (o.count('display_pieces') > 0) ('المعروضات', 'display_pieces'),
+              (tr('المستحقات'), 'customer_debts'),
+              (tr('إغلاقات الصندوق'), 'cash_closes'),
+              if (o.count('display_pieces') > 0) (tr('المعروضات'), 'display_pieces'),
             ])
               KvRow(label, '${o.count(table)}'),
             if (!can)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text('الاسترجاع متاح لمحل فارغ فقط، حتى لا تختلط البيانات.', style: TextStyle(color: c.label, fontSize: 13)),
+                child: Text(tr('الاسترجاع متاح لمحل فارغ فقط، حتى لا تختلط البيانات.'), style: TextStyle(color: c.label, fontSize: 13)),
               ),
           ],
         ),
         actions: [
           if (!can)
-            PillButton('تمام', block: true, size: BtnSize.sm, onPressed: () => Navigator.pop(ctx, false))
+            PillButton(tr('تمام'), block: true, size: BtnSize.sm, onPressed: () => Navigator.pop(ctx, false))
           else
             Row(
               children: [
-                Expanded(child: PillButton('إلغاء', kind: BtnKind.ghost, size: BtnSize.sm, onPressed: () => Navigator.pop(ctx, false))),
+                Expanded(child: PillButton(tr('إلغاء'), kind: BtnKind.ghost, size: BtnSize.sm, onPressed: () => Navigator.pop(ctx, false))),
                 const SizedBox(width: 10),
-                Expanded(child: PillButton('استرجاع', key: const ValueKey('bkRestoreOk'), size: BtnSize.sm, onPressed: () => Navigator.pop(ctx, true))),
+                Expanded(child: PillButton(tr('استرجاع'), key: const ValueKey('bkRestoreOk'), size: BtnSize.sm, onPressed: () => Navigator.pop(ctx, true))),
               ],
             ),
         ],
@@ -214,24 +214,24 @@ class _BackupCardState extends ConsumerState<BackupCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const CardTitle('النسخة الاحتياطية'),
+          CardTitle(tr('النسخة الاحتياطية')),
           Text(
             !device
                 ? tx('ملف واحد فيه كل التفاصيل بثلاث صيغ:', 'ملف واحد يضم جميع التفاصيل بثلاث صيغ:')
                 : s?.enabled ?? false
-                ? 'نسخة تلقائية كل يوم على هذا الجهاز، ونحتفظ بآخر 7 أيام. «نسخة الآن» ملف واحد يضم:'
-                : 'ملف واحد يضم جميع التفاصيل، وتبدأ معه نسخة تلقائية كل يوم على هذا الجهاز:',
+                ? tr('نسخة تلقائية كل يوم على هذا الجهاز، ونحتفظ بآخر 7 أيام. «نسخة الآن» ملف واحد يضم:')
+                : tr('ملف واحد يضم جميع التفاصيل، وتبدأ معه نسخة تلقائية كل يوم على هذا الجهاز:'),
             style: note,
           ),
-          Text(device ? 'PDF · Excel · Word · ملف الاسترجاع' : 'PDF · Excel · Word', textAlign: TextAlign.start, style: TextStyle(color: c.value, fontSize: 13, fontWeight: FontWeight.w700)),
+          Text(device ? tr('PDF · Excel · Word · ملف الاسترجاع') : 'PDF · Excel · Word', textAlign: TextAlign.start, style: TextStyle(color: c.value, fontSize: 13, fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
           if (device && s == null)
             const Center(child: CircularProgressIndicator())
           else ...[
             if (s != null && s.enabled) ...[
-              KvRow('آخر نسخة', s.copies.isEmpty ? '—' : _when(s.copies.first.at)),
-              KvRow('النسخ المحفوظة', '${s.copies.length}'),
-              KvRow('آخر حفظ كملف', s.lastExport == null ? '—' : _when(s.lastExport!)),
+              KvRow(tr('آخر نسخة'), s.copies.isEmpty ? '—' : _when(s.copies.first.at)),
+              KvRow(tr('النسخ المحفوظة'), '${s.copies.length}'),
+              KvRow(tr('آخر حفظ كملف'), s.lastExport == null ? '—' : _when(s.lastExport!)),
               if (s.exportDue(DateTime.now())) ...[
                 const SizedBox(height: 8),
                 Text(
@@ -241,13 +241,13 @@ class _BackupCardState extends ConsumerState<BackupCard> {
               ],
               const SizedBox(height: 10),
             ],
-            PillButton('نسخة الآن', key: const ValueKey('stBackup'), block: true, onPressed: _busy ? null : _now),
+            PillButton(tr('نسخة الآن'), key: const ValueKey('stBackup'), block: true, onPressed: _busy ? null : _now),
             if (device) ...[
               const SizedBox(height: 8),
-              PillButton('استرجاع نسخة', key: const ValueKey('bkRestore'), kind: BtnKind.ghost, block: true, onPressed: _busy ? null : _restore),
+              PillButton(tr('استرجاع نسخة'), key: const ValueKey('bkRestore'), kind: BtnKind.ghost, block: true, onPressed: _busy ? null : _restore),
               if (s!.enabled) ...[
                 const SizedBox(height: 8),
-                PillButton('تغيير كلمة سر الاسترجاع', key: const ValueKey('bkPassword'), kind: BtnKind.ghost, block: true, onPressed: _busy ? null : _password),
+                PillButton(tr('تغيير كلمة سر الاسترجاع'), key: const ValueKey('bkPassword'), kind: BtnKind.ghost, block: true, onPressed: _busy ? null : _password),
               ],
             ],
           ],
@@ -288,7 +288,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
         : p.length < 8
         ? tx('يلزم 8 خانات على الأقل', 'يجب ألا تقل عن 8 خانات')
         : p != _b.text
-        ? 'الكلمتان غير متطابقتين'
+        ? tr('الكلمتان غير متطابقتين')
         : null;
     if (e != null) return setState(() => _error = e);
     if (p.isNotEmpty) Navigator.pop(context, p);
@@ -307,15 +307,15 @@ class _PasswordDialogState extends State<_PasswordDialog> {
     return AlertDialog(
       backgroundColor: c.card,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      title: const Text('كلمة سر الاسترجاع', style: TextStyle(fontFamily: AppFonts.heading, fontSize: 18)),
+      title: Text(tr('كلمة سر الاسترجاع'), style: TextStyle(fontFamily: AppFonts.heading, fontSize: 18)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (widget.isNew) Text(tx('اكتبها على ورقة واحفظها. إذا نسيتها فلن تُفتح النسخ.', 'اكتبها واحفظها في مكان آمن. إذا نسيتها فلن تُفتح النسخ.'), style: TextStyle(color: c.label, fontSize: 13)),
           const SizedBox(height: 10),
-          field(_a, 'كلمة السر', 'bkPass1'),
-          if (widget.isNew) ...[const SizedBox(height: 10), field(_b, 'مرة أخرى', 'bkPass2')],
+          field(_a, tr('كلمة السر'), 'bkPass1'),
+          if (widget.isNew) ...[const SizedBox(height: 10), field(_b, tr('مرة أخرى'), 'bkPass2')],
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -327,11 +327,11 @@ class _PasswordDialogState extends State<_PasswordDialog> {
         Row(
           children: [
             Expanded(
-              child: PillButton('إلغاء', kind: BtnKind.ghost, size: BtnSize.sm, onPressed: () => Navigator.pop(context)),
+              child: PillButton(tr('إلغاء'), kind: BtnKind.ghost, size: BtnSize.sm, onPressed: () => Navigator.pop(context)),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: PillButton('تمام', key: const ValueKey('bkPassOk'), size: BtnSize.sm, onPressed: _ok),
+              child: PillButton(tr('تمام'), key: const ValueKey('bkPassOk'), size: BtnSize.sm, onPressed: _ok),
             ),
           ],
         ),

@@ -1,5 +1,7 @@
+import 'package:gold_shop_app/core/layout/direction.dart';
+import 'package:gold_core/gold_core.dart' show Terms;
 import 'package:gold_shop_app/core/layout/discard_guard.dart';
-import 'package:gold_core/gold_core.dart' show NumMask;
+import 'package:gold_core/gold_core.dart' show NumMask, tr;
 import 'package:gold_shop_app/data/showcase.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -385,7 +387,7 @@ class ListRow extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textDirection: subtitleLtr ? TextDirection.ltr : null,
-                        textAlign: subtitleLtr ? TextAlign.right : null,
+                        textAlign: subtitleLtr ? startSide : null,
                         style: TextStyle(fontSize: 12, color: c.label),
                       ),
                   ],
@@ -447,9 +449,10 @@ class ToggleRow extends StatelessWidget {
 
 /// Secondary page with a back link (prototype `.spage`).
 class SubPage extends StatelessWidget {
-  const SubPage({super.key, required this.title, required this.child, this.backLabel = 'الإعدادات', this.actions});
+  const SubPage({super.key, required this.title, required this.child, this.backLabel, this.actions});
   final String title;
-  final String backLabel;
+  /// Null = «الإعدادات».
+  final String? backLabel;
   final Widget child;
   final List<Widget>? actions;
 
@@ -469,7 +472,7 @@ class SubPage extends StatelessWidget {
           child: TextButton.icon(
             onPressed: () => Navigator.of(context).maybePop(),
             icon: Icon(Icons.chevron_left, color: c.primaryPress),
-            label: Text(backLabel, style: TextStyle(color: c.primaryPress, fontWeight: FontWeight.w700)),
+            label: Text(backLabel ?? tr('الإعدادات'), style: TextStyle(color: c.primaryPress, fontWeight: FontWeight.w700)),
           ),
         ),
         title: Text(title, style: const TextStyle(fontSize: 17)),
@@ -614,7 +617,7 @@ class LabeledField extends StatelessWidget {
         obscureText: numeric && keyboardType == null && NumMask.on,
         obscuringCharacter: '★',
         textDirection: numeric ? TextDirection.ltr : null,
-        textAlign: numeric ? TextAlign.right : TextAlign.start,
+        textAlign: numeric ? startSide : TextAlign.start,
         style: numeric ? numberStyle(c, size: 16, weight: FontWeight.w500) : null,
         decoration: InputDecoration(labelText: label, hintText: hint, floatingLabelBehavior: FloatingLabelBehavior.always),
       ),
@@ -642,7 +645,7 @@ Future<bool> confirmDialog(
       actions: [
         Row(
           children: [
-            Expanded(child: PillButton('إلغاء', kind: BtnKind.ghost, size: BtnSize.sm, onPressed: () => Navigator.pop(ctx, false))),
+            Expanded(child: PillButton(tr('إلغاء'), kind: BtnKind.ghost, size: BtnSize.sm, onPressed: () => Navigator.pop(ctx, false))),
             const SizedBox(width: 10),
             Expanded(
               child: PillButton(confirmLabel, kind: danger ? BtnKind.danger : BtnKind.primary, size: BtnSize.sm, onPressed: () => Navigator.pop(ctx, true)),
@@ -690,7 +693,7 @@ class DateField extends StatelessWidget {
             initialDate: init,
             firstDate: lo,
             lastDate: hi,
-            locale: const Locale('ar'),
+            locale: Locale(Terms.english ? 'en' : 'ar'),
           );
           if (picked != null) {
             onChanged('${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}');
@@ -698,7 +701,7 @@ class DateField extends StatelessWidget {
         },
         child: InputDecorator(
           decoration: InputDecoration(labelText: label, floatingLabelBehavior: FloatingLabelBehavior.always),
-          child: Text(value, textDirection: TextDirection.ltr, textAlign: TextAlign.right, style: numberStyle(c, size: 16, weight: FontWeight.w500)),
+          child: Text(value, textDirection: TextDirection.ltr, textAlign: startSide, style: numberStyle(c, size: 16, weight: FontWeight.w500)),
         ),
       ),
     );

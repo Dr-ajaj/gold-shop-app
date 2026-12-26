@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gold_core/gold_core.dart' show tx;
+import 'package:gold_core/gold_core.dart' show tx, tr;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/providers.dart';
@@ -135,7 +135,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     final c = context.shop;
     final shop = ref.watch(shopConfigProvider);
     final cfg = _c.config;
-    final bioLabel = cfg.face ? 'Face ID' : 'البصمة';
+    final bioLabel = cfg.face ? 'Face ID' : tr('البصمة');
     return Material(
       color: c.bg,
       child: SafeArea(
@@ -166,7 +166,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                   if (_c.pinWaitLeft case final w when w > Duration.zero)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 14),
-                      child: Text('محاولات كثيرة، أعد المحاولة بعد \u2066${w.inMinutes}:${(w.inSeconds % 60).toString().padLeft(2, '0')}\u2069', style: TextStyle(color: c.danger, fontSize: 13)),
+                      child: Text(tr('محاولات كثيرة، أعد المحاولة بعد \u2066{0}:{1}\u2069', [w.inMinutes, (w.inSeconds % 60).toString().padLeft(2, '0')]), style: TextStyle(color: c.danger, fontSize: 13)),
                     ),
                   PinPad(onComplete: _pin, errorTick: _err, onBiometric: cfg.biometric ? _bio : null, biometricLabel: bioLabel),
                 ],

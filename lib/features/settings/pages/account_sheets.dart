@@ -39,7 +39,7 @@ Future<void> showAccountMenu(BuildContext context, {String? email}) => showShopS
   (ctx) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const SheetTitle('الحساب'),
+      SheetTitle(tr('الحساب')),
       AccountCard(email: email),
     ],
   ),
@@ -99,7 +99,7 @@ class _PasswordFormState extends ConsumerState<_PasswordForm> {
       _Secret(label: tx('كلمة السر الجديدة', 'كلمة المرور الجديدة'), controller: _p1, fieldKey: const ValueKey('accP1')),
       _Secret(label: tx('تأكيد كلمة السر', 'تأكيد كلمة المرور'), controller: _p2, fieldKey: const ValueKey('accP2')),
       ErrorLine(_error),
-      PillButton(_busy ? tx('جارٍ الحفظ…', 'جارٍ الحفظ…') : 'حفظ', key: const ValueKey('accPSave'), block: true, onPressed: _busy ? null : _save),
+      PillButton(_busy ? tx('جارٍ الحفظ…', 'جارٍ الحفظ…') : tr('حفظ'), key: const ValueKey('accPSave'), block: true, onPressed: _busy ? null : _save),
     ],
   );
 }
@@ -154,7 +154,7 @@ class _EmailFormState extends ConsumerState<_EmailForm> {
         ),
       ),
       ErrorLine(_error),
-      PillButton(_busy ? tx('جارٍ الإرسال…', 'جارٍ الإرسال…') : 'إرسال رسالة التأكيد', key: const ValueKey('accESave'), block: true, onPressed: _busy ? null : _save),
+      PillButton(_busy ? tx('جارٍ الإرسال…', 'جارٍ الإرسال…') : tr('إرسال رسالة التأكيد'), key: const ValueKey('accESave'), block: true, onPressed: _busy ? null : _save),
     ],
   );
 }

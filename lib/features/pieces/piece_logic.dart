@@ -25,7 +25,7 @@ String normalizeAr(String s) => normDigits(s)
 List<ShopPiece> matchPieces(List<ShopPiece> all, String query, {PieceCategory? category}) {
   final words = normalizeAr(query).split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
   bool hit(ShopPiece p) {
-    final text = normalizeAr('${p.name} ${p.category.labelAr} ${p.category.singularAr}');
+    final text = normalizeAr('${p.name} ${p.category.labelAr} ${p.category.singularAr}${Terms.english ? Terms.inArabic(() => ' ${p.category.labelAr} ${p.category.singularAr}') : ''}');
     final numbers = ['${p.number}', '${p.karat}', f2(p.weight), if (p.barcode != null) normalizeAr(p.barcode!)];
     return words.every((w) => text.contains(w) || numbers.any((n) => n.startsWith(w)));
   }
