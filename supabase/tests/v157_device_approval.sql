@@ -152,9 +152,25 @@ select public.admin_set_device_block('sales-browser-000002', true, 'x') \g /dev/
 :o1
 select pg_temp.expect_err($$select public.owner_decide_device('$$ || pg_temp.dev(:'shop','sales-browser-000002') || $$', true)$$, '42501');
 
--- clearing data again and again does not flood the list
-:s3
-select public.register_device('sales-clear-0000000' || i) from generate_series(1, 9) i \g /dev/null
+-- clearing data again and again (each time a new sign-in) does not flood the list
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1','20000000-0000-0000-0000-000000000001');
+select public.register_device('sales-clear-00000001');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1','20000000-0000-0000-0000-000000000002');
+select public.register_device('sales-clear-00000002');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1','20000000-0000-0000-0000-000000000003');
+select public.register_device('sales-clear-00000003');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1','20000000-0000-0000-0000-000000000004');
+select public.register_device('sales-clear-00000004');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1','20000000-0000-0000-0000-000000000005');
+select public.register_device('sales-clear-00000005');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1','20000000-0000-0000-0000-000000000006');
+select public.register_device('sales-clear-00000006');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1','20000000-0000-0000-0000-000000000007');
+select public.register_device('sales-clear-00000007');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1','20000000-0000-0000-0000-000000000008');
+select public.register_device('sales-clear-00000008');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1','20000000-0000-0000-0000-000000000009');
+select public.register_device('sales-clear-00000009');
 select pg_temp.reset();
 select pg_temp.check((select count(*) = 5 from public.device_approvals where status = 'pending'), 'at most 5 waiting per person');
 -- helpers stay closed
