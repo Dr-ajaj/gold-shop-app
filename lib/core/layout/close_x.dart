@@ -19,7 +19,7 @@ class CloseX extends StatelessWidget {
     return IconButton(
       key: const ValueKey('closeX'),
       tooltip: 'إغلاق',
-      onPressed: onPressed ?? () => Navigator.of(context).pop(),
+      onPressed: onPressed ?? () => Navigator.of(context).maybePop(),
       icon: const Icon(Icons.close_rounded, size: 20),
       style: IconButton.styleFrom(
         foregroundColor: c.value,

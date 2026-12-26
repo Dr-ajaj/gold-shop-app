@@ -1,3 +1,4 @@
+import 'package:gold_shop_app/core/layout/discard_guard.dart';
 import 'package:gold_core/gold_core.dart' show NumMask;
 import 'package:gold_shop_app/data/showcase.dart';
 import 'package:material_ui/material_ui.dart';
@@ -498,13 +499,15 @@ Future<T?> showShopSheet<T>(BuildContext context, WidgetBuilder builder, {bool c
       closeButton: closeButton,
       builder: (ctx) => SingleChildScrollView(
         padding: const EdgeInsets.all(20),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [builder(ctx)]),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [DiscardGuard(child: builder(ctx))]),
       ),
     );
   }
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
+    // Sample shop: a drag would skip the «تجاهل التغييرات؟» question.
+    enableDrag: !isSaudiMode(context),
     useSafeArea: true,
     backgroundColor: c.bg,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
@@ -523,7 +526,7 @@ Future<T?> showShopSheet<T>(BuildContext context, WidgetBuilder builder, {bool c
                 decoration: BoxDecoration(color: c.line, borderRadius: BorderRadius.circular(2)),
               ),
             ),
-            builder(ctx),
+            DiscardGuard(child: builder(ctx)),
           ],
         ),
       ),

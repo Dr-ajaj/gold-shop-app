@@ -5,6 +5,7 @@
 /// these when this was written. Swap for lib/core widgets when they land.
 library;
 
+import 'package:gold_shop_app/core/layout/discard_guard.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:gold_core/gold_core.dart';
@@ -921,7 +922,7 @@ Future<T?> showAppSheet<T>(
                 style: TextStyle(fontFamily: AppFonts.heading, fontSize: 18, color: ctx.shop.value, fontWeight: FontWeight.w700),
               ),
             ),
-            builder(ctx),
+            DiscardGuard(child: builder(ctx)),
           ],
         ),
       ),
@@ -930,6 +931,8 @@ Future<T?> showAppSheet<T>(
   return showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
+    // Sample shop: a drag would skip the «تجاهل التغييرات؟» question.
+    enableDrag: !isSaudiMode(context),
       useSafeArea: true,
       backgroundColor: context.shop.card,
       barrierColor: const Color(0x612B1F1A),
@@ -965,7 +968,7 @@ Future<T?> showAppSheet<T>(
                     ),
                   ),
                 ),
-                builder(ctx),
+                DiscardGuard(child: builder(ctx)),
               ],
             ),
           )),
