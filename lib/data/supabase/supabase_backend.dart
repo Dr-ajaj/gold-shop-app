@@ -1021,7 +1021,7 @@ class SupabaseAuthService implements AuthService {
         }
       }
     }
-    await _logSignIn(u);
+    await _logSignIn(u, shut);
 
     final email = u.email ?? m?.email ?? '';
     AuthState next;
@@ -1108,8 +1108,9 @@ class SupabaseAuthService implements AuthService {
   /// Records each real sign-in once (keyed by Supabase's `last_sign_in_at`,
   /// which a restored or refreshed session keeps). The server decides the
   /// outcome (success / not a member / blocked / license).
-  Future<void> _logSignIn(sb.User u) async {
-    final key = '${u.id}|${u.lastSignInAt ?? ''}';
+  /// A device let in after waiting is recorded again, as a success.
+  Future<void> _logSignIn(sb.User u, String? shut) async {
+    final key = '${u.id}|${u.lastSignInAt ?? ''}${shut == null ? '' : '|$shut'}';
     if (_logged.contains(key) || await b.store.read('auth_logged') == key) return;
     _logged.add(key);
     try {
