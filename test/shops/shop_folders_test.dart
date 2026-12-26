@@ -56,11 +56,12 @@ void main() {
     expect(base.isSaudi, isTrue);
     expect(base.logoAsset, 'saudi/saudi_base/logo.png');
     expect(base.logoMaskAsset, 'saudi/saudi_base/logo_mask.png');
-    expect(base.hasBackend, isFalse);
+    expect(base.hasBackend, isTrue); // its own server since 2026-12-25
 
     final dar = await ShopConfig.load(bundle: _Bundle('shops/dar_dahab'), shopId: 'dar_dahab');
     expect(dar.isSaudi, isFalse);
     expect(dar.logoAsset, 'shops/dar_dahab/logo.png');
+    expect(dar.supabaseUrl, isNot(base.supabaseUrl));
     expect(dar.nameAr, 'دار دهب');
 
     await expectLater(ShopConfig.load(bundle: _Bundle('shops/dar_dahab'), shopId: 'saudi_base'), throwsFlutterError);
