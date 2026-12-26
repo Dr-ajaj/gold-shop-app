@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/widgets/gold_logo.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/data/showcase.dart' show saudiModeProvider;
 import 'package:gold_shop_app/features/tools/locked_tool.dart';
 import 'package:gold_shop_app/features/admin/admin_screen.dart';
 import 'package:gold_shop_app/features/auth/login_screen.dart';
@@ -81,8 +84,19 @@ GoRouter buildRouter({required AuthService auth, String? initialLocation, ShopSc
         notifyRootObserver: false,
         builder: (context, state, shell) => AppShell(shell: shell, navKeys: navKeys, bottomNav: screens.bottomNav),
         // Tabs stay alive like an indexed stack but slide when switching.
-        navigatorContainerBuilder: (context, shell, children) =>
-            SlidingBranchContainer(currentIndex: shell.currentIndex, order: tabOrder, children: children),
+        // The Saudi app's follow the finger (not in the wide desktop layout).
+        navigatorContainerBuilder: (context, shell, children) => Consumer(
+          builder: (context, ref, _) => ref.watch(saudiModeProvider)
+              ? FingerBranchContainer(
+                  currentIndex: shell.currentIndex,
+                  order: tabOrder,
+                  places: {for (final t in tabsFor(ref.watch(currentRoleProvider))) t.branch},
+                  onBranch: shell.goBranch,
+                  canDrag: () => !isDesktopLayout(context) && !(navKeys[shell.currentIndex].currentState?.canPop() ?? false),
+                  children: children,
+                )
+              : SlidingBranchContainer(currentIndex: shell.currentIndex, order: tabOrder, children: children),
+        ),
         branches: [
           StatefulShellBranch(navigatorKey: navKeys[0], observers: [?steps?.tabs[0]], routes: [GoRoute(path: Routes.main, builder: (_, _) => screens.home?.call() ?? const SalesScreen())]),
           StatefulShellBranch(navigatorKey: navKeys[1], observers: [?steps?.tabs[1]], routes: [GoRoute(path: Routes.reports, builder: (_, _) => LockedTab(tool: Features.reports, title: tr('التقارير'), message: tr('التقارير غير مفعّلة لهذا المحل'), builder: (_) => screens.reports?.call() ?? const ReportsScreen()))]),

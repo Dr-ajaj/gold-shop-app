@@ -113,8 +113,10 @@ final monthNetProvider = Provider<SaleTotals>((ref) {
 });
 
 /// Sales in the current scope (the day, or the whole month), in createdAt order.
-final scopeSalesProvider = Provider<List<Sale>>((ref) {
-  final mode = ref.watch(saleModeProvider);
+final scopeSalesProvider = Provider<List<Sale>>((ref) => ref.watch(modeSalesProvider(ref.watch(saleModeProvider))));
+
+/// The same for «يومي» or «شهري», whichever is open.
+final modeSalesProvider = Provider.family<List<Sale>, SaleMode>((ref, mode) {
   final d = ref.watch(selDateProvider);
   final list = ref.watch(monthSalesProvider(d.substring(0, 7))).value ?? const <Sale>[];
   final inScope = mode == SaleMode.day ? list.where((s) => s.date == d).toList() : list.toList();

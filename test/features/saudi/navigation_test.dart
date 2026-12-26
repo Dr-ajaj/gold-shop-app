@@ -10,6 +10,7 @@ import 'package:gold_shop_app/app/back_steps.dart';
 import 'package:gold_shop_app/app/bottom_nav.dart';
 import 'package:gold_shop_app/app/router.dart';
 import 'package:gold_shop_app/app/shell.dart';
+import 'package:gold_shop_app/features/sales/sales_providers.dart';
 import 'package:gold_shop_app/app/tab_transitions.dart';
 import 'package:gold_shop_app/core/config/shop_config.dart';
 import 'package:gold_shop_app/core/providers.dart';
@@ -85,19 +86,103 @@ void main() {
     expect(_tab(t), 2);
   });
 
-  testWidgets('a slow swipe answers after a short way, before the finger lifts', (t) async {
+  testWidgets('the sections move with the finger, slowly and back again', (t) async {
     await _pump(t, saudi: true);
-    final g = await t.startGesture(const Offset(150, 420));
-    for (var i = 0; i < 9; i++) {
-      await g.moveBy(const Offset(10, 0), timeStamp: Duration(milliseconds: 60 * i));
+    await t.tap(_navLabel('العملاء'));
+    await _settle(t);
+    final g = await t.startGesture(const Offset(60, 700));
+    await g.moveBy(const Offset(30, 0)); // the touch is taken from here
+    await t.pump();
+    await g.moveBy(const Offset(50, 0));
+    await t.pump();
+    final one = t.getTopLeft(find.text('العملاء').hitTestable().first).dx;
+    await g.moveBy(const Offset(40, 0));
+    await t.pump();
+    expect(t.getTopLeft(find.text('العملاء').hitTestable().first).dx - one, closeTo(40, .1), reason: 'exactly as far as the finger');
+    expect(_tab(t), 2, reason: 'nothing is chosen while the finger is down');
+    // Let go before the middle: it comes back.
+    await t.pump(const Duration(milliseconds: 300));
+    await g.moveBy(Offset.zero, timeStamp: const Duration(seconds: 2));
+    await g.up(timeStamp: const Duration(seconds: 2));
+    await _settle(t);
+    expect(_tab(t), 2);
+    // Slowly past the middle: the next one stays.
+    final h = await t.startGesture(const Offset(60, 700));
+    for (var i = 1; i <= 26; i++) {
+      await h.moveBy(const Offset(10, 0), timeStamp: Duration(milliseconds: 60 * i));
       await t.pump(const Duration(milliseconds: 60));
     }
-    expect(_tab(t), 1);
-    // The same touch moves one tab only.
-    await g.moveBy(const Offset(150, 0));
-    await g.up();
+    await h.moveBy(Offset.zero, timeStamp: const Duration(seconds: 3));
+    await h.up(timeStamp: const Duration(seconds: 3));
     await _settle(t);
-    expect(_tab(t), 1);
+    expect(_tab(t), 3);
+  });
+
+  testWidgets('quick flicks in a row pass a section each', (t) async {
+    await _pump(t, saudi: true);
+    await t.tap(_navLabel('التقارير'));
+    await _settle(t);
+    for (var i = 0; i < 2; i++) {
+      await t.flingFrom(const Offset(100, 700), const Offset(200, 0), 2000);
+      await t.pump(const Duration(milliseconds: 200)); // as quick as a thumb can
+    }
+    await _settle(t);
+    expect(_tab(t), 3);
+  });
+
+  testWidgets('an opened page goes back under the finger, or stays', (t) async {
+    await _pump(t, saudi: true);
+    await t.tap(_navLabel('العملاء'));
+    await _settle(t);
+    final ctx = t.element(find.byType(Scrollable).hitTestable().first);
+    Navigator.of(ctx).push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Align(alignment: Alignment.topRight, child: Text('page one')))));
+    await _settle(t);
+    final g = await t.startGesture(const Offset(350, 420));
+    await g.moveBy(const Offset(-30, 0));
+    await t.pump();
+    final from = t.getTopLeft(find.text('page one')).dx;
+    await g.moveBy(const Offset(-80, 0));
+    await t.pump();
+    expect(t.getTopLeft(find.text('page one')).dx - from, closeTo(-80, .5));
+    await g.moveBy(Offset.zero, timeStamp: const Duration(seconds: 2));
+    await g.up(timeStamp: const Duration(seconds: 2));
+    await _settle(t);
+    expect(find.text('page one'), findsOneWidget);
+    // The other way does nothing on an opened page.
+    await _swipe(t, 250);
+    expect((find.text('page one').evaluate().length, _tab(t)), (1, 2));
+    await _swipe(t, -250);
+    expect(find.text('page one'), findsNothing);
+  });
+
+  testWidgets('الرئيسية: the options inside move first, then the section', (t) async {
+    await _pump(t, saudi: true);
+    // The test font is wider than the app's.
+    final report = FlutterError.onError!;
+    FlutterError.onError = (d) => '${d.exception}'.contains('overflowed') ? null : report(d);
+    addTearDown(() => FlutterError.onError = report);
+    MainSegment seg() => ProviderScope.containerOf(t.element(find.byType(BottomNav))).read(mainSegmentProvider);
+    SaleMode mode() => ProviderScope.containerOf(t.element(find.byType(BottomNav))).read(saleModeProvider);
+    await t.drag(find.byType(CustomScrollView).first, const Offset(0, -330));
+    await _settle(t);
+    final summary = t.getCenter(find.byKey(const ValueKey('salesSummary')).first);
+    Future<void> right(Offset at) async {
+      await t.flingFrom(Offset(100, at.dy), const Offset(220, 0), 1500);
+      await _settle(t);
+    }
+
+    expect((mode(), seg(), _tab(t)), (SaleMode.day, MainSegment.sale, 0));
+    await right(summary);
+    expect((mode(), seg(), _tab(t)), (SaleMode.month, MainSegment.sale, 0));
+    await right(summary);
+    expect((mode(), seg(), _tab(t)), (SaleMode.month, MainSegment.buy, 0));
+    await right(summary);
+    expect((seg(), _tab(t)), (MainSegment.exchange, 0));
+    await t.drag(find.byType(CustomScrollView).first, const Offset(0, 600));
+    await _settle(t);
+    await right(const Offset(0, 60)); // on the page's head, not in a typing field
+    FlutterError.onError = report;
+    expect(_tab(t), 1, reason: 'nothing left inside: the next section');
   });
 
   testWidgets('each tab comes in from its own side, «الورشة» and «الإعدادات» too', (t) async {

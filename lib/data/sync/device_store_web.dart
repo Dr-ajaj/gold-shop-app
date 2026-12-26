@@ -6,12 +6,14 @@ Future<KeyValueStore> openDeviceStore(String shopId) async => WebStore(shopId);
 
 /// The browser keeps no shop data, only what tells the server it is the same
 /// browser: without it every page load was a new device («حماية الأجهزة»)
-/// and one more line in the sign-in log.
+/// and one more line in the sign-in log. And this phone's own choices (the
+/// language, the «ثلج» switch): without them the snow came back and the app
+/// was Arabic again at every opening (2026-12-26).
 class WebStore extends MemoryStore {
   WebStore(this.shopId);
   final String shopId;
 
-  static const kept = {'device_id', 'auth_logged'};
+  static const kept = {'device_id', 'auth_logged', 'app_language', 'seasonal_theme', 'features'};
   String _name(String key) => 'shop.$shopId.$key';
 
   @override

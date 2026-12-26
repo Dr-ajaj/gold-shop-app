@@ -803,6 +803,12 @@ class SyncEngine implements SyncService {
     bool quiet(String t) => !whole(t) && !ids.containsKey(t);
     var touched = !delta, missed = false;
 
+    // Saudi app (2026-12-26): the tables are asked for together. One after the
+    // other took 5 to 6 seconds on his phone (17 questions, ~0.2 s each); the
+    // answers are still put in place in the same order as before.
+    final asked = <String, Future<List<Map<String, Object?>>>>{};
+    Future<List<Map<String, Object?>>> read(String t, Future<List<Map<String, Object?>>> Function() f) => asked.remove(t) ?? f();
+
     // Every row, in pages by id (see [fetchAllRows]).
     Future<List<Map<String, Object?>>> q(String t) async => live(await fetchAllRows((after, limit) async {
           var f = db.from(t).select().eq('shop_id', shop);
@@ -836,7 +842,7 @@ class SyncEngine implements SyncService {
     Future<void> table<T>(String t, Map<String, T> into, T Function(Map<String, Object?>) f, String Function(T) id, {bool Function(Map<String, Object?>)? kept}) async {
       if (quiet(t)) return;
       final only = whole(t) ? null : ids[t]!;
-      final rows = only == null ? await q(t) : await some(t, only);
+      final rows = await read(t, () => only == null ? q(t) : some(t, only));
       replace(into, kept == null ? rows : [for (final r in rows) if (kept(r)) r], f, id, only: only);
       touched = true;
     }
@@ -852,13 +858,38 @@ class SyncEngine implements SyncService {
       }
     }
 
+    if (HomeShop.saudi) {
+      final all = l.role?.canSeeAllSales ?? false;
+      for (final t in [
+        'sale_payments', 'sales', 'customers', 'members', //
+        if (all) ...['purchases', 'expenses', 'cash_closes', 'debt_payments', 'customer_debts', 'scrap_purchases', 'workshops', 'shop_orders', 'workshop_moves'],
+        'display_pieces', 'sale_drafts',
+      ]) {
+        if (whole(t)) asked[t] = q(t);
+      }
+      // Payments are read with their sales, whole or not at all.
+      if (asked.containsKey('sales') != asked.containsKey('sale_payments')) {
+        asked['sales'] ??= q('sales');
+        asked['sale_payments'] ??= q('sale_payments');
+      }
+      for (final t in [if (all) 'stock_opening', 'shop_settings']) {
+        if (!quiet(t)) asked[t] = few(t);
+      }
+      // A failure shows where the answer is used.
+      for (final f in asked.values) {
+        f.ignore();
+      }
+    }
+    final prices = HomeShop.saudi && !quiet('price_snapshots') ? _snapshots() : null;
+    prices?.ignore();
+
     if (whole('sales') || whole('sale_payments') || !quiet('sales')) {
       final only = whole('sales') || whole('sale_payments') ? null : ids['sales']!;
       final pays = <String, List<Map<String, Object?>>>{};
-      for (final p in only == null ? await q('sale_payments') : await some('sale_payments', only, column: 'sale_id')) {
+      for (final p in await read('sale_payments', () => only == null ? q('sale_payments') : some('sale_payments', only, column: 'sale_id'))) {
         (pays[p['sale_id'] as String] ??= []).add(p);
       }
-      final sales = only == null ? await q('sales') : await some('sales', only);
+      final sales = await read('sales', () => only == null ? q('sales') : some('sales', only));
       b.saleBase
         ..removeWhere((id, _) => !dirty.contains(id) && (only?.contains(id) ?? true))
         ..addAll({for (final r in sales) if (!dirty.contains(r['id'])) r['id'] as String: '${r['updated_at'] ?? ''}'});
@@ -872,7 +903,7 @@ class SyncEngine implements SyncService {
       await table('debt_payments', l.debtPaymentsT, DebtPayment.fromRow, (d) => d.id);
       await table('customer_debts', l.customerDebtsT, CustomerDebt.fromRow, (d) => d.id);
       if (!quiet('stock_opening')) {
-        final opening = await few('stock_opening');
+        final opening = await read('stock_opening', () => few('stock_opening'));
         l.openingT.updateAll((_, _) => 0);
         for (final r in opening) {
           l.openingT[(r['karat'] as num).toInt()] = numOr0(r['grams']);
@@ -892,12 +923,12 @@ class SyncEngine implements SyncService {
     await table('customers', l.customersT, Customer.fromRow, (c) => c.id);
     await table('members', l.membersT, Member.fromRow, (m) => m.id);
     if (!quiet('shop_settings')) {
-      final kv = {for (final r in await few('shop_settings')) r['key'] as String: r['value']};
+      final kv = {for (final r in await read('shop_settings', () => few('shop_settings'))) r['key'] as String: r['value']};
       if (kv.isNotEmpty && !b.queue.mine.any((o) => o.table == 'shop_settings')) l.settingsV = ShopSettings.fromKv(kv);
       touched = true;
     }
     if (!quiet('price_snapshots')) {
-      await pullPrices(notify: false);
+      await pullPrices(notify: false, rows: prices);
       touched = true;
     }
     live(const []);
@@ -910,9 +941,9 @@ class SyncEngine implements SyncService {
   }
 
   /// Latest price snapshots only (after a server-side fetch, see [SupabaseBackend.serverPrices]).
-  Future<void> pullPrices({bool notify = true}) async {
+  Future<void> pullPrices({bool notify = true, Future<List<Map<String, dynamic>>>? rows}) async {
     final l = b.local;
-    final snaps = await b.client.from('price_snapshots').select().eq('shop_id', b.shopId!).order('taken_at', ascending: false).limit(20);
+    final snaps = await (rows ?? _snapshots());
     l.snapshotsT
       ..clear()
       ..addAll([
@@ -925,6 +956,8 @@ class SyncEngine implements SyncService {
       b.scheduleSave();
     }
   }
+
+  Future<List<Map<String, dynamic>>> _snapshots() => b.client.from('price_snapshots').select().eq('shop_id', b.shopId!).order('taken_at', ascending: false).limit(20);
 
   void dispose() => _timer.cancel();
 }
@@ -984,16 +1017,8 @@ class SupabaseAuthService implements AuthService {
     if (u == null) return null;
     await b._adoptUser(u.id);
     unawaited(b.checkHub());
-    // «تسجيل الخروج من كل الأجهزة» (v170); offline or an older server: stay.
-    try {
-      if (await b.client.rpc('device_ping') == false) {
-        await signOut();
-        return null;
-      }
-    } catch (_) {}
-    await b.registerClient();
-    AccessStatus? acc;
-    // Saudi app: asked together with the access, not one after the other.
+    // Saudi app: everything the opening needs is asked for together, not one
+    // after the other (each question is a trip of ~0.2 s from his phone).
     Future<Object?> ask(String fn) async {
       try {
         return await b.client.rpc(fn);
@@ -1002,13 +1027,27 @@ class SupabaseAuthService implements AuthService {
       }
     }
 
+    final ping = HomeShop.saudi ? ask('device_ping') : null;
+    final registered = HomeShop.saudi ? b.registerClient() : null;
+    final access = HomeShop.saudi ? b.client.rpc('access_status').then<Object?>((r) => r) : null;
+    access?.ignore();
     var features = HomeShop.saudi ? ask('my_features') : null;
     final news = HomeShop.saudi ? ask('my_whats_new') : null;
+    // «تسجيل الخروج من كل الأجهزة» (v170); offline or an older server: stay.
     try {
-      final r = await b.client.rpc('access_status');
+      if (await (ping ?? b.client.rpc('device_ping')) == false) {
+        await signOut();
+        return null;
+      }
+    } catch (_) {}
+    if (registered == null) await b.registerClient();
+    AccessStatus? acc;
+    try {
+      final r = await (access ?? b.client.rpc('access_status'));
       acc = AccessStatus.fromJson((r as Map).cast());
       if (acc.deviceState == 'unregistered') {
         // The server lost (or never got) this session's device: send it again.
+        await registered;
         await b.registerDevice();
         if (features != null) features = ask('my_features');
         acc = AccessStatus.fromJson((await b.client.rpc('access_status') as Map).cast());
