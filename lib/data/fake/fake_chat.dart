@@ -118,6 +118,12 @@ class FakeChat implements ChatService {
   }
 
   @override
+  void typing(String peer) {}
+
+  @override
+  void focus(String? peer) {}
+
+  @override
   void purge() {
     if (_drop()) b.changed();
   }

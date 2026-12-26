@@ -58,7 +58,7 @@ class RunIt(unittest.TestCase):
         self.assertEqual(self.psql("-c", "select name_ar, customer_no, staff_limit_set from public.shops"), f"{SA['name_ar']}|7|f")
         self.assertEqual(self.psql("-c", "select email, role, user_id is null from public.members"), "owner@shop.co|owner|t")
         self.assertEqual(self.psql("-c", "select value #>> '{}' from public.app_config where key = 'manifest_url'"), "https://dr-ajaj.github.io/myshop/latest.json")
-        self.assertEqual(self.psql("-c", "select jobname from cron.job order by 1"), "sync_min_build\ntrim-cron-log-daily")
+        self.assertEqual(self.psql("-c", "select jobname from cron.job order by 1"), "chat-purge-hourly\nsync_min_build\ntrim-cron-log-daily")
         self.assertEqual(self.psql("-c", "select count(*) from public.shop_features"), "0")
         self.assertEqual(self.psql("-c", "select count(*) from storage.buckets where not public"), "1")
         # No other shop's name anywhere in the data.
