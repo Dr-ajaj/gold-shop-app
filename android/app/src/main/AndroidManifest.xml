@@ -2,6 +2,7 @@
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <!-- In-app updater: hands the downloaded APK to the system installer
          (open_filex FileProvider). The user allows «install unknown apps»
          once; MainActivity's app.goldshop/updater channel checks it. -->

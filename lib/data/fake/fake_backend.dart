@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:async';
 
 import '../../core/config/env.dart';
@@ -1310,15 +1311,42 @@ class FakeSupportChat implements SupportChatService {
   }
 
   @override
-  Future<void> send(String body) async {
+  VoiceRecorder? get recorder => _recorder;
+  late final _recorder = FakeVoiceRecorder(b);
+
+  /// «قاعدة البيانات» closed the conversation: everything is removed.
+  void close() => messages.clear();
+
+  @override
+  Future<void> send(String body, {SupportMedia? media}) async {
     _check();
     final t = body.trim();
-    if (t.isEmpty || t.length > supportMaxLength) throw DataException('invalid', tx('الرسالة فارغة أو طويلة جداً', 'الرسالة فارغة أو طويلة جداً'));
+    if ((t.isEmpty && media == null) || t.length > supportMaxLength) throw DataException('invalid', tx('الرسالة فارغة أو طويلة جداً', 'الرسالة فارغة أو طويلة جداً'));
     final now = b.clock.now();
     messages
-      ..add(SupportMessage(id: 'm${messages.length}', body: t, fromDeveloper: false, at: now))
+      ..add(SupportMessage(id: 'm${messages.length}', body: t, fromDeveloper: false, at: now, media: media))
       ..add(SupportMessage(id: 'm${messages.length + 1}', body: tx('وصلت رسالتك، وسنرد عليك في أقرب وقت.', 'وصلت رسالتك، وسنرد عليك في أقرب وقت.'), fromDeveloper: true, at: now));
   }
+}
+
+/// Demo / tests: «records» silence for as long as the button was on.
+class FakeVoiceRecorder implements VoiceRecorder {
+  FakeVoiceRecorder(this.b);
+  final FakeBackend b;
+  DateTime? _from;
+
+  @override
+  Future<void> start() async => _from = b.clock.now();
+
+  @override
+  Future<SupportMedia> stop() async {
+    final d = b.clock.now().difference(_from ?? b.clock.now());
+    _from = null;
+    return SupportMedia.voice(Uint8List(0), d < const Duration(seconds: 1) ? const Duration(seconds: 1) : d);
+  }
+
+  @override
+  Future<void> cancel() async => _from = null;
 }
 
 /// Demo / tests: notifications are «not asked yet» until [enable].
