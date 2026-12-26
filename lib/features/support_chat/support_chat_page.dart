@@ -110,29 +110,89 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage> {
     await _deliver('', await rec.stop());
   }
 
-  Widget _actions(BuildContext context) {
+  /// The bar at the bottom: a rounded field and one round button (the
+  /// microphone while there is nothing to send).
+  Widget _composer(BuildContext context) {
     final c = context.shop;
     final rec = ref.watch(supportChatProvider)?.recorder;
+    Widget round(String key, IconData icon, VoidCallback? onTap) => Material(
+      key: ValueKey(key),
+      color: c.primary,
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: onTap, child: SizedBox.square(dimension: 48, child: Icon(icon, size: 22, color: Theme.of(context).colorScheme.onPrimary))),
+    );
+    final pill = BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(26), border: Border.all(color: c.line, width: .5));
     if (_rec != null) {
       return Row(
         children: [
-          IconButton(key: const ValueKey('supRecCancel'), onPressed: () => _endRecording(send: false), icon: Icon(Icons.delete_outline, color: c.danger)),
-          Icon(Icons.circle, size: 10, color: c.danger),
-          const SizedBox(width: 6),
-          Text(clockOf(_length), style: TextStyle(color: c.value)),
-          const SizedBox(width: 12),
-          Expanded(child: PillButton('إرسال', key: const ValueKey('supRecSend'), block: true, onPressed: _busy ? null : () => _endRecording(send: true))),
+          Expanded(
+            child: Container(
+              height: 48,
+              decoration: pill,
+              child: Row(
+                children: [
+                  IconButton(key: const ValueKey('supRecCancel'), onPressed: () => _endRecording(send: false), icon: Icon(Icons.delete_outline_rounded, color: c.danger)),
+                  Icon(Icons.circle, size: 9, color: c.danger),
+                  const SizedBox(width: 8),
+                  Text(clockOf(_length), style: TextStyle(color: c.value, fontWeight: FontWeight.w700)),
+                  const SizedBox(width: 14),
+                  Expanded(child: _Wave(color: c.line)),
+                  const SizedBox(width: 16),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          round('supRecSend', Icons.send_rounded, _busy ? null : () => _endRecording(send: true)),
         ],
       );
     }
-    final send = PillButton('إرسال', key: const ValueKey('supSend'), block: true, onPressed: _busy ? null : _send);
-    if (rec == null) return send;
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        IconButton(key: const ValueKey('supPhoto'), onPressed: _busy ? null : _pickPhoto, icon: Icon(Icons.add_photo_alternate_outlined, color: c.primaryPress)),
-        IconButton(key: const ValueKey('supMic'), onPressed: _busy ? null : () => _record(rec), icon: Icon(Icons.mic_none_rounded, color: c.primaryPress)),
-        const SizedBox(width: 6),
-        Expanded(child: send),
+        Expanded(
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            decoration: pill,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                const SizedBox(width: 18),
+                Expanded(
+                  child: TextField(
+                    key: const ValueKey('supText'),
+                    controller: _text,
+                    minLines: 1,
+                    maxLines: 5,
+                    maxLength: supportMaxLength,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                      hintText: 'رسالة…',
+                      counterText: '',
+                      isDense: true,
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                ),
+                if (rec != null)
+                  IconButton(key: const ValueKey('supPhoto'), onPressed: _busy ? null : _pickPhoto, icon: Icon(Icons.photo_outlined, color: c.label))
+                else
+                  const SizedBox(width: 18),
+                const SizedBox(width: 4),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        if (rec != null && _text.text.trim().isEmpty && _photo == null)
+          round('supMic', Icons.mic_rounded, _busy ? null : () => _record(rec))
+        else
+          round('supSend', Icons.send_rounded, _busy ? null : _send),
       ],
     );
   }
@@ -141,62 +201,92 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage> {
   Widget build(BuildContext context) {
     final c = context.shop;
     final msgs = _msgs;
-    return SubPage(
-      title: tx('راسل الدعم', 'مراسلة الدعم'),
-      actions: [IconButton(key: const ValueKey('supReload'), onPressed: _busy ? null : _load, icon: Icon(Icons.refresh, color: c.primaryPress))],
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(tx('اكتب مشكلتك أو طلبك، وسيرد عليك المطوّر هنا. تصل الرسائل عند توفر الاتصال بالإنترنت فقط.', 'اكتب مشكلتك أو طلبك، وسيرد عليك المطوّر هنا. تصل الرسائل عند توفر الاتصال بالإنترنت فقط.'),
-              style: TextStyle(color: c.label, fontSize: 13)),
-          const SizedBox(height: 12),
-          if (_error != null)
-            ShopCard(child: Text(_error!, style: TextStyle(color: c.danger)))
-          else if (msgs == null)
-            const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
-          else if (msgs.isEmpty)
-            ShopCard(child: Text(tx('لا توجد رسائل بعد.', 'لا توجد رسائل بعد.'), style: TextStyle(color: c.label)))
-          else
-            for (final m in msgs) _Bubble(m),
-          const SizedBox(height: 12),
-          ShopCard(
+    return Scaffold(
+      backgroundColor: c.bg,
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        centerTitle: true,
+        toolbarHeight: 60,
+        scrolledUnderElevation: 0,
+        shape: Border(bottom: BorderSide(color: c.line, width: .5)),
+        leading: IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: Icon(Icons.chevron_left, color: c.primaryPress)),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircleAvatar(radius: 17, backgroundColor: c.soft, child: Icon(Icons.support_agent_rounded, size: 20, color: c.primaryPress)),
+            const SizedBox(width: 10),
+            const Text('الدعم الفني', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          ],
+        ),
+        actions: [IconButton(key: const ValueKey('supReload'), onPressed: _busy ? null : _load, icon: Icon(Icons.refresh_rounded, color: c.label))],
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TextField(
-                  key: const ValueKey('supText'),
-                  controller: _text,
-                  minLines: 2,
-                  maxLines: 6,
-                  maxLength: supportMaxLength,
-                  decoration: const InputDecoration(hintText: 'اكتب رسالتك…', counterText: ''),
+                Expanded(
+                  child: _error != null
+                      ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: c.danger))))
+                      : msgs == null
+                      ? const Center(child: CircularProgressIndicator())
+                      : msgs.isEmpty
+                      ? Center(child: Icon(Icons.forum_outlined, size: 56, color: c.line))
+                      // Newest at the bottom, where the list opens.
+                      : ListView.builder(
+                          reverse: true,
+                          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                          padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+                          itemCount: msgs.length,
+                          itemBuilder: (context, i) {
+                            final n = msgs.length - 1 - i;
+                            final day = ymdOf(msgs[n].at);
+                            final first = n == 0 || ymdOf(msgs[n - 1].at) != day;
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (first)
+                                  Center(
+                                    child: Container(
+                                      margin: const EdgeInsets.symmetric(vertical: 10),
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                      decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(12)),
+                                      child: Text(day, style: TextStyle(color: c.label, fontSize: 11)),
+                                    ),
+                                  ),
+                                _Bubble(msgs[n]),
+                              ],
+                            );
+                          },
+                        ),
                 ),
-                if (_photo case final p?) ...[
-                  const SizedBox(height: 8),
+                if (_photo case final p?)
                   Align(
                     alignment: AlignmentDirectional.centerStart,
-                    child: Stack(
-                      children: [
-                        ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.memory(p.bytes, width: 76, height: 120, fit: BoxFit.cover, alignment: Alignment.topCenter)),
-                        PositionedDirectional(
-                          top: 3,
-                          end: 3,
-                          child: GestureDetector(
-                            key: const ValueKey('supPhotoRemove'),
-                            onTap: () => setState(() => _photo = null),
-                            child: CircleAvatar(radius: 9, backgroundColor: c.value, child: Icon(Icons.close, size: 12, color: c.bg)),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+                      child: Stack(
+                        children: [
+                          ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.memory(p.bytes, width: 76, height: 104, fit: BoxFit.cover, alignment: Alignment.topCenter)),
+                          PositionedDirectional(
+                            top: 4,
+                            end: 4,
+                            child: GestureDetector(
+                              key: const ValueKey('supPhotoRemove'),
+                              onTap: () => setState(() => _photo = null),
+                              child: CircleAvatar(radius: 10, backgroundColor: c.value, child: Icon(Icons.close, size: 13, color: c.bg)),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ],
-                const SizedBox(height: 10),
-                _actions(context),
+                Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 10), child: _composer(context)),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -210,45 +300,65 @@ class _Bubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.shop;
     final mine = !m.fromDeveloper;
+    final ink = mine ? Theme.of(context).colorScheme.onPrimary : c.value;
+    final faint = ink.withValues(alpha: .7);
+    const big = Radius.circular(20), tail = Radius.circular(5);
     return Align(
       // RTL: the owner's own messages on the start (right) side.
       alignment: mine ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 420),
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+        constraints: const BoxConstraints(maxWidth: 290),
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 7),
         decoration: BoxDecoration(
-          color: mine ? c.soft : c.card,
-          border: Border.all(color: mine ? c.line : c.primary, width: mine ? .5 : 1),
-          borderRadius: BorderRadius.circular(18),
+          color: mine ? c.primary : c.card,
+          border: mine ? null : Border.all(color: c.line, width: .5),
+          borderRadius: BorderRadiusDirectional.only(topStart: big, topEnd: big, bottomStart: mine ? tail : big, bottomEnd: mine ? big : tail),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (!mine) Text('المطوّر', style: TextStyle(color: c.primaryPress, fontSize: 12, fontWeight: FontWeight.w700)),
-            if (m.media case final a?) ...[
-              if (a.kind == SupportMediaKind.image)
-                ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.memory(a.bytes, width: 180, fit: BoxFit.cover))
-              else
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.play_arrow_rounded, color: c.primaryPress),
-                    const SizedBox(width: 4),
-                    Container(width: 110, height: 3, color: c.line),
-                    const SizedBox(width: 8),
-                    Text(clockOf(a.length), style: TextStyle(color: c.label, fontSize: 12)),
-                  ],
-                ),
+        child: IntrinsicWidth(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (m.media case final a?) ...[
+                if (a.kind == SupportMediaKind.image)
+                  ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(a.bytes, height: 180, fit: BoxFit.cover))
+                else
+                  Row(
+                    children: [
+                      CircleAvatar(radius: 17, backgroundColor: ink.withValues(alpha: .16), child: Icon(Icons.play_arrow_rounded, color: ink)),
+                      const SizedBox(width: 10),
+                      SizedBox(width: 130, child: _Wave(color: faint)),
+                      const SizedBox(width: 10),
+                      Text(clockOf(a.length), style: TextStyle(color: ink, fontSize: 12)),
+                    ],
+                  ),
+              ],
+              if (m.body.isNotEmpty) Text(m.body, style: TextStyle(color: ink, height: 1.5)),
+              const SizedBox(height: 2),
+              Text(hmOf(m.at), textAlign: TextAlign.end, style: TextStyle(color: faint, fontSize: 10.5)),
             ],
-            if (m.body.isNotEmpty) Text(m.body, style: TextStyle(color: c.value)),
-            const SizedBox(height: 4),
-            Text('${ymdOf(m.at)} · ${hmOf(m.at)}', style: TextStyle(color: c.label, fontSize: 11)),
-          ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// The bars of a recording.
+class _Wave extends StatelessWidget {
+  const _Wave({required this.color});
+  final Color color;
+
+  static const _heights = [6.0, 12.0, 9.0, 18.0, 14.0, 8.0, 20.0, 11.0, 16.0, 7.0, 13.0, 19.0, 10.0, 15.0, 8.0, 12.0, 6.0, 14.0, 9.0, 7.0];
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 22,
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [for (final h in _heights) Container(width: 2.5, height: h, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)))],
+    ),
+  );
 }
 
 /// «0:07», «12:40».
