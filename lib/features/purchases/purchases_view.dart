@@ -19,6 +19,7 @@ import 'package:gold_shop_app/data/showcase.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
+import '../sales/entry_guard.dart';
 import 'purchases_providers.dart';
 
 class PurchasesView extends ConsumerWidget {
@@ -412,8 +413,12 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
       setState(() => _err = e!);
       return;
     }
-    final repo = ref.read(scrapRepoProvider);
     final old = _editingScrap;
+    if (old == null || old.goldPrice != gold || old.weight != weight || old.karat != _karat) {
+      final ok = await confirmEntry(context, ref, date: _date, pieces: [(karat: _karat, price: gold, weight: weight)], history: boughtWeights(ref));
+      if (!mounted || !ok) return;
+    }
+    final repo = ref.read(scrapRepoProvider);
     _busy = true;
     try {
       final rec = ScrapPurchase.create(
@@ -484,10 +489,14 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
       setState(() => _err = e!);
       return;
     }
+    final old = _editing;
+    if (old == null || old.price != price || old.weight != weight || old.karat != _karat) {
+      final ok = await confirmEntry(context, ref, date: _date, pieces: [(karat: _karat, price: price, weight: weight)], history: boughtWeights(ref));
+      if (!mounted || !ok) return;
+    }
     final repo = ref.read(purchasesRepoProvider);
     _busy = true;
     try {
-      final old = _editing;
       if (old == null) {
         await repo.add(Purchase.create(date: _date, karat: _karat, price: price, weight: weight, customerId: _customerId, paidBy: _pay.value));
       } else {
