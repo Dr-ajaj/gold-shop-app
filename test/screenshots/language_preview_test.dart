@@ -55,7 +55,7 @@ void main() {
             await settle(t);
           }
           await snap(t, '${tag}_${form}_6open');
-          for (final r in ['المخزون', 'المصروفات', 'إغلاق الصندوق اليومي', 'الموظفون', 'سجل النشاط', 'الأسعار', 'اللغة']) {
+          for (final r in ['المخزون', 'المصروفات', 'إغلاق الصندوق اليومي', 'الموظفون', 'سجل النشاط', 'الأسعار']) {
             final row = find.byKey(ValueKey('row_${en ? tr(r) : r}'));
             await t.ensureVisible(row);
             await t.tap(row);

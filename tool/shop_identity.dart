@@ -79,6 +79,10 @@ class ShopIdentity {
 
   static final _splash = RegExp(r'  <!-- splash -->[\s\S]*?<!-- /splash -->\n');
 
+  /// The text of a Saudi web app follows the phone's font size, the same as an
+  /// installed app does (Chrome only; other browsers ignore it).
+  static const _textScale = '  <meta name="text-scale" content="scale">\n';
+
   String get _splashHtml => '''
   <!-- splash -->
   <div id="splash" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center"><img src="assets/$splash" alt="" width="180"></div>
@@ -113,8 +117,8 @@ class ShopIdentity {
     s = _set(s, RegExp(r'(<meta name="(?:description|apple-mobile-web-app-title)" content=")[^"]*(">)'), n);
     s = _set(s, RegExp(r'(<title>)[^<]*(</title>)'), n);
     s = _set(s, RegExp(r'(<meta name="theme-color" content=")[^"]*(">)'), bg);
-    s = s.replaceAll(_splash, '');
-    if (splash != null) s = s.replaceFirst('<body>\n', '<body>\n$_splashHtml');
+    s = s.replaceAll(_splash, '').replaceAll(_textScale, '');
+    if (splash != null) s = s.replaceFirst('<body>\n', '<body>\n$_splashHtml').replaceFirst('  <meta name="theme-color"', '$_textScale  <meta name="theme-color"');
     return _set(s, RegExp(r'(height:100%;background:)#[0-9A-Fa-f]{6}(\})'), bg);
   }
 

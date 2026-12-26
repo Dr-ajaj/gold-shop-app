@@ -86,7 +86,7 @@ Future<ProviderContainer> pumpApp(WidgetTester t, Size size, {FakeBackend? backe
         priceAlertHitsProvider.overrideWithValue(const []),
         lockStoreProvider.overrideWithValue(InMemoryLockStore()),
         biometricProvider.overrideWithValue(_NoBio()),
-        appVersionProvider.overrideWithValue('1.3.34'),
+        appVersionProvider.overrideWithValue('1.3.35'),
         updateCheckerProvider.overrideWithValue(UpdateChecker(fetch: (_) async => throw const SocketException('offline'))),
         dataBackendProvider.overrideWithValue(DataBackend.fake(f, prices: prices)),
         ...more,

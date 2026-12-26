@@ -7,9 +7,11 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
+import 'package:gold_shop_app/core/layout/finger_pager.dart';
 import 'package:gold_shop_app/core/layout/landscape.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/data/showcase.dart' show saudiModeProvider;
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
 import 'package:gold_shop_app/features/tools/locked_tool.dart';
 import 'orders_view.dart';
@@ -83,11 +85,21 @@ class _WorkshopScreenState extends ConsumerState<WorkshopScreen> {
                 ] else ...[
                   segs,
                   if (_lockedTap != null) ..._locked(_lockedTap!) else
-                    switch (shown) {
-                      _Seg.workshops => const WorkshopsView(),
-                      _Seg.custom => const OrdersView(key: ValueKey('customOrders'), kind: OrderKind.custom),
-                      _Seg.repairs => const OrdersView(key: ValueKey('repairs'), kind: OrderKind.repair),
-                    },
+                    FingerPager(
+                      key: const ValueKey('workshopPager'),
+                      tall: true,
+                      enabled: ref.watch(saudiModeProvider),
+                      gap: 32,
+                      index: shown.index,
+                      count: _Seg.values.length,
+                      canGo: (i) => open[_Seg.values[i]]!,
+                      onChanged: (i) => setState(() => _seg = _Seg.values[i]),
+                      builder: (_, i) => switch (_Seg.values[i]) {
+                        _Seg.workshops => const WorkshopsView(),
+                        _Seg.custom => const OrdersView(key: ValueKey('customOrders'), kind: OrderKind.custom),
+                        _Seg.repairs => const OrdersView(key: ValueKey('repairs'), kind: OrderKind.repair),
+                      },
+                    ),
                 ],
               ],
             ),
