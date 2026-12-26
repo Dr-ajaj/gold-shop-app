@@ -4,8 +4,9 @@
 -- 2. The owner's own choice (on/off, hour). Once a day, at that hour (Riyadh),
 --    one push to the owner's devices: today's sales and the cash drawer. It
 --    only adds up what is stored (sales, cash_closes); no calculation changes.
--- 3. app_config.web_previous: the hub asks this shop's web app to open the
---    build kept before the last publish.
+-- 3. app_config.web_skip_build: the hub names a published web build this shop
+--    should not use; its web app then opens the one kept before it. Publishing
+--    a newer build ends that by itself.
 -- Deletes nothing. Safe to run twice. Not applied automatically.
 
 insert into public.features (key, title_ar, released, always_open, full_plan, sort) values
@@ -127,15 +128,17 @@ end $$;
 -- ---------- web: open the previous build ----------
 create or replace function private.web_channel() returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('previous',
-    coalesce((select c.value = 'true'::jsonb from public.app_config c where c.key = 'web_previous'), false));
+  select jsonb_build_object('skip',
+    coalesce((select (c.value #>> '{}')::int from public.app_config c where c.key = 'web_skip_build'), 0));
 $$;
 
-create or replace function private.admin_set_web_previous(p_on boolean) returns jsonb
+-- p_build: the published build to leave; 0 = back to the published one.
+create or replace function private.admin_set_web_skip(p_build int) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
   perform private.require_developer();
-  insert into public.app_config (key, value, updated_at) values ('web_previous', to_jsonb(coalesce(p_on, false)), now())
+  if p_build is null or p_build < 0 then raise exception 'bad value' using errcode = '22023'; end if;
+  insert into public.app_config (key, value, updated_at) values ('web_skip_build', to_jsonb(p_build), now())
   on conflict (key) do update set value = excluded.value, updated_at = now();
   return private.web_channel();
 end $$;
@@ -144,8 +147,8 @@ create or replace function public.day_summary_get(p_shop uuid) returns jsonb
 language sql security invoker set search_path = '' as $$ select private.day_summary_get(p_shop); $$;
 create or replace function public.day_summary_set(p_shop uuid, p_enabled boolean, p_hour int) returns jsonb
 language sql security invoker set search_path = '' as $$ select private.day_summary_set(p_shop, p_enabled, p_hour); $$;
-create or replace function public.admin_set_web_previous(p_on boolean) returns jsonb
-language sql security invoker set search_path = '' as $$ select private.admin_set_web_previous(p_on); $$;
+create or replace function public.admin_set_web_skip(p_build int) returns jsonb
+language sql security invoker set search_path = '' as $$ select private.admin_set_web_skip(p_build); $$;
 -- Read before sign-in: it only says which of the two builds to open.
 create or replace function public.web_channel() returns jsonb
 language sql security definer set search_path = '' as $$ select private.web_channel(); $$;
@@ -153,13 +156,13 @@ language sql security definer set search_path = '' as $$ select private.web_chan
 revoke execute on function private.day_summary_owner(uuid), private.day_summary_text(uuid, date),
   private.send_day_summaries(timestamptz), private.web_channel() from public, anon, authenticated;
 revoke execute on function private.day_summary_get(uuid), private.day_summary_set(uuid, boolean, int),
-  private.admin_set_web_previous(boolean) from public, anon;
+  private.admin_set_web_skip(int) from public, anon;
 grant execute on function private.day_summary_get(uuid), private.day_summary_set(uuid, boolean, int),
-  private.admin_set_web_previous(boolean) to authenticated;
+  private.admin_set_web_skip(int) to authenticated;
 revoke execute on function public.day_summary_get(uuid), public.day_summary_set(uuid, boolean, int),
-  public.admin_set_web_previous(boolean) from public, anon;
+  public.admin_set_web_skip(int) from public, anon;
 grant execute on function public.day_summary_get(uuid), public.day_summary_set(uuid, boolean, int),
-  public.admin_set_web_previous(boolean) to authenticated;
+  public.admin_set_web_skip(int) to authenticated;
 revoke execute on function public.web_channel() from public;
 grant execute on function public.web_channel() to anon, authenticated;
 

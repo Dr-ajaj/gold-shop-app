@@ -46,15 +46,15 @@ select pg_temp.expect_err(format('select public.day_summary_set(%L, true, 24)', 
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
 select pg_temp.expect_err(format('select public.day_summary_get(%L)', :'shop'), '42501');
 select pg_temp.expect_err(format('select public.day_summary_set(%L, false, 3)', :'shop'), '42501');
-select pg_temp.expect_err('select public.admin_set_web_previous(true)', '42501');
+select pg_temp.expect_err('select public.admin_set_web_skip(48)', '42501');
 select pg_temp.expect_err(format('select private.day_summary_text(%L, current_date)', :'shop'), '42501');
 
 select pg_temp.reset();
 set role anon;
-select pg_temp.check(public.web_channel() = '{"previous": false}'::jsonb, 'anyone reads the channel');
+select pg_temp.check(public.web_channel() = '{"skip": 0}'::jsonb, 'anyone reads the channel');
 reset role;
-insert into public.app_config (key, value) values ('web_previous', 'true') on conflict (key) do update set value = excluded.value;
-select pg_temp.check(public.web_channel() = '{"previous": true}'::jsonb, 'channel follows the hub');
+insert into public.app_config (key, value) values ('web_skip_build', '48') on conflict (key) do update set value = excluded.value;
+select pg_temp.check(public.web_channel() = '{"skip": 48}'::jsonb, 'channel follows the hub');
 
 select pg_temp.check(private.day_summary_text(:'shop', '2027-02-01') = E'لا توجد مبيعات اليوم\nالصندوق: لم يُغلق اليوم', 'empty day');
 insert into public.sales (shop_id, date, karat, price, weight, received_usd) values

@@ -6,7 +6,9 @@
 The build that was in <slug>/app/ moves to <slug>/app-prev/, so the hub's
 «الرجوع للنسخة السابقة» has somewhere to send the shop. Both get
 web_channel.js, a few lines that run before the app (a build that cannot even
-start can still be left behind). Commit and push the site afterwards.
+start can still be left behind). The shop server names the build to skip, so a
+newer publish brings everyone forward again. Commit and push the site
+afterwards.
 """
 import json
 import pathlib
@@ -16,9 +18,10 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 CHANNEL = """// Written by tool/publish_web.py. Which of the two builds to open: the hub can
-// send this shop back to the one kept before the last publish (web_channel).
+// name the published build as one to skip (web_channel), and this shop then
+// opens the one kept before it.
 (function () {
-  var server = %s, key = %s, slot = 'webPrevious:' + server;
+  var server = %s, key = %s, latest = %d, slot = 'webSkip:' + server;
   var here = location.pathname.indexOf('/app-prev/') >= 0;
   function go(previous) {
     if (previous === here) return;
@@ -26,14 +29,14 @@ CHANNEL = """// Written by tool/publish_web.py. Which of the two builds to open:
                       : location.pathname.replace('/app-prev/', '/app/');
     if (to !== location.pathname) location.replace(to + location.search + location.hash);
   }
-  try { if (localStorage.getItem(slot) === '1') go(true); } catch (e) {}
+  try { if (localStorage.getItem(slot) === String(latest)) go(true); } catch (e) {}
   fetch(server + '/rest/v1/rpc/web_channel', {
     method: 'POST', cache: 'no-store', body: '{}',
     headers: {apikey: key, 'Content-Type': 'application/json'}
   }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
     if (!j) return;
-    try { localStorage.setItem(slot, j.previous ? '1' : '0'); } catch (e) {}
-    go(j.previous === true);
+    try { localStorage.setItem(slot, String(j.skip)); } catch (e) {}
+    go(j.skip === latest);
   }).catch(function () {});
 })();
 """
@@ -55,7 +58,7 @@ def version_of(folder):
     return data.get("version"), data.get("build_number")
 
 
-def add_channel(folder, base, config):
+def add_channel(folder, base, config, latest):
     """Points <base href> at [base] and loads web_channel.js right after it."""
     page = folder / "index.html"
     html = page.read_text(encoding="utf-8")
@@ -66,7 +69,7 @@ def add_channel(folder, base, config):
     page.write_text(f'{html[:start]}<base href="{base}">\n  {tag}{rest}', encoding="utf-8")
     server = config["supabase_url"].rstrip("/")
     (folder / "web_channel.js").write_text(
-        CHANNEL % (json.dumps(server), json.dumps(config["supabase_anon_key"])), encoding="utf-8")
+        CHANNEL % (json.dumps(server), json.dumps(config["supabase_anon_key"]), latest), encoding="utf-8")
 
 
 def publish(shop_id, build, site, config=None):
@@ -81,9 +84,10 @@ def publish(shop_id, build, site, config=None):
         app.rename(prev)
     shutil.rmtree(app, ignore_errors=True)
     shutil.copytree(build, app)
-    add_channel(app, f"/{slug}/app/", config)
+    latest = int(version_of(app)[1])
+    add_channel(app, f"/{slug}/app/", config, latest)
     if prev.is_dir():
-        add_channel(prev, f"/{slug}/app-prev/", config)
+        add_channel(prev, f"/{slug}/app-prev/", config, latest)
 
 
 if __name__ == "__main__":
