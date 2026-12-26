@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_shop_app/app/app.dart';
 import 'package:gold_shop_app/app/side_rail.dart';
+import 'package:gold_shop_app/core/widgets/header_chips.dart' show AccountChip;
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/sync/sync_queue.dart' show MemoryStore;
 import 'package:gold_shop_app/features/export/file_delivery.dart';
@@ -84,7 +85,7 @@ void main() {
     }
     check('settings');
     // The activity log shows the sample shop's own lines, so it is not here.
-    for (final r in ['Stock', 'Display pieces', 'Expenses', 'Daily cash closing', 'Gold zakat calculator', 'Security', 'Staff', 'Devices', 'Message support', 'Prices', 'Server storage', 'About the app', 'Currency', 'Language']) {
+    for (final r in ['Stock', 'Display pieces', 'Expenses', 'Daily cash closing', 'Gold zakat calculator', 'Security', 'Staff', 'Devices', 'Message support', 'Prices', 'Server storage', 'About the app', 'Currency']) {
       final row = find.byKey(ValueKey('row_$r'));
       await t.ensureVisible(row);
       await t.tap(row);
@@ -93,6 +94,11 @@ void main() {
       t.state<NavigatorState>(find.byType(Navigator).last).pop();
       await settle(t);
     }
+    await t.tap(find.byIcon(Icons.home_outlined).first);
+    await settle(t);
+    await t.tap(find.byType(AccountChip).first);
+    await settle(t);
+    check('the sheet under the name');
   });
 
   testWidgets('choosing English turns the open app, and Arabic turns it back', (t) async {
@@ -110,16 +116,13 @@ void main() {
     // English reads from the left, so the bar moves there.
     expect(t.getRect(find.byType(SideRail)).left, 0);
 
-    await t.tap(find.byIcon(Icons.settings_outlined));
-    await settle(t);
-    await t.tap(find.byKey(const ValueKey('groupPick_app')));
-    await settle(t);
-    await t.tap(find.byKey(const ValueKey('row_Language')));
+    // The language sits under the name.
+    await t.tap(find.byType(AccountChip).first);
     await settle(t);
     await t.tap(find.byKey(const ValueKey('language_ar')));
     await settle(t);
-    expect(find.text('الإعدادات'), findsWidgets);
-    expect(find.text('Settings'), findsNothing);
+    expect(find.text('تسجيل الخروج'), findsOneWidget);
+    expect(find.text('Sign out'), findsNothing);
     expect(t.getRect(find.byType(SideRail)).right, land.width);
   });
 
@@ -141,10 +144,9 @@ void main() {
 
   testWidgets('an employee with no settings still has the language', (t) async {
     await pumpApp(t, port, backend: FakeBackend(clock: const SystemClock(), openTools: true, signedInAs: Role.sales));
-    await t.tap(find.byIcon(Icons.settings_outlined).first);
+    await t.tap(find.byType(AccountChip).first);
     await settle(t);
-    expect(find.byKey(const ValueKey('row_اللغة')), findsOneWidget);
-    expect(find.byKey(const ValueKey('row_المخزون')), findsNothing);
+    expect(find.byKey(const ValueKey('languageRow')), findsOneWidget);
   });
 
   testWidgets('the switch closed: Arabic, without the row', (t) async {
@@ -157,11 +159,10 @@ void main() {
     f.features.apply({'open': <String>[], 'known': [Features.language]}, now: DateTime.now());
     await settle(t);
     expect(find.text('أسعار اليوم'), findsOneWidget);
-    await t.tap(find.byIcon(Icons.settings_outlined).first);
+    await t.tap(find.byType(AccountChip).first);
     await settle(t);
-    await t.tap(find.byKey(const ValueKey('group_app')));
-    await settle(t);
-    expect(find.byKey(const ValueKey('row_اللغة')), findsNothing);
+    expect(find.text('تسجيل الخروج'), findsOneWidget);
+    expect(find.byKey(const ValueKey('languageRow')), findsNothing);
   });
 
   testWidgets('Dar Dahab: no language, and English never shows', (t) async {
@@ -170,11 +171,10 @@ void main() {
     addTearDown(() => AppLanguage.english.value = Terms.englishChosen = false);
     await pumpApp(t, port, saudi: false);
     expect(find.text('أسعار اليوم'), findsOneWidget);
-    await t.tap(find.byIcon(Icons.settings_outlined).first);
+    await t.tap(find.byType(AccountChip).first);
     await settle(t);
-    await t.tap(find.byKey(const ValueKey('group_app')));
-    await settle(t);
-    expect(find.byKey(const ValueKey('row_اللغة')), findsNothing);
+    expect(find.text('تسجيل الخروج'), findsOneWidget);
+    expect(find.byKey(const ValueKey('languageRow')), findsNothing);
   });
 
   test('the choice stays on the device', () async {

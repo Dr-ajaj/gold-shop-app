@@ -1,4 +1,5 @@
 import 'package:gold_shop_app/data/contracts.dart' show HomeShop;
+import 'package:gold_shop_app/core/layout/finger_pager.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Shared motion for tab switches and pushed pages.
@@ -32,11 +33,14 @@ class StartSideSlidePageTransitionsBuilder extends PageTransitionsBuilder {
     final rtl = (context == null ? null : Directionality.maybeOf(context)) != TextDirection.ltr;
     // +1 = enters from the right.
     final from = rtl ? -1.0 : 1.0;
-    final enter = Tween<Offset>(begin: Offset(from, 0), end: Offset.zero).chain(CurveTween(curve: kSlideCurve));
+    // Under the finger a page moves exactly as far as the finger did.
+    final curve = HomeShop.saudi && (route?.popGestureInProgress ?? false) ? Curves.linear : kSlideCurve;
+    final enter = Tween<Offset>(begin: Offset(from, 0), end: Offset.zero).chain(CurveTween(curve: curve));
     final under = Tween<Offset>(
       begin: Offset.zero,
       end: Offset(-from * kSlideParallax, 0),
-    ).chain(CurveTween(curve: kSlideCurve));
+    ).chain(CurveTween(curve: curve));
+    if (HomeShop.saudi && route != null && !route.fullscreenDialog) child = BackDrag(route: route, child: child);
     return SlideTransition(
       position: under.animate(secondaryAnimation),
       transformHitTests: false,

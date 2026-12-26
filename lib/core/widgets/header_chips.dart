@@ -119,7 +119,8 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
     final c = context.shop;
     if (u == null) return const SizedBox(height: 80);
     return SafeArea(
-      child: Padding(
+      // Short screens (a phone on its side) scroll it.
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -152,6 +153,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
             ),
             if (sync != null) ...[const SizedBox(height: 16), const SyncChip(expand: true)],
             const SizedBox(height: 16),
+            const _LanguageRow(),
             const _ChatRow(),
             AccountCard(email: u.email),
             const SizedBox(height: 4),
@@ -172,6 +174,55 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
               },
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// «اللغة» of this device, right under the name (asked for on 2026-12-26; it
+/// was a row of الإعدادات). Only where the shop has the switch.
+class _LanguageRow extends ConsumerWidget {
+  const _LanguageRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(languageOpenProvider)) return const SizedBox.shrink();
+    final c = context.shop, english = ref.watch(englishProvider);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Semantics(
+        label: tr('اللغة'),
+        container: true,
+        child: Container(
+          key: const ValueKey('languageRow'),
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(999)),
+          child: Row(
+            children: [
+              const SizedBox(width: 12),
+              Icon(Icons.language_rounded, size: 20, color: c.value),
+              const SizedBox(width: 8),
+              for (final (en, name) in const [(false, 'العربية'), (true, 'English')])
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: en == english,
+                    child: InkWell(
+                      key: ValueKey('language_${en ? 'en' : 'ar'}'),
+                      customBorder: const StadiumBorder(),
+                      onTap: en == english ? null : () => AppLanguage.choose(toEnglish: en),
+                      child: Container(
+                        height: 40,
+                        alignment: Alignment.center,
+                        decoration: en == english ? BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(999), border: Border.all(color: c.line, width: .5)) : null,
+                        child: Text(name, style: TextStyle(fontSize: 14, color: en == english ? c.value : c.label, fontWeight: en == english ? FontWeight.w700 : FontWeight.w500)),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

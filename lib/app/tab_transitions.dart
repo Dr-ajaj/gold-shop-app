@@ -1,6 +1,35 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:gold_shop_app/core/layout/finger_pager.dart';
 import 'package:gold_shop_app/core/theme/slide_transitions.dart';
+
+/// Saudi app: the sections move with the finger and stay alive. [places] are
+/// the branches in the order of the tab bar that this person may open.
+class FingerBranchContainer extends StatelessWidget {
+  const FingerBranchContainer({super.key, required this.currentIndex, required this.order, required this.places, required this.onBranch, required this.canDrag, required this.children});
+  final int currentIndex;
+  final List<int> order;
+  final Set<int> places;
+  final ValueChanged<int> onBranch;
+  final bool Function() canDrag;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    return FingerPager(
+      key: const ValueKey('tabSwipe'),
+      index: order.indexOf(currentIndex),
+      count: order.length,
+      keepAll: true,
+      fill: true,
+      canGo: (i) => places.contains(order[i]),
+      canDrag: canDrag,
+      onChanged: (i) => onBranch(order[i]),
+      builder: (_, i) => ColoredBox(color: bg, child: children[order[i]]),
+    );
+  }
+}
 
 /// Branch container for the app shell: keeps every tab alive (like the default
 /// indexed stack) and slides between them. The new tab enters from the side it
