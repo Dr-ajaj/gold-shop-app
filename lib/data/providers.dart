@@ -11,6 +11,7 @@ import 'support_chat/support_chat.dart';
 import 'push/push_service.dart';
 import 'fake/fake_backend.dart';
 import 'chat/chat.dart';
+import 'day_summary/day_summary.dart';
 import 'fake/fake_branches.dart';
 import 'pieces/piece_photos.dart';
 import 'sync/feature_store.dart';
@@ -54,6 +55,7 @@ class DataBackend {
     this.storage,
     this.supportChat,
     this.chat,
+    this.daySummary,
     this.devices,
     this.push,
     this.deviceBackup,
@@ -96,6 +98,7 @@ class DataBackend {
     storage: f.storage,
     supportChat: f.supportChat,
     chat: f.chat,
+    daySummary: FakeDaySummary(),
     devices: f.devices,
     push: f.push,
     developerEmails: f.developerEmails,
@@ -165,6 +168,9 @@ class DataBackend {
 
   /// «المراسلة» (owner / manager ↔ staff); null = not offered.
   final ChatService? chat;
+
+  /// «رسالة نهاية اليوم» (owner); null = not offered.
+  final DaySummaryService? daySummary;
   final DevicesService? devices;
 
   /// The daily encrypted copy kept on this device.

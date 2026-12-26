@@ -35,6 +35,7 @@ import 'admin_backend.dart';
 import 'free_version.dart';
 import 'paging.dart';
 import 'supabase_chat.dart';
+import 'supabase_day_summary.dart';
 
 /// Offline-first Supabase backend.
 ///
@@ -199,6 +200,7 @@ class SupabaseBackend {
     storage: SupabaseStorageService(this),
     supportChat: SupabaseSupportChat(this),
     chat: HomeShop.saudi ? SupabaseChat(this) : null,
+    daySummary: HomeShop.saudi ? SupabaseDaySummary(this) : null,
     devices: SupabaseDevices(this),
     push: webPushSupported() ? SupabasePush(this) : null,
     deviceBackup: deviceBackup,

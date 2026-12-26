@@ -22,6 +22,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'domain/dates.dart';
 import 'domain/stock_logic.dart';
+import 'pages/day_summary_page.dart';
 import 'pages/about_page.dart';
 import 'pages/account_sheets.dart';
 import 'pages/activity_page.dart';
@@ -154,6 +155,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final expensesOpen = ref.watch(featureOpenProvider(Features.expenses));
     final cashOpen = ref.watch(featureOpenProvider(Features.cashbox));
     final zakatOpen = ref.watch(featureOpenProvider(Features.zakat));
+    final daySummary = ref.watch(daySummaryProvider) != null;
+    final summaryPrefs = isOwner && daySummary ? ref.watch(daySummaryPrefsProvider).value : null;
 
     return SafeArea(
       bottom: false,
@@ -187,6 +190,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _Row(Icons.diamond_outlined, tr('المعروضات'), () => tr('القطع المتوفرة: {0}', [fCount(ref.watch(availablePiecesProvider).value?.length ?? 0)]), () => _push(const PiecesPage())),
               _Row(Icons.receipt_long_outlined, tx('المصاريف', 'المصروفات'), () => tx('هذا الشهر: ${LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))}', tr('هذا الشهر: {0}', [LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))])), tool(const ExpensesPage(), open: expensesOpen), locked: !expensesOpen),
               _Row(Icons.payments_outlined, tr('إغلاق الصندوق اليومي'), () => tr('مبيعات اليوم: {0}', [LocalCur.money(sales.where((s) => s.date == today && s.counts).fold<double>(0, (a, s) => a + s.receivedUsd))]), tool(const CashClosePage(), open: cashOpen), locked: !cashOpen),
+              if (isOwner && daySummary)
+                _Row(Icons.nightlight_outlined, tr('رسالة نهاية اليوم'), () => summaryPrefs == null ? '—' : (summaryPrefs.enabled ? tr('كل يوم {0}', [dayHour(summaryPrefs.hour)]) : tr('متوقفة')), () => _push(const DaySummaryPage())),
               _Row(Icons.calculate_outlined, tr('حاسبة زكاة الذهب'), () => tx('النصاب والحول وموعد الزكاة', 'الحد الأدنى والحول وموعد الزكاة'), tool(const ZakatPage(), open: zakatOpen), locked: !zakatOpen),
             ]),
             _Group('team', tr('الأمان والفريق'), [
