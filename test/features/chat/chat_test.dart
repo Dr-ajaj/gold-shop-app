@@ -23,7 +23,7 @@ void main() {
   test('a conversation goes whole 24 hours after its last message', () async {
     final clock = _Clock();
     final f = FakeBackend(clock: clock, signedInAs: Role.owner, showcase: true);
-    final chat = f.chat!;
+    final chat = f.chat!..replyAfter = null;
     Future<ChatContact> rami() async => (await chat.watch().first).firstWhere((c) => c.id == 'm1');
 
     expect((await rami()).unread, 1);
@@ -37,6 +37,23 @@ void main() {
     clock.at = clock.at.add(const Duration(hours: 1));
     expect((await rami()).messages, isEmpty);
     expect((await rami()).closesAt, isNull);
+  });
+
+  test('a voice message, then the other side writes and answers', () async {
+    final f = FakeBackend(signedInAs: Role.owner, showcase: true);
+    final chat = f.chat!..replyAfter = const Duration(milliseconds: 20);
+    Future<ChatContact> rami() async => (await chat.watch().first).firstWhere((c) => c.id == 'm1');
+
+    await chat.send('m1', voice: const Duration(seconds: 7));
+    var r = await rami();
+    expect(r.typing, isTrue);
+    expect(r.last!.summary, 'رسالة صوتية');
+    expect(r.last!.seen, isTrue);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    r = await rami();
+    expect(r.typing, isFalse);
+    expect(r.last!.mine, isFalse);
+    await expectLater(chat.send('m1', voice: const Duration(minutes: 3)), throwsA(isA<DataException>()));
   });
 
   test('empty and forbidden messages are refused; real shops have no chat', () async {

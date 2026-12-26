@@ -37,6 +37,7 @@ mixin _Ticking<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 }
 
 String _two(int n) => '$n'.padLeft(2, '0');
+String _ms(Duration d) => '${d.inMinutes}:${_two(d.inSeconds % 60)}';
 String _hm(DateTime d) => '${_two(d.hour)}:${_two(d.minute)}';
 
 class ChatListPage extends ConsumerStatefulWidget {
@@ -83,7 +84,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage> with _Ticking {
       ),
       title: Text(p.name, style: TextStyle(color: c.value, fontWeight: FontWeight.w700, fontSize: 15)),
       subtitle: Text(
-        last == null ? p.role.labelAr : '${p.role.labelAr}\n${last.text.isEmpty ? 'صورة' : last.text}',
+        p.typing ? '${p.role.labelAr}\nيكتب الآن…' : (last == null ? p.role.labelAr : '${p.role.labelAr}\n${last.summary}'),
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(color: c.label, fontSize: 12, height: 1.6),
@@ -121,8 +122,33 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
   final _text = TextEditingController();
   bool _busy = false;
 
+  /// Seconds of the voice message being recorded; null = not recording.
+  int? _recorded;
+  Timer? _recorder;
+
+  void _record() {
+    setState(() => _recorded = 0);
+    _recorder = Timer.periodic(const Duration(seconds: 1), (_) {
+      setState(() => _recorded = _recorded! + 1);
+      if (_recorded! >= chatMaxVoice.inSeconds) _stopRecording(send: true);
+    });
+  }
+
+  Future<void> _stopRecording({required bool send}) async {
+    final seconds = _recorded ?? 0;
+    _recorder?.cancel();
+    setState(() => _recorded = null);
+    if (!send) return;
+    try {
+      await ref.read(chatProvider)!.send(widget.peer, voice: Duration(seconds: seconds < 1 ? 1 : seconds));
+    } on DataException catch (e) {
+      if (mounted) showToast(context, e.messageAr);
+    }
+  }
+
   @override
   void dispose() {
+    _recorder?.cancel();
     _text.dispose();
     super.dispose();
   }
@@ -143,6 +169,68 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  Widget _composer(BuildContext context) {
+    final c = context.shop;
+    return Row(
+      children: [
+        IconButton(tooltip: 'صورة', onPressed: _busy ? null : () => _send(photo: true), icon: Icon(Icons.photo_camera_outlined, color: c.value)),
+        Expanded(
+          child: TextField(
+            key: const ValueKey('chatText'),
+            controller: _text,
+            minLines: 1,
+            maxLines: 4,
+            maxLength: chatMaxLength,
+            decoration: const InputDecoration(hintText: 'اكتب رسالتك…', counterText: ''),
+          ),
+        ),
+        const SizedBox(width: 8),
+        // The microphone while nothing is typed, «إرسال» after.
+        ValueListenableBuilder(
+          valueListenable: _text,
+          builder: (_, value, _) {
+            final voice = value.text.trim().isEmpty;
+            return _round(
+              context,
+              key: ValueKey(voice ? 'chatMic' : 'chatSend'),
+              tooltip: voice ? 'رسالة صوتية' : 'إرسال',
+              icon: voice ? Icons.mic_none_rounded : Icons.send_rounded,
+              onPressed: _busy ? null : (voice ? _record : _send),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _recording(BuildContext context, int seconds) {
+    final c = context.shop;
+    return Row(
+      children: [
+        IconButton(key: const ValueKey('chatDiscard'), tooltip: 'حذف', onPressed: () => _stopRecording(send: false), icon: Icon(Icons.delete_outline, color: c.danger)),
+        Expanded(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.circle, size: 10, color: c.danger),
+              const SizedBox(width: 8),
+              Text(_ms(Duration(seconds: seconds)), textDirection: TextDirection.ltr, style: TextStyle(fontSize: 16, color: c.value)),
+            ],
+          ),
+        ),
+        _round(context, key: const ValueKey('chatSendVoice'), tooltip: 'إرسال', icon: Icons.send_rounded, onPressed: () => _stopRecording(send: true)),
+      ],
+    );
+  }
+
+  Widget _round(BuildContext context, {required Key key, required String tooltip, required IconData icon, VoidCallback? onPressed}) => IconButton.filled(
+    key: key,
+    tooltip: tooltip,
+    onPressed: onPressed,
+    icon: Icon(icon),
+    style: IconButton.styleFrom(backgroundColor: context.shop.primary, foregroundColor: context.shop.onPrimary),
+  );
 
   Future<Uint8List?> _pick() async {
     final camera = await showModalBottomSheet<bool>(
@@ -179,7 +267,10 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(p.name, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.value)),
-            Text([p.role.labelAr, if (p.branch.isNotEmpty) p.branch].join(' · '), style: TextStyle(fontSize: 12, color: c.label)),
+            Text(
+              p.typing ? 'يكتب الآن…' : [p.role.labelAr, if (p.branch.isNotEmpty) p.branch].join(' · '),
+              style: TextStyle(fontSize: 12, color: p.typing ? c.ok : c.label),
+            ),
           ],
         ),
       ),
@@ -204,34 +295,12 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
               child: ListView(
                 reverse: true,
                 padding: const EdgeInsets.all(16),
-                children: [for (final m in p.messages.reversed) _Bubble(m)],
+                children: [if (p.typing) const _Typing(), for (final m in p.messages.reversed) _Bubble(m)],
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: Row(
-                children: [
-                  IconButton(tooltip: 'صورة', onPressed: _busy ? null : () => _send(photo: true), icon: Icon(Icons.photo_camera_outlined, color: c.value)),
-                  Expanded(
-                    child: TextField(
-                      key: const ValueKey('chatText'),
-                      controller: _text,
-                      minLines: 1,
-                      maxLines: 4,
-                      maxLength: chatMaxLength,
-                      decoration: const InputDecoration(hintText: 'اكتب رسالتك…', counterText: ''),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.filled(
-                    key: const ValueKey('chatSend'),
-                    tooltip: 'إرسال',
-                    onPressed: _busy ? null : _send,
-                    icon: const Icon(Icons.send_rounded),
-                    style: IconButton.styleFrom(backgroundColor: c.primary, foregroundColor: c.onPrimary),
-                  ),
-                ],
-              ),
+              child: _recorded == null ? _composer(context) : _recording(context, _recorded!),
             ),
           ],
         ),
@@ -269,9 +338,51 @@ class _Bubble extends StatelessWidget {
                 child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(photo, width: 220, fit: BoxFit.cover, gaplessPlayback: true)),
               ),
             if (m.text.isNotEmpty) Text(m.text, style: TextStyle(fontSize: 15, color: c.value, height: 1.6)),
-            Text(_hm(m.at), style: TextStyle(fontSize: 11, color: c.label)),
+            if (m.voice != null)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                textDirection: TextDirection.ltr,
+                children: [
+                  Icon(Icons.play_arrow_rounded, color: c.value),
+                  const SizedBox(width: 4),
+                  for (final h in const [8.0, 14.0, 20.0, 12.0, 18.0, 9.0, 16.0, 22.0, 11.0, 15.0, 7.0, 13.0])
+                    Container(width: 3, height: h, margin: const EdgeInsets.symmetric(horizontal: 1.5), decoration: BoxDecoration(color: c.label, borderRadius: BorderRadius.circular(2))),
+                  const SizedBox(width: 8),
+                  Text(_ms(m.voice!), style: TextStyle(fontSize: 12, color: c.value)),
+                ],
+              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(_hm(m.at), style: TextStyle(fontSize: 11, color: c.label)),
+                if (m.mine) ...[
+                  const SizedBox(width: 4),
+                  Icon(m.seen ? Icons.done_all_rounded : Icons.done_rounded, size: 14, color: m.seen ? c.ok : c.label, semanticLabel: m.seen ? 'قُرئت' : 'أُرسلت'),
+                ],
+              ],
+            ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Three dots where the next message will be.
+class _Typing extends StatelessWidget {
+  const _Typing();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    return Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: Container(
+        key: const ValueKey('typing'),
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: c.line, width: .5)),
+        child: Icon(Icons.more_horiz_rounded, color: c.label),
       ),
     );
   }

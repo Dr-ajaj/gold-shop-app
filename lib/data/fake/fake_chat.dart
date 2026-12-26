@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import '../chat/chat.dart';
@@ -6,10 +7,11 @@ import 'fake_backend.dart';
 import 'fake_branches.dart';
 
 class _Row {
-  _Row(this.id, this.from, this.to, this.at, this.text, this.photo, {this.read = false});
+  _Row(this.id, this.from, this.to, this.at, this.text, this.photo, {this.read = false, this.voice});
   final String id, from, to, text;
   final DateTime at;
   final Uint8List? photo;
+  final Duration? voice;
   bool read;
 }
 
@@ -19,6 +21,11 @@ class FakeChat implements ChatService {
   final FakeBackend b;
   final List<_Row> _rows = [];
   int _next = 0;
+
+  /// The sample other side starts «يكتب الآن» and answers after this long;
+  /// null = stays silent (tests).
+  Duration? replyAfter = const Duration(seconds: 4);
+  final Set<String> _typing = {};
 
   Member? get _me {
     final u = b.auth.current.user;
@@ -61,9 +68,10 @@ class FakeChat implements ChatService {
             branch: m.role == Role.owner || b.branches == null ? '' : BranchStore.names[b.branches!.of(m.id)] ?? '',
             messages: [
               for (final r in _rows)
-                if (_between(r, me.id, m.id)) ChatMessage(id: r.id, mine: r.from == me.id, at: r.at, text: r.text, photo: r.photo),
+                if (_between(r, me.id, m.id)) ChatMessage(id: r.id, mine: r.from == me.id, at: r.at, text: r.text, photo: r.photo, voice: r.voice, seen: r.read),
             ],
             unread: _rows.where((r) => r.from == m.id && r.to == me.id && !r.read).length,
+            typing: _typing.contains('${m.id}|${me.id}'),
           ),
     ];
   }
@@ -72,14 +80,29 @@ class FakeChat implements ChatService {
   Stream<List<ChatContact>> watch() => b.hub.watch(_contacts);
 
   @override
-  Future<void> send(String to, {String text = '', Uint8List? photo}) async {
+  Future<void> send(String to, {String text = '', Uint8List? photo, Duration? voice}) async {
     final me = _me, peer = b.membersT[to];
     if (me == null || peer == null || !_allowed(me, peer)) throw DataException.permission;
     final t = text.trim();
-    if ((t.isEmpty && photo == null) || t.length > chatMaxLength) throw const DataException('invalid', 'الرسالة فارغة أو طويلة جداً');
+    if ((t.isEmpty && photo == null && voice == null) || t.length > chatMaxLength || (voice != null && voice > chatMaxVoice)) throw const DataException('invalid', 'الرسالة فارغة أو طويلة جداً');
     _drop();
-    _rows.add(_Row('c${_next++}', me.id, to, b.clock.now(), t, photo));
+    _rows.add(_Row('c${_next++}', me.id, to, b.clock.now(), t, photo, voice: voice));
     b.changed();
+    _answerLater(me.id, to);
+  }
+
+  void _answerLater(String me, String peer) {
+    final after = replyAfter;
+    if (after == null || !_typing.add('$peer|$me')) return;
+    for (final r in _rows) {
+      if (r.from == me && r.to == peer) r.read = true;
+    }
+    b.changed();
+    Timer(after, () {
+      _typing.remove('$peer|$me');
+      _rows.add(_Row('c${_next++}', peer, me, b.clock.now(), 'تمام، وصلت.', null));
+      b.changed();
+    });
   }
 
   @override
