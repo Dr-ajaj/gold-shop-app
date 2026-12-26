@@ -16,7 +16,7 @@ void main() {
   const answerTime = Duration(milliseconds: 100);
   String b64(Object o) => base64Url.encode(utf8.encode(jsonEncode(o))).replaceAll('=', '');
 
-  Future<(SupabaseBackend, int, int)> start({required bool wait}) async {
+  Future<(SupabaseBackend, int, int)> start({required bool wait, Duration answerTime = answerTime}) async {
     HomeShop.saudi = true;
     addTearDown(() => HomeShop.saudi = false);
     final exp = DateTime.now().add(const Duration(days: 1)).millisecondsSinceEpoch ~/ 1000;
@@ -63,5 +63,15 @@ void main() {
     expect(b.auth.current.status, AuthStatus.signedIn);
     expect(b.local.features.isOpen('expenses'), isTrue);
     expect(b.license.current.info?.shopName, 'العميل رقم 1');
+  });
+
+  test('the whole shop is on screen after a few trips to the server, not twenty', () async {
+    const trip = Duration(milliseconds: 200); // measured from his phone
+    final w = Stopwatch()..start();
+    final (b, _, ready) = await start(wait: false, answerTime: trip);
+    await b.engine.syncNow();
+    // ignore: avoid_print
+    print('signed in $ready ms, all the data ${w.elapsedMilliseconds} ms');
+    expect(w.elapsedMilliseconds, lessThan(trip.inMilliseconds * 7));
   });
 }

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:gold_core/gold_core.dart' show Terms;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/config/shop_config.dart';
@@ -8,6 +10,14 @@ import 'slide_transitions.dart';
 abstract final class AppFonts {
   /// Body text (Arabic UI).
   static const body = 'IBM Plex Sans Arabic';
+
+  /// The browser: plain text there has no phone font to use, so it was drawn
+  /// with a wider one fetched from the internet while opening.
+  static bool browser = kIsWeb;
+
+  /// Plain text: the phone's own font in an installed app (as always), the
+  /// bundled one in the Saudi web app.
+  static String? get plain => browser && Terms.saudi ? body : null;
 
   /// Headings (`--fh`).
   static const heading = 'Noto Naskh Arabic';
@@ -80,8 +90,8 @@ ThemeData buildTheme(ShopColors c) {
           headlineLarge: heading.copyWith(fontSize: 30, height: 1.3),
           headlineMedium: heading.copyWith(fontSize: 24, height: 1.3),
           titleMedium: heading.copyWith(fontSize: 17, color: c.label),
-          bodyMedium: TextStyle(fontSize: 16, height: 1.5, color: c.text),
-          bodySmall: TextStyle(fontSize: 13, color: c.label),
+          bodyMedium: TextStyle(fontFamily: AppFonts.plain, fontSize: 16, height: 1.5, color: c.text),
+          bodySmall: TextStyle(fontFamily: AppFonts.plain, fontSize: 13, color: c.label),
         ),
     appBarTheme: AppBarTheme(
       backgroundColor: c.bg,
@@ -121,7 +131,7 @@ ThemeData buildTheme(ShopColors c) {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: c.card,
-      labelStyle: TextStyle(color: c.label, fontSize: 13),
+      labelStyle: TextStyle(fontFamily: AppFonts.plain, color: c.label, fontSize: 13),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
