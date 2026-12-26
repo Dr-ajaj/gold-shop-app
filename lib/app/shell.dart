@@ -43,17 +43,18 @@ List<AppTab> tabsFor(Role? role) => [
 
 /// Bottom tabs below [desktopBreakpoint] (phones, iPad portrait), side panel
 /// from it on (iPad landscape, desktop). Rebuilt on every size change, so
-/// rotating the device switches the layout live. Tabs switch only by tapping
-/// the navigation (no swipe); the slide animation runs on tap.
+/// rotating the device switches the layout live. Saudi app only: tapping the
+/// open tab goes back one page, and a horizontal swipe switches tabs (at a
+/// tab's first page) or goes back (inside a page).
 class AppShell extends ConsumerWidget {
-  const AppShell({super.key, required this.shell, this.settingsNav, this.bottomNav});
+  const AppShell({super.key, required this.shell, this.navKeys = const [], this.bottomNav});
 
   /// The customer's own bottom bar; null = [BottomNav].
   final NavBuilder? bottomNav;
   final StatefulNavigationShell shell;
 
-  /// Navigator of the الإعدادات tab (its pages are pushed on it).
-  final GlobalKey<NavigatorState>? settingsNav;
+  /// Navigator of each tab, by branch index (the tab's pages are pushed on it).
+  final List<GlobalKey<NavigatorState>> navKeys;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -71,14 +72,30 @@ class AppShell extends ConsumerWidget {
       if (!ref.watch(featureOpenProvider(Features.customers))) customersBranch,
     };
     final selected = tabs.indexWhere((t) => t.branch == shell.currentIndex).clamp(0, tabs.length - 1);
+    final saudi = ref.watch(saudiModeProvider);
+    NavigatorState? nav() => shell.currentIndex < navKeys.length ? navKeys[shell.currentIndex].currentState : null;
     void go(int i) {
       final b = tabs[i].branch;
-      // Sample shop: «الإعدادات» tapped inside one of its pages goes back to
-      // the settings list.
-      if (b == settingsBranch && b == shell.currentIndex && ref.read(saudiModeProvider)) {
-        settingsNav?.currentState?.popUntil((r) => r.isFirst);
+      // The open tab tapped inside one of its pages goes back one page.
+      if (saudi && b == shell.currentIndex && (nav()?.canPop() ?? false)) {
+        nav()!.maybePop();
+        return;
       }
       shell.goBranch(b, initialLocation: b == shell.currentIndex);
+    }
+
+    // Arabic: a page came in from the left, so it goes back with a swipe to
+    // the left; the next tab sits on the left, so a swipe to the right.
+    void swipe(DragEndDetails d) {
+      final v = d.primaryVelocity ?? 0;
+      if (v.abs() < 300) return;
+      final forward = (v > 0) == (Directionality.of(context) == TextDirection.rtl);
+      if (nav()?.canPop() ?? false) {
+        if (!forward) nav()!.maybePop();
+        return;
+      }
+      final next = selected + (forward ? 1 : -1);
+      if (next >= 0 && next < tabs.length) go(next);
     }
 
     if (isDesktopLayout(context)) {
@@ -91,6 +108,7 @@ class AppShell extends ConsumerWidget {
         ),
       );
     }
-    return Scaffold(body: shell, bottomNavigationBar: bottomNav?.call(tabs: tabs, index: selected, onTap: go, locked: locked) ?? BottomNav(tabs: tabs, index: selected, onTap: go, locked: locked));
+    final body = saudi ? GestureDetector(key: const ValueKey('tabSwipe'), onHorizontalDragEnd: swipe, child: shell) : shell;
+    return Scaffold(body: body, bottomNavigationBar: bottomNav?.call(tabs: tabs, index: selected, onTap: go, locked: locked) ?? BottomNav(tabs: tabs, index: selected, onTap: go, locked: locked));
   }
 }
