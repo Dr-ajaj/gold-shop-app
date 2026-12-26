@@ -265,6 +265,9 @@ insert into public.shop_features (shop_id, feature, state) select s.id, f.key, '
     final body = b.substring(b.indexOf('Map<String, Object?> snapshotJson()'), b.indexOf('bool get holdsNothing'));
     final tables = {for (final m in RegExp(r"^\s+(?:if \(.*\) )?'(\w+)': \[", multiLine: true).allMatches(body)) m[1]!}.difference(keys);
     expect(tables, isNotEmpty);
-    expect((restorePayload(const {})['rows']! as Map).keys.toSet().containsAll(tables), isTrue, reason: '$tables');
+    final copy = {for (final t in tables) t: [<String, Object?>{'id': 'x'}]};
+    expect((restorePayload(copy)['rows']! as Map).keys.toSet().containsAll(tables), isTrue, reason: '$tables');
+    // An older server refuses a table it does not know, so empty ones stay out.
+    expect((restorePayload(const {})['rows']! as Map).keys, isNot(contains('price_targets')));
   });
 }
