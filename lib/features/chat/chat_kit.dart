@@ -8,6 +8,7 @@ import 'dart:math' as math;
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
@@ -429,6 +430,15 @@ class QuoteBox extends StatelessWidget {
   );
 }
 
+/// Pulls a bubble one way only; the other way is left to the page under it.
+class _ReplyDrag extends HorizontalDragGestureRecognizer {
+  double way = 1;
+
+  @override
+  bool hasSufficientGlobalDistanceToAccept(PointerDeviceKind pointerDeviceKind, double? deviceTouchSlop) =>
+      super.hasSufficientGlobalDistanceToAccept(pointerDeviceKind, deviceTouchSlop) && globalDistanceMoved * way > 0;
+}
+
 /// How wide a bubble may grow: more on a tablet or a computer.
 double _bubbleWidth(BuildContext context) => MediaQuery.sizeOf(context).width >= 900 ? 420 : 290;
 
@@ -459,6 +469,9 @@ class ChatBubble extends StatefulWidget {
 class _ChatBubbleState extends State<ChatBubble> {
   static const _far = 52.0;
   double _dx = 0;
+
+  /// The other way than a page goes back: to the right in Arabic.
+  double get _way => Directionality.of(context) == TextDirection.rtl ? 1 : -1;
 
   void _end() {
     if (_dx.abs() >= _far) widget.onReply!();
@@ -539,32 +552,40 @@ class _ChatBubbleState extends State<ChatBubble> {
           GestureDetector(
             behavior: HitTestBehavior.translucent,
             onTap: canPick ? widget.onSelect : null,
-            onHorizontalDragUpdate: widget.onReply == null
-                ? null
-                : (d) {
-                    final was = _dx.abs() >= _far;
-                    setState(() => _dx = (_dx + d.delta.dx).clamp(-_far - 14, _far + 14));
-                    if (!was && _dx.abs() >= _far) HapticFeedback.selectionClick();
-                  },
-            onHorizontalDragEnd: widget.onReply == null ? null : (_) => _end(),
-            onHorizontalDragCancel: widget.onReply == null ? null : () => setState(() => _dx = 0),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                if (_dx != 0)
-                  Positioned(
-                    left: _dx > 0 ? 6 : null,
-                    right: _dx < 0 ? 6 : null,
-                    child: Opacity(opacity: (_dx.abs() / _far).clamp(0, 1), child: Icon(Icons.reply_rounded, color: c.primary)),
+            child: RawGestureDetector(
+              gestures: {
+                if (widget.onReply != null)
+                  _ReplyDrag: GestureRecognizerFactoryWithHandlers<_ReplyDrag>(
+                    _ReplyDrag.new,
+                    (r) => r
+                      ..way = _way
+                      ..onUpdate = (d) {
+                        final was = _dx.abs() >= _far;
+                        setState(() => _dx = ((_dx + d.delta.dx) * _way).clamp(0, _far + 14) * _way);
+                        if (!was && _dx.abs() >= _far) HapticFeedback.selectionClick();
+                      }
+                      ..onEnd = ((_) => _end())
+                      ..onCancel = (() => setState(() => _dx = 0)),
                   ),
-                AnimatedContainer(
-                  duration: Duration(milliseconds: _dx == 0 ? 160 : 0),
-                  curve: Curves.easeOut,
-                  transform: Matrix4.translationValues(_dx, 0, 0),
-                  alignment: side,
-                  child: bubble,
-                ),
-              ],
+              },
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  if (_dx != 0)
+                    Positioned(
+                      left: _dx > 0 ? 6 : null,
+                      right: _dx < 0 ? 6 : null,
+                      child: Opacity(opacity: (_dx.abs() / _far).clamp(0, 1), child: Icon(Icons.reply_rounded, color: c.primary)),
+                    ),
+                  AnimatedContainer(
+                    duration: Duration(milliseconds: _dx == 0 ? 160 : 0),
+                    curve: Curves.easeOut,
+                    transform: Matrix4.translationValues(_dx, 0, 0),
+                    alignment: side,
+                    child: bubble,
+                  ),
+                ],
+              ),
             ),
           ),
           if (widget.selected && canPick)

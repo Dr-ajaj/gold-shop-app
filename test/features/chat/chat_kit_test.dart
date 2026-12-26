@@ -97,14 +97,15 @@ void main() {
     await t.drag(words, const Offset(20, 0));
     await t.pumpAndSettle();
     expect(k('chatReply'), findsNothing, reason: 'too short a pull');
-    for (final dx in [90.0, -90.0]) {
-      await t.drag(words, Offset(dx, 0));
-      await t.pumpAndSettle();
-      expect(k('chatReply'), findsOneWidget);
-      await t.tap(k('chatReplyOff'));
-      await t.pumpAndSettle();
-      expect(k('chatReply'), findsNothing);
-    }
+    await t.drag(words, const Offset(-90, 0));
+    await t.pumpAndSettle();
+    expect(k('chatReply'), findsNothing, reason: 'that way a page goes back');
+    await t.drag(words, const Offset(90, 0));
+    await t.pumpAndSettle();
+    expect(k('chatReply'), findsOneWidget);
+    await t.tap(k('chatReplyOff'));
+    await t.pumpAndSettle();
+    expect(k('chatReply'), findsNothing);
     await t.tap(words);
     await t.pumpAndSettle();
     await t.tap(k('act_reply'));
