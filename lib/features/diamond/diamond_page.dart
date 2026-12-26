@@ -77,6 +77,10 @@ class DiamondPage extends StatelessWidget {
   }
 }
 
+/// The names he chose (2026-12-26); each is written here alone.
+String get expertName => tr('القطع الراكدة');
+String get opportunityName => tr('تنبيه السعر');
+
 /// A name, its number and a bar.
 class NameBar extends StatelessWidget {
   const NameBar({super.key, required this.name, required this.value, required this.fraction});

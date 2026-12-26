@@ -9,14 +9,15 @@ class FakeDiamond implements DiamondRepository {
   final Map<String, Occasion> occasionsT = {};
   final Map<String, PriceTarget> targetsT = {};
 
-  bool get _allowed => b.role?.canEditSettings ?? false;
+  /// The owner's own, as on the server (v183).
+  bool get _allowed => b.role == Role.owner;
 
   @override
   Stream<List<Occasion>> watchOccasions() => b.hub.watch(() => _allowed ? [for (final o in occasionsT.values) if (b.customersT.containsKey(o.customerId)) o] : const []);
 
   @override
   Future<void> saveOccasion(Occasion o) async {
-    b.require((r) => r.canEditSettings);
+    b.require((r) => r == Role.owner);
     occasionsT[o.id] = o;
     b.wrote('customer_occasions', 'upsert', o.toRow());
     b.changed();
@@ -24,7 +25,7 @@ class FakeDiamond implements DiamondRepository {
 
   @override
   Future<void> deleteOccasion(String id) async {
-    b.require((r) => r.canEditSettings);
+    b.require((r) => r == Role.owner);
     if (occasionsT.remove(id) == null) return;
     b.wrote('customer_occasions', 'delete', {'id': id});
     b.changed();
@@ -35,7 +36,7 @@ class FakeDiamond implements DiamondRepository {
 
   @override
   Future<void> saveTarget(PriceTarget t) async {
-    b.require((r) => r.canEditSettings);
+    b.require((r) => r == Role.owner);
     targetsT[t.id] = PriceTarget(id: t.id, karat: t.karat, down: t.down, usd: t.usd, createdAt: t.createdAt ?? b.clock.now(), hitAt: t.hitAt);
     b.wrote('price_targets', 'upsert', t.toRow());
     b.changed();
@@ -43,7 +44,7 @@ class FakeDiamond implements DiamondRepository {
 
   @override
   Future<void> deleteTarget(String id) async {
-    b.require((r) => r.canEditSettings);
+    b.require((r) => r == Role.owner);
     if (targetsT.remove(id) == null) return;
     b.wrote('price_targets', 'delete', {'id': id});
     b.changed();

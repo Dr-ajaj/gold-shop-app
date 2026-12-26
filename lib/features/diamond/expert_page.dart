@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'diamond_logic.dart';
 import 'diamond_page.dart';
 
-/// «عين الخبير»: pieces that have been in the window for long, and the money
+/// «القطع الراكدة»: pieces that have been in the window for long, and the money
 /// standing still in them.
 class ExpertPage extends ConsumerStatefulWidget {
   const ExpertPage({super.key});
@@ -34,7 +34,7 @@ class _ExpertPageState extends ConsumerState<ExpertPage> {
     }
     final kinds = byKind.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     return DiamondPage(
-      title: tr('عين الخبير'),
+      title: expertName,
       start: [
         Seg<int>(
           options: [for (final d in const [30, 60, 90, 180]) (d, tr('{0} يوماً', [d]))],
@@ -56,7 +56,7 @@ class _ExpertPageState extends ConsumerState<ExpertPage> {
               const SizedBox(height: 12),
               StatGrid(
                 children: [
-                  StatCard(label: tr('القطع الراكدة'), value: fCount(stale.length)),
+                  StatCard(label: tr('عدد القطع'), value: fCount(stale.length)),
                   StatCard(label: tr('وزنها'), value: f2(stale.fold<double>(0, (a, x) => a + x.piece.weight)), unit: tr('جم')),
                 ],
               ),

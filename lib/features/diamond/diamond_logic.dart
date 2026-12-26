@@ -104,7 +104,7 @@ double? pureUsdOf(PricesState? p, Side side) {
   return g24 ?? (g21 == null ? null : g21 * 24 / 21);
 }
 
-// ---------------------------------------------------------- عين الخبير
+// ---------------------------------------------------------- القطع الراكدة
 
 /// Whole days between two moments, by calendar day.
 int daysBetween(DateTime from, DateTime to) => DateTime.utc(to.year, to.month, to.day).difference(DateTime.utc(from.year, from.month, from.day)).inDays;

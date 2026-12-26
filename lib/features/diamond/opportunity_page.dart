@@ -10,7 +10,7 @@ import 'diamond_page.dart';
 
 const _targetKarats = [24, 22, 21, 18];
 
-/// «صائد الفرص»: the owner names a gold price and is told when gold gets there.
+/// «تنبيه السعر»: the owner names a gold price and is told when gold gets there.
 class OpportunityPage extends ConsumerWidget {
   const OpportunityPage({super.key});
 
@@ -41,7 +41,7 @@ class OpportunityPage extends ConsumerWidget {
     }
 
     return DiamondPage(
-      title: tr('صائد الفرص'),
+      title: opportunityName,
       start: [
         ShopCard(
           child: Column(

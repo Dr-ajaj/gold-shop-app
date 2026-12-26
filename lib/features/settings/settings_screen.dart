@@ -1,6 +1,7 @@
 import 'package:gold_shop_app/core/layout/direction.dart';
 import 'package:gold_shop_app/features/branches/owner_panel.dart';
 import 'package:gold_shop_app/features/branches/transfer_page.dart';
+import 'package:gold_shop_app/features/diamond/diamond_page.dart' show expertName, opportunityName;
 import 'package:gold_shop_app/features/diamond/expert_page.dart';
 import 'package:gold_shop_app/features/diamond/opportunity_page.dart';
 import 'package:gold_shop_app/features/diamond/shield_page.dart';
@@ -200,8 +201,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _Group('diamond', tr('الباقة الماسية'), [
                 _Row(Icons.balance_rounded, tr('ميزان الثروة'), () => tr('قيمة ذهبك الآن'), diamond(Features.wealth, const WealthPage()), locked: !open(Features.wealth)),
                 _Row(Icons.shield_moon_outlined, tr('الدرع الذهبي'), () => tr('الذهب المطلوب لتعويض مبيعاتك'), diamond(Features.shield, const ShieldPage()), locked: !open(Features.shield)),
-                _Row(Icons.visibility_outlined, tr('عين الخبير'), () => tr('القطع الراكدة في الواجهة'), diamond(Features.expertEye, const ExpertPage()), locked: !open(Features.expertEye)),
-                _Row(Icons.gps_fixed_rounded, tr('صائد الفرص'), () => tr('تنبيه عند السعر الذي تنتظره'), diamond(Features.opportunity, const OpportunityPage()), locked: !open(Features.opportunity)),
+                _Row(Icons.visibility_outlined, expertName, () => tr('رأس المال المتوقف في الواجهة'), diamond(Features.expertEye, const ExpertPage()), locked: !open(Features.expertEye)),
+                _Row(Icons.gps_fixed_rounded, opportunityName, () => tr('تنبيه عند السعر الذي تنتظره'), diamond(Features.opportunity, const OpportunityPage()), locked: !open(Features.opportunity)),
                 _Row(Icons.workspace_premium_outlined, tr('كبار العملاء'), () => tr('أفضل عملائك ومناسباتهم'), diamond(Features.vip, const VipPage()), locked: !open(Features.vip)),
               ]),
             _Group('team', tr('الأمان والفريق'), [

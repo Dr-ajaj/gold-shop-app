@@ -1,4 +1,4 @@
-/// Records of the diamond package's tools («كبار العملاء» and «صائد الفرص»).
+/// Records of the diamond package's tools («كبار العملاء» and «تنبيه السعر»).
 library;
 
 import 'package:gold_core/gold_core.dart' show tr;

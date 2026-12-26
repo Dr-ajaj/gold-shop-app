@@ -64,7 +64,7 @@ void main() {
       await t.tap(find.byKey(ValueKey(size == land ? 'groupPick_diamond' : 'group_diamond')));
       await settle(t);
       await snap(t, '${tag}_1settings');
-      for (final (n, r) in [('2wealth', 'ميزان الثروة'), ('3shield', 'الدرع الذهبي'), ('4expert', 'عين الخبير'), ('5hunter', 'صائد الفرص'), ('6vip', 'كبار العملاء')]) {
+      for (final (n, r) in [('2wealth', 'ميزان الثروة'), ('3shield', 'الدرع الذهبي'), ('4expert', 'القطع الراكدة'), ('5hunter', 'تنبيه السعر'), ('6vip', 'كبار العملاء')]) {
         await t.tap(find.byKey(ValueKey('row_${en ? english[r]! : r}')));
         await settle(t);
         await snap(t, '${tag}_$n');

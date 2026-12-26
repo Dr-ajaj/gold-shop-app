@@ -17,6 +17,8 @@ Map<String, Object?> restorePayload(Map<String, Object?> data) {
   return {
     'rows': {
       for (final t in _tables) t: rows(t),
+      // Known from v183 on; an older server refuses a name it does not know.
+      for (final t in const ['customer_occasions', 'price_targets']) if (rows(t).isNotEmpty) t: rows(t),
       'sales': [for (final r in rows('sales')) {...r}..remove('payments')..remove('rate')..remove('created_by_email')],
       'sale_payments': [for (final r in rows('sales')) for (final p in Sale.fromJson(r).paymentRows('')) p..remove('shop_id')],
       'stock_opening': [for (final e in (data['stock'] as Map? ?? const {}).entries) {'karat': int.parse('${e.key}'), 'grams': numOr0(e.value)}],

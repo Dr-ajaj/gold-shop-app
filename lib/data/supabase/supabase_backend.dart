@@ -199,6 +199,7 @@ class SupabaseBackend {
     pieces: HomeShop.saudi ? local.pieces : null,
     piecePhotos: local.pieces.photos,
     drafts: HomeShop.saudi ? local.drafts : null,
+    diamond: HomeShop.saudi ? local.diamond : null,
     writeLock: lock,
     seasonalTheme: themes,
     supportAccess: SupabaseSupportAccess(this),
@@ -412,6 +413,8 @@ class SupabaseBackend {
       'workshop_moves': [for (final m in local.workshopMovesT.values) m.toJson()],
       if (HomeShop.saudi) 'display_pieces': [for (final p in local.pieces.piecesT.values) p.toJson()],
       if (HomeShop.saudi) 'sale_drafts': [for (final d in local.drafts.draftsT.values) d.toJson()],
+      if (HomeShop.saudi) 'customer_occasions': [for (final o in local.diamond.occasionsT.values) o.toRow()],
+      if (HomeShop.saudi) 'price_targets': [for (final t in local.diamond.targetsT.values) t.toJson()],
       'settings': local.settingsV.toKv(),
   };
 
@@ -423,7 +426,7 @@ class SupabaseBackend {
       local.auth.current.user?.role == Role.owner &&
       [
         local.salesT, local.purchasesT, local.customersT, local.expensesT, local.closesT, local.debtPaymentsT, local.customerDebtsT, //
-        local.scrapT, local.workshopsT, local.workshopMovesT, local.ordersT, local.pieces.piecesT, local.drafts.draftsT,
+        local.scrapT, local.workshopsT, local.workshopMovesT, local.ordersT, local.pieces.piecesT, local.drafts.draftsT, local.diamond.occasionsT, local.diamond.targetsT,
       ].every((t) => t.isEmpty) &&
       local.openingT.values.every((g) => g == 0);
 
@@ -524,6 +527,14 @@ class SupabaseBackend {
     for (final r in l('sale_drafts')) {
       final x = DraftRow.fromRow(r);
       local.drafts.draftsT[x.id] = x;
+    }
+    for (final r in l('customer_occasions')) {
+      final x = Occasion.fromRow(r);
+      local.diamond.occasionsT[x.id] = x;
+    }
+    for (final r in l('price_targets')) {
+      final x = PriceTarget.fromRow(r);
+      local.diamond.targetsT[x.id] = x;
     }
     if (j['settings'] is Map) local.settingsV = ShopSettings.fromKv((j['settings'] as Map).cast());
   }
@@ -880,6 +891,10 @@ class SyncEngine implements SyncService {
       // Deleted ones stay on the server, marked.
       await tool(() => table('display_pieces', l.pieces.piecesT, ShopPiece.fromRow, (x) => x.id, kept: (r) => r['deleted_at'] == null));
       await tool(() => table('sale_drafts', l.drafts.draftsT, DraftRow.fromRow, (x) => x.id, kept: (r) => r['deleted_at'] == null));
+      if (l.role == Role.owner) {
+        await tool(() => table('customer_occasions', l.diamond.occasionsT, Occasion.fromRow, (x) => x.id));
+        await tool(() => table('price_targets', l.diamond.targetsT, PriceTarget.fromRow, (x) => x.id));
+      }
     }
     await table('customers', l.customersT, Customer.fromRow, (c) => c.id);
     await table('members', l.membersT, Member.fromRow, (m) => m.id);
