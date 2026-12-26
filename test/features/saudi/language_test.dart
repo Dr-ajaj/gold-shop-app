@@ -84,7 +84,7 @@ void main() {
     }
     check('settings');
     // The activity log shows the sample shop's own lines, so it is not here.
-    for (final r in ['Stock', 'Display pieces', 'Expenses', 'Daily cash closing', 'Gold zakat calculator', 'Wealth scale', 'Golden shield', 'Expert eye', 'Opportunity hunter', 'VIP customers', 'Security', 'Staff', 'Devices', 'Message support', 'Prices', 'Server storage', 'About the app', 'Currency', 'Language']) {
+    for (final r in ['Stock', 'Display pieces', 'Expenses', 'Daily cash closing', 'Gold zakat calculator', 'Wealth scale', 'Golden shield', 'Slow pieces', 'Price alert', 'VIP customers', 'Security', 'Staff', 'Devices', 'Message support', 'Prices', 'Server storage', 'About the app', 'Currency', 'Language']) {
       final row = find.byKey(ValueKey('row_$r'));
       await t.ensureVisible(row);
       await t.tap(row);
