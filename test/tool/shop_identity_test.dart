@@ -51,6 +51,7 @@ void main() {
     }
     final html = id.indexHtml(read('web/index.html'));
     expect(html, contains('src="assets/saudi/saudi_base/logo.png"'), reason: 'its logo while the app loads');
+    expect(html, contains('<meta name="text-scale" content="scale">'));
     expect(id.indexHtml(html), html);
     final dar = of('dar_dahab', jsonDecode(read('shops/dar_dahab/shop.json')) as Map<String, dynamic>);
     expect(dar.pubspec(pub), read('pubspec.yaml'));

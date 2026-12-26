@@ -119,7 +119,8 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
     final c = context.shop;
     if (u == null) return const SizedBox(height: 80);
     return SafeArea(
-      child: Padding(
+      // Short screens (a phone on its side) scroll it.
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,

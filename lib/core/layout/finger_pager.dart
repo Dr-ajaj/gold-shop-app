@@ -65,8 +65,8 @@ class FingerPager extends StatefulWidget {
 class _FingerPagerState extends State<FingerPager> with SingleTickerProviderStateMixin {
   /// How far [_base] stands from its place, in page widths; + = to the right.
   late final _shift = AnimationController.unbounded(vsync: this)..addStatusListener(_onStatus);
-  late int _base = widget.index;
-  late int _target = widget.index;
+  int _base = 0;
+  int _target = 0;
 
   /// The page beside [_base] and its side: -1 left, 1 right.
   int? _other;
@@ -76,6 +76,12 @@ class _FingerPagerState extends State<FingerPager> with SingleTickerProviderStat
   /// Touched again while still moving here: another flick the same way wants
   /// the page after it.
   int? _caught, _after;
+
+  @override
+  void initState() {
+    super.initState();
+    _base = _target = widget.index;
+  }
 
   bool get _rtl => Directionality.of(context) == TextDirection.rtl;
 
