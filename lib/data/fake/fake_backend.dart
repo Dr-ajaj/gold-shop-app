@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:async';
 
@@ -1324,13 +1325,19 @@ class FakeSupportChat implements SupportChatService {
   void close() => messages.clear();
 
   @override
-  Future<void> send(String body, {SupportMedia? media}) async {
+  bool get replies => true;
+
+  @override
+  Future<SupportPeek?> peek() async => null;
+
+  @override
+  Future<void> send(String body, {SupportMedia? media, String? replyTo}) async {
     _check();
     final t = body.trim();
     if ((t.isEmpty && media == null) || t.length > supportMaxLength) throw DataException('invalid', tx('الرسالة فارغة أو طويلة جداً', 'الرسالة فارغة أو طويلة جداً'));
     final now = b.clock.now();
     messages
-      ..add(SupportMessage(id: 'm${messages.length}', body: t, fromDeveloper: false, at: now, media: media))
+      ..add(SupportMessage(id: 'm${messages.length}', body: t, fromDeveloper: false, at: now, media: media, replyTo: replyTo))
       ..add(SupportMessage(id: 'm${messages.length + 1}', body: tx('وصلت رسالتك، وسنرد عليك في أقرب وقت.', 'وصلت رسالتك، وسنرد عليك في أقرب وقت.'), fromDeveloper: true, at: now));
   }
 }
@@ -1344,11 +1351,17 @@ class FakeVoiceRecorder implements VoiceRecorder {
   @override
   Future<void> start() async => _from = b.clock.now();
 
+  /// A made-up voice.
+  static double _sound(int i) => (.35 + .3 * math.sin(i * .9) + .3 * math.sin(i * .37)).clamp(.05, 1);
+
+  @override
+  Stream<double> get levels => Stream.periodic(const Duration(milliseconds: 90), _sound);
+
   @override
   Future<SupportMedia> stop() async {
     final d = b.clock.now().difference(_from ?? b.clock.now());
     _from = null;
-    return SupportMedia.voice(Uint8List(0), d < const Duration(seconds: 1) ? const Duration(seconds: 1) : d);
+    return SupportMedia.voice(Uint8List(0), d < const Duration(seconds: 1) ? const Duration(seconds: 1) : d, wave: waveOf([for (var i = 0; i < waveBars; i++) _sound(i)]));
   }
 
   @override
