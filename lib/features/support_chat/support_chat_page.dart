@@ -18,7 +18,10 @@ import '../settings/domain/dates.dart';
 import '../settings/widgets/kit.dart';
 
 class SupportChatPage extends ConsumerStatefulWidget {
-  const SupportChatPage({super.key});
+  const SupportChatPage({super.key, this.pane = false});
+
+  /// Beside the list of «المراسلة»: no way back of its own.
+  final bool pane;
 
   @override
   ConsumerState<SupportChatPage> createState() => _SupportChatPageState();
@@ -121,7 +124,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage> {
         toolbarHeight: 60,
         scrolledUnderElevation: 0,
         shape: Border(bottom: BorderSide(color: c.line, width: .5)),
-        leading: IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: Icon(Icons.chevron_left, color: c.primaryPress)),
+        leading: widget.pane ? null : IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: Icon(Icons.chevron_left, color: c.primaryPress)),
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -137,7 +140,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage> {
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
+            constraints: const BoxConstraints(maxWidth: 720),
             child: Column(
               children: [
                 Expanded(

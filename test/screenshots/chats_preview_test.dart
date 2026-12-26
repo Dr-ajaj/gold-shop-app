@@ -127,6 +127,20 @@ void main() {
     await t.pumpAndSettle();
     await snap('app_3photo');
 
+    // A laptop, an iPad and a phone held sideways: the list beside the conversation.
+    for (final (name, size) in [('app_6laptop', const Size(1366, 800)), ('app_7ipad', const Size(1180, 820)), ('app_8land', const Size(915, 412))]) {
+      t.view.physicalSize = size * 2;
+      final f = await show(const ChatListPage());
+      final asked = (await t.runAsync(() => f.chat!.watch().first))!.firstWhere((c) => c.id == 'm1').messages.last.id;
+      await t.runAsync(() => f.chat!.send('m1', text: 'نعم، هذا الموديل متوفر', photo: photo, replyTo: asked));
+      await t.runAsync(() => f.chat!.send('m1', voice: SupportMedia.voice(Uint8List(4), const Duration(seconds: 9), wave: '3a5fc279b13d6e8f4a2c97b5e1486da3')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('chat_m1')));
+      await t.pumpAndSettle();
+      await snap(name);
+    }
+    t.view.physicalSize = const Size(824, 1700);
+
     final at = DateTime(2026, 12, 26, 16);
     final support = [
       SupportMessage(id: '1', body: 'مرحباً، كيف يمكنني مساعدتك؟', fromDeveloper: true, at: at),

@@ -5,6 +5,8 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/layout/adaptive.dart';
+import 'package:gold_shop_app/core/layout/landscape.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/pieces/piece_form.dart' show piecePhotoPickerProvider;
@@ -48,6 +50,13 @@ class ChatListPage extends ConsumerStatefulWidget {
 }
 
 class _ChatListPageState extends ConsumerState<ChatListPage> with _Ticking {
+  /// The conversation beside the list, on wide screens (desktop, a tablet or a
+  /// phone held sideways); elsewhere each opens on its own page.
+  String? _open;
+  bool _panes = false;
+
+  bool _isOpen(ChatContact p) => _panes && _open == p.id;
+
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
@@ -56,7 +65,10 @@ class _ChatListPageState extends ConsumerState<ChatListPage> with _Ticking {
     for (final p in all) {
       (groups[p.branch] ??= []).add(p);
     }
-    return Scaffold(
+    ref.watch(landscapeProvider);
+    final phone = isPhoneLandscape(context);
+    _panes = phone || isDesktopLayout(context);
+    final list = Scaffold(
       backgroundColor: c.bg,
       appBar: AppBar(backgroundColor: c.bg, title: Text(tr('المراسلة')), centerTitle: true),
       body: ListView(
@@ -66,8 +78,28 @@ class _ChatListPageState extends ConsumerState<ChatListPage> with _Ticking {
           for (final branch in groups.keys.toList()..sort())
             GCard(
               title: branch.isEmpty ? null : branch,
-              child: Column(children: [for (final p in groups[branch]!) Material(type: MaterialType.transparency, child: _row(context, p))]),
+              child: Column(
+                children: [for (final p in groups[branch]!) Material(type: MaterialType.transparency, child: _row(context, p))],
+              ),
             ),
+        ],
+      ),
+    );
+    if (!_panes) return list;
+    final open = all.where(_isOpen).firstOrNull;
+    return Scaffold(
+      backgroundColor: c.bg,
+      body: Row(
+        children: [
+          SizedBox(width: phone ? 300 : 380, child: list),
+          VerticalDivider(width: 1, thickness: .5, color: c.line),
+          Expanded(
+            child: switch (open) {
+              null => Center(child: Icon(Icons.forum_outlined, size: 56, color: c.line)),
+              ChatContact(support: true) => const SupportChatPage(pane: true),
+              final p => ChatPage(p.id, pane: true),
+            },
+          ),
         ],
       ),
     );
@@ -78,20 +110,35 @@ class _ChatListPageState extends ConsumerState<ChatListPage> with _Ticking {
     final last = p.last, closes = p.closesAt;
     return ListTile(
       key: ValueKey('chat_${p.id}'),
-      contentPadding: EdgeInsets.zero,
+      contentPadding: _panes ? const EdgeInsets.symmetric(horizontal: 10) : EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      selected: _isOpen(p),
+      selectedTileColor: c.soft,
       leading: CircleAvatar(
-        backgroundColor: c.soft,
-        child: p.support ? Icon(Icons.support_agent_rounded, size: 21, color: c.primaryPress) : Text(p.name.characters.first, style: TextStyle(color: c.value, fontWeight: FontWeight.w700)),
+        backgroundColor: _isOpen(p) ? c.card : c.soft,
+        child: p.support
+            ? Icon(Icons.support_agent_rounded, size: 21, color: c.primaryPress)
+            : Text(
+                p.name.characters.first,
+                style: TextStyle(color: c.value, fontWeight: FontWeight.w700),
+              ),
       ),
-      title: Text(p.name, style: TextStyle(color: c.value, fontWeight: FontWeight.w700, fontSize: 15)),
+      title: Text(
+        p.name,
+        style: TextStyle(color: c.value, fontWeight: FontWeight.w700, fontSize: 15),
+      ),
       subtitle: Text(
-        p.support ? last!.summary : p.typing ? tr('{0}\nيكتب الآن…', [p.role.labelAr]) : (last == null ? p.role.labelAr : '${p.role.labelAr}\n${last.summary}'),
+        p.support
+            ? last!.summary
+            : p.typing
+            ? tr('{0}\nيكتب الآن…', [p.role.labelAr])
+            : (last == null ? p.role.labelAr : '${p.role.labelAr}\n${last.summary}'),
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(color: c.label, fontSize: 12, height: 1.6),
       ),
       trailing: closes == null
-          ? (p.unread == 0 ? null : Icon(Icons.circle, size: 9, color: c.danger))
+          ? (p.unread == 0 || _isOpen(p) ? null : Icon(Icons.circle, size: 9, color: c.danger))
           : Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -108,6 +155,10 @@ class _ChatListPageState extends ConsumerState<ChatListPage> with _Ticking {
               ],
             ),
       onTap: () async {
+        if (_panes) {
+          if (_open == 'support') ref.invalidate(supportContactProvider);
+          return setState(() => _open = p.id);
+        }
         await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => p.support ? const SupportChatPage() : ChatPage(p.id)));
         if (p.support) ref.invalidate(supportContactProvider);
       },
@@ -116,8 +167,11 @@ class _ChatListPageState extends ConsumerState<ChatListPage> with _Ticking {
 }
 
 class ChatPage extends ConsumerStatefulWidget {
-  const ChatPage(this.peer, {super.key});
+  const ChatPage(this.peer, {super.key, this.pane = false});
   final String peer;
+
+  /// Beside the list: no way back of its own.
+  final bool pane;
   @override
   ConsumerState<ChatPage> createState() => _ChatPageState();
 }
@@ -135,6 +189,16 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
   void initState() {
     super.initState();
     _chat?.focus(widget.peer);
+  }
+
+  /// Another person picked in the list beside it.
+  @override
+  void didUpdateWidget(ChatPage old) {
+    super.didUpdateWidget(old);
+    if (old.peer == widget.peer) return;
+    _chat?.focus(widget.peer);
+    _reply = null;
+    _selected = null;
   }
 
   @override
@@ -184,7 +248,12 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
   Widget build(BuildContext context) {
     final c = context.shop;
     final p = (ref.watch(chatContactsProvider).value ?? const <ChatContact>[]).where((x) => x.id == widget.peer).firstOrNull;
-    if (p == null) return Scaffold(backgroundColor: c.bg, appBar: AppBar(backgroundColor: c.bg));
+    if (p == null) {
+      return Scaffold(
+        backgroundColor: c.bg,
+        appBar: AppBar(backgroundColor: c.bg, automaticallyImplyLeading: !widget.pane),
+      );
+    }
     ref.listen(chatContactsProvider, (_, _) => unawaited(_translate()));
     final items = [for (final m in p.messages) _item(m)], byId = {for (final i in items) i.id: i};
     if (p.unread > 0) WidgetsBinding.instance.addPostFrameCallback((_) => ref.read(chatProvider)?.markRead(p.id));
@@ -194,58 +263,61 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
       backgroundColor: c.bg,
       appBar: AppBar(
         backgroundColor: c.bg,
+        automaticallyImplyLeading: !widget.pane,
         centerTitle: true,
-        toolbarHeight: 72,
+        toolbarHeight: isPhoneLandscape(context) ? 56 : 72,
         actions: [if (_translation case final t?) TranslateButton(t)],
         title: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(p.name, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.value)),
             Text(
-              p.typing ? tr('يكتب الآن…') : [p.role.labelAr, if (p.branch.isNotEmpty) p.branch].join(' · '),
-              style: TextStyle(fontSize: 12, color: p.typing ? c.ok : c.label),
+              p.name,
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: c.value),
             ),
+            Text(p.typing ? tr('يكتب الآن…') : [p.role.labelAr, if (p.branch.isNotEmpty) p.branch].join(' · '), style: TextStyle(fontSize: 12, color: p.typing ? c.ok : c.label)),
           ],
         ),
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            if (rest != null)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(999)),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.timer_outlined, size: 14, color: c.label),
-                    const SizedBox(width: 6),
-                    Text(tr('تُغلق خلال {0}:{1}', [_two(rest.inHours), _two(rest.inMinutes % 60)]), style: TextStyle(fontSize: 12, color: c.value)),
-                  ],
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Column(
+              children: [
+                if (rest != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                    decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(999)),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.timer_outlined, size: 14, color: c.label),
+                        const SizedBox(width: 6),
+                        Text(tr('تُغلق خلال {0}:{1}', [_two(rest.inHours), _two(rest.inMinutes % 60)]), style: TextStyle(fontSize: 12, color: c.value)),
+                      ],
+                    ),
+                  ),
+                Expanded(
+                  // Newest at the bottom, where the list starts.
+                  child: ListView(reverse: true, padding: const EdgeInsets.all(16), children: [if (p.typing) const _Typing(), for (final m in items.reversed) _bubble(m, byId[m.replyTo])]),
                 ),
-              ),
-            Expanded(
-              // Newest at the bottom, where the list starts.
-              child: ListView(
-                reverse: true,
-                padding: const EdgeInsets.all(16),
-                children: [if (p.typing) const _Typing(), for (final m in items.reversed) _bubble(m, byId[m.replyTo])],
-              ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  child: ChatComposer(
+                    key: ValueKey('composer_${widget.peer}'),
+                    name: 'chat',
+                    maxLength: chatMaxLength,
+                    recorder: ref.read(chatRecorderProvider),
+                    onPickPhoto: _pick,
+                    onTyping: () => _chat?.typing(widget.peer),
+                    onSend: _send,
+                    reply: _reply,
+                    onCancelReply: () => setState(() => _reply = null),
+                  ),
+                ),
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: ChatComposer(
-                name: 'chat',
-                maxLength: chatMaxLength,
-                recorder: ref.read(chatRecorderProvider),
-                onPickPhoto: _pick,
-                onTyping: () => _chat?.typing(widget.peer),
-                onSend: _send,
-                reply: _reply,
-                onCancelReply: () => setState(() => _reply = null),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -281,7 +353,11 @@ class _Typing extends StatelessWidget {
         key: const ValueKey('typing'),
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(18), border: Border.all(color: c.line, width: .5)),
+        decoration: BoxDecoration(
+          color: c.card,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: c.line, width: .5),
+        ),
         child: Icon(Icons.more_horiz_rounded, color: c.label),
       ),
     );
