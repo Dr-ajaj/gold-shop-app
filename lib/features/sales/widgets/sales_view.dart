@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/features/tools/locked_tool.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
+import 'package:gold_shop_app/core/layout/finger_pager.dart';
 import 'package:gold_shop_app/core/theme/seasonal/snow_cap.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/data/showcase.dart' show saudiModeProvider;
 import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
@@ -54,8 +56,7 @@ class SalesSummaryCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const _ModeAndPicker(),
-            const _Summary(),
+            const _ModeAndSummary(),
             if (exportSlot != null) exportSlot(context),
           ],
         ),
@@ -115,15 +116,14 @@ void _reveal(GlobalKey key) {
   });
 }
 
-class _ModeAndPicker extends ConsumerWidget {
-  const _ModeAndPicker();
+/// يومي / شهري, and under it what the open one shows; the finger moves
+/// between the two (Saudi app).
+class _ModeAndSummary extends ConsumerWidget {
+  const _ModeAndSummary();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(saleModeProvider);
-    final d = ref.watch(selDateProvider);
-    final today = ref.watch(todayProvider);
-    final isDay = mode == SaleMode.day;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -134,6 +134,36 @@ class _ModeAndPicker extends ConsumerWidget {
           selected: mode,
           onChanged: ref.read(saleModeProvider.notifier).set,
         ),
+        FingerPager(
+          key: const ValueKey('summaryPager'),
+          enabled: ref.watch(saudiModeProvider),
+          clip: true,
+          gap: 16,
+          index: mode.index,
+          count: SaleMode.values.length,
+          onChanged: (i) => ref.read(saleModeProvider.notifier).set(SaleMode.values[i]),
+          builder: (_, i) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [_Picker(SaleMode.values[i]), _Summary(SaleMode.values[i])],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Picker extends ConsumerWidget {
+  const _Picker(this.mode);
+  final SaleMode mode;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final d = ref.watch(selDateProvider);
+    final today = ref.watch(todayProvider);
+    final isDay = mode == SaleMode.day;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         Field(
           label: isDay ? tr('اليوم') : tr('الشهر'),
           below: LiveText(isDay ? dayNameAr(d) : ''),
@@ -169,11 +199,12 @@ class _ModeAndPicker extends ConsumerWidget {
 
 /// `summaryHTML`
 class _Summary extends ConsumerWidget {
-  const _Summary();
+  const _Summary(this.mode);
+  final SaleMode mode;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = totals(ref.watch(scopeSalesProvider).where((s) => s.counts).map((s) => s.input));
+    final t = totals(ref.watch(modeSalesProvider(mode)).where((s) => s.counts).map((s) => s.input));
     return StatGrid(
       key: const ValueKey('salesSummary'),
       tiles: [

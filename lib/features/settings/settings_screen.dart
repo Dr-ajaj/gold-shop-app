@@ -78,27 +78,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
-  Future<void> _pickLanguage() async {
-    final english = ref.read(englishProvider);
-    final picked = await showAppSheet<bool>(
-      context,
-      title: tr('اللغة'),
-      builder: (ctx) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (en, name) in const [(false, 'العربية'), (true, 'English')])
-            ListTile(
-              key: ValueKey('language_${en ? 'en' : 'ar'}'),
-              title: Text(name, style: TextStyle(fontWeight: en == english ? FontWeight.w700 : FontWeight.w400)),
-              trailing: en == english ? const Icon(Icons.check_rounded) : null,
-              onTap: () => Navigator.of(ctx).pop(en),
-            ),
-        ],
-      ),
-    );
-    if (picked != null && picked != english) await AppLanguage.choose(toEnglish: picked);
-  }
-
   void _push(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
   /// A settings tool the shop's plan keeps closed (`settings_tools`).
@@ -174,8 +153,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           final lastLog = activity.isEmpty ? null : (activity.toList()..sort((a, b) => b.at.compareTo(a.at))).first;
 
-          // «اللغة» of this device: everyone has it, also staff who see no other setting.
-          final language = ref.watch(languageOpenProvider) ? _Row(Icons.language_rounded, tr('اللغة'), () => ref.watch(englishProvider) ? 'English' : 'العربية', _pickLanguage) : null;
           final groups = <_Group>[
             _Group('tools', tr('أدوات المحل'), [
               if (branches != null && isOwner)
@@ -210,7 +187,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _Row(Icons.chat_bubble_outline, tx('راسل الدعم', 'مراسلة الدعم'), () => tx('رسالة مباشرة للمطوّر', 'رسالة مباشرة إلى المطوّر'), () => _push(const SupportChatPage())),
             ]),
             _Group('app', tr('التطبيق'), [
-              ?language,
               if (LocalCur.showcase) _Row(Icons.payments_outlined, tr('العملة'), () => DispCur.cur.labelAr, _pickCurrency),
               _Row(Icons.sell_outlined, tx('الأسعار ومصدرها', 'الأسعار'), () => autoPrices ? tx('الذهب: الليرة اليوم · الصرف: الليرة الآن', 'تحديث تلقائي') : tr('إدخال يدوي'), () => _push(const PricesPage())),
               if (canStorage)
@@ -261,7 +237,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   child: Text(tx('الإعدادات متاحة لحساب المدير فقط.\nصلاحيتك: ${role?.labelAr ?? '—'}', tr('الإعدادات متاحة لحساب المدير فقط.\nصلاحيتك: {0}', [role?.labelAr ?? '—'])), key: const ValueKey('noSettings'), textAlign: TextAlign.center, style: TextStyle(color: c.label)),
                 ),
               ),
-              if (language != null) ListCard(children: _groupRows(_Group('app', tr('التطبيق'), [language]))),
             ] else
               for (final g in groups)
                 _GroupTile(

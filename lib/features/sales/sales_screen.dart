@@ -4,6 +4,7 @@ library;
 import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
+import 'package:gold_shop_app/core/layout/finger_pager.dart';
 import 'package:gold_shop_app/core/layout/landscape.dart';
 import 'package:gold_shop_app/core/layout/desktop_form_dialog.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
@@ -84,12 +85,21 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                           selected: showBuy ? MainSegment.buy : (showEx ? MainSegment.exchange : MainSegment.sale),
                           onChanged: ref.read(mainSegmentProvider.notifier).set,
                         ),
-                        if (showBuy)
-                          PurchasesView(formKey: _buyFormKey)
-                        else if (showEx)
-                          const ExchangeView()
-                        else
-                          SalesView(scrollToTop: _toTop, formKey: _saleFormKey),
+                        FingerPager(
+                          key: const ValueKey('mainPager'),
+                          enabled: ref.watch(saudiModeProvider),
+                          gap: 32,
+                          index: showBuy ? 1 : (showEx ? 2 : 0),
+                          count: canBuy ? 3 : 1,
+                          // An open form keeps what is typed: the sections move instead.
+                          canDrag: () => ref.read(saleFormProvider) == null && ref.read(purchaseFormProvider) == null,
+                          onChanged: (i) => ref.read(mainSegmentProvider.notifier).set(const [MainSegment.sale, MainSegment.buy, MainSegment.exchange][i]),
+                          builder: (_, i) => switch (i) {
+                            1 => PurchasesView(formKey: _buyFormKey),
+                            2 => const ExchangeView(),
+                            _ => SalesView(scrollToTop: _toTop, formKey: _saleFormKey),
+                          },
+                        ),
                       ],
                     ),
                   ),
