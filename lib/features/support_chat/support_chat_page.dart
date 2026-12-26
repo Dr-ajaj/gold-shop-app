@@ -2,6 +2,9 @@
 /// Online only; the developer answers from «قاعدة البيانات».
 library;
 
+import 'dart:async';
+
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
@@ -22,6 +25,12 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage> {
   List<SupportMessage>? _msgs;
   String? _error;
   bool _busy = false;
+  SupportMedia? _photo;
+
+  /// The recorder while recording.
+  VoiceRecorder? _rec;
+  Timer? _tick;
+  Duration _length = Duration.zero;
 
   @override
   void initState() {
@@ -31,6 +40,8 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage> {
 
   @override
   void dispose() {
+    _tick?.cancel();
+    _rec?.cancel();
     _text.dispose();
     super.dispose();
   }
@@ -51,21 +62,79 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage> {
 
   Future<void> _send() async {
     final body = _text.text.trim();
-    if (body.isEmpty || _busy) return;
+    if ((body.isEmpty && _photo == null) || _busy) return;
     if (body.length > supportMaxLength) {
       showToast(context, tx('الرسالة طويلة جداً (الحد ${fCount(supportMaxLength)} حرف)', 'الرسالة طويلة جداً (الحد ${fCount(supportMaxLength)} حرف)'));
       return;
     }
+    if (await _deliver(body, _photo)) {
+      _text.clear();
+      if (mounted) setState(() => _photo = null);
+    }
+  }
+
+  Future<bool> _deliver(String body, SupportMedia? media) async {
     setState(() => _busy = true);
     try {
-      await ref.read(supportChatProvider)!.send(body);
-      _text.clear();
+      await ref.read(supportChatProvider)!.send(body, media: media);
       await _load();
+      return true;
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
+      return false;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _pickPhoto() async {
+    final file = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 80);
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (mounted) setState(() => _photo = SupportMedia.image(bytes));
+  }
+
+  Future<void> _record(VoiceRecorder rec) async {
+    await rec.start();
+    if (!mounted) return;
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) => setState(() => _length += const Duration(seconds: 1)));
+    setState(() => (_rec = rec, _length = Duration.zero));
+  }
+
+  Future<void> _endRecording({required bool send}) async {
+    final rec = _rec;
+    if (rec == null) return;
+    _tick?.cancel();
+    setState(() => _rec = null);
+    if (!send) return rec.cancel();
+    await _deliver('', await rec.stop());
+  }
+
+  Widget _actions(BuildContext context) {
+    final c = context.shop;
+    final rec = ref.watch(supportChatProvider)?.recorder;
+    if (_rec != null) {
+      return Row(
+        children: [
+          IconButton(key: const ValueKey('supRecCancel'), onPressed: () => _endRecording(send: false), icon: Icon(Icons.delete_outline, color: c.danger)),
+          Icon(Icons.circle, size: 10, color: c.danger),
+          const SizedBox(width: 6),
+          Text(clockOf(_length), style: TextStyle(color: c.value)),
+          const SizedBox(width: 12),
+          Expanded(child: PillButton('إرسال', key: const ValueKey('supRecSend'), block: true, onPressed: _busy ? null : () => _endRecording(send: true))),
+        ],
+      );
+    }
+    final send = PillButton('إرسال', key: const ValueKey('supSend'), block: true, onPressed: _busy ? null : _send);
+    if (rec == null) return send;
+    return Row(
+      children: [
+        IconButton(key: const ValueKey('supPhoto'), onPressed: _busy ? null : _pickPhoto, icon: Icon(Icons.add_photo_alternate_outlined, color: c.primaryPress)),
+        IconButton(key: const ValueKey('supMic'), onPressed: _busy ? null : () => _record(rec), icon: Icon(Icons.mic_none_rounded, color: c.primaryPress)),
+        const SizedBox(width: 6),
+        Expanded(child: send),
+      ],
+    );
   }
 
   @override
@@ -102,8 +171,28 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage> {
                   maxLength: supportMaxLength,
                   decoration: const InputDecoration(hintText: 'اكتب رسالتك…', counterText: ''),
                 ),
+                if (_photo case final p?) ...[
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Stack(
+                      children: [
+                        ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.memory(p.bytes, width: 76, height: 120, fit: BoxFit.cover, alignment: Alignment.topCenter)),
+                        PositionedDirectional(
+                          top: 3,
+                          end: 3,
+                          child: GestureDetector(
+                            key: const ValueKey('supPhotoRemove'),
+                            onTap: () => setState(() => _photo = null),
+                            child: CircleAvatar(radius: 9, backgroundColor: c.value, child: Icon(Icons.close, size: 12, color: c.bg)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 10),
-                PillButton('إرسال', key: const ValueKey('supSend'), block: true, onPressed: _busy ? null : _send),
+                _actions(context),
               ],
             ),
           ),
@@ -137,7 +226,22 @@ class _Bubble extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (!mine) Text('المطوّر', style: TextStyle(color: c.primaryPress, fontSize: 12, fontWeight: FontWeight.w700)),
-            Text(m.body, style: TextStyle(color: c.value)),
+            if (m.media case final a?) ...[
+              if (a.kind == SupportMediaKind.image)
+                ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.memory(a.bytes, width: 180, fit: BoxFit.cover))
+              else
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.play_arrow_rounded, color: c.primaryPress),
+                    const SizedBox(width: 4),
+                    Container(width: 110, height: 3, color: c.line),
+                    const SizedBox(width: 8),
+                    Text(clockOf(a.length), style: TextStyle(color: c.label, fontSize: 12)),
+                  ],
+                ),
+            ],
+            if (m.body.isNotEmpty) Text(m.body, style: TextStyle(color: c.value)),
             const SizedBox(height: 4),
             Text('${ymdOf(m.at)} · ${hmOf(m.at)}', style: TextStyle(color: c.label, fontSize: 11)),
           ],
@@ -146,3 +250,6 @@ class _Bubble extends StatelessWidget {
     );
   }
 }
+
+/// «0:07», «12:40».
+String clockOf(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';

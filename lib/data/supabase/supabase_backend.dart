@@ -1466,6 +1466,10 @@ class SupabaseSupportChat implements SupportChatService {
     }
   }
 
+  /// Pictures and voice need the next server stage.
+  @override
+  VoiceRecorder? get recorder => null;
+
   @override
   Future<List<SupportMessage>> thread() => _call(() async {
         final r = await b.client.rpc('support_thread', params: {'p_shop': _shop()});
@@ -1473,7 +1477,7 @@ class SupabaseSupportChat implements SupportChatService {
       });
 
   @override
-  Future<void> send(String body) => _call(() async {
+  Future<void> send(String body, {SupportMedia? media}) => _call(() async {
         final t = body.trim();
         if (t.isEmpty || t.length > supportMaxLength) throw const DataException('invalid', 'الرسالة فارغة أو طويلة جداً');
         unawaited(b.registerPush(ask: true)); // so the developer's reply can notify
