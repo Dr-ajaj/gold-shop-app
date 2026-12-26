@@ -6,11 +6,9 @@ library;
 import 'dart:typed_data';
 
 import '../models/records.dart';
+import '../support_chat/support_chat.dart' show SupportMedia;
 
 const chatLifetime = Duration(hours: 24);
-
-/// Longest voice message.
-const chatMaxVoice = Duration(minutes: 2);
 
 /// Longest text of one message.
 const chatMaxLength = 2000;
@@ -30,8 +28,8 @@ class ChatMessage {
   final String text;
   final Uint8List? photo;
 
-  /// Length of a voice message; null = not one. The demo keeps no sound.
-  final Duration? voice;
+  /// A recording; null = not a voice message.
+  final SupportMedia? voice;
 
   /// Of my messages: the other side has read it.
   final bool seen;
@@ -67,7 +65,7 @@ abstract interface class ChatService {
   Stream<List<ChatContact>> watch();
 
   /// Throws [DataException] when empty, too long or not allowed.
-  Future<void> send(String to, {String text = '', Uint8List? photo, Duration? voice});
+  Future<void> send(String to, {String text = '', Uint8List? photo, SupportMedia? voice});
 
   Future<void> markRead(String peer);
 

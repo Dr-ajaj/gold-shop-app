@@ -9,6 +9,7 @@ import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/pieces/piece_form.dart' show piecePhotoPickerProvider;
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
+import 'package:gold_shop_app/features/support_chat/support_chat_page.dart' show VoiceBar, clockOf;
 import 'package:material_ui/material_ui.dart';
 
 import 'chat_providers.dart';
@@ -37,7 +38,6 @@ mixin _Ticking<T extends ConsumerStatefulWidget> on ConsumerState<T> {
 }
 
 String _two(int n) => '$n'.padLeft(2, '0');
-String _ms(Duration d) => '${d.inMinutes}:${_two(d.inSeconds % 60)}';
 String _hm(DateTime d) => '${_two(d.hour)}:${_two(d.minute)}';
 
 class ChatListPage extends ConsumerStatefulWidget {
@@ -122,33 +122,49 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
   final _text = TextEditingController();
   bool _busy = false;
 
-  /// Seconds of the voice message being recorded; null = not recording.
-  int? _recorded;
-  Timer? _recorder;
+  /// The microphone while recording, and the seconds so far.
+  VoiceRecorder? _mic;
+  Timer? _seconds;
+  int _recorded = 0;
 
-  void _record() {
-    setState(() => _recorded = 0);
-    _recorder = Timer.periodic(const Duration(seconds: 1), (_) {
-      setState(() => _recorded = _recorded! + 1);
-      if (_recorded! >= chatMaxVoice.inSeconds) _stopRecording(send: true);
-    });
+  Future<void> _record() async {
+    final mic = ref.read(chatRecorderProvider);
+    setState(() => _busy = true);
+    try {
+      await mic.start();
+    } on DataException catch (e) {
+      if (mounted) showToast(context, e.messageAr);
+      return;
+    } on Exception {
+      if (mounted) showToast(context, 'تعذّر التسجيل، حاول مرة أخرى');
+      return;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (!mounted) return mic.cancel();
+    _seconds = Timer.periodic(const Duration(seconds: 1), (_) => setState(() => _recorded++));
+    setState(() => (_mic = mic, _recorded = 0));
   }
 
   Future<void> _stopRecording({required bool send}) async {
-    final seconds = _recorded ?? 0;
-    _recorder?.cancel();
-    setState(() => _recorded = null);
-    if (!send) return;
+    final mic = _mic;
+    if (mic == null) return;
+    _seconds?.cancel();
+    setState(() => _mic = null);
     try {
-      await ref.read(chatProvider)!.send(widget.peer, voice: Duration(seconds: seconds < 1 ? 1 : seconds));
+      if (!send) return await mic.cancel();
+      await ref.read(chatProvider)!.send(widget.peer, voice: await mic.stop());
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
+    } on Exception {
+      if (mounted) showToast(context, 'تعذّر الإرسال');
     }
   }
 
   @override
   void dispose() {
-    _recorder?.cancel();
+    _seconds?.cancel();
+    _mic?.cancel();
     _text.dispose();
     super.dispose();
   }
@@ -215,7 +231,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
             children: [
               Icon(Icons.circle, size: 10, color: c.danger),
               const SizedBox(width: 8),
-              Text(_ms(Duration(seconds: seconds)), textDirection: TextDirection.ltr, style: TextStyle(fontSize: 16, color: c.value)),
+              Text(clockOf(Duration(seconds: seconds)), textDirection: TextDirection.ltr, style: TextStyle(fontSize: 16, color: c.value)),
             ],
           ),
         ),
@@ -300,7 +316,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: _recorded == null ? _composer(context) : _recording(context, _recorded!),
+              child: _mic == null ? _composer(context) : _recording(context, _recorded),
             ),
           ],
         ),
@@ -320,7 +336,7 @@ class _Bubble extends StatelessWidget {
     return Align(
       alignment: m.mine ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 260),
+        constraints: const BoxConstraints(maxWidth: 290),
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
         decoration: BoxDecoration(
@@ -338,19 +354,7 @@ class _Bubble extends StatelessWidget {
                 child: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(photo, width: 220, fit: BoxFit.cover, gaplessPlayback: true)),
               ),
             if (m.text.isNotEmpty) Text(m.text, style: TextStyle(fontSize: 15, color: c.value, height: 1.6)),
-            if (m.voice != null)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                textDirection: TextDirection.ltr,
-                children: [
-                  Icon(Icons.play_arrow_rounded, color: c.value),
-                  const SizedBox(width: 4),
-                  for (final h in const [8.0, 14.0, 20.0, 12.0, 18.0, 9.0, 16.0, 22.0, 11.0, 15.0, 7.0, 13.0])
-                    Container(width: 3, height: h, margin: const EdgeInsets.symmetric(horizontal: 1.5), decoration: BoxDecoration(color: c.label, borderRadius: BorderRadius.circular(2))),
-                  const SizedBox(width: 8),
-                  Text(_ms(m.voice!), style: TextStyle(fontSize: 12, color: c.value)),
-                ],
-              ),
+            if (m.voice case final v?) VoiceBar(v, ink: c.value),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [

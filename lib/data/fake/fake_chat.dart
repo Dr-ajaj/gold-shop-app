@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../chat/chat.dart';
 import '../contracts.dart';
+import '../support_chat/support_chat.dart';
 import 'fake_backend.dart';
 import 'fake_branches.dart';
 
@@ -11,7 +12,7 @@ class _Row {
   final String id, from, to, text;
   final DateTime at;
   final Uint8List? photo;
-  final Duration? voice;
+  final SupportMedia? voice;
   bool read;
 }
 
@@ -80,11 +81,11 @@ class FakeChat implements ChatService {
   Stream<List<ChatContact>> watch() => b.hub.watch(_contacts);
 
   @override
-  Future<void> send(String to, {String text = '', Uint8List? photo, Duration? voice}) async {
+  Future<void> send(String to, {String text = '', Uint8List? photo, SupportMedia? voice}) async {
     final me = _me, peer = b.membersT[to];
     if (me == null || peer == null || !_allowed(me, peer)) throw DataException.permission;
     final t = text.trim();
-    if ((t.isEmpty && photo == null && voice == null) || t.length > chatMaxLength || (voice != null && voice > chatMaxVoice)) throw const DataException('invalid', 'الرسالة فارغة أو طويلة جداً');
+    if ((t.isEmpty && photo == null && voice == null) || t.length > chatMaxLength) throw const DataException('invalid', 'الرسالة فارغة أو طويلة جداً');
     _drop();
     _rows.add(_Row('c${_next++}', me.id, to, b.clock.now(), t, photo, voice: voice));
     b.changed();

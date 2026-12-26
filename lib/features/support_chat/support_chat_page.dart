@@ -334,7 +334,7 @@ class _Bubble extends StatelessWidget {
                 if (a.kind == SupportMediaKind.image)
                   ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(a.bytes, height: 180, fit: BoxFit.cover))
                 else
-                  _Voice(a, ink: ink),
+                  VoiceBar(a, ink: ink),
               ],
               if (m.body.isNotEmpty) Text(m.body, style: TextStyle(color: ink, height: 1.5)),
               const SizedBox(height: 2),
@@ -348,16 +348,16 @@ class _Bubble extends StatelessWidget {
 }
 
 /// A recording in a bubble: tap to hear it, tap again to pause.
-class _Voice extends StatefulWidget {
-  const _Voice(this.media, {required this.ink});
+class VoiceBar extends StatefulWidget {
+  const VoiceBar(this.media, {super.key, required this.ink});
   final SupportMedia media;
   final Color ink;
 
   @override
-  State<_Voice> createState() => _VoiceState();
+  State<VoiceBar> createState() => _VoiceBarState();
 }
 
-class _VoiceState extends State<_Voice> {
+class _VoiceBarState extends State<VoiceBar> {
   AudioPlayer? _player;
   bool _playing = false;
 

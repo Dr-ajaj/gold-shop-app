@@ -1,5 +1,17 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gold_shop_app/core/config/shop_config.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/data/fake/fake_backend.dart' show FakeVoiceRecorder;
+import 'package:gold_shop_app/features/chat/chat_pages.dart';
+import 'package:gold_shop_app/features/chat/chat_providers.dart';
+import 'package:gold_shop_app/features/support_chat/support_chat_page.dart' show VoiceBar;
+import 'package:material_ui/material_ui.dart';
 
 class _Clock implements AppClock {
   DateTime at = DateTime(2026, 11, 5, 12);
@@ -44,7 +56,7 @@ void main() {
     final chat = f.chat!..replyAfter = const Duration(milliseconds: 20);
     Future<ChatContact> rami() async => (await chat.watch().first).firstWhere((c) => c.id == 'm1');
 
-    await chat.send('m1', voice: const Duration(seconds: 7));
+    await chat.send('m1', voice: SupportMedia.voice(Uint8List(4), const Duration(seconds: 7)));
     var r = await rami();
     expect(r.typing, isTrue);
     expect(r.last!.summary, 'رسالة صوتية');
@@ -53,7 +65,6 @@ void main() {
     r = await rami();
     expect(r.typing, isFalse);
     expect(r.last!.mine, isFalse);
-    await expectLater(chat.send('m1', voice: const Duration(minutes: 3)), throwsA(isA<DataException>()));
   });
 
   test('empty and forbidden messages are refused; real shops have no chat', () async {
@@ -61,5 +72,44 @@ void main() {
     await expectLater(f.chat!.send('m1', text: '  '), throwsA(isA<DataException>()));
     await expectLater(f.chat!.send('m0', text: 'أنا'), throwsA(isA<DataException>()));
     expect(FakeBackend(signedInAs: Role.owner).chat, isNull);
+  });
+
+  testWidgets('the microphone sends a recording, or drops it', (t) async {
+    final shop = ShopConfig.fromJson('dar_dahab', (jsonDecode(File('shops/dar_dahab/shop.json').readAsStringSync()) as Map).cast<String, Object?>());
+    final f = FakeBackend(signedInAs: Role.owner, showcase: true);
+    f.chat!.replyAfter = const Duration(seconds: 4);
+    await t.pumpWidget(ProviderScope(
+      overrides: [
+        dataBackendProvider.overrideWithValue(DataBackend.fake(f)),
+        chatRecorderProvider.overrideWithValue(FakeVoiceRecorder(f)),
+      ],
+      child: MaterialApp(
+        theme: buildTheme(shop.colors),
+        home: const Directionality(textDirection: TextDirection.rtl, child: ChatPage('m1')),
+      ),
+    ));
+    await t.pump();
+    await t.pump();
+    Future<void> tap(String key) async {
+      await t.tap(find.byKey(ValueKey(key)));
+      await t.pump();
+      await t.pump();
+    }
+
+    await tap('chatMic');
+    await t.pump(const Duration(seconds: 2));
+    expect(find.text('0:02'), findsOneWidget);
+    await tap('chatDiscard');
+    expect(find.byType(VoiceBar), findsNothing);
+
+    await tap('chatMic');
+    await tap('chatSendVoice');
+    expect(find.byType(VoiceBar), findsOneWidget);
+    expect(find.text('يكتب الآن…'), findsOneWidget);
+    await t.pump(const Duration(seconds: 5));
+    await t.pump();
+    expect(find.text('يكتب الآن…'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
   });
 }
