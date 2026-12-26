@@ -19,11 +19,7 @@ on:
         type: choice
         options: ['auto', 'true', 'false']
         default: 'auto'
-  push:
-    tags: ['v*']
-    # A pushed version bump (higher +build in pubspec.yaml) releases by itself.
-    branches: [main]
-    paths: ['pubspec.yaml']
+  # SideStore releases are paused (iPhone / Mac use the web version): run by hand only.
 
 concurrency:
   group: release-ios-${{ github.event.inputs.shop || 'dar_dahab' }}
