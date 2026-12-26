@@ -19,7 +19,6 @@ class AboutPage extends ConsumerWidget {
     final c = context.shop;
     final shop = ref.watch(shopConfigProvider);
     final version = ref.watch(appVersionProvider);
-    final paid = ref.watch(freeExpiryProvider).value == null;
     final url = downloadPageUrl(shop.shopId);
     // «حساب العرض»: the real owner's name is not shown to visitors.
     final showcase = ref.watch(authServiceProvider).current.user?.email == Showcase.email;
@@ -44,7 +43,7 @@ class AboutPage extends ConsumerWidget {
             children: [
               ListRow(title: 'الإصدار', trailing: Text('v$version', key: const ValueKey('aboutVersion'), textDirection: TextDirection.ltr, style: numberStyle(c, size: 14, weight: FontWeight.w500))),
               ListRow(title: 'المالك: $ownerName', trailing: Text('#${shop.customerNo}', key: const ValueKey('aboutCustomer'), style: TextStyle(fontSize: 13, color: c.label))),
-              ListRow(title: 'النوع', trailing: Text(paid ? 'نسخة مدفوعة' : 'نسخة مجانية (SideStore)', style: TextStyle(fontSize: 13, color: c.label))),
+              ListRow(title: 'النوع', trailing: Text('نسخة مدفوعة', style: TextStyle(fontSize: 13, color: c.label))),
             ],
           ),
           ShopCard(
