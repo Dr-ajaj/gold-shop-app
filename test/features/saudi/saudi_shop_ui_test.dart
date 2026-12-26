@@ -129,9 +129,10 @@ void main() {
       for (final r in rows) {
         expect(find.byKey(ValueKey('row_$r')), findsOneWidget, reason: r);
       }
-      // Removed on 2026-12-26: the shop's numbers stay hidden from the developer.
-      expect(find.byKey(const ValueKey('row_الدعم الفني')), findsNothing);
     }
+    // 2026-12-26: the owner can allow the developer to see the numbers here,
+    // in the Saudi app too (it stays masked until the owner turns it on).
+    expect(find.byKey(const ValueKey('row_الدعم الفني')), findsOneWidget);
   });
 
   testWidgets('the home prices follow the chosen currency; its word is small, on the left', (t) async {

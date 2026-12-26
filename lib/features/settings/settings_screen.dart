@@ -9,7 +9,6 @@ import 'package:gold_shop_app/core/layout/landscape.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
-import 'package:gold_shop_app/data/showcase.dart' show saudiModeProvider;
 import 'package:gold_shop_app/features/devices/devices_page.dart';
 import 'package:gold_shop_app/features/admin/admin_screen.dart';
 import 'package:gold_shop_app/features/pieces/pieces_page.dart';
@@ -173,8 +172,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _Row(Icons.devices_rounded, tr('الأجهزة'), () => tr('الموافقة على الأجهزة وقفلها'), () => _push(const DevicesPage()), badge: devices!.waiting.isEmpty ? null : tr('{0} بانتظار الموافقة', [fCount(devices.waiting.length)])),
               if (role?.canSeeActivity ?? false)
                 _Row(Icons.format_list_bulleted, tr('سجل النشاط'), () => lastLog == null ? '—' : tr('آخر نشاط: {0} · {1}', [hmOf(lastLog.at), lastLog.who]), tool(const ActivityPage()), locked: !toolsOpen),
-              // Not in the Saudi app: the developer never sees the numbers.
-              if (isOwner && !ref.watch(saudiModeProvider))
+              // The shop owner decides, and sees the switch (2026-12-26): the
+              // developer's view of the numbers stays masked until the owner
+              // allows it here, in the Saudi app too.
+              if (isOwner)
                 _Row(
                   Icons.support_agent_outlined,
                   tr('الدعم الفني'),
