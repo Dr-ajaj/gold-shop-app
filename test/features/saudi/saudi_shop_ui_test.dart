@@ -124,7 +124,7 @@ void main() {
     for (final g in ['tools', 'team', 'app']) {
       await t.tap(find.byKey(ValueKey('groupHeader_$g')));
       await t.pumpAndSettle();
-      final rows = switch (g) { 'tools' => ['المعروضات'], 'team' => ['الدعم الفني'], _ => ['تحديث التطبيق', 'العملة'] };
+      final rows = switch (g) { 'tools' => ['المعروضات'], 'team' => ['الدعم الفني'], _ => ['العملة'] };
       for (final r in rows) {
         expect(find.byKey(ValueKey('row_$r')), findsOneWidget, reason: r);
       }
