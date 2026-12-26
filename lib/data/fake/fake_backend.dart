@@ -13,6 +13,7 @@ import '../sync/write_lock.dart';
 import '../watch.dart';
 import 'fake_admin.dart';
 import 'fake_branches.dart';
+import 'fake_chat.dart';
 import 'fake_devices.dart';
 import 'fake_drafts.dart';
 import 'fake_pieces.dart';
@@ -64,6 +65,8 @@ class FakeBackend {
     if (seed) _seed();
     if (seed && openTools) _seedTools();
     if (seed) branches?.seed();
+    if (showcase) chat = FakeChat(this);
+    if (seed) chat?.seed();
     if (signedInAs != null) auth.signInAs(signedInAs);
   }
 
@@ -117,6 +120,9 @@ class FakeBackend {
 
   /// «الأفرع»; only the showcase account has them.
   BranchStore? branches;
+
+  /// «المراسلة»; only the showcase account has it.
+  FakeChat? chat;
 
   /// «فعّل الإشعارات» in the demo: only remembers the tap.
   final FakePush push = FakePush();

@@ -7,6 +7,7 @@ export 'contracts.dart';
 export 'fake/fake_admin.dart' show FakeAdminRepository, FakeInvitesRepository, FakeLicenseService, fakeUserId;
 export 'fake/fake_devices.dart' show FakeDevices;
 export 'fake/fake_backend.dart' show FakeBackend, FakeAuthService, FakePricesService, FakeSyncService;
+export 'chat/chat.dart';
 export 'fake/fake_branches.dart' show BranchStore, Movement, MovementKind, StockMode, Transfer;
 export 'providers.dart';
 export 'sync/feature_store.dart' show FeatureStore, Features, StaffQuota, staffLimitMessage, staffLimitError, isStaffLimitMessage, pieceLimitMessage, isFeatureLimitMessage;
