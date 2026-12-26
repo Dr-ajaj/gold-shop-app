@@ -264,7 +264,13 @@ class AuthEvent {
   /// e.g. `access_expired`.
   final String detail;
 
-  String get outcomeAr => detail == 'access_expired' ? 'مرفوض — انتهت الصلاحية' : outcome.labelAr;
+  String get outcomeAr => switch (detail) {
+    'access_expired' => 'مرفوض — انتهت الصلاحية',
+    'device_pending' || 'device_unregistered' => 'مرفوض — الجهاز بانتظار الموافقة',
+    'device_blocked' => 'مرفوض — الجهاز محظور',
+    'owner_locked' => 'مرفوض — قفله صاحب المحل',
+    _ => outcome.labelAr,
+  };
 
   String get providerAr => switch (provider) {
     'google' => 'Google',

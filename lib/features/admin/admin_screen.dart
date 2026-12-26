@@ -14,7 +14,6 @@ import 'admin_events.dart';
 import 'admin_members.dart';
 import 'admin_presence.dart';
 import 'admin_providers.dart';
-import 'backup_key_button.dart';
 
 enum _Tab { license, members, presence, events }
 
@@ -125,8 +124,6 @@ class _AdminScreenState extends ConsumerState<AdminScreen> {
                       ),
                       const SizedBox(height: 8),
                     ],
-                    const BackupKeyButton(),
-                    const SizedBox(height: 8),
                     PillButton('تسجيل الخروج', kind: BtnKind.danger, block: true, onPressed: _logout),
                   ],
                 ),

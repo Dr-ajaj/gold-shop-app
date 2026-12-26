@@ -1,3 +1,35 @@
+import 'package:web/web.dart' as web;
+
 import 'sync_queue.dart';
 
-Future<KeyValueStore> openDeviceStore(String shopId) async => MemoryStore();
+Future<KeyValueStore> openDeviceStore(String shopId) async => WebStore(shopId);
+
+/// The browser keeps no shop data, only what tells the server it is the same
+/// browser: without it every page load was a new device («حماية الأجهزة»)
+/// and one more line in the sign-in log.
+class WebStore extends MemoryStore {
+  WebStore(this.shopId);
+  final String shopId;
+
+  static const kept = {'device_id', 'auth_logged'};
+  String _name(String key) => 'shop.$shopId.$key';
+
+  @override
+  Future<String?> read(String key) async {
+    if (!kept.contains(key)) return super.read(key);
+    try {
+      return web.window.localStorage.getItem(_name(key)) ?? await super.read(key);
+    } catch (_) {
+      return super.read(key); // storage closed by the browser's settings
+    }
+  }
+
+  @override
+  Future<void> write(String key, String value) async {
+    await super.write(key, value);
+    if (!kept.contains(key)) return;
+    try {
+      web.window.localStorage.setItem(_name(key), value);
+    } catch (_) {}
+  }
+}
