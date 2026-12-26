@@ -21,7 +21,6 @@ import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/backup/backup_crypto.dart';
 import 'package:gold_shop_app/data/backup/backup_vault_base.dart';
-import 'package:gold_shop_app/features/admin/backup_key_button.dart';
 import 'package:gold_shop_app/features/export/file_delivery.dart';
 import 'package:gold_shop_app/features/storage/device_backup_card.dart';
 import 'package:gold_shop_app/features/storage/storage_page.dart';
@@ -174,12 +173,5 @@ void main() {
       await _settle(tester);
     }
     await save(tester, 'restore_2_contents');
-  });
-
-  testWidgets('developer key', (tester) async {
-    await pump(tester, const Scaffold(body: Center(child: Padding(padding: EdgeInsets.all(16), child: BackupKeyButton()))), const Size(390, 700), make());
-    await save(tester, 'backup_4_key_button');
-    await tester.tap(find.byKey(const ValueKey('adminBackupKey')));
-    await save(tester, 'backup_5_key_dialog');
   });
 }
