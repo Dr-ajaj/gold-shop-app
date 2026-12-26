@@ -58,20 +58,9 @@
   </section>
 
   <section class="card" id="c-ios" data-os="ios">
-    <h2>آيفون / آيباد</h2>
+    <h2>آيفون / آيباد / ماك</h2>
     <a class="btn" id="l-web" href="app/">افتح نسخة الويب</a>
-    <p class="note">من Safari: مشاركة ← «إضافة إلى الشاشة الرئيسية» لتصير مثل التطبيق.</p>
-    <hr style="border:0;border-top:1px solid var(--gold);opacity:.25;margin:14px 0">
-    <p>التطبيق يُثبَّت عبر <b>SideStore</b> (دون متجر Apple).</p>
-    <ol>
-      <li>ثبّت SideStore مرة واحدة من الكمبيوتر حسب الدليل الرسمي: <span class="url">https://sidestore.io</span></li>
-      <li>افتح SideStore ثم Sources ثم زر +، والصق رابط المصدر التالي (أو امسح الرمز):</li>
-    </ol>
-    <span class="url" id="src-url">https://dr-ajaj.github.io/dardahab/sidestore-source.json</span>
-    <div class="qr"><img src="sidestore-qr.svg" alt="QR"></div>
-    <a class="btn" id="l-sidestore" href="#">فتح في SideStore</a>
-    <a class="btn alt" id="l-ipa" href="#" aria-disabled="true">تحميل ملف IPA مباشرة</a>
-    <p class="note">بعد إضافة المصدر اختر التطبيق ثم Install. التحديثات تظهر تلقائياً داخل SideStore.</p>
+    <p class="note">من Safari: مشاركة ← «إضافة إلى الشاشة الرئيسية» (وعلى الماك: ملف ← «إضافة إلى Dock») ليصير مثل التطبيق.</p>
   </section>
 
   <p class="note" style="text-align:center"><a href="#" id="all" style="color:var(--gold)">عرض كل المنصات</a></p>
@@ -81,7 +70,7 @@
 (function () {
   var ua = navigator.userAgent || "";
   var os = /android/i.test(ua) ? "android"
-    : (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) ? "ios"
+    : (/iPhone|iPad|iPod/i.test(ua) || /Macintosh/.test(ua)) ? "ios"
     : /Windows/i.test(ua) ? "windows" : "all";
 
   function show(target) {
@@ -105,12 +94,6 @@
     document.getElementById("c-join").hidden = false;
   }
 
-  var base = location.href.replace(/[^\/]*$/, "");
-  var src = base + "sidestore-source.json";
-  document.getElementById("src-url").textContent = src;
-  var side = document.getElementById("l-sidestore");
-  side.href = "sidestore://source?url=" + encodeURIComponent(src);
-
   fetch("latest.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
     if (d.name_ar) { document.getElementById("title").textContent = d.name_ar; document.title = "تحميل تطبيق " + d.name_ar; }
     document.getElementById("ver").textContent = d.version;
@@ -118,7 +101,6 @@
     link("l-android", p.android && p.android.url);
     link("l-windows", p.windows && (p.windows.installer_url || p.windows.url));
     if (p.windows && p.windows.installer_url) link("l-winzip", p.windows.zip_url);
-    link("l-ipa", p.ios && p.ios.url);
     if (!d.version || d.version === "0.0.0") document.getElementById("soon").style.display = "block";
   }).catch(function () { document.getElementById("soon").style.display = "block"; });
 })();
