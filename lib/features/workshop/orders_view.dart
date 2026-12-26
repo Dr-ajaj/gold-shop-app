@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
+import 'package:gold_shop_app/core/layout/landscape.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 import 'package:gold_shop_app/data/data.dart';
@@ -25,7 +26,10 @@ String nextStepLabel(OrderStatus s) => switch (s) {
 };
 
 class OrdersView extends ConsumerStatefulWidget {
-  const OrdersView({super.key, required this.kind});
+  const OrdersView({super.key, required this.kind, this.lead});
+
+  /// Phone held sideways: the page's head, above this view's own on the start pane.
+  final List<Widget>? lead;
   final OrderKind kind;
   @override
   ConsumerState<OrdersView> createState() => _OrdersViewState();
@@ -96,9 +100,7 @@ class _OrdersViewState extends ConsumerState<OrdersView> {
     final open = list.where((o) => o.status != OrderStatus.delivered).toList();
     final done = list.where((o) => o.status == OrderStatus.delivered).toList();
     final f = _form;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+    final head = <Widget>[
         StatGrid(tiles: [
           StatTile(label: _repair ? tx('تصليحات مفتوحة', 'طلبات إصلاح مفتوحة') : 'طلبات مفتوحة', value: fCount(open.length)),
           StatTile(label: tx('المتبقي على الزبائن ${DispCur.sym}', 'المتبقي على العملاء ${DispCur.sym}'), value: DispCur.amt(open.fold<double>(0, (a, o) => a + o.remaining))),
@@ -113,6 +115,8 @@ class _OrdersViewState extends ConsumerState<OrdersView> {
               onPressed: () => _open(null),
             ),
           ),
+    ];
+    final rows = <Widget>[
         if (f != null)
           OrderFormCard(
             key: _formKey,
@@ -136,8 +140,9 @@ class _OrdersViewState extends ConsumerState<OrdersView> {
             onEdit: () => _open(o),
             onDelete: () => _delete(o),
           ),
-      ],
-    );
+    ];
+    if (widget.lead != null) return LandPanes(start: [...widget.lead!, ...head], end: rows);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...head, ...rows]);
   }
 }
 

@@ -4,6 +4,7 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/core/layout/landscape.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
@@ -17,7 +18,10 @@ import 'workshop_page.dart';
 import 'workshop_providers.dart';
 
 class WorkshopsView extends ConsumerStatefulWidget {
-  const WorkshopsView({super.key});
+  const WorkshopsView({super.key, this.lead});
+
+  /// Phone held sideways: the page's head, above this view's own on the start pane.
+  final List<Widget>? lead;
   @override
   ConsumerState<WorkshopsView> createState() => _WorkshopsViewState();
 }
@@ -43,9 +47,7 @@ class _WorkshopsViewState extends ConsumerState<WorkshopsView> {
     final bal = balancesOf(moves);
     final gold = bal.values.fold(0, (a, b) => a + b.goldUnits) / 10000;
     final wages = WorkshopBalance(0, bal.values.fold(0, (a, b) => a + b.wageCents), bal.values.fold(0, (a, b) => a + b.wageGoldUnits));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+    final head = <Widget>[
         StatGrid(tiles: [
           StatTile(label: tx('ذهب عند الورشات (غ)', 'الذهب لدى الورش (جم)'), value: f4(gold)),
           StatTile(label: 'أجور مستحقة', value: wagesText(wages)),
@@ -73,6 +75,8 @@ class _WorkshopsViewState extends ConsumerState<WorkshopsView> {
             ),
           ),
         ),
+    ];
+    final list = <Widget>[
         if (shops.isEmpty)
           Padding(
             padding: EdgeInsets.symmetric(vertical: 24, horizontal: 8),
@@ -99,8 +103,9 @@ class _WorkshopsViewState extends ConsumerState<WorkshopsView> {
             padding: const EdgeInsets.only(top: 4),
             child: Center(child: SmallText(tx('اضغط على الورشة لتشوف كشف حسابها', 'اضغط على الورشة لعرض كشف حسابها'), size: 12, color: c.label)),
           ),
-      ],
-    );
+    ];
+    if (widget.lead != null) return LandPanes(start: [...widget.lead!, ...head], end: list);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...head, ...list]);
   }
 }
 

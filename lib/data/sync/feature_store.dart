@@ -242,11 +242,17 @@ abstract final class Features {
   /// The e-invoice code on the invoice.
   static const zatca = 'zatca';
 
+  /// «واجهة الجوال بالعرض» (v181, Saudi shops, default-open).
+  static const landscape = 'phone_landscape';
+
+  /// «اللغة» (v181, Saudi shops, default-open): English beside Arabic.
+  static const language = 'app_language';
+
   /// Only carries limits (`karats`).
   static const shopLimits = 'shop_limits';
 
   /// Keys open unless the server knows them and keeps them closed.
-  static const defaultOpen = {autoPrices, settingsTools, photoWebp, cashbox, expenses, customers, reports, zakat, whatsapp, zatca};
+  static const defaultOpen = {autoPrices, settingsTools, photoWebp, cashbox, expenses, customers, reports, zakat, whatsapp, zatca, landscape, language};
 
   /// Follow another key on a server that does not know them.
   static const partOf = {cashbox: settingsTools, expenses: settingsTools};

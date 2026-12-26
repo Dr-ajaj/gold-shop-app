@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/layout/adaptive.dart';
+import '../../core/layout/landscape.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/widgets.dart';
 import '../../data/data.dart';
@@ -41,6 +42,17 @@ class ReportsScreen extends ConsumerWidget {
     final ym = ref.watch(reportMonthProvider);
     final cur = ref.watch(todayProvider).substring(0, 7);
     final desktop = isDesktopLayout(context);
+    ref.watch(landscapeProvider);
+    if (isPhoneLandscape(context)) {
+      return SafeArea(
+        bottom: false,
+        child: data.when(
+          data: (d) => _Body(data: d, ym: ym, cur: cur, landscape: true),
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => const Center(child: Text('تعذّر تحميل البيانات')),
+        ),
+      );
+    }
     Widget list(double side) => ListView(
       padding: EdgeInsets.fromLTRB(side, 0, side, 28),
       children: [
@@ -90,10 +102,10 @@ class _Card extends StatelessWidget {
 }
 
 class _Body extends ConsumerWidget {
-  const _Body({required this.data, required this.ym, required this.cur, this.desktop = false});
+  const _Body({required this.data, required this.ym, required this.cur, this.desktop = false, this.landscape = false});
   final ExportData data;
   final String ym, cur;
-  final bool desktop;
+  final bool desktop, landscape;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -202,6 +214,12 @@ class _Body extends ConsumerWidget {
               ],
             ),
     );
+    if (landscape) {
+      return LandPanes(
+        start: [Padding(padding: const EdgeInsets.fromLTRB(2, 0, 2, 10), child: Text('التقارير', style: Theme.of(context).textTheme.headlineLarge)), summary],
+        end: [chart, karats, items, ExportCard(initialFrom: '$ym-01')],
+      );
+    }
     if (desktop) {
       Widget pair(Widget a, Widget b) => Row(
         crossAxisAlignment: CrossAxisAlignment.start,

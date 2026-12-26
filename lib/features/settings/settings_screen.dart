@@ -4,6 +4,7 @@ import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
+import 'package:gold_shop_app/core/layout/landscape.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
@@ -43,6 +44,9 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final _open = <String, bool>{};
+
+  /// Group shown beside the list (phone held sideways).
+  String _pane = 'tools';
 
   /// «العملة» of the showcase: every amount, typed or shown, follows it.
   Future<void> _pickCurrency() async {
@@ -250,6 +254,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ];
           final title = Padding(padding: const EdgeInsets.only(bottom: 14), child: Text('الإعدادات', style: Theme.of(context).textTheme.headlineLarge));
+          ref.watch(landscapeProvider);
+          if (canSee && isPhoneLandscape(context)) {
+            return LandPanes(
+              start: [
+                title,
+                shopCard,
+                for (final g in groups) _GroupPick(key: ValueKey('groupPick_${g.id}'), group: g, selected: g.id == _pane, onTap: () => setState(() => _pane = g.id)),
+                const SizedBox(height: 4),
+                ...accountAndOut,
+              ],
+              end: [ListCard(children: _groupRows(groups.firstWhere((g) => g.id == _pane)))],
+            );
+          }
           final desktop = isDesktopLayout(context);
           return SingleChildScrollView(
             padding: desktop ? const EdgeInsets.fromLTRB(24, 22, 24, 24) : const EdgeInsets.fromLTRB(16, 16, 16, 24),
@@ -337,6 +354,59 @@ class _Group {
   final List<_Row> rows;
 }
 
+List<Widget> _groupRows(_Group group) => [
+  for (final r in group.rows)
+    ListRow(
+      key: ValueKey('row_${r.title}'),
+      leading: LockBadge(locked: r.locked, child: IconBox(r.icon)),
+      title: r.title,
+      subtitle: r.sub(),
+      trailing: r.trailing ?? (r.badge == null ? null : TagPill(r.badge!, kind: TagKind.paid)),
+      chevron: r.chevron,
+      onTap: r.onTap,
+    ),
+];
+
+/// A group's pill while its rows show beside it (phone held sideways).
+class _GroupPick extends StatelessWidget {
+  const _GroupPick({super.key, required this.group, required this.selected, required this.onTap});
+  final _Group group;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          height: 52,
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            color: selected ? c.value : c.card,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: selected ? c.value : c.line, width: .5),
+          ),
+          child: Row(
+            children: [
+              Expanded(child: Text(group.title, style: TextStyle(fontFamily: AppFonts.heading, fontSize: 16, fontWeight: FontWeight.w700, color: selected ? c.card : c.value))),
+              Text('${group.rows.length}', style: TextStyle(fontSize: 12, color: selected ? c.card : c.label)),
+              const SizedBox(width: 10),
+              Icon(Icons.chevron_right, size: 20, color: selected ? c.card : c.label),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Collapsed group: pill header that expands into its rows.
 class _GroupTile extends StatelessWidget {
   const _GroupTile({super.key, required this.group, required this.open, required this.onToggle});
@@ -384,18 +454,7 @@ class _GroupTile extends StatelessWidget {
             child: open
                 ? ListCard(
                     flatTop: true,
-                    children: [
-                      for (final r in group.rows)
-                        ListRow(
-                          key: ValueKey('row_${r.title}'),
-                          leading: LockBadge(locked: r.locked, child: IconBox(r.icon)),
-                          title: r.title,
-                          subtitle: r.sub(),
-                          trailing: r.trailing ?? (r.badge == null ? null : TagPill(r.badge!, kind: TagKind.paid)),
-                          chevron: r.chevron,
-                          onTap: r.onTap,
-                        ),
-                    ],
+                    children: _groupRows(group),
                   )
                 : const SizedBox(width: double.infinity),
           ),

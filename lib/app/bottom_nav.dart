@@ -44,7 +44,7 @@ class BottomNav extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            _icon(
+                            tabIcon(
                               tabs[i],
                               locked,
                               Icon(
@@ -77,6 +77,6 @@ class BottomNav extends StatelessWidget {
 }
 
 /// The settings tab carries the «تحديث جديد» dot.
-Widget _icon(AppTab t, Set<int> locked, Widget icon) => t.branch == settingsBranch
+Widget tabIcon(AppTab t, Set<int> locked, Widget icon) => t.branch == settingsBranch
     ? UpdateBadgeDot(child: icon)
     : LockBadge(locked: locked.contains(t.branch), size: 12, child: icon);

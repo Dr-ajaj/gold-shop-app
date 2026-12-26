@@ -7,6 +7,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
+import 'package:gold_shop_app/core/layout/landscape.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
@@ -39,6 +40,29 @@ class _WorkshopScreenState extends ConsumerState<WorkshopScreen> {
     final anyOpen = open.values.any((v) => v);
     final seg = _seg != null && open[_seg]! ? _seg! : _Seg.values.firstWhere((s) => open[s]!, orElse: () => _Seg.workshops);
     final shown = _lockedTap ?? seg;
+    final segs = SegControl<_Seg>(
+                    semanticsLabel: 'أقسام الورشة',
+                    options: [(_Seg.workshops, tx('الورشات', 'الورش')), (_Seg.custom, 'التفصيل'), (_Seg.repairs, tx('التصليح', 'الإصلاح'))],
+                    selected: _lockedTap ?? seg,
+                    locked: {for (final s in _Seg.values) if (!open[s]!) s},
+                    onLockedTap: (s) => setState(() => _lockedTap = s),
+                    onChanged: (s) => setState(() {
+                      _seg = s;
+                      _lockedTap = null;
+                    }),
+                  );
+    ref.watch(landscapeProvider);
+    if (anyOpen && _lockedTap == null && isPhoneLandscape(context)) {
+      final lead = [Text('الورشة', style: Theme.of(context).textTheme.headlineLarge), const SizedBox(height: 10), segs];
+      return SafeArea(
+        bottom: false,
+        child: switch (seg) {
+          _Seg.workshops => WorkshopsView(lead: lead),
+          _Seg.custom => OrdersView(key: const ValueKey('customOrders'), kind: OrderKind.custom, lead: lead),
+          _Seg.repairs => OrdersView(key: const ValueKey('repairs'), kind: OrderKind.repair, lead: lead),
+        },
+      );
+    }
     return SafeArea(
       bottom: false,
       child: SingleChildScrollView(
@@ -57,17 +81,7 @@ class _WorkshopScreenState extends ConsumerState<WorkshopScreen> {
                   LockedToolNote(tx('الورشة مقفلة لهذا المحل. هذا شكلها فقط، والأرقام أمثلة.', 'الورشة غير مفعّلة لهذا المحل. هذا عرض توضيحي فقط، والأرقام أمثلة.')),
                   LockedLook(message: tx('الورشة مقفلة لهذا المحل', 'الورشة غير مفعّلة لهذا المحل'), child: WorkshopLook()),
                 ] else ...[
-                  SegControl<_Seg>(
-                    semanticsLabel: 'أقسام الورشة',
-                    options: [(_Seg.workshops, tx('الورشات', 'الورش')), (_Seg.custom, 'التفصيل'), (_Seg.repairs, tx('التصليح', 'الإصلاح'))],
-                    selected: _lockedTap ?? seg,
-                    locked: {for (final s in _Seg.values) if (!open[s]!) s},
-                    onLockedTap: (s) => setState(() => _lockedTap = s),
-                    onChanged: (s) => setState(() {
-                      _seg = s;
-                      _lockedTap = null;
-                    }),
-                  ),
+                  segs,
                   if (_lockedTap != null) ..._locked(_lockedTap!) else
                     switch (shown) {
                       _Seg.workshops => const WorkshopsView(),

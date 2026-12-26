@@ -8,6 +8,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import 'close_x.dart';
+import 'landscape.dart';
 
 /// Window width from which the desktop layout is used.
 const desktopBreakpoint = 1000.0;
@@ -19,7 +20,7 @@ const desktopDialogWidth = 560.0;
 const desktopPageWidth = 900.0;
 
 /// True when the window is wide enough for the desktop layout.
-bool isDesktopLayout(BuildContext context) => MediaQuery.sizeOf(context).width >= desktopBreakpoint;
+bool isDesktopLayout(BuildContext context) => MediaQuery.sizeOf(context).width >= desktopBreakpoint && !isPhoneLandscape(context);
 
 /// Barrier colour shared with the bottom sheets.
 const kSheetBarrier = Color(0x612B1F1A);

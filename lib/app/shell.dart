@@ -7,6 +7,8 @@ import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/shops/shop_screens.dart' show NavBuilder;
 
+import 'package:gold_shop_app/core/layout/landscape.dart';
+import 'side_rail.dart';
 import 'bottom_nav.dart';
 import 'desktop_panel.dart';
 
@@ -121,6 +123,27 @@ class AppShell extends ConsumerWidget {
       );
     }
     final body = saudi ? TabSwipe(onSwipe: swipe, child: shell) : shell;
+    ref.watch(landscapeProvider);
+    if (isPhoneLandscape(context) && bottomNav == null) {
+      return backHome(
+        Scaffold(
+          body: Row(
+            children: [
+              SideRail(tabs: tabs, index: selected, onTap: go, locked: locked),
+              // The camera cut-out on the bar's side is the bar's business.
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeRight: Directionality.of(context) == TextDirection.rtl,
+                  removeLeft: Directionality.of(context) == TextDirection.ltr,
+                  child: body,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return backHome(Scaffold(body: body, bottomNavigationBar: bottomNav?.call(tabs: tabs, index: selected, onTap: go, locked: locked) ?? BottomNav(tabs: tabs, index: selected, onTap: go, locked: locked)));
   }
 }

@@ -2,6 +2,7 @@ import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
+import 'package:gold_shop_app/core/layout/landscape.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
@@ -53,18 +54,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
     final desktop = isDesktopLayout(context);
     final branches = watchBranches(ref);
     final grouped = branches != null && branches.view == null;
-    return SafeArea(
-      bottom: false,
-      child: SingleChildScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: desktop ? const EdgeInsets.fromLTRB(24, 22, 24, 24) : const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        child: Center(
-          child: ConstrainedBox(
-            // Desktop: wider readable column.
-            constraints: BoxConstraints(maxWidth: desktop ? desktopPageWidth : 560),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+    final head = <Widget>[
                 Row(
                   children: [
                     Expanded(child: Text(tx('الزبائن', 'العملاء'), style: Theme.of(context).textTheme.headlineLarge)),
@@ -97,7 +87,8 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                     Expanded(child: StatTile(label: 'مستحقات غير مسددة ${DispCur.sym}', value: DispCur.amt(owed), negative: owed > 0)),
                   ],
                 ),
-                const SizedBox(height: 16),
+    ];
+    final rows = <Widget>[
                 if (ref.watch(numbersMaskedProvider))
                   const HiddenDataCard()
                 else if (list.isEmpty)
@@ -111,6 +102,26 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   ]
                 else
                   _list(list),
+    ];
+    ref.watch(landscapeProvider);
+    if (isPhoneLandscape(context)) {
+      return SafeArea(bottom: false, child: LandPanes(start: head, end: rows));
+    }
+    return SafeArea(
+      bottom: false,
+      child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: desktop ? const EdgeInsets.fromLTRB(24, 22, 24, 24) : const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        child: Center(
+          child: ConstrainedBox(
+            // Desktop: wider readable column.
+            constraints: BoxConstraints(maxWidth: desktop ? desktopPageWidth : 560),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ...head,
+                const SizedBox(height: 16),
+                ...rows,
               ],
             ),
           ),

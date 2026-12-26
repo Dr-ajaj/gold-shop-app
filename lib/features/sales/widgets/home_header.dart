@@ -56,6 +56,40 @@ class HomeHeader extends ConsumerWidget {
   }
 }
 
+/// The header and the month-net bar in one line (phone held sideways).
+class LandHomeBar extends ConsumerWidget {
+  const LandHomeBar({super.key, required this.showNet});
+  final bool showNet;
+
+  static const height = 52.0;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.shop;
+    final shop = ref.watch(shopConfigProvider);
+    return Container(
+      height: height,
+      decoration: BoxDecoration(color: c.soft, border: Border(bottom: BorderSide(color: c.line, width: .5))),
+      child: Row(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 12, 0),
+              child: Row(
+                children: [
+                  Expanded(child: SizedBox(height: 32, child: _chips(context, themed: ref.watch(activeSeasonalThemeProvider) != null))),
+                  GoldLogo(width: 62, maskAsset: shop.logoMaskAsset, semanticLabel: shop.nameAr),
+                ],
+              ),
+            ),
+          ),
+          Expanded(child: showNet ? const MonthNetBar(plain: true) : const SizedBox()),
+        ],
+      ),
+    );
+  }
+}
+
 /// Account chip on the reading-start side, free-version badge at the end
 /// (the «تحديث جديد» chip before it while an update waits, and the round
 /// «شو الجديد» chip before that while a release video waits).
@@ -86,7 +120,10 @@ void _openFreeVersion(BuildContext context) =>
 
 /// Sticky «صافي MM/YYYY (غ)» bar with month arrows.
 class MonthNetBar extends ConsumerWidget {
-  const MonthNetBar({super.key});
+  const MonthNetBar({super.key, this.plain = false});
+
+  /// Inside [LandHomeBar]: no background of its own.
+  final bool plain;
 
   static const height = 53.0;
 
@@ -103,8 +140,8 @@ class MonthNetBar extends ConsumerWidget {
       label: 'صافي الشهر',
       child: Container(
         height: height,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
+        padding: plain ? const EdgeInsetsDirectional.fromSTEB(4, 0, 11, 0) : const EdgeInsets.symmetric(horizontal: 12),
+        decoration: plain ? null : BoxDecoration(
           color: c.soft,
           border: Border.symmetric(horizontal: BorderSide(color: c.line, width: .5)),
         ),
