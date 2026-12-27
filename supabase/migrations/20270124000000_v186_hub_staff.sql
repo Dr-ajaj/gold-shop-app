@@ -181,6 +181,9 @@ begin
    where p.pronamespace = 'public'::regnamespace and p.proname = p_do and p.prokind = 'f'
    order by p.pronargs desc limit 1;
   if f.oid is null then raise exception 'not on this server' using errcode = '42883'; end if;
+  if p_do = 'admin_set_license' then -- keeps the admin's note as it is
+    a := a || jsonb_build_object('p_note', (select license_note from public.shops where id = (a ->> 'p_shop')::uuid));
+  end if;
   for i in 1 .. f.total loop
     n := f.names[i];
     if a ? n then
@@ -196,9 +199,6 @@ begin
     raise exception 'bad request' using errcode = '22023';
   end if;
   perform private.staff_check(p_do, a, v_keys);
-  if p_do = 'admin_set_license' then -- keeps the admin's note as it is
-    a := a || jsonb_build_object('p_note', (select license_note from public.shops where id = (a ->> 'p_shop')::uuid));
-  end if;
 
   -- From here to the end of the act this transaction speaks for the developer,
   -- under the employee's own name.
