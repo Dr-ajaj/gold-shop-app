@@ -9,6 +9,7 @@ import 'package:gold_shop_app/core/layout/landscape.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:gold_shop_app/features/customers/customer_picker.dart';
 import 'package:gold_shop_app/features/sales/sales_providers.dart' show customersProvider, selKaratProvider;
 import 'package:gold_shop_app/features/sales/widgets/sale_form.dart' show formKarats;
@@ -100,6 +101,9 @@ class _OrdersViewState extends ConsumerState<OrdersView> {
     final open = list.where((o) => o.status != OrderStatus.delivered).toList();
     final done = list.where((o) => o.status == OrderStatus.delivered).toList();
     final f = _form;
+    final branches = watchBranches(ref);
+    // An order goes to a workshop of its own branch.
+    final formBranch = branches == null ? null : (f?.order == null ? branches.writeBranch : branches.of(f!.order!.id));
     final head = <Widget>[
         StatGrid(tiles: [
           StatTile(label: _repair ? tx('تصليحات مفتوحة', 'طلبات إصلاح مفتوحة') : tr('طلبات مفتوحة'), value: fCount(open.length)),
@@ -122,7 +126,7 @@ class _OrdersViewState extends ConsumerState<OrdersView> {
             key: _formKey,
             kind: widget.kind,
             editing: f.order,
-            workshops: shops,
+            workshops: [for (final w in shops) if (formBranch == null || branches!.of(w.id) == formBranch) w],
             onClose: () => setState(() => _form = null),
           ),
         if (list.isEmpty)
@@ -130,8 +134,7 @@ class _OrdersViewState extends ConsumerState<OrdersView> {
             padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
             child: Center(child: SmallText(_repair ? tx('لا توجد تصليحات', 'لا توجد طلبات إصلاح') : tx('لا توجد طلبات تفصيل', 'لا توجد طلبات تفصيل'), size: 16)),
           ),
-        for (final o in [...open, ...done])
-          OrderCard(
+        ...byBranch(context, branches, [...open, ...done], (o) => o.id, (o) => OrderCard(
             order: o,
             customer: o.customerId == null ? null : names[o.customerId],
             workshop: o.workshopId == null ? null : wsNames[o.workshopId],
@@ -139,7 +142,7 @@ class _OrdersViewState extends ConsumerState<OrdersView> {
             onNext: () => _advance(o),
             onEdit: () => _open(o),
             onDelete: () => _delete(o),
-          ),
+          )),
     ];
     if (widget.lead != null) return LandPanes(start: [...widget.lead!, ...head], end: rows);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [...head, ...rows]);

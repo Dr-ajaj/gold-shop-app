@@ -81,11 +81,41 @@ void main() {
     expect(s.of(piece.id), second);
     expect(s.transfers.single.received, isTrue);
 
+    // Each branch's own books: he and the owner close the same day, each for one.
+    final day = isoDate(DateTime.now());
+    await f.expenses.add(Expense.create(date: day, category: 'إيجار', amountUsd: 20, note: ''));
+    await f.cashCloses.add(CashClose.create(date: day, expected: const {'cash_sar': 100}, counted: const {'cash_sar': 90}));
+    final hisShop = await f.workshops.saveWorkshop(Workshop(id: newId(), name: 'ورشة الملز'));
+    await f.workshops.addMove(WorkshopMove(id: newId(), workshopId: hisShop.id, date: day, kind: MoveKind.goldOut, karat: 21, weight: 3));
+    await f.orders.save(ShopOrder(id: newId(), kind: OrderKind.repair, date: day, title: 'سوار'));
+    await sync(staff);
+    s.show(main);
+    await o.expenses.add(Expense.create(date: day, category: 'إيجار', amountUsd: 70, note: ''));
+    await o.cashCloses.add(CashClose.create(date: day, expected: const {'cash_sar': 500}, counted: const {'cash_sar': 500}));
+    await sync(owner);
+    await sync(staff);
+    expect([for (final e in f.expensesT.values) e.amountUsd], [20], reason: 'nothing of the other branch reaches his phone');
+    expect(f.closesT, hasLength(1));
+    Future<List<Object>> books() async => [
+      for (final e in await o.expenses.watchExpenses().first) e.amountUsd,
+      for (final c in await o.cashCloses.watchCloses().first) c.counted['cash_sar']!,
+      (await o.workshops.watchWorkshops().first).length,
+      (await o.workshops.watchMoves().first).length,
+      (await o.orders.watchOrders(OrderKind.repair).first).length,
+    ];
+    expect(await books(), [70, 500, 0, 0, 0]);
+    s.show(second);
+    expect(await books(), [20, 90, 1, 1, 1]);
+    s.show(null);
+    expect((await books()).toSet(), {70, 20, 500, 90, 1}, reason: 'together: neither close replaced the other');
+
     // Moved to the other branch, his phone lets go of the first one's records.
     s.place(m.id, main);
     await sync(owner);
     await sync(staff);
     expect(f.customersT.keys, [first.id]);
+    expect([for (final e in f.expensesT.values) e.amountUsd], [70]);
+    expect(f.workshopsT, isEmpty);
 
     // The hub closes the tool: one shop again, for both.
     await sql("update public.shop_features set state = 'off' where feature = 'branches';");

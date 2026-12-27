@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
@@ -21,6 +22,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
   late String _date = ref.read(todayProvider);
   final _ctls = <String, TextEditingController>{};
   bool _busy = false;
+  BranchStore? _branches;
 
   @override
   void dispose() {
@@ -30,9 +32,9 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
     super.dispose();
   }
 
-  // Keyed by day + whether a saved close exists, so switching day (or the saved close
+  // Keyed by branch, day + whether a saved close exists, so switching day (or the saved close
   // arriving after the stream loads) shows the right counted values instead of stale ones.
-  String _ck(String key, CashClose? prev) => '$_date|${prev == null ? 'new' : 'saved'}|$key';
+  String _ck(String key, CashClose? prev) => '${_branches?.view}|$_date|${prev == null ? 'new' : 'saved'}|$key';
 
   TextEditingController _ctl(String key, CashClose? prev) => _ctls.putIfAbsent(_ck(key, prev), () {
     final v = prev?.counted[key];
@@ -83,7 +85,10 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
       scrap: ref.watch(scrapOfDayProvider(_date)).value ?? const <ScrapPurchase>[],
       expenses: ref.watch(expensesOfDayProvider(_date)).value ?? const <Expense>[],
     );
-    final prev = ref.watch(closeOfDayProvider(_date)).value;
+    final closes = ref.watch(closesOfDayProvider(_date)).value ?? const <CashClose>[];
+    final branches = _branches = watchBranches(ref);
+    final all = branches != null && branches.view == null;
+    final prev = all ? null : closes.firstOrNull;
     final hidden = ref.watch(numbersMaskedProvider);
     return SubPage(
       title: tr('إغلاق الصندوق اليومي'),
@@ -95,6 +100,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const BranchPicker(),
               ShopCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -108,6 +114,15 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
               ),
               if (hidden)
                 const HiddenDataCard()
+              else if (all)
+                ..._together(context, branches, expected, shown, closes, (id) {
+                  bool mine(String x) => branches.of(x) == id;
+                  return expectedByBucket(day.where((s) => mine(s.id)), dayDebts.where((p) => mine(p.customerId)), (
+                    purchases: out.purchases.where((x) => mine(x.id)),
+                    scrap: out.scrap.where((x) => mine(x.id)),
+                    expenses: out.expenses.where((x) => mine(x.id)),
+                  ));
+                })
               else
               ShopCard(
                 child: Column(
@@ -115,7 +130,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
                     for (var i = 0; i < shown.length; i++) ...[
                       if (i > 0) Divider(color: c.line, height: 20),
                       _BucketRow(
-                        key: ValueKey('${_date}_${prev == null ? 'new' : 'saved'}_${shown[i].key}'),
+                        key: ValueKey('${branches?.view}_${_date}_${prev == null ? 'new' : 'saved'}_${shown[i].key}'),
                         bucket: shown[i],
                         expected: expected[shown[i].key] ?? 0,
                         controller: _ctl(shown[i].key, prev),
@@ -124,7 +139,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
                   ],
                 ),
               ),
-              PillButton(prev != null && !hidden ? tr('تحديث الإغلاق') : tr('إغلاق الصندوق'), block: true, onPressed: () => _save(expected, prev)),
+              if (!all) PillButton(prev != null && !hidden ? tr('تحديث الإغلاق') : tr('إغلاق الصندوق'), block: true, onPressed: () => _save(expected, prev)),
               if (prev != null && !hidden)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
@@ -136,6 +151,83 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
       ),
     );
   }
+}
+
+/// Every branch's drawer at once: what should be there, what was counted once
+/// all of them are closed, and how each one stands. Closing is done branch by
+/// branch.
+List<Widget> _together(
+  BuildContext context,
+  BranchStore s,
+  Map<String, double> expected,
+  List<CashBucket> shown,
+  List<CashClose> closes,
+  Map<String, double> Function(String branch) expectedOf,
+) {
+  final c = context.shop;
+  String money(double v, CashBucket b) => b.isSyp ? liraText(v, LiraMode.newLira) : '${ltr(f2(v))} ${b.unit}';
+  /// «كاش (ريال): ناقص 20.00» for every drawer of one close that is off.
+  List<String> off(CashClose x, Map<String, double> should) => [
+    for (final b in shown)
+      if (x.counted[b.key] case final v? when !isBalanced(cashDiff(v, should[b.key] ?? 0)))
+        '${b.label}: ${tr(cashDiff(v, should[b.key] ?? 0) < 0 ? 'ناقص {0}' : 'زائد {0}', [b.isSyp ? fmtL(cashDiff(v, should[b.key] ?? 0).abs()) : f2(cashDiff(v, should[b.key] ?? 0).abs())])}',
+  ];
+  final close = {for (final id in s.names.keys) id: closes.where((x) => s.of(x.id) == id).firstOrNull};
+  final allClosed = close.values.every((x) => x != null);
+  return [
+    ShopCard(
+      key: const ValueKey('cashTogether'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, b) in shown.indexed) ...[
+            if (i > 0) Divider(color: c.line, height: 20),
+            KvRow(b.label, money(expected[b.key] ?? 0, b), bold: true),
+            if (allClosed) ...[
+              KvRow(tr('المعدود {0}', [b.unit]), money(close.values.fold(0, (a, x) => a + (x!.counted[b.key] ?? 0)), b)),
+              KvRow(tr('الفرق'), ltr(diffText(close.values.fold<double>(0, (a, x) => a + (x!.counted[b.key] ?? 0)) - (expected[b.key] ?? 0), syp: b.isSyp))),
+            ],
+          ],
+        ],
+      ),
+    ),
+    ShopCard(
+      key: const ValueKey('cashBranches'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CardTitle(tr('صندوق كل فرع')),
+          for (final e in s.names.entries)
+            InkWell(
+              key: ValueKey('cashOf_${e.key}'),
+              onTap: () => s.show(e.key),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(e.value, style: TextStyle(fontWeight: FontWeight.w700, color: c.value))),
+                    Expanded(
+                      flex: 2,
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: switch (close[e.key]) {
+                          null => TagPill(tr('لم يُغلق')),
+                          final x => switch (off(x, expectedOf(e.key))) {
+                            [] => TagPill(tr('مطابق ✓'), kind: TagKind.paid),
+                            final l => TagPill(l.join('\n'), kind: TagKind.debt),
+                          },
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          Text(tr('اضغط على الفرع لإغلاق صندوقه'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.label)),
+        ],
+      ),
+    ),
+  ];
 }
 
 class _BucketRow extends StatefulWidget {

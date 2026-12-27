@@ -256,6 +256,9 @@ class FakeBackend {
     hub.notify();
   }
 
+  /// The record is of the branch on the screen; always true in one shop.
+  bool inView(String id) => branches?.visible(id) ?? true;
+
   /// Called after every local write (the Supabase backend queues it for sync).
   void Function(String table, String kind, Map<String, Object?> row)? writeHook;
   void wrote(String table, String kind, Map<String, Object?> row) {
@@ -446,7 +449,7 @@ class _FakeSales implements SalesRepository {
     final today = b.clock.today();
     final uid = b.auth.current.user?.id;
     return b.salesT.values.where((s) {
-      if (s.isDeleted || !(b.branches?.visible(s.id) ?? true)) return false;
+      if (s.isDeleted || !b.inView(s.id)) return false;
       if (r == Role.sales) return s.createdBy == uid && (s.createdAt == null || isoDate(s.createdAt!.toLocal()) == today || s.date == today);
       return r != null;
     }).toList()
@@ -542,7 +545,7 @@ class _FakePurchases implements PurchasesRepository {
   @override
   Stream<List<Purchase>> watchPurchases({DateRange? range}) => b.hub.watch(() {
     if (b.role == null || b.role == Role.sales) return const <Purchase>[];
-    return b.purchasesT.values.where((p) => p.deletedAt == null && (b.branches?.visible(p.id) ?? true) && (range == null || range.contains(p.date))).toList()
+    return b.purchasesT.values.where((p) => p.deletedAt == null && b.inView(p.id) && (range == null || range.contains(p.date))).toList()
       ..sort((x, y) {
         final d = y.date.compareTo(x.date);
         return d != 0 ? d : (y.createdAt ?? DateTime(0)).compareTo(x.createdAt ?? DateTime(0));
@@ -605,7 +608,7 @@ class _FakeCustomers implements CustomersRepository {
   _FakeCustomers(this.b);
   final FakeBackend b;
 
-  List<Customer> _all() => b.role == null ? const [] : (b.customersT.values.where((c) => b.branches?.visible(c.id) ?? true).toList()..sort((x, y) => x.name.compareTo(y.name)));
+  List<Customer> _all() => b.role == null ? const [] : (b.customersT.values.where((c) => b.inView(c.id)).toList()..sort((x, y) => x.name.compareTo(y.name)));
   Iterable<Sale> _liveSales() => b.salesT.values.where((s) => s.counts);
 
   @override
@@ -657,7 +660,7 @@ class _FakeCustomers implements CustomersRepository {
   @override
   Stream<List<DebtPayment>> watchAllDebtPayments({DateRange? range}) => b.hub.watch(() {
     if (b.role == null) return const <DebtPayment>[];
-    return (b.debtPaymentsT.values.where((p) => range == null || range.contains(isoDate(p.paidAt.toLocal()))).toList()
+    return (b.debtPaymentsT.values.where((p) => b.inView(p.customerId) && (range == null || range.contains(isoDate(p.paidAt.toLocal())))).toList()
       ..sort((x, y) => y.paidAt.compareTo(x.paidAt)));
   });
 
@@ -778,7 +781,7 @@ class _FakeExpenses implements ExpensesRepository {
   @override
   Stream<List<Expense>> watchExpenses({DateRange? range}) => b.hub.watch(() {
     if (b.role == null || b.role == Role.sales) return const <Expense>[];
-    return b.expensesT.values.where((e) => range == null || range.contains(e.date)).toList()
+    return b.expensesT.values.where((e) => b.inView(e.id) && (range == null || range.contains(e.date))).toList()
       ..sort((x, y) => y.date.compareTo(x.date));
   });
 
@@ -821,7 +824,7 @@ class _FakeCashCloses implements CashClosesRepository {
 
   List<CashClose> _all() => b.role == null || b.role == Role.sales
       ? const []
-      : (b.closesT.values.toList()..sort((x, y) => (y.createdAt ?? DateTime(0)).compareTo(x.createdAt ?? DateTime(0))));
+      : (b.closesT.values.where((c) => b.inView(c.id)).toList()..sort((x, y) => (y.createdAt ?? DateTime(0)).compareTo(x.createdAt ?? DateTime(0))));
 
   @override
   Stream<List<CashClose>> watchCloses({DateRange? range}) =>

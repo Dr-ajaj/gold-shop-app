@@ -3,6 +3,7 @@ import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/widgets/numbers.dart' show StatCard, StatGrid;
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:gold_shop_app/features/settings/settings_providers.dart' show allExpensesProvider, allSalesProvider;
 import 'package:gold_shop_app/features/settings/widgets/kit.dart' hide StatTile;
 import 'package:material_ui/material_ui.dart';
@@ -51,6 +52,7 @@ class _StudyPageState extends ConsumerState<StudyPage> {
       title: tr('دراسة الجدوى'),
       back: widget.back,
       start: [
+        const BranchPicker(),
         if (pace.months == 0 || need == null || pace.expensesUsd <= 0)
           ShopCard(child: Text(tr('سجّل مبيعات ومصروفات شهر كامل لتظهر دراسة محلك.'), textAlign: TextAlign.center, style: TextStyle(color: c.label, height: 1.6)))
         else

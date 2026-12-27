@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
@@ -112,6 +113,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
     final cats = ref.watch(shopSettingsProvider).value?.expenseCategories ?? Expense.defaultCategories;
     final cat = cats.contains(_cat) ? _cat! : (cats.isEmpty ? Expense.defaultCategories.first : cats.first);
     final expenses = ref.watch(monthExpensesProvider(_ym)).value ?? const <Expense>[];
+    final branches = watchBranches(ref);
     return SubPage(
       title: tx('المصاريف', 'المصروفات'),
       child: Builder(
@@ -121,6 +123,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const BranchPicker(writes: true),
               ShopCard(
                 child: Column(
                   children: [
@@ -165,7 +168,7 @@ class _ExpensesPageState extends ConsumerState<ExpensesPage> {
               else if (list.isEmpty)
                 Padding(padding: const EdgeInsets.all(20), child: Center(child: Text(tx('لا توجد مصاريف في هذا الشهر', 'لا توجد مصروفات في هذا الشهر'), style: TextStyle(color: c.label))))
               else
-                for (final x in list) _ExpenseItem(x: x, onDelete: () => _delete(x)),
+                ...byBranch(context, branches, list, (x) => x.id, (x) => _ExpenseItem(x: x, onDelete: () => _delete(x))),
             ],
           );
         },

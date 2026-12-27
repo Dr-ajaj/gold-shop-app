@@ -34,8 +34,20 @@ String _d(DateTime? t) {
   return '${l.year}-${p(l.month)}-${p(l.day)} ${p(l.hour)}:${p(l.minute)}';
 }
 
-/// Reads every record through the repositories (what this device can see).
+/// Reads every record through the repositories (what this device can see), of
+/// every branch whichever one is on the screen.
 Future<BackupData> collectBackup(WidgetRef ref, {required String shopName}) async {
+  final branches = ref.read(branchesProvider), view = branches?.view;
+  if (view == null) return _collect(ref, shopName);
+  branches!.show(null);
+  try {
+    return await _collect(ref, shopName);
+  } finally {
+    branches.show(view);
+  }
+}
+
+Future<BackupData> _collect(WidgetRef ref, String shopName) async {
   final sales = await ref.read(salesRepoProvider).watchSales().first;
   final purchases = await ref.read(purchasesRepoProvider).watchPurchases().first;
   final expenses = await ref.read(expensesRepoProvider).watchExpenses().first;

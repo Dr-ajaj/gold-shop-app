@@ -9,7 +9,7 @@ import 'package:gold_shop_app/features/export/export_service.dart';
 import 'package:gold_shop_app/features/reports/report_stats.dart';
 import 'package:gold_shop_app/features/reports/reports_screen.dart' show reportMonthProvider;
 import 'package:gold_shop_app/features/diamond/diamond_page.dart' show DiamondPage;
-import 'package:gold_shop_app/features/settings/widgets/kit.dart' show SubPage;
+import 'package:gold_shop_app/features/settings/widgets/kit.dart' show KvRow, SubPage;
 import 'package:material_ui/material_ui.dart';
 
 /// «لوحة المالك»: the month of every branch together or of one, by branch and
@@ -77,6 +77,11 @@ class OwnerPanelPage extends ConsumerWidget {
         for (final k in const [24, 22, 21, 18, 14])
           if (store.stockOf(id, k) case final g when g != 0) (id, k, g),
     ];
+    // What each branch spent this month.
+    final spent = <String, double>{};
+    for (final e in ref.watch(exportDataProvider).value?.expenses ?? const <Expense>[]) {
+      if (e.date.startsWith(ym)) spent[store.of(e.id)] = (spent[store.of(e.id)] ?? 0) + e.amountUsd;
+    }
     return DiamondPage(
       title: title,
       start: [
@@ -119,6 +124,16 @@ class OwnerPanelPage extends ConsumerWidget {
                       ),
                   ],
             key: const ValueKey('ownerStock'),
+          ),
+          if (branches && ref.watch(featureOpenProvider(Features.expenses))) _Card(
+            tr('المصروفات {0}', [LocalCur.sym]),
+            hidden
+                ? const [HiddenDataCard(plain: true)]
+                : [
+                    for (final id in all ? store.names.keys : [store.view!]) KvRow(store.names[id]!, LocalCur.n2(spent[id] ?? 0)),
+                    if (all) KvRow(tr('المجموع'), LocalCur.n2(spent.values.fold<double>(0, (a, v) => a + v)), bold: true),
+                  ],
+            key: const ValueKey('ownerExpenses'),
           ),
       ],
     );

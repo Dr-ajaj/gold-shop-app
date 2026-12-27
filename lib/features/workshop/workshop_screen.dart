@@ -12,6 +12,7 @@ import 'package:gold_shop_app/core/layout/landscape.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/showcase.dart' show saudiModeProvider;
+import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
 import 'package:gold_shop_app/features/tools/locked_tool.dart';
 import 'orders_view.dart';
@@ -55,7 +56,7 @@ class _WorkshopScreenState extends ConsumerState<WorkshopScreen> {
                   );
     ref.watch(landscapeProvider);
     if (anyOpen && _lockedTap == null && isPhoneLandscape(context)) {
-      final lead = [Text(tr('الورشة'), style: Theme.of(context).textTheme.headlineLarge), const SizedBox(height: 10), segs];
+      final lead = [Text(tr('الورشة'), style: Theme.of(context).textTheme.headlineLarge), const SizedBox(height: 10), const BranchPicker(writes: true), segs];
       return SafeArea(
         bottom: false,
         child: switch (seg) {
@@ -83,6 +84,7 @@ class _WorkshopScreenState extends ConsumerState<WorkshopScreen> {
                   LockedToolNote(tx('الورشة مقفلة لهذا المحل. هذا شكلها فقط، والأرقام أمثلة.', 'الورشة غير مفعّلة لهذا المحل. هذا عرض توضيحي فقط، والأرقام أمثلة.')),
                   LockedLook(message: tx('الورشة مقفلة لهذا المحل', 'الورشة غير مفعّلة لهذا المحل'), child: WorkshopLook()),
                 ] else ...[
+                  const BranchPicker(writes: true),
                   segs,
                   if (_lockedTap != null) ..._locked(_lockedTap!) else
                     FingerPager(

@@ -2,6 +2,7 @@
 /// the export card.
 library;
 
+import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:gold_shop_app/core/layout/direction.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -61,6 +62,7 @@ class ReportsScreen extends ConsumerWidget {
           padding: EdgeInsets.fromLTRB(2, desktop ? 22 : 14, 2, 14),
           child: Text(tr('التقارير'), style: Theme.of(context).textTheme.headlineLarge),
         ),
+        const BranchPicker(),
         data.when(
           data: (d) => _Body(data: d, ym: ym, cur: cur, desktop: desktop),
           loading: () => const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
@@ -217,7 +219,7 @@ class _Body extends ConsumerWidget {
     );
     if (landscape) {
       return LandPanes(
-        start: [Padding(padding: const EdgeInsets.fromLTRB(2, 0, 2, 10), child: Text(tr('التقارير'), style: Theme.of(context).textTheme.headlineLarge)), summary],
+        start: [Padding(padding: const EdgeInsets.fromLTRB(2, 0, 2, 10), child: Text(tr('التقارير'), style: Theme.of(context).textTheme.headlineLarge)), const BranchPicker(), summary],
         end: [chart, karats, items, ExportCard(initialFrom: '$ym-01')],
       );
     }

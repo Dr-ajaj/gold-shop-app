@@ -67,7 +67,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                const BranchPicker(),
+                const BranchPicker(writes: true),
                 if (branches == null || _searching) TextField(
                   key: const ValueKey('cSearch'),
                   autofocus: _searching,

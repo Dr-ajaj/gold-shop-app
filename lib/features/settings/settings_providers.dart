@@ -64,8 +64,9 @@ final monthExpensesProvider = StreamProvider.family<List<Expense>, String>(
   (ref, ym) => ref.watch(expensesRepoProvider).watchExpenses(range: DateRange.month(ym)),
 );
 
-final closeOfDayProvider = StreamProvider.family<CashClose?, String>(
-  (ref, day) => ref.watch(cashClosesRepoProvider).watchForDate(day),
+/// Closes of [day], newest first: one, or one for each branch.
+final closesOfDayProvider = StreamProvider.family<List<CashClose>, String>(
+  (ref, day) => ref.watch(cashClosesRepoProvider).watchCloses(range: DateRange.day(day)),
 );
 
 final membersProvider = StreamProvider<List<Member>>((ref) => ref.watch(membersRepoProvider).watchMembers());

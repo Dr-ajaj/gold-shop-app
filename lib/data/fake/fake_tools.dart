@@ -23,7 +23,7 @@ class FakeScrap implements ScrapRepository {
   @override
   Stream<List<ScrapPurchase>> watchScrap({DateRange? range}) => b.hub.watch(() {
     if (b.role == null || !b.role!.canSeeAllSales) return const <ScrapPurchase>[];
-    return b.scrapT.values.where((s) => s.deletedAt == null && (range == null || range.contains(s.date))).toList()
+    return b.scrapT.values.where((s) => s.deletedAt == null && b.inView(s.id) && (range == null || range.contains(s.date))).toList()
       ..sort((x, y) {
         final d = y.date.compareTo(x.date);
         return d != 0 ? d : (y.createdAt ?? DateTime(0)).compareTo(x.createdAt ?? DateTime(0));
@@ -78,7 +78,7 @@ class FakeWorkshops implements WorkshopRepository {
   @override
   Stream<List<Workshop>> watchWorkshops() => b.hub.watch(() {
     if (!_canSee) return const <Workshop>[];
-    return b.workshopsT.values.where((w) => w.deletedAt == null).toList()
+    return b.workshopsT.values.where((w) => w.deletedAt == null && b.inView(w.id)).toList()
       ..sort((x, y) => (x.createdAt ?? DateTime(0)).compareTo(y.createdAt ?? DateTime(0)));
   });
 
@@ -86,7 +86,7 @@ class FakeWorkshops implements WorkshopRepository {
   Stream<List<WorkshopMove>> watchMoves({String? workshopId}) => b.hub.watch(() {
     if (!_canSee) return const <WorkshopMove>[];
     return b.workshopMovesT.values
-        .where((m) => m.deletedAt == null && (workshopId == null || m.workshopId == workshopId))
+        .where((m) => m.deletedAt == null && b.inView(m.workshopId) && (workshopId == null || m.workshopId == workshopId))
         .toList()
       ..sort((x, y) {
         final d = y.date.compareTo(x.date);
@@ -173,7 +173,7 @@ class FakeOrders implements OrdersRepository {
   @override
   Stream<List<ShopOrder>> watchOrders(OrderKind kind) => b.hub.watch(() {
     if (b.role == null || !b.role!.canSeeAllSales) return const <ShopOrder>[];
-    return b.ordersT.values.where((o) => o.deletedAt == null && o.kind == kind).toList()
+    return b.ordersT.values.where((o) => o.deletedAt == null && b.inView(o.id) && o.kind == kind).toList()
       ..sort((x, y) {
         // open first, then by due date (soonest), then newest.
         final dx = x.status == OrderStatus.delivered ? 1 : 0, dy = y.status == OrderStatus.delivered ? 1 : 0;
