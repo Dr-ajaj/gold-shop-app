@@ -18,6 +18,7 @@ import 'package:gold_shop_app/features/pieces/piece_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
+import '../entry_guard.dart';
 import '../sale_drafts.dart';
 import '../sale_form_logic.dart';
 import '../sales_providers.dart';
@@ -625,6 +626,8 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
       setState(() => _err = tr('المبلغ المتبقي غير صحيح'));
       return;
     }
+    final sure = await confirmEntry(context, ref, date: _date, pieces: [for (final p in pieces) (karat: p.karat, price: p.price, weight: p.weight)], history: salesWeights(ref));
+    if (!mounted || !sure) return;
     final split = splitBasket(pieces, pay.lines, pay.sum, owed);
     setState(() {
       _busy = true;
@@ -713,6 +716,10 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
         setState(() => _err = tx('لم تُحفظ — العملية مكررة', 'لم يتم الحفظ — العملية مكررة'));
         return;
       }
+    }
+    if (_editing == null || _editing!.price != v.price || _editing!.weight != v.weight || _editing!.karat != v.karat) {
+      final ok = await confirmEntry(context, ref, date: v.date, pieces: [(karat: v.karat, price: v.price, weight: v.weight)], history: salesWeights(ref));
+      if (!mounted || !ok) return;
     }
     // An already-paid debt stays as it is when the field is left empty.
     var debtUsd = v.owed;

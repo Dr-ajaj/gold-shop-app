@@ -10,7 +10,7 @@ class FakeDiamond implements DiamondRepository {
   final Map<String, PriceTarget> targetsT = {};
   final Map<String, ShowLink> linksT = {};
 
-  /// The owner's own, as on the server (v183).
+  /// The owner's own, as on the server (v185).
   bool get _allowed => b.role == Role.owner;
 
   @override

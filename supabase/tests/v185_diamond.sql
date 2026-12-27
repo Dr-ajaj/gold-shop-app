@@ -1,4 +1,4 @@
--- Scenario test for 20270121000000_v183_diamond.sql (run with supabase/tests/run.sh).
+-- Scenario test for 20270123000000_v185_diamond.sql (run with supabase/tests/run.sh).
 -- The diamond tools are closed whatever the older plan says, until the hub opens them.
 \set ON_ERROR_STOP 1
 create or replace function pg_temp.as_user(p_sub uuid, p_sess uuid) returns void language plpgsql as $$
@@ -24,8 +24,8 @@ begin
   return 'ok CHECK ' || p_what;
 end $$;
 
-\ir ../migrations/20270121000000_v183_diamond.sql
-\ir ../migrations/20270121000000_v183_diamond.sql
+\ir ../migrations/20270123000000_v185_diamond.sql
+\ir ../migrations/20270123000000_v185_diamond.sql
 insert into public.developers (email) values ('dev@example.com') on conflict do nothing;
 insert into auth.users (id, email, email_confirmed_at) values
  ('00000000-0000-0000-0000-0000000000d1','dev@example.com', now()),
@@ -111,6 +111,6 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1', '10000000-0000-00
 select pg_temp.check((public.storage_reset(:'shop', 'RESET') ->> 'total')::int > 0, 'reset');
 select pg_temp.reset();
 select pg_temp.check((select count(*) from public.price_targets) = 0, 'and empties them');
-select pg_temp.check(public.server_version() = 183, 'version');
+select pg_temp.check(public.server_version() = 185, 'version');
 select pg_temp.reset();
 select 'ALL OK';

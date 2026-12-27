@@ -11,6 +11,8 @@ import 'support_chat/support_chat.dart';
 import 'push/push_service.dart';
 import 'fake/fake_backend.dart';
 import 'chat/chat.dart';
+import 'day_summary/day_summary.dart';
+import 'chat/translator.dart';
 import 'fake/fake_branches.dart';
 import 'pieces/piece_photos.dart';
 import 'sync/feature_store.dart';
@@ -54,7 +56,9 @@ class DataBackend {
     this.whatsNew,
     this.storage,
     this.supportChat,
+    this.translator,
     this.chat,
+    this.daySummary,
     this.devices,
     this.push,
     this.deviceBackup,
@@ -98,6 +102,7 @@ class DataBackend {
     storage: f.storage,
     supportChat: f.supportChat,
     chat: f.chat,
+    daySummary: FakeDaySummary(),
     devices: f.devices,
     push: f.push,
     developerEmails: f.developerEmails,
@@ -141,7 +146,7 @@ class DataBackend {
   /// Saved «المسودات»; null = only in memory (showcase).
   final SaleDraftsRepository? drafts;
 
-  /// Records of the diamond tools (v183).
+  /// Records of the diamond tools (v185).
   final DiamondRepository? diamond;
 
   /// «الأفرع» (REFERENCE §44); null = a single shop (every real shop).
@@ -168,8 +173,14 @@ class DataBackend {
   /// «راسل الدعم» (owner ↔ developer); null = not offered.
   final SupportChatService? supportChat;
 
+  /// Translates the chats; null = this backend cannot.
+  final Translator? translator;
+
   /// «المراسلة» (owner / manager ↔ staff); null = not offered.
   final ChatService? chat;
+
+  /// «رسالة نهاية اليوم» (owner); null = not offered.
+  final DaySummaryService? daySummary;
   final DevicesService? devices;
 
   /// The daily encrypted copy kept on this device.

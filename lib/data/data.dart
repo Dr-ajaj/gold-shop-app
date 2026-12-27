@@ -8,6 +8,7 @@ export 'fake/fake_admin.dart' show FakeAdminRepository, FakeInvitesRepository, F
 export 'fake/fake_devices.dart' show FakeDevices;
 export 'fake/fake_backend.dart' show FakeBackend, FakeAuthService, FakePricesService, FakeSyncService;
 export 'chat/chat.dart';
+export 'day_summary/day_summary.dart';
 export 'fake/fake_branches.dart' show BranchStore, Movement, MovementKind, StockMode, Transfer;
 export 'providers.dart';
 export 'sync/app_language.dart' show AppLanguage, englishProvider, languageOpenProvider;
@@ -17,4 +18,5 @@ export 'sync/seasonal_theme_store.dart' show SeasonalThemeState, SeasonalThemeSt
 export 'sync/write_lock.dart' show WriteLock, WriteLockReason;
 export 'storage/storage.dart';
 export 'support_chat/support_chat.dart';
+export 'chat/translator.dart';
 export 'push/push_service.dart';

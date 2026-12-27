@@ -195,6 +195,12 @@ bool isFeatureLimitMessage(String? message) => message != null && message.contai
 
 /// Feature keys (public.features). A tool is shown only when its key is open.
 abstract final class Features {
+  /// «حارس الغلط» (v184, default-open).
+  static const entryGuard = 'entry_guard';
+
+  /// «رسالة نهاية اليوم» (v184): closed until the server has it.
+  static const daySummary = 'day_summary';
+
   static const scrap = 'scrap';
   static const workshop = 'workshop';
   static const customOrders = 'custom_orders';
@@ -224,6 +230,14 @@ abstract final class Features {
   /// «المراسلة» (v179, Saudi shops): closed until opened from the hub.
   static const staffChat = 'staff_chat';
 
+  /// «مراسلة الدعم مع الموظفين» (v182, Saudi shops): the developer may write
+  /// to an employee, who then sees «الدعم الفني» in «المراسلة».
+  static const supportStaff = 'support_staff';
+
+  /// «ترجمة المحادثات» (v182): closed until the shop has its own translation
+  /// account; the button is hidden till then.
+  static const chatTranslate = 'chat_translate';
+
   /// «ضغط صور القطع» (v164, default-open): photos of «المعروضات» are saved
   /// as WebP. Closed = JPEG as before.
   static const photoWebp = 'photo_webp';
@@ -251,7 +265,7 @@ abstract final class Features {
   /// Only carries limits (`karats`).
   static const shopLimits = 'shop_limits';
 
-  /// The diamond package's own tools (v183, Saudi shops): closed until the
+  /// The diamond package's own tools (v185, Saudi shops): closed until the
   /// shop's package, or the hub, opens them.
   static const wealth = 'wealth';
   static const shield = 'shield';
@@ -265,7 +279,7 @@ abstract final class Features {
   static const diamond = {wealth, shield, expertEye, opportunity, vip, showcase, album};
 
   /// Keys open unless the server knows them and keeps them closed.
-  static const defaultOpen = {autoPrices, settingsTools, photoWebp, cashbox, expenses, customers, reports, zakat, whatsapp, zatca, landscape, language};
+  static const defaultOpen = {entryGuard, autoPrices, settingsTools, photoWebp, cashbox, expenses, customers, reports, zakat, whatsapp, zatca, landscape, language};
 
   /// Follow another key on a server that does not know them.
   static const partOf = {cashbox: settingsTools, expenses: settingsTools};

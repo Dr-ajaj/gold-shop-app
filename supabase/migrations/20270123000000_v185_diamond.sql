@@ -1,4 +1,4 @@
--- v183 «الباقة الماسية»: ميزان الثروة، الدرع الذهبي، القطع الراكدة، كبار العملاء، تنبيه السعر.
+-- v185 «الباقة الماسية»: ميزان الثروة، الدرع الذهبي، القطع الراكدة، كبار العملاء، تنبيه السعر.
 --
 -- 1. Switches, closed for every shop until its package, or the developer, opens
 --    them from the hub (not part of the older full plan). The first three only
@@ -200,7 +200,7 @@ language sql immutable set search_path = '' as $$
 $$;
 
 create or replace function public.server_version() returns int
-language sql immutable set search_path = '' as $$ select 183 $$;
+language sql immutable set search_path = '' as $$ select 185 $$;
 revoke all on function public.server_version() from public, anon;
 grant execute on function public.server_version() to authenticated;
 notify pgrst, 'reload schema';

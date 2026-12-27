@@ -1,17 +1,19 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_shop_app/core/config/shop_config.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/fake/fake_backend.dart' show FakeVoiceRecorder;
+import 'package:gold_shop_app/features/chat/chat_kit.dart';
 import 'package:gold_shop_app/features/chat/chat_pages.dart';
 import 'package:gold_shop_app/features/chat/chat_providers.dart';
 import 'package:gold_shop_app/features/pieces/piece_form.dart' show piecePhotoPickerProvider;
-import 'package:gold_shop_app/features/support_chat/support_chat_page.dart' show SupportChatPage, VoiceBar;
+import 'package:gold_shop_app/features/support_chat/support_chat_page.dart' show SupportChatPage;
 // ignore: depend_on_referenced_packages
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:material_ui/material_ui.dart';
@@ -183,14 +185,14 @@ void main() {
         await t.pumpAndSettle();
       }
       expect(k(support ? 'supPending' : 'chatPending'), findsOneWidget);
-      expect(k(support ? 'supMicInField' : 'chatMicBeside'), findsOneWidget);
+      expect(k(support ? 'supMicBeside' : 'chatMicBeside'), findsOneWidget);
       await t.enterText(k(support ? 'supText' : 'chatText'), 'هذه القطعة');
       await t.pump();
-      expect(k(support ? 'supMicInField' : 'chatMicBeside'), findsOneWidget);
-      await tap(k(support ? 'supMicInField' : 'chatMicBeside'));
+      expect(k(support ? 'supMicBeside' : 'chatMicBeside'), findsOneWidget);
+      await tap(k(support ? 'supMicBeside' : 'chatMicBeside'));
       expect(k(support ? 'supPending' : 'chatPending'), findsOneWidget, reason: 'still seen while recording');
       await t.pump(const Duration(seconds: 2));
-      await tap(k(support ? 'supRecSend' : 'chatSendVoice'));
+      await tap(k(support ? 'supSendVoice' : 'chatSendVoice'));
       await t.pump(const Duration(milliseconds: 100));
       if (support) {
         final m = (await thread()).skip(before).where((x) => !x.fromDeveloper).toList();
@@ -203,5 +205,43 @@ void main() {
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 5));
     });
+  }
+
+  for (final size in const [Size(1366, 800), Size(1180, 820), Size(915, 412)]) {
+    testWidgets('wide $size: the list stays beside the conversation', (t) async {
+      HomeShop.saudi = Terms.saudi = true;
+      addTearDown(() => HomeShop.saudi = Terms.saudi = false);
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final shop = ShopConfig.fromJson('saudi_base', (jsonDecode(File('saudi/saudi_base/shop.json').readAsStringSync()) as Map).cast<String, Object?>(), dir: 'saudi/saudi_base');
+      final f = FakeBackend(signedInAs: Role.owner, showcase: true);
+      f.chat!.replyAfter = null;
+      await t.pumpWidget(ProviderScope(
+        overrides: [dataBackendProvider.overrideWithValue(DataBackend.fake(f)), chatRecorderProvider.overrideWithValue(FakeVoiceRecorder(f))],
+        child: MaterialApp(
+          theme: buildTheme(shop.colors),
+          builder: (_, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
+          home: const ChatListPage(),
+        ),
+      ));
+      await t.pumpAndSettle();
+      final rows = [for (final e in find.byType(ListTile).evaluate()) e.widget.key!];
+      await t.tap(find.byKey(const ValueKey('chat_m1')));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('chat_m1')), findsOneWidget);
+      expect(find.byType(BackButton), findsNothing);
+      await t.enterText(find.byKey(const ValueKey('chatText')), 'مرحباً');
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      expect(find.byWidgetPredicate((w) => w is ChatBubble && w.m.text == 'مرحباً'), findsOneWidget);
+      await t.enterText(find.byKey(const ValueKey('chatText')), 'لم تُرسل');
+      await t.tap(find.byKey(rows.firstWhere((k) => k != const ValueKey('chat_m1'))));
+      await t.pumpAndSettle();
+      expect(find.byWidgetPredicate((w) => w is ChatBubble && w.m.text == 'مرحباً'), findsNothing);
+      expect(find.text('لم تُرسل'), findsNothing, reason: 'words written to one person never go to another');
+      expect(t.takeException(), isNull);
+      await t.pumpWidget(const SizedBox());
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
   }
 }
