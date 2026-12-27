@@ -3,6 +3,13 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Barcode reader (mobile_scanner) and piece-photo capture (image_picker).
+         mobile_scanner auto-requests this on start; image_picker requests it
+         before the camera intent. Declared here explicitly (not left to the
+         plugin manifest merge) so photo capture still prompts if the scanner
+         plugin changes. Camera hardware is optional (Windows/web have none). -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <!-- In-app updater: hands the downloaded APK to the system installer
          (open_filex FileProvider). The user allows «install unknown apps»
          once; MainActivity's app.goldshop/updater channel checks it. -->

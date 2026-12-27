@@ -64,7 +64,7 @@ void main() {
   testWidgets('nothing but the login gate before sign-in; e-mail login', (tester) async {
     await pumpApp(tester);
     expect(find.text('تسجيل الدخول'), findsOneWidget);
-    expect(find.text('الدخول بحساب Apple متاح بالنسخة المدفوعة'), findsOneWidget);
+    expect(find.text('الدخول بحساب Apple متاح بالنسخة المدفوعة'), findsNothing);
     expect(find.text('الرئيسية'), findsNothing);
     expect(find.text('الدخول بحساب Google'), findsNothing); // google_enabled=false
     await tester.tap(find.text('الدخول بالإيميل'));

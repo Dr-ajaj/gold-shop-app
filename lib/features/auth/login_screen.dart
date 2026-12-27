@@ -11,7 +11,7 @@ import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/showcase.dart';
 
 /// Login gate (prototype `#login`): shimmering logo, Google button, e-mail
-/// form, muted Apple note. Nothing else of the app is reachable before this.
+/// form. Nothing else of the app is reachable before this.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -296,11 +296,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     if (_error != null) _err(c),
                     if (_info != null) _infoText(c),
-                    const SizedBox(height: 14),
-                    Opacity(
-                      opacity: .85,
-                      child: Text(tr('الدخول بحساب Apple متاح بالنسخة المدفوعة'), textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 12)),
-                    ),
                   ] else ...[
                     Text(_signUp ? tr('إنشاء حساب') : tr('الدخول بالإيميل'), textAlign: TextAlign.center, style: h2),
                     const SizedBox(height: 14),
