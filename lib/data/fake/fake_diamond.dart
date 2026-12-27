@@ -52,12 +52,12 @@ class FakeDiamond implements DiamondRepository {
   }
 
   @override
-  Stream<List<ShowLink>> watchLinks() => b.hub.watch(() => _allowed ? linksT.values.toList() : const []);
+  Stream<List<ShowLink>> watchLinks() => b.hub.watch(() => _allowed ? [for (final l in linksT.values) if (l.customerId == null || b.customersT.containsKey(l.customerId)) l] : const []);
 
   @override
   Future<void> saveLink(ShowLink l) async {
     b.require((r) => r == Role.owner);
-    linksT[l.id] = l;
+    linksT[l.id] = ShowLink(id: l.id, album: l.album, token: l.token, customerId: l.customerId, pieces: l.pieces, seconds: l.seconds, createdAt: l.createdAt ?? b.clock.now());
     b.wrote('show_links', 'upsert', l.toRow());
     b.changed();
   }

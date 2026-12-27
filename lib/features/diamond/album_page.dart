@@ -84,7 +84,7 @@ class AlbumPage extends ConsumerWidget {
 
 Future<void> sendAlbum(WidgetRef ref, ShowLink l, Customer who) async {
   final text = Terms.inArabic(() => tr('أهلاً {0}، اخترنا لك هذه القطع من {1}:', [who.name, ref.read(shopConfigProvider).nameAr]));
-  await launchUrl(Uri.parse('https://wa.me/${waPhone(who.phone)}?text=${Uri.encodeComponent('$text\n${showUrl(l)}')}'), mode: LaunchMode.externalApplication);
+  await launchUrl(Uri.parse('https://wa.me/${waPhone(who.phone)}?text=${Uri.encodeComponent('$text\n${showUrl(ref.read(shopConfigProvider).shopId, l)}')}'), mode: LaunchMode.externalApplication);
 }
 
 /// One album: whose it is, its pieces, and how the customer sees it.
@@ -105,7 +105,7 @@ class _AlbumEditPageState extends ConsumerState<AlbumEditPage> {
     if (_pieces.isEmpty) return showToast(context, tr('اختر قطعة واحدة على الأقل'));
     final old = widget.link;
     try {
-      await ref.read(dataBackendProvider).diamond?.saveLink(ShowLink(id: old?.id ?? newId(), album: true, token: old?.token ?? '', customerId: _who, pieces: _pieces, createdAt: old?.createdAt));
+      await ref.read(dataBackendProvider).diamond?.saveLink(ShowLink(id: old?.id ?? newId(), album: true, token: old?.token ?? ShowLink.newToken(album: true), customerId: _who, pieces: _pieces, createdAt: old?.createdAt));
       if (mounted) Navigator.of(context).pop();
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
@@ -122,7 +122,7 @@ class _AlbumEditPageState extends ConsumerState<AlbumEditPage> {
       back: tr('رجوع'),
       start: [
         CustomerField(chosen: _who, onChanged: (x) => setState(() => _who = x?.id)),
-        if (link != null && link.token.isNotEmpty) ...[LinkRow(title: tr('رابط الألبوم'), url: showUrl(link)), const SizedBox(height: 12)],
+        if (link != null && link.token.isNotEmpty) ...[LinkRow(title: tr('رابط الألبوم'), url: showUrl(shop.shopId, link)), const SizedBox(height: 12)],
         PillButton(
           tr('كما يراه العميل'),
           key: const ValueKey('albumLook'),

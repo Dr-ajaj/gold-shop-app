@@ -1414,6 +1414,8 @@ const Map<String, String> english = {
   'نُسخ الرابط': 'Link copied',
   'ألبوم جديد': 'New album',
   'لا توجد ألبومات بعد': 'No albums yet',
+  'هذا الرابط لم يعد متاحاً': 'This link is no longer available',
+  'لا توجد قطع معروضة الآن': 'No pieces on display right now',
   'أهلاً {0}، اخترنا لك هذه القطع من {1}:': 'Hello {0}, we chose these pieces for you at {1}:',
   'اختر قطعة واحدة على الأقل': 'Choose at least one piece',
   'رابط الألبوم': 'Album link',

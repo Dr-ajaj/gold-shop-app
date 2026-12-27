@@ -6,11 +6,13 @@ import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/widgets/gold_logo.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/pieces/piece_widgets.dart';
+import 'package:gold_shop_app/features/settings/data/update_service.dart' show downloadPageUrl;
 import 'package:gold_shop_app/features/settings/widgets/kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'diamond_page.dart';
 import 'piece_choice.dart';
+import 'show_app.dart' show KeepAwake;
 import 'show_view.dart';
 
 /// Pieces [ids] still on display, as a customer sees them.
@@ -23,9 +25,8 @@ List<ShowItem> showItems(WidgetRef ref, List<String> ids) {
   ];
 }
 
-/// The link's address: where this shop's app is on the web.
-String showUrl(ShowLink l) => '${kIsWebBase()}/#/${l.album ? 'album' : 'tv'}/${l.token}';
-String kIsWebBase() => Uri.base.scheme.startsWith('http') ? Uri.base.removeFragment().toString().replaceFirst(RegExp(r'/$'), '') : 'https://app';
+/// The link's address: this shop's app on the web ([ShowApp] answers it).
+String showUrl(String shopId, ShowLink l) => '${downloadPageUrl(shopId)}app/#/${l.album ? 'album' : 'tv'}/${l.token}';
 
 /// «المعرض الحي»: which pieces the shop's screen shows, and for how long.
 class ShowcasePage extends ConsumerWidget {
@@ -35,7 +36,7 @@ class ShowcasePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.shop;
     final shop = ref.watch(shopConfigProvider);
-    final link = (ref.watch(showLinksProvider).value ?? const <ShowLink>[]).where((l) => !l.album).firstOrNull ?? ShowLink(id: newId(), album: false, token: '');
+    final link = (ref.watch(showLinksProvider).value ?? const <ShowLink>[]).where((l) => !l.album).firstOrNull ?? ShowLink(id: newId(), album: false, token: ShowLink.newToken(album: false));
     void save(ShowLink l) => ref.read(dataBackendProvider).diamond?.saveLink(l);
     final items = showItems(ref, link.pieces);
     Widget screen() => ShowScreen(
@@ -52,7 +53,7 @@ class ShowcasePage extends ConsumerWidget {
         else
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: ClipRRect(borderRadius: BorderRadius.circular(16), child: AspectRatio(aspectRatio: 16 / 9, child: screen())),
+            child: ClipRRect(borderRadius: BorderRadius.circular(16), child: AspectRatio(aspectRatio: 16 / 9, child: KeepAwake(child: screen()))),
           ),
         ShopCard(
           child: Column(
@@ -69,11 +70,11 @@ class ShowcasePage extends ConsumerWidget {
             tr('العرض على هذا الجهاز'),
             block: true,
             onPressed: () => Navigator.of(context, rootNavigator: true).push(
-              MaterialPageRoute<void>(fullscreenDialog: true, builder: (ctx) => GestureDetector(onTap: () => Navigator.of(ctx).pop(), child: screen())),
+              MaterialPageRoute<void>(fullscreenDialog: true, builder: (ctx) => GestureDetector(onTap: () => Navigator.of(ctx).pop(), child: KeepAwake(child: screen()))),
             ),
           ),
           const SizedBox(height: 10),
-          if (link.token.isNotEmpty) LinkRow(title: tr('رابط شاشة المحل'), url: showUrl(link)),
+          if (link.token.isNotEmpty) LinkRow(title: tr('رابط شاشة المحل'), url: showUrl(shop.shopId, link)),
           const SizedBox(height: 16),
         ],
       ],

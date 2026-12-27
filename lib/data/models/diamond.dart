@@ -1,6 +1,8 @@
 /// Records of the diamond package's tools («كبار العملاء» and «تنبيه السعر»).
 library;
 
+import 'dart:math';
+
 import 'package:gold_core/gold_core.dart' show tr;
 
 import 'common.dart';
@@ -91,7 +93,7 @@ class ShowLink {
   final String id;
   final bool album;
 
-  /// The end of the link; the server makes it.
+  /// The end of the link, made here ([newToken]) so it can be sent at once.
   final String token;
   final String? customerId;
 
@@ -102,10 +104,18 @@ class ShowLink {
   final int seconds;
   final DateTime? createdAt;
 
+  /// Letters and digits nobody mixes up; short for the shop's screen, where it
+  /// may be typed by hand.
+  static String newToken({required bool album}) {
+    const signs = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+    final r = Random.secure();
+    return [for (var i = 0; i < (album ? 10 : 6); i++) signs[r.nextInt(signs.length)]].join();
+  }
+
   ShowLink copyWith({List<String>? pieces, int? seconds}) =>
       ShowLink(id: id, album: album, token: token, customerId: customerId, pieces: pieces ?? this.pieces, seconds: seconds ?? this.seconds, createdAt: createdAt);
-  Map<String, Object?> toRow() => {'id': id, 'album': album, 'customer_id': customerId, 'pieces': pieces, 'seconds': seconds};
-  Map<String, Object?> toJson() => {...toRow(), 'token': token, 'created_at': createdAt?.toUtc().toIso8601String()};
+  Map<String, Object?> toRow() => {'id': id, 'album': album, 'token': token, 'customer_id': customerId, 'pieces': pieces, 'seconds': seconds};
+  Map<String, Object?> toJson() => {...toRow(), 'created_at': createdAt?.toUtc().toIso8601String()};
   factory ShowLink.fromRow(Map<String, Object?> r) => ShowLink(
     id: r['id'] as String,
     album: r['album'] as bool,

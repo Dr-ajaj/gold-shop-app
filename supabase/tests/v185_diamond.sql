@@ -104,13 +104,66 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1', '10000000-0000-00
 select pg_temp.check(public.admin_set_feature(:'shop', 'opportunity', 'off') is not null, 'closed');
 select pg_temp.reset();
 select pg_temp.check(private.price_targets_check(3000) = 0 and (select count(*) from public.price_targets) = 3, 'a closed tool is quiet and keeps its rows');
+-- ---------------------------------------------------------------- links
+insert into public.display_pieces (id, shop_id, name, category, karat, weight, making_usd, photo_path) values
+  ('00000000-0000-0000-0000-000000000901', :'shop', 'سوار', 'bracelets', 21, 10, 5, '00000000-0000-0000-0000-000000000901/a.webp'),
+  ('00000000-0000-0000-0000-000000000902', :'shop', 'خاتم', 'rings', 18, 4, 0, null),
+  ('00000000-0000-0000-0000-000000000903', :'shop', 'عقد', 'necklaces', 21, 20, 5, '00000000-0000-0000-0000-000000000903/b.webp');
+update private.world_gold set ounce = 4350, at = now();
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-0000000000a1');
+select pg_temp.expect_err(format('insert into public.show_links (shop_id, album, token) values (%L, false, ''K7M2QX'')', :'shop'), '42501');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1', '10000000-0000-0000-0000-0000000000d1');
+select pg_temp.check(public.admin_set_feature(:'shop', 'showcase', 'on') is not null and public.admin_set_feature(:'shop', 'display_pieces', 'on') is not null, 'the hub opens the screen');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-0000000000a1');
+insert into public.show_links (id, shop_id, album, token, pieces) values ('00000000-0000-0000-0000-000000000a01', :'shop', false, 'K7M2QX',
+  '{00000000-0000-0000-0000-000000000902,00000000-0000-0000-0000-000000000901}');
+select pg_temp.expect_err(format('insert into public.show_links (shop_id, album, token) values (%L, true, ''R4T9WBAAAA'')', :'shop'), '42501');
+select pg_temp.expect_err(format('insert into public.show_links (shop_id, album, token) values (%L, false, ''k7'')', :'shop'), '23514');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1', '10000000-0000-0000-0000-0000000000d1');
+select pg_temp.check(public.admin_set_feature(:'shop', 'album', 'on') is not null, 'and the album');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-0000000000a1');
+insert into public.show_links (shop_id, album, token, customer_id, pieces) values (:'shop', true, 'R4T9WBAAAA', '00000000-0000-0000-0000-00000000cc01', '{00000000-0000-0000-0000-000000000901}');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000b1', '10000000-0000-0000-0000-0000000000b1');
+select pg_temp.check((select count(*) from public.show_links) = 0, 'a manager sees no link');
+select pg_temp.reset();
+set role anon;
+select pg_temp.expect_err('select * from public.show_links', '42501');
+select pg_temp.expect_err('select private.world_ounce(interval ''1 minute'')', '42501');
+-- 21: 4350/31.1034768*21/24 = 122.3737; 10 g × 127.3737 × 3.75 = 4777. 18: 104.8918 × 4 × 3.75 = 1573.
+select pg_temp.check(public.show_page('k7m2qx') = jsonb_build_object('album', false, 'shop', public.show_page('K7M2QX') ->> 'shop', 'customer', null, 'seconds', 10, 'pieces', jsonb_build_array(
+  jsonb_build_object('name', 'خاتم', 'category', 'rings', 'karat', 18, 'weight', 4, 'price', 1573, 'photo', null),
+  jsonb_build_object('name', 'سوار', 'category', 'bracelets', 'karat', 21, 'weight', 10, 'price', 4777, 'photo', :'shop' || '/00000000-0000-0000-0000-000000000901/a.webp'))),
+  'anyone with the link sees the pieces in order with their price, and no making charge');
+select pg_temp.check(public.show_page('R4T9WBAAAA') ->> 'customer' = 'أم ريان' and jsonb_array_length(public.show_page('R4T9WBAAAA') -> 'pieces') = 1, 'the album names its customer');
+select pg_temp.check(public.show_page('ZZZZZZ') is null and public.show_page(null) is null, 'no such link');
+select pg_temp.check(public.show_photo(:'shop' || '/00000000-0000-0000-0000-000000000901/a.webp'), 'a shown photo opens');
+select pg_temp.check(not public.show_photo(:'shop' || '/00000000-0000-0000-0000-000000000903/b.webp') and not public.show_photo('x') and not public.show_photo(:'shop' || '/00000000-0000-0000-0000-000000000901/z.webp'), 'no other one');
+reset role;
+insert into public.shop_settings (shop_id, key, value) values (:'shop', 'manual_gold', '{"21": {"usd_buy": 100, "usd_sell": 110}}') on conflict (shop_id, key) do update set value = excluded.value;
+select pg_temp.check((public.show_page('R4T9WBAAAA') -> 'pieces' -> 0 ->> 'price')::numeric = round(10 * 115 * 3.75), 'the shop''s own gold price is used where it set one');
+insert into public.shop_settings (shop_id, key, value) values (:'shop', 'price_pick', '"buy"') on conflict (shop_id, key) do update set value = excluded.value;
+select pg_temp.check((public.show_page('R4T9WBAAAA') -> 'pieces' -> 0 ->> 'price')::numeric = round(10 * 105 * 3.75), 'on the side it chose');
+delete from public.shop_settings where shop_id = :'shop' and key in ('manual_gold', 'price_pick');
+update private.world_gold set at = now() - interval '20 minutes', asked_at = null;
+select pg_temp.check((public.show_page('R4T9WBAAAA') -> 'pieces' -> 0 ->> 'price')::numeric = 4777, 'no answer from the price page: the last price stays');
+select pg_temp.check((select asked_at from private.world_gold) is not null, 'and it is asked once a minute at most');
+update private.world_gold set at = now() - interval '4 hours';
+select pg_temp.check(public.show_page('R4T9WBAAAA') -> 'pieces' -> 0 -> 'price' = 'null'::jsonb, 'but not for hours');
+update public.display_pieces set deleted_at = now() where id = '00000000-0000-0000-0000-000000000901';
+select pg_temp.check(public.show_page('R4T9WBAAAA') -> 'pieces' = '[]'::jsonb and not public.show_photo(:'shop' || '/00000000-0000-0000-0000-000000000901/a.webp'), 'a piece off display leaves the link and its photo closes');
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1', '10000000-0000-0000-0000-0000000000d1');
+select pg_temp.check(public.admin_set_feature(:'shop', 'album', 'off') is not null, 'the hub closes the album');
+select pg_temp.reset();
+select pg_temp.check(public.show_page('R4T9WBAAAA') is null and public.show_page('K7M2QX') is not null, 'its link stops, the screen goes on');
+
 delete from public.customers where id = '00000000-0000-0000-0000-00000000cc01';
+select pg_temp.check((select count(*) from public.show_links where album) = 0, 'a deleted customer takes the album along');
 select pg_temp.check((select count(*) from public.customer_occasions) = 0, 'a deleted customer takes the days along');
-select pg_temp.check(private.restore_tables() @> array['customer_occasions', 'price_targets'], 'a copy brings them back');
+select pg_temp.check(private.restore_tables() @> array['customer_occasions', 'price_targets', 'show_links'], 'a copy brings them back');
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-0000000000a1');
 select pg_temp.check((public.storage_reset(:'shop', 'RESET') ->> 'total')::int > 0, 'reset');
 select pg_temp.reset();
-select pg_temp.check((select count(*) from public.price_targets) = 0, 'and empties them');
+select pg_temp.check((select count(*) from public.price_targets) = 0 and (select count(*) from public.show_links) = 0, 'and empties them');
 select pg_temp.check(public.server_version() = 185, 'version');
 select pg_temp.reset();
 select 'ALL OK';

@@ -1,4 +1,5 @@
--- v185 «الباقة الماسية»: ميزان الثروة، الدرع الذهبي، القطع الراكدة، كبار العملاء، تنبيه السعر.
+-- v185 «الباقة الماسية»: ميزان الثروة، الدرع الذهبي، القطع الراكدة، كبار العملاء، تنبيه السعر،
+-- المعرض الحي، الألبوم الخاص؛ ومعها ملصقات القطع ورمز QR (الاحترافية والأساسية).
 --
 -- 1. Switches, closed for every shop until its package, or the developer, opens
 --    them from the hub (not part of the older full plan). The first three only
@@ -8,7 +9,11 @@
 -- 3. Every 10 minutes, and only while a price is waited for, the world gold
 --    price is read; a target that is reached gets hit_at and the owner's
 --    phones are told, once.
--- 4. The storage and restore functions know the two tables.
+-- 4. show_links: the shop's screen and the private albums. Whoever has a link
+--    reads show_page(token) without an account: name, karat, weight, price now
+--    and photo of the chosen pieces still on display, nothing else. A closed
+--    switch or a deleted link shows nothing.
+-- 5. The storage and restore functions know the three tables.
 --
 -- A tool's name is its features.title_ar: change it there and the message
 -- follows. No calculation is touched. Deletes nothing. Safe to run twice. Not
@@ -19,7 +24,11 @@ insert into public.features (key, title_ar, released, always_open, full_plan, so
   ('shield', 'الدرع الذهبي', true, false, false, 121),
   ('expert_eye', 'القطع الراكدة', true, false, false, 122),
   ('opportunity', 'تنبيه السعر', true, false, false, 123),
-  ('vip', 'كبار العملاء', true, false, false, 124)
+  ('vip', 'كبار العملاء', true, false, false, 124),
+  ('showcase', 'المعرض الحي', true, false, false, 125),
+  ('album', 'الألبوم الخاص', true, false, false, 126),
+  ('stickers', 'طباعة الملصقات', true, false, false, 127),
+  ('piece_qr', 'رمز QR للقطعة', true, false, false, 128)
 on conflict (key) do nothing;
 
 -- ================================================================ 2. tables
@@ -54,11 +63,30 @@ create table if not exists public.price_targets (
 create index if not exists price_targets_shop_idx on public.price_targets (shop_id);
 create index if not exists price_targets_waiting_idx on public.price_targets (shop_id) where hit_at is null;
 
+-- The end of a link is made on the owner's device, so it can be sent at once.
+create table if not exists public.show_links (
+  id uuid primary key default gen_random_uuid(),
+  shop_id uuid not null references public.shops(id) on delete cascade,
+  album boolean not null,                      -- false = the shop's screen
+  token text not null unique check (token ~ '^[2-9A-HJ-NP-Z]{6,16}$'),
+  customer_id uuid,                            -- the album's customer
+  pieces uuid[] not null default '{}' check (cardinality(pieces) <= 200),  -- in order
+  seconds integer not null default 10 check (seconds between 3 and 120),
+  created_by uuid,
+  created_at timestamptz not null default now(),
+  updated_by uuid,
+  updated_at timestamptz,
+  foreign key (customer_id, shop_id) references public.customers (id, shop_id) on delete cascade
+);
+create index if not exists show_links_shop_idx on public.show_links (shop_id);
+create index if not exists show_links_customer_idx on public.show_links (customer_id, shop_id);
+
 do $$
 declare t record; v text;
 begin
-  for t in select * from (values ('customer_occasions', 'vip'), ('price_targets', 'opportunity')) x(tbl, key) loop
-    v := format('private.has_role(shop_id, ''{owner}''::text[]) and private.feature_open(shop_id, %L)', t.key);
+  for t in select * from (values ('customer_occasions', quote_literal('vip')), ('price_targets', quote_literal('opportunity')),
+                                 ('show_links', 'case when album then ''album'' else ''showcase'' end')) x(tbl, key) loop
+    v := format('private.has_role(shop_id, ''{owner}''::text[]) and private.feature_open(shop_id, %s)', t.key);
     execute format('alter table public.%I enable row level security', t.tbl);
     execute format('revoke all on public.%I from anon', t.tbl);
     execute format('drop policy if exists %I on public.%I', t.tbl || '_owner', t.tbl);
@@ -109,18 +137,50 @@ begin
   return n;
 end $$;
 
+-- The last world price read (USD per ounce), one row for the whole server.
+create table if not exists private.world_gold (
+  one boolean primary key default true check (one),
+  ounce numeric,
+  at timestamptz,
+  asked_at timestamptz
+);
+insert into private.world_gold default values on conflict do nothing;
+
+-- The world price, read again when older than [p_age]: one reader at a time,
+-- once a minute at most. Null when nothing newer than three hours is known.
+create or replace function private.world_ounce(p_age interval) returns numeric
+language plpgsql security definer set search_path = '' as $$
+declare w private.world_gold; r record; v numeric;
+begin
+  select * into w from private.world_gold;
+  if w.at is null or w.at < now() - p_age then
+    if (w.asked_at is null or w.asked_at < now() - interval '1 minute') and pg_try_advisory_xact_lock(hashtext('world_gold')) then
+      update private.world_gold set asked_at = now();
+      begin
+        perform extensions.http_set_curlopt('CURLOPT_TIMEOUT_MS', '4000');
+        select * into r from extensions.http_get('https://xaus.com/api/v1/spot');
+        if r.status = 200 then
+          v := (r.content::jsonb ->> 'spot_usd_oz')::numeric;
+          -- A broken answer is not a price.
+          if v between 500 and 50000 then
+            update private.world_gold set ounce = v, at = now();
+            return v;
+          end if;
+        end if;
+      exception when others then null; -- asked again later
+      end;
+    end if;
+  end if;
+  return case when w.at > now() - interval '3 hours' then w.ounce end;
+end $$;
+
 create or replace function private.price_targets_run() returns integer
 language plpgsql security definer set search_path = '' as $$
-declare r record; j jsonb;
 begin
   if not exists (select 1 from public.price_targets t where t.hit_at is null and private.feature_open(t.shop_id, 'opportunity')) then return 0; end if;
-  select * into r from extensions.http_get('https://xaus.com/api/v1/spot');
-  if r.status is distinct from 200 then return 0; end if;
-  j := r.content::jsonb;
-  return private.price_targets_check((j ->> 'spot_usd_oz')::numeric);
-exception when others then
-  return 0; -- the next run asks again
+  return private.price_targets_check(private.world_ounce(interval '9 minutes'));
 end $$;
+revoke execute on function private.world_ounce(interval) from public, anon, authenticated;
 revoke execute on function private.price_targets_check(numeric), private.price_targets_run() from public, anon, authenticated;
 
 do $$
@@ -130,7 +190,62 @@ begin
   end if;
 end $$;
 
--- ================================================================ 4. storage and restore
+-- ================================================================ 4. links
+-- What the holder of a link sees; null = no such link (any more). A piece's
+-- price is the app's own: weight × (gram price + making charge), in riyals;
+-- the parts of it stay in the shop.
+create or replace function public.show_page(p_token text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare l public.show_links; v_manual jsonb; v_side text; v_ounce numeric;
+begin
+  select * into l from public.show_links where token = upper(trim(p_token));
+  if not found or not private.feature_open(l.shop_id, case when l.album then 'album' else 'showcase' end)
+     or not private.feature_open(l.shop_id, 'display_pieces') then return null; end if;
+  select value into v_manual from public.shop_settings where shop_id = l.shop_id and key = 'manual_gold';
+  select case when value #>> '{}' = 'buy' then 'usd_buy' else 'usd_sell' end into v_side from public.shop_settings where shop_id = l.shop_id and key = 'price_pick';
+  v_ounce := private.world_ounce(interval '10 minutes');
+  return jsonb_build_object(
+    'album', l.album,
+    'shop', (select name_ar from public.shops where id = l.shop_id),
+    'customer', (select name from public.customers where id = l.customer_id and shop_id = l.shop_id),
+    'seconds', l.seconds,
+    'pieces', coalesce((
+      select jsonb_agg(jsonb_build_object('name', p.name, 'category', p.category, 'karat', p.karat, 'weight', p.weight,
+               'price', round(p.weight * (g.usd + p.making_usd) * 3.75),
+               'photo', l.shop_id || '/' || p.photo_path) order by x.n)
+        from unnest(l.pieces) with ordinality x(id, n)
+        join public.display_pieces p on p.id = x.id and p.shop_id = l.shop_id and p.sale_id is null and p.deleted_at is null
+        cross join lateral (select nullif(coalesce((v_manual -> p.karat::text ->> coalesce(v_side, 'usd_sell'))::numeric,
+                                            round(v_ounce / 31.1034768 * p.karat / 24, 4)), 0) as usd) g), '[]'::jsonb));
+end $$;
+revoke all on function public.show_page(text) from public;
+grant execute on function public.show_page(text) to anon, authenticated;
+
+-- Whether a photo belongs to a piece some open link shows now.
+create or replace function public.show_photo(p_name text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.display_pieces p join public.show_links l on l.shop_id = p.shop_id and p.id = any(l.pieces)
+     where p.shop_id = private.piece_photo_shop(p_name) and p.shop_id || '/' || p.photo_path = p_name
+       and p.sale_id is null and p.deleted_at is null
+       and private.feature_open(l.shop_id, case when l.album then 'album' else 'showcase' end)
+       and private.feature_open(l.shop_id, 'display_pieces'));
+$$;
+revoke all on function public.show_photo(text) from public;
+grant execute on function public.show_photo(text) to anon, authenticated;
+
+-- Only a photo asked for by its whole name: the store cannot be listed.
+do $$
+begin
+  if to_regclass('storage.objects') is null or to_regprocedure('storage.operation()') is null then
+    raise notice 'no storage schema: photos of links skipped';
+    return;
+  end if;
+  drop policy if exists pieces_photo_show on storage.objects;
+  execute 'create policy pieces_photo_show on storage.objects for select to anon, authenticated using (bucket_id = ''pieces'' and storage.operation() like ''%object.get%'' and public.show_photo(name))';
+end $$;
+
+-- ================================================================ 5. storage and restore
 create or replace function private.storage_status(p_shop uuid)
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -146,7 +261,7 @@ begin
   select coalesce(sum(pg_total_relation_size(c.oid)), 0) into v_data from pg_class c join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public' and c.relkind = 'r'
      and c.relname in ('sales','sale_payments','purchases','customers','customer_debts','debt_payments','expenses','cash_closes','stock_opening',
-                       'scrap_purchases','workshops','workshop_moves','shop_orders','display_pieces','sale_drafts','customer_occasions','price_targets');
+                       'scrap_purchases','workshops','workshop_moves','shop_orders','display_pieces','sale_drafts','customer_occasions','price_targets','show_links');
   return jsonb_build_object(
     'db_bytes', v_db,
     'used_bytes', round(v_db * v_over)::bigint,
@@ -164,6 +279,7 @@ declare n int := 0; k int;
 begin
   perform private.require_owner_or_developer(p_shop);
   if p_confirm is distinct from 'RESET' then raise exception 'confirm with RESET' using errcode = '22023'; end if;
+  delete from public.show_links     where shop_id = p_shop; get diagnostics k = row_count; n := n + k;
   delete from public.price_targets  where shop_id = p_shop; get diagnostics k = row_count; n := n + k;
   delete from public.customer_occasions where shop_id = p_shop; get diagnostics k = row_count; n := n + k;
   delete from public.sale_drafts    where shop_id = p_shop; get diagnostics k = row_count; n := n + k;
@@ -196,7 +312,7 @@ language sql immutable set search_path = '' as $$
   -- parents before children
   select array['customers','customer_debts','sales','sale_payments','debt_payments','purchases','expenses','cash_closes',
     'stock_opening','scrap_purchases','workshops','workshop_moves','shop_orders','display_pieces','sale_drafts',
-    'customer_occasions','price_targets','shop_settings'];
+    'customer_occasions','price_targets','show_links','shop_settings'];
 $$;
 
 create or replace function public.server_version() returns int

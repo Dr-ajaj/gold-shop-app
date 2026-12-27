@@ -433,6 +433,7 @@ class SupabaseBackend {
       if (HomeShop.saudi) 'sale_drafts': [for (final d in local.drafts.draftsT.values) d.toJson()],
       if (HomeShop.saudi) 'customer_occasions': [for (final o in local.diamond.occasionsT.values) o.toRow()],
       if (HomeShop.saudi) 'price_targets': [for (final t in local.diamond.targetsT.values) t.toJson()],
+      if (HomeShop.saudi) 'show_links': [for (final x in local.diamond.linksT.values) x.toJson()],
       'settings': local.settingsV.toKv(),
   };
 
@@ -444,7 +445,7 @@ class SupabaseBackend {
       local.auth.current.user?.role == Role.owner &&
       [
         local.salesT, local.purchasesT, local.customersT, local.expensesT, local.closesT, local.debtPaymentsT, local.customerDebtsT, //
-        local.scrapT, local.workshopsT, local.workshopMovesT, local.ordersT, local.pieces.piecesT, local.drafts.draftsT, local.diamond.occasionsT, local.diamond.targetsT,
+        local.scrapT, local.workshopsT, local.workshopMovesT, local.ordersT, local.pieces.piecesT, local.drafts.draftsT, local.diamond.occasionsT, local.diamond.targetsT, local.diamond.linksT,
       ].every((t) => t.isEmpty) &&
       local.openingT.values.every((g) => g == 0);
 
@@ -553,6 +554,10 @@ class SupabaseBackend {
     for (final r in l('price_targets')) {
       final x = PriceTarget.fromRow(r);
       local.diamond.targetsT[x.id] = x;
+    }
+    for (final r in l('show_links')) {
+      final x = ShowLink.fromRow(r);
+      local.diamond.linksT[x.id] = x;
     }
     if (j['settings'] is Map) local.settingsV = ShopSettings.fromKv((j['settings'] as Map).cast());
   }
@@ -889,6 +894,7 @@ class SyncEngine implements SyncService {
         'display_pieces', 'sale_drafts',
         if (mine(Features.vip)) 'customer_occasions',
         if (mine(Features.opportunity)) 'price_targets',
+        if (mine(Features.showcase) || mine(Features.album)) 'show_links',
       ]) {
         if (whole(t)) asked[t] = q(t);
       }
@@ -946,6 +952,7 @@ class SyncEngine implements SyncService {
       await tool(() => table('sale_drafts', l.drafts.draftsT, DraftRow.fromRow, (x) => x.id, kept: (r) => r['deleted_at'] == null));
       if (mine(Features.vip)) await tool(() => table('customer_occasions', l.diamond.occasionsT, Occasion.fromRow, (x) => x.id));
       if (mine(Features.opportunity)) await tool(() => table('price_targets', l.diamond.targetsT, PriceTarget.fromRow, (x) => x.id));
+      if (mine(Features.showcase) || mine(Features.album)) await tool(() => table('show_links', l.diamond.linksT, ShowLink.fromRow, (x) => x.id));
     }
     await table('customers', l.customersT, Customer.fromRow, (c) => c.id);
     await table('members', l.membersT, Member.fromRow, (m) => m.id);
