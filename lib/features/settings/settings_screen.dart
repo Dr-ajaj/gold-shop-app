@@ -6,7 +6,6 @@ import 'package:gold_shop_app/features/diamond/album_page.dart';
 import 'package:gold_shop_app/features/diamond/diamond_page.dart' show expertName, opportunityName;
 import 'package:gold_shop_app/features/diamond/expert_page.dart';
 import 'package:gold_shop_app/features/diamond/opportunity_page.dart';
-import 'package:gold_shop_app/features/diamond/price_board.dart' show PriceBoardPage;
 import 'package:gold_shop_app/features/diamond/seasons_page.dart';
 import 'package:gold_shop_app/features/diamond/shield_page.dart';
 import 'package:gold_shop_app/features/diamond/showcase_page.dart';
