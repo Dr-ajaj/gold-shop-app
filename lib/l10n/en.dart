@@ -82,11 +82,11 @@ const Map<String, String> english = {
   'حسابك بانتظار الموافقة': 'Your account is waiting for approval',
   'حسابك موقوف — تواصل مع المطوّر': 'Your account is suspended. Contact the developer',
   'جهاز جديد بانتظار الموافقة': 'New device waiting for approval',
-  'يجب أن يوافق صاحب المحل أو المطوّر على هذا الجهاز، ثم اضغط «تحديث».': 'The shop owner or the developer must approve this device. Then tap “Refresh”.',
+  'يجب أن يوافق الدعم الفني على هذا الجهاز، ثم اضغط «تحديث».': 'Technical support must approve this device. Then tap “Refresh”.',
   'تعذّر التعرّف على هذا الجهاز': 'This device could not be identified',
   'تأكد من الاتصال واضغط «تحديث».': 'Check your connection and tap “Refresh”.',
   'هذا الجهاز محظور': 'This device is blocked',
-  'تواصل مع صاحب المحل أو المطوّر.': 'Contact the shop owner or the developer.',
+  'تواصل مع الدعم الفني.': 'Contact technical support.',
   'حسابك مقفل': 'Your account is locked',
   'أقفل صاحب المحل هذا الحساب — تواصل معه.': 'The shop owner locked this account. Contact them.',
   'انتهت صلاحيتك في المحل — تواصل مع صاحب المحل': 'Your access to the shop has ended. Contact the shop owner',
@@ -1321,8 +1321,6 @@ const Map<String, String> english = {
   'تابي (يورو)': 'Tabby (euro)',
 
   // Diamond package.
-  'الباقة الماسية': 'Diamond package',
-  'هذه الأداة متاحة في الباقة الماسية': 'This tool comes with the diamond package',
   'ميزان الثروة': 'Wealth scale',
   'قيمة ذهبك الآن': 'Your gold is worth',
   'الدرع الذهبي': 'Golden shield',

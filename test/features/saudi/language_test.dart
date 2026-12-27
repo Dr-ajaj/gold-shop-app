@@ -79,13 +79,13 @@ void main() {
         check('$n $s');
       }
     }
-    for (final g in ['tools', 'diamond', 'team', 'app']) {
+    for (final g in ['tools', 'team', 'app']) {
       await t.tap(find.byKey(ValueKey('group_$g')));
       await settle(t);
     }
     check('settings');
     // The activity log shows the sample shop's own lines, so it is not here.
-    for (final r in ['Stock', 'Display pieces', 'Expenses', 'Daily cash closing', 'Gold zakat calculator', 'Wealth scale', 'Golden shield', 'Slow pieces', 'Price alert', 'VIP customers', 'Live showcase', 'Private album', 'Security', 'Staff', 'Devices', 'Message support', 'Prices', 'Server storage', 'About the app', 'Currency']) {
+    for (final r in ['Stock', 'Display pieces', 'Expenses', 'Daily cash closing', 'Gold zakat calculator', 'Wealth scale', 'Golden shield', 'Slow pieces', 'Price alert', 'VIP customers', 'Live showcase', 'Private album', 'Security', 'Staff', 'Message support', 'Prices', 'Server storage', 'About the app', 'Currency']) {
       final row = find.byKey(ValueKey('row_$r'));
       await t.ensureVisible(row);
       await t.tap(row);

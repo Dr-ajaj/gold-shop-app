@@ -134,7 +134,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // «الدعم الفني»: the shop owner only (never managers / staff, and never
     // the developer account itself).
     final isOwner = role == Role.owner && !(user?.isDeveloper ?? false);
-    final devices = isOwner ? ref.watch(shopDevicesProvider).value : null;
+    // The owner's own tools: also for a developer account that is an owner
+    // member here, as long as the shop lets support see its numbers.
+    final ownerTools = role == Role.owner && !ref.watch(numbersMaskedProvider);
+    final saudi = ref.watch(saudiModeProvider);
+    // Devices are kept from the hub alone in the Saudi app (his word, 2026-12-27).
+    final devices = isOwner && !saudi ? ref.watch(shopDevicesProvider).value : null;
     final supportVisible = isOwner && (ref.watch(supportNumbersVisibleProvider).value ?? false);
     final canStorage = canSee && ref.watch(canManageStorageProvider);
     final storage = canStorage ? ref.watch(storageStatusProvider).value : null;
@@ -143,12 +148,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final autoPrices = ref.watch(featureOpenProvider(Features.autoPrices));
     VoidCallback tool(Widget page, {bool? open}) => open ?? toolsOpen ? () => _push(page) : _locked;
     bool open(String key) => ref.watch(featureOpenProvider(key));
-    VoidCallback diamond(String key, Widget page) => open(key) ? () => _push(page) : () => showToast(context, tr('هذه الأداة متاحة في الباقة الماسية'));
+    _Row more(String key, IconData icon, String title, String sub, Widget page) => _Row(icon, title, () => sub, tool(page, open: open(key)), locked: !open(key));
     final expensesOpen = ref.watch(featureOpenProvider(Features.expenses));
     final cashOpen = ref.watch(featureOpenProvider(Features.cashbox));
     final zakatOpen = ref.watch(featureOpenProvider(Features.zakat));
     final daySummary = ref.watch(daySummaryProvider) != null;
-    final summaryPrefs = isOwner && daySummary ? ref.watch(daySummaryPrefsProvider).value : null;
+    final summaryPrefs = ownerTools && daySummary ? ref.watch(daySummaryPrefsProvider).value : null;
 
     return SafeArea(
       bottom: false,
@@ -172,11 +177,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           final groups = <_Group>[
             _Group('tools', tr('أدوات المحل'), [
               // Hidden while closed, without a lock (his word, 2026-12-27).
-              if (isOwner && hasBranches && open(Features.ownerPanel))
+              if (ownerTools && hasBranches && open(Features.ownerPanel))
                 _Row(Icons.dashboard_outlined, tr('لوحة المالك'), () => branches?.names.values.join(tr('، ')) ?? tr('شهرك وموظفوك ومخزونك'), () => _push(const OwnerPanelPage()))
-              else if (isOwner && branches != null)
+              else if (ownerTools && branches != null)
                 _Row(Icons.dashboard_outlined, tr('مقارنة الأداء'), () => branches.names.values.join(tr('، ')), () => _push(const OwnerPanelPage())),
-              if (isOwner && hasBranches && open(Features.branches))
+              if (ownerTools && hasBranches && open(Features.branches))
                 _Row(Icons.storefront_outlined, tr('الأفرع'), () => tr('إضافة فرع وتسميته وموظفوه'), () => _push(const BranchesPage())),
               if (branches != null && branches.canTransfer)
                 _Row(Icons.swap_horiz, tr('نقل بضاعة'), () => branches.incoming.isEmpty ? tr('بين الأفرع') : tr('بانتظار الاستلام: {0}', [branches.incoming.length]), () => _push(const TransferPage())),
@@ -184,24 +189,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               if (ref.watch(piecesRepoProvider) != null)
                 _Row(Icons.diamond_outlined, tr('المعروضات'), () => tr('القطع المتوفرة: {0}', [fCount(ref.watch(availablePiecesProvider).value?.length ?? 0)]), () => _push(const PiecesPage())),
               _Row(Icons.receipt_long_outlined, tx('المصاريف', 'المصروفات'), () => tx('هذا الشهر: ${LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))}', tr('هذا الشهر: {0}', [LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))])), tool(const ExpensesPage(), open: expensesOpen), locked: !expensesOpen),
-              if (isOwner && ref.watch(saudiModeProvider))
+              if (ownerTools && saudi)
                 _Row(Icons.query_stats_rounded, tr('دراسة الجدوى'), () => tr('كم تبيع لتغطي مصروفاتك'), tool(const StudyPage(), open: expensesOpen), locked: !expensesOpen),
               _Row(Icons.payments_outlined, tr('إغلاق الصندوق اليومي'), () => tr('مبيعات اليوم: {0}', [LocalCur.money(sales.where((s) => s.date == today && s.counts).fold<double>(0, (a, s) => a + s.receivedUsd))]), tool(const CashClosePage(), open: cashOpen), locked: !cashOpen),
-              if (isOwner && daySummary)
+              if (ownerTools && daySummary)
                 _Row(Icons.nightlight_outlined, tr('رسالة نهاية اليوم'), () => summaryPrefs == null ? '—' : (summaryPrefs.enabled ? tr('كل يوم {0}', [dayHour(summaryPrefs.hour)]) : tr('متوقفة')), () => _push(const DaySummaryPage())),
               _Row(Icons.calculate_outlined, tr('حاسبة زكاة الذهب'), () => tx('النصاب والحول وموعد الزكاة', 'الحد الأدنى والحول وموعد الزكاة'), tool(const ZakatPage(), open: zakatOpen), locked: !zakatOpen),
+              // No package's name on them (his word, 2026-12-27); closed: a lock.
+              if (ownerTools && saudi) ...[
+                more(Features.wealth, Icons.balance_rounded, tr('ميزان الثروة'), tr('قيمة ذهبك الآن'), const WealthPage()),
+                more(Features.shield, Icons.shield_moon_outlined, tr('الدرع الذهبي'), tr('الذهب المطلوب لتعويض مبيعاتك'), const ShieldPage()),
+                more(Features.expertEye, Icons.visibility_outlined, expertName, tr('رأس المال المتوقف في الواجهة'), const ExpertPage()),
+                more(Features.opportunity, Icons.gps_fixed_rounded, opportunityName, tr('تنبيه عند السعر الذي تنتظره'), const OpportunityPage()),
+                more(Features.vip, Icons.workspace_premium_outlined, tr('كبار العملاء'), tr('أفضل عملائك ومناسباتهم'), const VipPage()),
+                more(Features.showcase, Icons.tv_rounded, tr('المعرض الحي'), tr('قطعك على شاشة المحل'), const ShowcasePage()),
+                more(Features.album, Icons.photo_album_outlined, tr('الألبوم الخاص'), tr('رابط بقطع تختارها لعميلك'), const AlbumPage()),
+                more(Features.seasons, Icons.explore_outlined, tr('بوصلة المواسم'), tr('مبيعات رمضان والعيد الماضي'), const SeasonsPage()),
+              ],
             ]),
-            if (isOwner && ref.watch(saudiModeProvider)) // closed for the shop's package: seen, with a lock
-              _Group('diamond', tr('الباقة الماسية'), [
-                _Row(Icons.balance_rounded, tr('ميزان الثروة'), () => tr('قيمة ذهبك الآن'), diamond(Features.wealth, const WealthPage()), locked: !open(Features.wealth)),
-                _Row(Icons.shield_moon_outlined, tr('الدرع الذهبي'), () => tr('الذهب المطلوب لتعويض مبيعاتك'), diamond(Features.shield, const ShieldPage()), locked: !open(Features.shield)),
-                _Row(Icons.visibility_outlined, expertName, () => tr('رأس المال المتوقف في الواجهة'), diamond(Features.expertEye, const ExpertPage()), locked: !open(Features.expertEye)),
-                _Row(Icons.gps_fixed_rounded, opportunityName, () => tr('تنبيه عند السعر الذي تنتظره'), diamond(Features.opportunity, const OpportunityPage()), locked: !open(Features.opportunity)),
-                _Row(Icons.workspace_premium_outlined, tr('كبار العملاء'), () => tr('أفضل عملائك ومناسباتهم'), diamond(Features.vip, const VipPage()), locked: !open(Features.vip)),
-                _Row(Icons.tv_rounded, tr('المعرض الحي'), () => tr('قطعك على شاشة المحل'), diamond(Features.showcase, const ShowcasePage()), locked: !open(Features.showcase)),
-                _Row(Icons.photo_album_outlined, tr('الألبوم الخاص'), () => tr('رابط بقطع تختارها لعميلك'), diamond(Features.album, const AlbumPage()), locked: !open(Features.album)),
-                _Row(Icons.explore_outlined, tr('بوصلة المواسم'), () => tr('مبيعات رمضان والعيد الماضي'), diamond(Features.seasons, const SeasonsPage()), locked: !open(Features.seasons)),
-              ]),
             _Group('team', tr('الأمان والفريق'), [
               _Row(Icons.shield_outlined, tr('الأمان'), lockSub, () => _push(const SecurityPage())),
               _Row(Icons.group_outlined, tr('الموظفون'), () => tr('{0} موظفين', [fCount(members.length)]), () => _push(const EmployeesPage())),
@@ -210,7 +215,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               if (role?.canSeeActivity ?? false)
                 _Row(Icons.format_list_bulleted, tr('سجل النشاط'), () => lastLog == null ? '—' : tr('آخر نشاط: {0} · {1}', [hmOf(lastLog.at), lastLog.who]), tool(const ActivityPage()), locked: !toolsOpen),
               // Not in the Saudi app: the developer never sees the numbers.
-              if (isOwner && !ref.watch(saudiModeProvider))
+              if (isOwner && !saudi)
                 _Row(
                   Icons.support_agent_outlined,
                   tr('الدعم الفني'),
