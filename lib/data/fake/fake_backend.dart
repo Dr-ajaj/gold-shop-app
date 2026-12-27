@@ -263,7 +263,7 @@ class FakeBackend {
 
   /// Sample data for the tools preview (all five tools open).
   void _seedTools() {
-    features.openForDemo({Features.scrap, Features.workshop, Features.customOrders, Features.repairs, Features.priceAlerts, Features.displayPieces, Features.pieceBarcode, Features.saleDrafts, Features.daySummary, Features.stickers, Features.pieceQr, ...Features.diamond});
+    features.openForDemo({Features.scrap, Features.workshop, Features.customOrders, Features.repairs, Features.priceAlerts, Features.displayPieces, Features.pieceBarcode, Features.saleDrafts, Features.daySummary, Features.stickers, Features.pieceQr, Features.priceScreen, ...Features.diamond});
     if (!showcase) whatsNew.seedForDemo([WhatsNewItem(version: '1.3.19', build: 33, titleAr: tx('أدوات جديدة: الكسر والورشة والتفصيل والتصليح وتنبيه السعر', 'أدوات جديدة: الكسر والورشة والتفصيل والإصلاح وتنبيه السعر'))]);
     final t = _dt(DateTime.utc(2026, 11, 1, 9));
     DateTime at(int h) => t.add(Duration(hours: h));
@@ -852,7 +852,7 @@ class _FakeStock implements StockRepository {
     b.require((r) => r.canEditStock);
     final br = b.branches;
     if (br != null && br.view == null) throw const DataException('branch', 'اختر الفرع أولاً');
-    final opening = br?.view == BranchStore.malaz ? br!.openingSecond : b.openingT;
+    final opening = br?.view == null ? b.openingT : br!.openingOf(br.view!);
     br?.openingChanged(br.view!, karat, opening[karat] ?? 0, grams);
     opening[karat] = grams;
     b.wrote('stock_opening', 'upsert_pk', {'karat': karat, 'grams': grams});

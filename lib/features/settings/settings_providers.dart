@@ -58,6 +58,8 @@ final expensesOfDayProvider = StreamProvider.family<List<Expense>, String>(
   (ref, day) => ref.watch(expensesRepoProvider).watchExpenses(range: DateRange.day(day)),
 );
 
+final allExpensesProvider = StreamProvider<List<Expense>>((ref) => ref.watch(expensesRepoProvider).watchExpenses());
+
 final monthExpensesProvider = StreamProvider.family<List<Expense>, String>(
   (ref, ym) => ref.watch(expensesRepoProvider).watchExpenses(range: DateRange.month(ym)),
 );

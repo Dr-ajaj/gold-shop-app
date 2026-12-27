@@ -60,7 +60,7 @@ Future<void> loadFonts() async {
 const land = Size(915, 412), port = Size(412, 915);
 const shot = ValueKey('screenshotRoot');
 
-Future<ProviderContainer> pumpApp(WidgetTester t, Size size, {FakeBackend? backend, bool saudi = true, String assets = 'shops/dar_dahab', List<Override> more = const []}) async {
+Future<ProviderContainer> pumpApp(WidgetTester t, Size size, {FakeBackend? backend, bool saudi = true, String assets = 'shops/dar_dahab', List<Override> more = const [], bool branches = false}) async {
   HomeShop.saudi = Terms.saudi = saudi;
   addTearDown(() => HomeShop.saudi = Terms.saudi = false);
   final shop = ShopConfig.fromJson('saudi_base', (jsonDecode(File('saudi/saudi_base/shop.json').readAsStringSync()) as Map).cast<String, Object?>(), dir: assets);
@@ -72,7 +72,7 @@ Future<ProviderContainer> pumpApp(WidgetTester t, Size size, {FakeBackend? backe
   final now = DateTime.now();
   final shift = DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(2026, 11, 5)).inDays;
   final f = backend ?? FakeBackend(clock: const SystemClock(), shiftDays: shift, showcase: saudi, openTools: true, signedInAs: Role.owner);
-  f.branches = null;
+  if (!branches) f.branches = null;
   f.snapshotsT.clear();
   final gold = const WorldGoldParser().parse('{"spot_usd_oz": 4350}') as GoldOk;
   f.snapshotsT.add(PriceSnapshot(id: 'g', takenAt: f.clock.now(), source: PriceSourceKind.world, gold: gold.byKarat));

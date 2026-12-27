@@ -87,11 +87,15 @@ class PriceTarget {
 /// A page opened by its link, without signing in (table `show_links`): the
 /// shop's screen («المعرض الحي»), or pieces chosen for one customer
 /// («الألبوم الخاص»).
+/// What a link opens: pieces on the shop's screen, an album, the gold prices.
+enum ShowKind { tv, album, prices }
+
 class ShowLink {
-  const ShowLink({required this.id, required this.album, required this.token, this.customerId, this.pieces = const [], this.seconds = 10, this.createdAt});
+  const ShowLink({required this.id, required this.kind, required this.token, this.customerId, this.pieces = const [], this.seconds = 10, this.dark = true, this.createdAt});
 
   final String id;
-  final bool album;
+  final ShowKind kind;
+  bool get album => kind == ShowKind.album;
 
   /// The end of the link, made here ([newToken]) so it can be sent at once.
   final String token;
@@ -102,23 +106,26 @@ class ShowLink {
 
   /// How long the screen stays on a piece.
   final int seconds;
+  /// The price screen's colours: dark, or the shop's own.
+  final bool dark;
   final DateTime? createdAt;
 
   /// Letters and digits nobody mixes up; short for the shop's screen, where it
   /// may be typed by hand.
-  static String newToken({required bool album}) {
+  static String newToken(ShowKind kind) {
     const signs = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
     final r = Random.secure();
-    return [for (var i = 0; i < (album ? 10 : 6); i++) signs[r.nextInt(signs.length)]].join();
+    return [for (var i = 0; i < (kind == ShowKind.album ? 10 : 6); i++) signs[r.nextInt(signs.length)]].join();
   }
 
-  ShowLink copyWith({List<String>? pieces, int? seconds}) =>
-      ShowLink(id: id, album: album, token: token, customerId: customerId, pieces: pieces ?? this.pieces, seconds: seconds ?? this.seconds, createdAt: createdAt);
-  Map<String, Object?> toRow() => {'id': id, 'album': album, 'token': token, 'customer_id': customerId, 'pieces': pieces, 'seconds': seconds};
+  ShowLink copyWith({List<String>? pieces, int? seconds, bool? dark}) =>
+      ShowLink(id: id, kind: kind, token: token, customerId: customerId, pieces: pieces ?? this.pieces, seconds: seconds ?? this.seconds, dark: dark ?? this.dark, createdAt: createdAt);
+  Map<String, Object?> toRow() => {'id': id, 'kind': kind.name, 'token': token, 'customer_id': customerId, 'pieces': pieces, 'seconds': seconds, 'dark': dark};
   Map<String, Object?> toJson() => {...toRow(), 'created_at': createdAt?.toUtc().toIso8601String()};
   factory ShowLink.fromRow(Map<String, Object?> r) => ShowLink(
     id: r['id'] as String,
-    album: r['album'] as bool,
+    kind: ShowKind.values.firstWhere((k) => k.name == r['kind'], orElse: () => ShowKind.tv),
+    dark: r['dark'] as bool? ?? true,
     token: r['token'] as String? ?? '',
     customerId: r['customer_id'] as String?,
     pieces: [for (final x in r['pieces'] as List? ?? const []) '$x'],

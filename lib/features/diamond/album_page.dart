@@ -105,7 +105,7 @@ class _AlbumEditPageState extends ConsumerState<AlbumEditPage> {
     if (_pieces.isEmpty) return showToast(context, tr('اختر قطعة واحدة على الأقل'));
     final old = widget.link;
     try {
-      await ref.read(dataBackendProvider).diamond?.saveLink(ShowLink(id: old?.id ?? newId(), album: true, token: old?.token ?? ShowLink.newToken(album: true), customerId: _who, pieces: _pieces, createdAt: old?.createdAt));
+      await ref.read(dataBackendProvider).diamond?.saveLink(ShowLink(id: old?.id ?? newId(), kind: ShowKind.album, token: old?.token ?? ShowLink.newToken(ShowKind.album), customerId: _who, pieces: _pieces, createdAt: old?.createdAt));
       if (mounted) Navigator.of(context).pop();
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);

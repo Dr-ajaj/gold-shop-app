@@ -10,10 +10,17 @@ class BranchStore {
 
   static const olaya = 'b1';
   static const malaz = 'b2';
-  static const names = {olaya: 'فرع العليا', malaz: 'فرع الملز'};
+
+  /// Branch id → name, the main branch first. A record whose branch is not
+  /// known belongs to the main one.
+  final Map<String, String> names = {};
+  String get main => names.keys.first;
+
+  /// More than one: only then the screens speak of branches.
+  bool get several => names.length > 1;
 
   /// The branch this install belongs to.
-  String device = olaya;
+  String? device;
 
   /// The branch picked on screen by someone who sees more than one; null = all.
   String? _picked;
@@ -30,8 +37,10 @@ class BranchStore {
   final Set<String> senders = {};
   final Set<String> receivers = {};
 
-  /// Opening grams of the second branch (the first one keeps `openingT`).
-  final Map<int, double> openingSecond = {18: 150, 21: 400, 24: 100};
+  Map<int, double> get openingSecond => openings[malaz] ?? const {};
+
+  /// Opening grams by branch, all but the main one.
+  final Map<String, Map<int, double>> openings = {};
   final List<Transfer> transfers = [];
 
   /// Difference found the last time a karat was weighed, by (branch, karat).
@@ -56,14 +65,14 @@ class BranchStore {
     if (isOwner) return null;
     final m = _me;
     if (m != null && allBranchMembers.contains(m.id)) return null;
-    return m == null ? device : of(m.id);
+    return m == null ? device ?? main : of(m.id);
   }
 
   /// What the screens show; null = all branches.
   String? get view => lockedTo ?? _picked;
 
   /// Where a new record goes.
-  String get writeBranch => view ?? device;
+  String get writeBranch => view ?? device ?? main;
 
   void show(String? branch) {
     _picked = branch;
@@ -74,6 +83,26 @@ class BranchStore {
   bool visible(String id) => view == null || of(id) == view;
 
   void assign(String id, String branch) => _of[id] = branch;
+
+  /// Most branches the shop's package allows; null = no limit known.
+  int? limit;
+
+  void add(String name) {
+    b.require((r) => r == Role.owner);
+    final n = name.trim();
+    if (n.isEmpty) throw DataException('invalid', tr('اكتب اسم الفرع'));
+    if (names.isNotEmpty && limit != null && names.length >= limit!) throw DataException('limit', tr('باقتك تسمح بعدد {0} من الأفرع', [limit]));
+    if (names.isEmpty) names[newId()] = tr('الفرع الرئيسي');
+    names[newId()] = n;
+    b.changed();
+  }
+
+  void rename(String id, String name) {
+    b.require((r) => r == Role.owner);
+    if (name.trim().isEmpty || !names.containsKey(id)) return;
+    names[id] = name.trim();
+    b.changed();
+  }
 
   /// Gives every record that has no branch yet the current one.
   void claim() {
@@ -87,10 +116,14 @@ class BranchStore {
 
   /// Splits the sample data over the two branches and adds their managers.
   void seed() {
+    names.addAll(const {olaya: 'فرع العليا', malaz: 'فرع الملز'});
+    device = olaya;
+    openings[malaz] = {18: 150, 21: 400, 24: 100};
     var i = 0;
     for (final ids in [b.salesT.keys, b.purchasesT.keys, b.pieces.piecesT.keys]) {
       for (final id in ids) {
-        _of[id] = i++ % 3 == 2 ? malaz : olaya;
+        // The last seasons' sales and their buys stay together.
+        _of[id] = id.startsWith('z') ? olaya : (i++ % 3 == 2 ? malaz : olaya);
       }
     }
     i = 0;
@@ -187,8 +220,8 @@ class BranchStore {
     }
     for (final t in transfers) {
       for (final (k, g) in t.grams) {
-        out.add(Movement(MovementKind.sent, k, -g, t.at, t.by, t.from, other: t.to));
-        if (t.receivedAt case final at?) out.add(Movement(MovementKind.received, k, g, at, t.receivedBy, t.to, other: t.from));
+        out.add(Movement(MovementKind.sent, k, -g, t.at, t.by, t.from, other: t.to, otherName: names[t.to] ?? ''));
+        if (t.receivedAt case final at?) out.add(Movement(MovementKind.received, k, g, at, t.receivedBy, t.to, other: t.from, otherName: names[t.from] ?? ''));
       }
     }
     out.addAll(openingEdits);
@@ -215,15 +248,16 @@ class BranchStore {
 
   /// Opening grams as the current view sees them.
   Map<int, double> get opening {
-    if (view == olaya) return b.openingT;
-    if (view == malaz) return openingSecond;
+    if (view case final v?) return openingOf(v);
     return {
-      for (final k in {...b.openingT.keys, ...openingSecond.keys}) k: (_cg(b.openingT[k] ?? 0) + _cg(openingSecond[k] ?? 0)) / 100,
+      for (final k in {...b.openingT.keys, for (final o in openings.values) ...o.keys}) k: (_cg(b.openingT[k] ?? 0) + openings.values.fold<int>(0, (a, o) => a + _cg(o[k] ?? 0))) / 100,
     };
   }
 
+  Map<int, double> openingOf(String branch) => branch == main ? b.openingT : openings[branch] ??= {};
+
   double stockOf(String branch, int karat) {
-    var cg = _cg((branch == olaya ? b.openingT : openingSecond)[karat] ?? 0) + _cg(moved(karat, branch));
+    var cg = _cg(openingOf(branch)[karat] ?? 0) + _cg(moved(karat, branch));
     for (final p in b.purchasesT.values) {
       if (p.karat == karat && p.deletedAt == null && of(p.id) == branch) cg += _cg(p.weight);
     }
@@ -288,7 +322,7 @@ enum MovementKind { sale, saleReturn, saleDeleted, purchase, purchaseDeleted, se
 
 /// One line of «سجل الحركة»: [grams] in (+) or out (−).
 class Movement {
-  Movement(this.kind, this.karat, this.grams, this.at, this.by, this.branch, {this.other, this.timed = true, String? day}) : date = day ?? isoDate(at);
+  Movement(this.kind, this.karat, this.grams, this.at, this.by, this.branch, {this.other, this.otherName = '', this.timed = true, String? day}) : date = day ?? isoDate(at);
 
   /// The day of the record (`yyyy-mm-dd`), as the reports count it.
   final String date;
@@ -301,6 +335,7 @@ class Movement {
 
   /// The other branch of a transfer.
   final String? other;
+  final String otherName;
 
   /// False when only the day is known.
   final bool timed;
@@ -311,8 +346,8 @@ class Movement {
     MovementKind.saleDeleted => 'حذف بيع',
     MovementKind.purchase => 'شراء',
     MovementKind.purchaseDeleted => 'حذف شراء',
-    MovementKind.sent => 'نقل إلى ${BranchStore.names[other]}',
-    MovementKind.received => 'استلام من ${BranchStore.names[other]}',
+    MovementKind.sent => 'نقل إلى $otherName',
+    MovementKind.received => 'استلام من $otherName',
     MovementKind.opening => 'تعديل الرصيد الافتتاحي',
   };
 }

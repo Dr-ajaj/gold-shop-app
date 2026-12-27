@@ -5,7 +5,6 @@ import '../chat/chat.dart';
 import '../contracts.dart';
 import '../support_chat/support_chat.dart';
 import 'fake_backend.dart';
-import 'fake_branches.dart';
 
 class _Row {
   _Row(this.id, this.from, this.to, this.at, this.text, this.photo, {this.read = false, this.voice, this.replyTo});
@@ -67,7 +66,7 @@ class FakeChat implements ChatService {
             id: m.id,
             name: m.displayName.isEmpty ? m.email : m.displayName,
             role: m.role,
-            branch: m.role == Role.owner || b.branches == null ? '' : BranchStore.names[b.branches!.of(m.id)] ?? '',
+            branch: m.role == Role.owner || b.branches == null ? '' : b.branches!.names[b.branches!.of(m.id)] ?? '',
             messages: [
               for (final r in _rows)
                 if (_between(r, me.id, m.id)) ChatMessage(id: r.id, mine: r.from == me.id, at: r.at, text: r.text, photo: r.photo, voice: r.voice, seen: r.read, replyTo: r.replyTo),

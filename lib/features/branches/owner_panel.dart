@@ -30,7 +30,7 @@ class OwnerPanelPage extends ConsumerWidget {
         if (s.date.startsWith(ym) && store.visible(s.id)) s,
     ];
     final t = _sum(sales);
-    final byBranch = {for (final e in BranchStore.names.entries) e.value: [for (final s in sales) if (store.of(s.id) == e.key) s]};
+    final byBranch = {for (final e in store.names.entries) e.value: [for (final s in sales) if (store.of(s.id) == e.key) s]};
     final byStaff = <String, List<Sale>>{};
     for (final s in sales) {
       final name = store.who(s.createdBy, s.createdByEmail);
@@ -68,7 +68,7 @@ class OwnerPanelPage extends ConsumerWidget {
 
     final all = store.view == null;
     final stock = [
-      for (final id in all ? BranchStore.names.keys : [store.view!])
+      for (final id in all ? store.names.keys : [store.view!])
         for (final k in const [24, 22, 21, 18, 14])
           if (store.stockOf(id, k) case final g when g != 0) (id, k, g),
     ];
@@ -107,7 +107,7 @@ class OwnerPanelPage extends ConsumerWidget {
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Row(
                           children: [
-                            Expanded(child: label(tr('عيار {0}', [k]), all ? BranchStore.names[id] : null)),
+                            Expanded(child: label(tr('عيار {0}', [k]), all ? store.names[id] : null)),
                             NumText(tr('{0} جم', [f2(g)]), size: 14, weight: FontWeight.w500),
                           ],
                         ),

@@ -154,7 +154,7 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SheetTitle(m.label),
-            for (final e in BranchStore.names.entries) ListTile(key: ValueKey('mb_${e.key}'), title: Text(e.value), onTap: () => Navigator.pop(ctx, e.key)),
+            for (final e in s.names.entries) ListTile(key: ValueKey('mb_${e.key}'), title: Text(e.value), onTap: () => Navigator.pop(ctx, e.key)),
             // «مشاهدة التقارير»: the owner chooses one branch or all of them.
             if (m.role == Role.viewer) ListTile(key: const ValueKey('mb_all'), title: Text(tr('كل الأفرع')), onTap: () => Navigator.pop(ctx, '')),
           ],
@@ -197,7 +197,7 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
                   title: u.role == Role.owner ? tr('{0} · صاحب المحل', [u.label]) : u.label,
                   onTap: branches != null && owner && u.role != Role.owner ? () => _pickBranch(branches, u) : null,
                   subtitle: [
-                    if (branches != null) u.role == Role.owner || branches.allBranchMembers.contains(u.id) ? tr('كل الأفرع') : BranchStore.names[branches.of(u.id)]!.replaceFirst('فرع ', ''),
+                    if (branches != null) u.role == Role.owner || branches.allBranchMembers.contains(u.id) ? tr('كل الأفرع') : branches.names[branches.of(u.id)]!.replaceFirst('فرع ', ''),
                     u.pending ? tr('{0} · بانتظار أول دخول', [u.email]) : u.email,
                     if (u.accessUntil != null) accessUntilLabel(u, ref.watch(todayProvider)),
                   ].join('\n'),

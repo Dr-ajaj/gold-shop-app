@@ -11,7 +11,7 @@ import 'package:material_ui/material_ui.dart';
 String wholeMoney(double usd) {
   if (NumMask.on) return NumMask.text;
   final v = LocalCur.value(usd).round();
-  return '${v < 0 ? '-' : ''}${v.abs().toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},')}';
+  return '${v < 0 ? '\u200E-' : ''}${v.abs().toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},')}';
 }
 
 String wholeMoneySym(double usd) => '${wholeMoney(usd)} ${LocalCur.sym}';

@@ -276,7 +276,11 @@ abstract final class Features {
   static const album = 'album';
   static const stickers = 'stickers';
   static const pieceQr = 'piece_qr';
-  static const diamond = {wealth, shield, expertEye, opportunity, vip, showcase, album};
+  static const seasons = 'seasons';
+  static const diamond = {wealth, shield, expertEye, opportunity, vip, showcase, album, seasons};
+
+  /// «شاشة الأسعار» (v185, Saudi shops): open for every package.
+  static const priceScreen = 'price_screen';
 
   /// Keys open unless the server knows them and keeps them closed.
   static const defaultOpen = {entryGuard, autoPrices, settingsTools, photoWebp, cashbox, expenses, customers, reports, zakat, whatsapp, zatca, landscape, language};

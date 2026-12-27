@@ -1,12 +1,16 @@
 import 'package:gold_shop_app/core/layout/direction.dart';
 import 'package:gold_shop_app/features/branches/owner_panel.dart';
 import 'package:gold_shop_app/features/branches/transfer_page.dart';
+import 'package:gold_shop_app/features/branches/branches_page.dart';
 import 'package:gold_shop_app/features/diamond/album_page.dart';
 import 'package:gold_shop_app/features/diamond/diamond_page.dart' show expertName, opportunityName;
 import 'package:gold_shop_app/features/diamond/expert_page.dart';
 import 'package:gold_shop_app/features/diamond/opportunity_page.dart';
+import 'package:gold_shop_app/features/diamond/price_board.dart' show PriceBoardPage;
+import 'package:gold_shop_app/features/diamond/seasons_page.dart';
 import 'package:gold_shop_app/features/diamond/shield_page.dart';
 import 'package:gold_shop_app/features/diamond/showcase_page.dart';
+import 'package:gold_shop_app/features/diamond/study_page.dart';
 import 'package:gold_shop_app/features/diamond/vip_page.dart';
 import 'package:gold_shop_app/features/diamond/wealth_page.dart';
 import 'package:gold_shop_app/features/branches/branch_widgets.dart';
@@ -169,17 +173,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           final groups = <_Group>[
             _Group('tools', tr('أدوات المحل'), [
               if (branches != null && isOwner)
-                _Row(Icons.dashboard_outlined, tr('لوحة المالك'), () => BranchStore.names.values.join(tr('، ')), () => _push(const OwnerPanelPage())),
+                _Row(Icons.dashboard_outlined, tr('لوحة المالك'), () => branches.names.values.join(tr('، ')), () => _push(const OwnerPanelPage())),
+              if (branches != null && isOwner)
+                _Row(Icons.storefront_outlined, tr('الأفرع'), () => tr('إضافة فرع وتسميته وموظفوه'), () => _push(const BranchesPage())),
               if (branches != null && branches.canTransfer)
                 _Row(Icons.swap_horiz, tr('نقل بضاعة'), () => branches.incoming.isEmpty ? tr('بين الأفرع') : tr('بانتظار الاستلام: {0}', [branches.incoming.length]), () => _push(const TransferPage())),
               _Row(Icons.inventory_2_outlined, tr('المخزون'), stockSub, tool(const StockPage()), locked: !toolsOpen),
               if (ref.watch(piecesRepoProvider) != null)
                 _Row(Icons.diamond_outlined, tr('المعروضات'), () => tr('القطع المتوفرة: {0}', [fCount(ref.watch(availablePiecesProvider).value?.length ?? 0)]), () => _push(const PiecesPage())),
               _Row(Icons.receipt_long_outlined, tx('المصاريف', 'المصروفات'), () => tx('هذا الشهر: ${LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))}', tr('هذا الشهر: {0}', [LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))])), tool(const ExpensesPage(), open: expensesOpen), locked: !expensesOpen),
+              if (isOwner && ref.watch(saudiModeProvider))
+                _Row(Icons.query_stats_rounded, tr('دراسة الجدوى'), () => tr('كم تبيع لتغطي مصروفاتك'), tool(const StudyPage(), open: expensesOpen), locked: !expensesOpen),
               _Row(Icons.payments_outlined, tr('إغلاق الصندوق اليومي'), () => tr('مبيعات اليوم: {0}', [LocalCur.money(sales.where((s) => s.date == today && s.counts).fold<double>(0, (a, s) => a + s.receivedUsd))]), tool(const CashClosePage(), open: cashOpen), locked: !cashOpen),
               if (isOwner && daySummary)
                 _Row(Icons.nightlight_outlined, tr('رسالة نهاية اليوم'), () => summaryPrefs == null ? '—' : (summaryPrefs.enabled ? tr('كل يوم {0}', [dayHour(summaryPrefs.hour)]) : tr('متوقفة')), () => _push(const DaySummaryPage())),
               _Row(Icons.calculate_outlined, tr('حاسبة زكاة الذهب'), () => tx('النصاب والحول وموعد الزكاة', 'الحد الأدنى والحول وموعد الزكاة'), tool(const ZakatPage(), open: zakatOpen), locked: !zakatOpen),
+              if (isOwner && ref.watch(saudiModeProvider) && open(Features.priceScreen))
+                _Row(Icons.connected_tv_rounded, tr('شاشة الأسعار'), () => tr('أسعار الذهب على شاشة المحل'), () => _push(const PriceBoardPage())),
             ]),
             if (isOwner && ref.watch(saudiModeProvider)) // closed for the shop's package: seen, with a lock
               _Group('diamond', tr('الباقة الماسية'), [
@@ -190,6 +200,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _Row(Icons.workspace_premium_outlined, tr('كبار العملاء'), () => tr('أفضل عملائك ومناسباتهم'), diamond(Features.vip, const VipPage()), locked: !open(Features.vip)),
                 _Row(Icons.tv_rounded, tr('المعرض الحي'), () => tr('قطعك على شاشة المحل'), diamond(Features.showcase, const ShowcasePage()), locked: !open(Features.showcase)),
                 _Row(Icons.photo_album_outlined, tr('الألبوم الخاص'), () => tr('رابط بقطع تختارها لعميلك'), diamond(Features.album, const AlbumPage()), locked: !open(Features.album)),
+                _Row(Icons.explore_outlined, tr('بوصلة المواسم'), () => tr('مبيعات رمضان والعيد الماضي'), diamond(Features.seasons, const SeasonsPage()), locked: !open(Features.seasons)),
               ]),
             _Group('team', tr('الأمان والفريق'), [
               _Row(Icons.shield_outlined, tr('الأمان'), lockSub, () => _push(const SecurityPage())),

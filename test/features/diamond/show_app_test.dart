@@ -26,7 +26,7 @@ void main() {
   }
 
   test('the address of a link and back', () {
-    final tv = ShowLink(id: 'a', album: false, token: ShowLink.newToken(album: false)), album = ShowLink(id: 'b', album: true, token: ShowLink.newToken(album: true));
+    final tv = ShowLink(id: 'a', kind: ShowKind.tv, token: ShowLink.newToken(ShowKind.tv)), album = ShowLink(id: 'b', kind: ShowKind.album, token: ShowLink.newToken(ShowKind.album));
     expect((tv.token.length, album.token.length), (6, 10));
     for (final l in [tv, album]) {
       expect(l.token, matches(RegExp(r'^[2-9A-HJ-NP-Z]+$')));

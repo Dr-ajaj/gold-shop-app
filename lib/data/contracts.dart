@@ -34,6 +34,7 @@ export 'models/admin.dart';
 export 'models/common.dart';
 export 'models/devices.dart';
 export 'models/diamond.dart';
+export 'models/season.dart';
 export 'models/draft_row.dart';
 export 'models/home_shop.dart';
 export 'models/piece.dart';

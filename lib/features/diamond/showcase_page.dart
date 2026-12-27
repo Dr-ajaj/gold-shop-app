@@ -26,7 +26,7 @@ List<ShowItem> showItems(WidgetRef ref, List<String> ids) {
 }
 
 /// The link's address: this shop's app on the web ([ShowApp] answers it).
-String showUrl(String shopId, ShowLink l) => '${downloadPageUrl(shopId)}app/#/${l.album ? 'album' : 'tv'}/${l.token}';
+String showUrl(String shopId, ShowLink l) => '${downloadPageUrl(shopId)}app/#/${l.kind.name}/${l.token}';
 
 /// «المعرض الحي»: which pieces the shop's screen shows, and for how long.
 class ShowcasePage extends ConsumerWidget {
@@ -36,7 +36,7 @@ class ShowcasePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.shop;
     final shop = ref.watch(shopConfigProvider);
-    final link = (ref.watch(showLinksProvider).value ?? const <ShowLink>[]).where((l) => !l.album).firstOrNull ?? ShowLink(id: newId(), album: false, token: ShowLink.newToken(album: false));
+    final link = (ref.watch(showLinksProvider).value ?? const <ShowLink>[]).where((l) => l.kind == ShowKind.tv).firstOrNull ?? ShowLink(id: newId(), kind: ShowKind.tv, token: ShowLink.newToken(ShowKind.tv));
     void save(ShowLink l) => ref.read(dataBackendProvider).diamond?.saveLink(l);
     final items = showItems(ref, link.pieces);
     Widget screen() => ShowScreen(

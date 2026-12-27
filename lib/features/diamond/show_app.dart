@@ -24,7 +24,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'show_view.dart';
 
 /// The link's ending in the address («#/tv/K7M2QX»), or null for the app itself.
-String? showTokenOf(Uri address) => RegExp(r'^/?(?:tv|album)/([0-9A-Za-z]{6,16})/?$').firstMatch(address.fragment)?.group(1)?.toUpperCase();
+String? showTokenOf(Uri address) => RegExp(r'^/?(?:tv|album|prices)/([0-9A-Za-z]{6,16})/?$').firstMatch(address.fragment)?.group(1)?.toUpperCase();
 
 /// Where the page gets its content.
 class ShowSource {
