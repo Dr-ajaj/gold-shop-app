@@ -1320,6 +1320,8 @@ const Map<String, String> english = {
   'تابي (دولار)': 'Tabby (dollar)',
   'تابي (يورو)': 'Tabby (euro)',
 
+  'أدوات إضافية': 'Extra tools',
+
   // Diamond package.
   'ميزان الثروة': 'Wealth scale',
   'قيمة ذهبك الآن': 'Your gold is worth',

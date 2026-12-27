@@ -80,7 +80,7 @@ void main() {
         await settle(t);
       }
 
-      await group('tools');
+      await group('extra');
       await snap(t, '${tag}_0tools');
       await open('الأفرع');
       await snap(t, '${tag}_1branches');

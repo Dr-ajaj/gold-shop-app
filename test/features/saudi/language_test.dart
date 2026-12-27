@@ -79,7 +79,7 @@ void main() {
         check('$n $s');
       }
     }
-    for (final g in ['tools', 'team', 'app']) {
+    for (final g in ['tools', 'extra', 'team', 'app']) {
       await t.tap(find.byKey(ValueKey('group_$g')));
       await settle(t);
     }

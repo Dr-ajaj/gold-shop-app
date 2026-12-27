@@ -72,8 +72,8 @@ void main() {
       f.changed();
       await t.tap(find.byIcon(Icons.settings_outlined).first);
       await settle(t);
-      await t.ensureVisible(find.byKey(ValueKey(size == land ? 'groupPick_tools' : 'group_tools')));
-      await t.tap(find.byKey(ValueKey(size == land ? 'groupPick_tools' : 'group_tools')));
+      await t.ensureVisible(find.byKey(ValueKey(size == land ? 'groupPick_extra' : 'group_extra')));
+      await t.tap(find.byKey(ValueKey(size == land ? 'groupPick_extra' : 'group_extra')));
       await settle(t);
       await snap(t, '${tag}_1settings');
       for (final (n, r) in [('2wealth', 'ميزان الثروة'), ('3shield', 'الدرع الذهبي'), ('4expert', 'القطع الراكدة'), ('5hunter', 'تنبيه السعر'), ('6vip', 'كبار العملاء'), ('7show', 'المعرض الحي'), ('8album', 'الألبوم الخاص')]) {

@@ -1,5 +1,5 @@
 /// His word (2026-12-27): the developer's account that also owns the shop sees
-/// what the owner sees; the diamond tools sit in «أدوات المحل» with no
+/// what the owner sees; the diamond tools sit in «أدوات إضافية» with no
 /// package's name; devices are kept from the hub alone.
 library;
 
@@ -9,7 +9,17 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_harness.dart';
 
-const _owners = ['ميزان الثروة', 'الدرع الذهبي', 'لوحة المالك', 'الأفرع', 'بوصلة المواسم'];
+const _daily = ['لوحة المالك', 'الأفرع'];
+
+Future<void> _extras(WidgetTester t) async {
+  await t.ensureVisible(find.byKey(const ValueKey('group_extra')));
+  await settle(t);
+  await t.tap(find.byKey(const ValueKey('group_extra')));
+  await settle(t);
+  for (final r in ['ميزان الثروة', 'الدرع الذهبي', 'بوصلة المواسم']) {
+    expect(find.byKey(ValueKey('row_$r')), findsOneWidget, reason: r);
+  }
+}
 
 void main() {
   setUpAll(loadFonts);
@@ -24,9 +34,11 @@ void main() {
       await settle(t);
       await t.tap(find.byKey(const ValueKey('group_tools')));
       await settle(t);
-      for (final r in _owners) {
+      for (final r in _daily) {
         expect(find.byKey(ValueKey('row_$r')), visible ? findsOneWidget : findsNothing, reason: r);
       }
+      expect(find.byKey(const ValueKey('group_extra')), visible ? findsOneWidget : findsNothing);
+      if (visible) await _extras(t);
       expect(find.byKey(const ValueKey('group_diamond')), findsNothing);
       await t.ensureVisible(find.byKey(const ValueKey('group_team')));
       await settle(t);
@@ -42,9 +54,10 @@ void main() {
     await settle(t);
     await t.tap(find.byKey(const ValueKey('group_tools')));
     await settle(t);
-    for (final r in _owners) {
+    for (final r in _daily) {
       expect(find.byKey(ValueKey('row_$r')), findsOneWidget, reason: r);
     }
+    await _extras(t);
     await t.ensureVisible(find.byKey(const ValueKey('group_team')));
       await settle(t);
       await t.tap(find.byKey(const ValueKey('group_team')));

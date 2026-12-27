@@ -47,7 +47,7 @@ import 'pages/zakat_page.dart';
 import 'settings_providers.dart';
 import 'widgets/kit.dart';
 
-/// الإعدادات tab: three collapsed groups (أدوات المحل / الأمان والفريق / التطبيق).
+/// الإعدادات tab: collapsed groups (أدوات المحل / أدوات إضافية / الأمان والفريق / التطبيق).
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
@@ -189,14 +189,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               if (ref.watch(piecesRepoProvider) != null)
                 _Row(Icons.diamond_outlined, tr('المعروضات'), () => tr('القطع المتوفرة: {0}', [fCount(ref.watch(availablePiecesProvider).value?.length ?? 0)]), () => _push(const PiecesPage())),
               _Row(Icons.receipt_long_outlined, tx('المصاريف', 'المصروفات'), () => tx('هذا الشهر: ${LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))}', tr('هذا الشهر: {0}', [LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))])), tool(const ExpensesPage(), open: expensesOpen), locked: !expensesOpen),
-              if (ownerTools && saudi)
-                _Row(Icons.query_stats_rounded, tr('دراسة الجدوى'), () => tr('كم تبيع لتغطي مصروفاتك'), tool(const StudyPage(), open: expensesOpen), locked: !expensesOpen),
               _Row(Icons.payments_outlined, tr('إغلاق الصندوق اليومي'), () => tr('مبيعات اليوم: {0}', [LocalCur.money(sales.where((s) => s.date == today && s.counts).fold<double>(0, (a, s) => a + s.receivedUsd))]), tool(const CashClosePage(), open: cashOpen), locked: !cashOpen),
-              if (ownerTools && daySummary)
+              if (!saudi && ownerTools && daySummary)
                 _Row(Icons.nightlight_outlined, tr('رسالة نهاية اليوم'), () => summaryPrefs == null ? '—' : (summaryPrefs.enabled ? tr('كل يوم {0}', [dayHour(summaryPrefs.hour)]) : tr('متوقفة')), () => _push(const DaySummaryPage())),
               _Row(Icons.calculate_outlined, tr('حاسبة زكاة الذهب'), () => tx('النصاب والحول وموعد الزكاة', 'الحد الأدنى والحول وموعد الزكاة'), tool(const ZakatPage(), open: zakatOpen), locked: !zakatOpen),
-              // No package's name on them (his word, 2026-12-27); closed: a lock.
-              if (ownerTools && saudi) ...[
+            ]),
+            // The rest of the tools, apart from the daily ones (his word, 2026-12-27).
+            if (ownerTools && saudi)
+              _Group('extra', tr('أدوات إضافية'), [
+                _Row(Icons.query_stats_rounded, tr('دراسة الجدوى'), () => tr('كم تبيع لتغطي مصروفاتك'), tool(const StudyPage(), open: expensesOpen), locked: !expensesOpen),
+              if (daySummary)
+                _Row(Icons.nightlight_outlined, tr('رسالة نهاية اليوم'), () => summaryPrefs == null ? '—' : (summaryPrefs.enabled ? tr('كل يوم {0}', [dayHour(summaryPrefs.hour)]) : tr('متوقفة')), () => _push(const DaySummaryPage())),
                 more(Features.wealth, Icons.balance_rounded, tr('ميزان الثروة'), tr('قيمة ذهبك الآن'), const WealthPage()),
                 more(Features.shield, Icons.shield_moon_outlined, tr('الدرع الذهبي'), tr('الذهب المطلوب لتعويض مبيعاتك'), const ShieldPage()),
                 more(Features.expertEye, Icons.visibility_outlined, expertName, tr('رأس المال المتوقف في الواجهة'), const ExpertPage()),
@@ -205,8 +208,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 more(Features.showcase, Icons.tv_rounded, tr('المعرض الحي'), tr('قطعك على شاشة المحل'), const ShowcasePage()),
                 more(Features.album, Icons.photo_album_outlined, tr('الألبوم الخاص'), tr('رابط بقطع تختارها لعميلك'), const AlbumPage()),
                 more(Features.seasons, Icons.explore_outlined, tr('بوصلة المواسم'), tr('مبيعات رمضان والعيد الماضي'), const SeasonsPage()),
-              ],
-            ]),
+              ]),
             _Group('team', tr('الأمان والفريق'), [
               _Row(Icons.shield_outlined, tr('الأمان'), lockSub, () => _push(const SecurityPage())),
               _Row(Icons.group_outlined, tr('الموظفون'), () => tr('{0} موظفين', [fCount(members.length)]), () => _push(const EmployeesPage())),
@@ -306,7 +308,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 const SizedBox(height: 4),
                 ...accountAndOut,
               ],
-              end: [ListCard(children: _groupRows(groups.firstWhere((g) => g.id == _pane)))],
+              end: [ListCard(children: _groupRows(groups.firstWhere((g) => g.id == _pane, orElse: () => groups.first)))],
             );
           }
           final desktop = isDesktopLayout(context);
