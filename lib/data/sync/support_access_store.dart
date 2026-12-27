@@ -16,7 +16,7 @@ class SupportAccessStore {
   final KeyValueStore store;
   static const _key = 'support_access';
 
-  bool _visible = false;
+  bool _visible = true; // v1.78: always visible
   final _hub = ChangeHub();
 
   bool get visible => _visible;
