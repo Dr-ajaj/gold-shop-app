@@ -141,7 +141,7 @@ void main() {
       }
       await back();
       await back();
-      await group('diamond');
+      await group('tools');
       await open('بوصلة المواسم');
       await snap(t, '${tag}_6seasons');
       if (size == port) {
