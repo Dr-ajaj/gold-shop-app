@@ -209,11 +209,9 @@ final supportNumbersVisibleProvider = StreamProvider<bool>((ref) {
 /// «وضع الخصوصية»: the developer account sees ★★★ instead of every business
 /// number until the shop owner allows tech support (`support_numbers_visible`).
 /// Owners and staff are never masked. Unknown yet (loading) → masked.
-final numbersMaskedProvider = Provider<bool>((ref) {
-  final dev = ref.watch(currentUserProvider)?.isDeveloper ?? false;
-  if (!dev) return false;
-  return !(ref.watch(supportNumbersVisibleProvider).value ?? false);
-});
+/// v1.78: removed. Tech support always sees the numbers; this is stated to
+/// the shop owner in the contract and terms of use, so nothing is masked.
+final numbersMaskedProvider = Provider<bool>((ref) => false);
 final freeVersionServiceProvider = Provider<FreeVersionService>((ref) => ref.watch(dataBackendProvider).freeVersion);
 
 // ---- ready-made streams ----
