@@ -146,7 +146,10 @@ select pg_temp.call('{members.block}', 'admin_remove_member', jsonb_build_object
 select pg_temp.check(not exists (select 1 from public.members where id = :'viewer'), 'a void act runs');
 
 -- Licence: only longer, by a year at most.
+set session_replication_role = replica; update public.shops set license_note = 'سرّي' where id = :'shop';  set session_replication_role = origin;
 select pg_temp.check(pg_temp.call('{license.extend}', 'admin_set_license', jsonb_build_object('p_shop', :'shop', 'p_type', 'until', 'p_until', current_date + 370, 'p_active', true)) ->> 'until' = (current_date + 370)::text, 'a year more');
+select pg_temp.check((select license_note = 'سرّي' from public.shops where id = :'shop'), 'the admin''s note stays');
+select pg_temp.check(not (pg_temp.call('{license.extend}', 'admin_shops') -> 0) ? 'note' and not pg_temp.call('{shop.message}', 'admin_set_owner_message', jsonb_build_object('p_shop', :'shop', 'p_message', 'x')) ? 'note', 'and is never shown');
 select pg_temp.check(pg_temp.refused('{license.extend}', 'admin_set_license', jsonb_build_object('p_shop', :'shop', 'p_type', 'permanent', 'p_until', null, 'p_active', true)), 'never permanent');
 select pg_temp.check(pg_temp.refused('{license.extend}', 'admin_set_license', jsonb_build_object('p_shop', :'shop', 'p_type', 'until', 'p_until', current_date + 371, 'p_active', false)), 'never cancelled');
 select pg_temp.check(pg_temp.refused('{license.extend}', 'admin_set_license', jsonb_build_object('p_shop', :'shop', 'p_type', 'until', 'p_until', current_date + 5, 'p_active', true)), 'never shorter');

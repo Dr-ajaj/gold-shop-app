@@ -137,15 +137,16 @@ begin
   if p_do = 'admin_shops' then
     if not p_keys && array['shop.status', 'license.extend', 'shop.message', 'shop.theme', 'care.backup'] then
       return (select coalesce(jsonb_agg(jsonb_build_object('shop_id', x -> 'shop_id', 'name_ar', x -> 'name_ar', 'customer_no', x -> 'customer_no')), '[]') from jsonb_array_elements(r) x);
-    elsif not 'license.extend' = any (p_keys) then
-      return (select coalesce(jsonb_agg(x - 'note'), '[]') from jsonb_array_elements(r) x);
     end if;
+    return (select coalesce(jsonb_agg(x - 'note'), '[]') from jsonb_array_elements(r) x); -- the note is the admin's alone
   elsif p_do in ('admin_support_all', 'admin_support_people') and not 'chat.staff' = any (p_keys) then
     return (select coalesce(jsonb_agg(x), '[]') from jsonb_array_elements(r) x where x ->> 'member_id' is null);
   elsif p_do = 'admin_activity' and not coalesce((select s.support_numbers_visible from public.shops s where s.id = (a ->> 'p_shop')::uuid), false) then
     -- Who did what and when. The shop's numbers and customers only if its owner opened them.
     return (select coalesce(jsonb_agg(x - 'details'), '[]') from jsonb_array_elements(r) x);
   end if;
+  -- Changes of the licence answer with the shop's row: without that note too.
+  if jsonb_typeof(r) = 'object' then return r - 'note'; end if;
   return r;
 end $$;
 
@@ -195,6 +196,9 @@ begin
     raise exception 'bad request' using errcode = '22023';
   end if;
   perform private.staff_check(p_do, a, v_keys);
+  if p_do = 'admin_set_license' then -- keeps the admin's note as it is
+    a := a || jsonb_build_object('p_note', (select license_note from public.shops where id = (a ->> 'p_shop')::uuid));
+  end if;
 
   -- From here to the end of the act this transaction speaks for the developer,
   -- under the employee's own name.
