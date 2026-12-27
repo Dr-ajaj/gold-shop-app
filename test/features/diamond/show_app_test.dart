@@ -13,7 +13,7 @@ void main() {
   tearDown(() => HomeShop.saudi = Terms.saudi = false);
 
   Map<String, Object?> piece(String name, {num? price = 4777, String? photo}) => {'name': name, 'category': 'rings', 'karat': 21, 'weight': 10, 'price': price, 'photo': photo};
-  Map<String, Object?> page({bool album = false, List<Object?>? pieces}) => {'album': album, 'shop': 'محل النور', 'customer': album ? 'أم ريان' : null, 'seconds': 6, 'pieces': pieces ?? [piece('خاتم الندى'), piece('سوار المها')]};
+  Map<String, Object?> page({bool album = false, List<Object?>? pieces}) => {'kind': album ? 'album' : 'tv', 'shop': 'محل النور', 'customer': album ? 'أم ريان' : null, 'seconds': 6, 'pieces': pieces ?? [piece('خاتم الندى'), piece('سوار المها')]};
 
   Future<void> open(WidgetTester t, Future<Map<String, Object?>?> Function() answer, {List<String>? photos}) async {
     t.view.physicalSize = const Size(1280, 720);
@@ -61,6 +61,21 @@ void main() {
     expect(find.byType(AlbumView), findsOneWidget);
     expect(find.text('اخترنا لك يا أم ريان'), findsOneWidget);
     expect(find.text('محل النور'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the price screen shows the shop prices, and says when there is none', (t) async {
+    Map<String, Object?> prices(Map<String, Object?> gold, {String design = ''}) => {'kind': 'prices', 'dark': true, 'design': design, 'shop': 'محل النور', 'at': '2026-12-27T09:00:00Z', 'gold': gold};
+    await open(t, () async => prices({'24': [524.46, 530.1], '21': [458.9, 463.84]}));
+    expect(find.text('524.46'), findsOneWidget);
+    expect(find.text('463.84'), findsOneWidget);
+    expect(find.text('شراء'), findsNWidgets(2));
+    await t.pumpWidget(const SizedBox());
+    await open(t, () async => prices({'21': [458.9, 458.9]}, design: 'made later'));
+    expect(find.text('458.90'), findsOneWidget, reason: 'an unknown design shows the first one');
+    await t.pumpWidget(const SizedBox());
+    await open(t, () async => prices(const {}));
+    expect(find.text('لا يوجد سعر بعد'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
 

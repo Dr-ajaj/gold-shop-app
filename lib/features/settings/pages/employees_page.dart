@@ -160,9 +160,7 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
           ],
         ));
     if (picked == null) return;
-    s.allBranchMembers.remove(m.id);
-    picked.isEmpty ? s.allBranchMembers.add(m.id) : s.assign(m.id, picked);
-    s.show(s.view);
+    s.place(m.id, picked.isEmpty ? null : picked);
   }
 
   @override
@@ -242,8 +240,7 @@ class _EmployeesPageState extends ConsumerState<EmployeesPage> {
                             key: ValueKey('${id}_${m.id}'),
                             value: set.contains(m.id),
                             onChanged: (v) {
-                              v! ? set.add(m.id) : set.remove(m.id);
-                              branches.show(branches.view);
+                              id == 'send' ? branches.allow(m.id, send: v) : branches.allow(m.id, receive: v);
                             },
                           ),
                         ],

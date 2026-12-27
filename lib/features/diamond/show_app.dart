@@ -1,4 +1,4 @@
-/// The page behind a link of «المعرض الحي» or «الألبوم الخاص»: opened by anyone,
+/// The page behind a link of «المعرض الحي», «الألبوم الخاص» or «شاشة الأسعار»: opened by anyone,
 /// without the app and without an account. It knows only what the server's
 /// `show_page` answers.
 library;
@@ -21,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'price_board.dart' show BoardData, priceBoard;
 import 'show_view.dart';
 
 /// The link's ending in the address («#/tv/K7M2QX»), or null for the app itself.
@@ -167,6 +168,14 @@ class _ShowAppState extends State<ShowApp> {
             final logo = GoldLogo(width: 150, maskAsset: widget.shop.logoMaskAsset, semanticLabel: name);
             final page = _page;
             final items = [for (final p in _pieces) _item(context, p)];
+            final gold = <int, (double, double)>{
+              for (final e in (page?['gold'] as Map? ?? const {}).entries)
+                ?int.tryParse('${e.key}'): (((e.value as List)[0] as num).toDouble(), ((e.value as List)[1] as num).toDouble()),
+            };
+            if (page?['kind'] == 'prices' && gold.isNotEmpty) {
+              final data = BoardData(gold: gold, at: DateTime.tryParse('${page!['at']}'), logo: logo, currency: LocalCur.sym, dark: page['dark'] != false);
+              return KeepAwake(child: priceBoard(data, design: '${page['design'] ?? ''}'));
+            }
             if (page == null || items.isEmpty) {
               return Scaffold(
                 body: Center(
@@ -176,7 +185,7 @@ class _ShowAppState extends State<ShowApp> {
                       logo,
                       if (_asked) ...[
                         const SizedBox(height: 24),
-                        Text(page == null ? tr('هذا الرابط لم يعد متاحاً') : tr('لا توجد قطع معروضة الآن'), style: TextStyle(fontSize: 16, color: context.shop.label)),
+                        Text(page == null ? tr('هذا الرابط لم يعد متاحاً') : page['kind'] == 'prices' ? tr('لا يوجد سعر بعد') : tr('لا توجد قطع معروضة الآن'), style: TextStyle(fontSize: 16, color: context.shop.label)),
                       ],
                     ],
                   ),
@@ -184,7 +193,7 @@ class _ShowAppState extends State<ShowApp> {
               );
             }
             return Scaffold(
-              body: page['album'] == true
+              body: page['kind'] == 'album'
                   ? AlbumView(items: items, logo: logo, shopName: name, customer: '${page['customer'] ?? ''}', currency: LocalCur.sym)
                   : KeepAwake(child: ShowScreen(items: items, logo: logo, currency: LocalCur.sym, seconds: (page['seconds'] as num?)?.toInt() ?? 10)),
             );

@@ -146,7 +146,7 @@ class DataBackend {
   /// Saved «المسودات»; null = only in memory (showcase).
   final SaleDraftsRepository? drafts;
 
-  /// Records of the diamond tools (v185).
+  /// Records of the diamond tools (v187).
   final DiamondRepository? diamond;
 
   /// «الأفرع» (REFERENCE §44); null = a single shop (every real shop).
@@ -369,7 +369,15 @@ final whatsNewStateProvider = StreamProvider<WhatsNewState>((ref) {
 
 // ---- «الأفرع» ----
 
-final branchesProvider = Provider<BranchStore?>((ref) => ref.watch(dataBackendProvider).branches);
+final branchStoreProvider = Provider<BranchStore?>((ref) => ref.watch(dataBackendProvider).branches);
+
+/// The same store while the shop has several branches and the tool is open;
+/// null = the screens show one shop.
+final branchesProvider = Provider<BranchStore?>((ref) {
+  ref.watch(branchTickProvider);
+  final s = ref.watch(branchStoreProvider);
+  return s != null && ref.watch(featureOpenProvider(Features.branches)) && s.active ? s : null;
+});
 
 /// Changes whenever branch data does; watch it next to [branchesProvider].
-final branchTickProvider = StreamProvider<int>((ref) => ref.watch(branchesProvider)?.watch() ?? Stream.value(0));
+final branchTickProvider = StreamProvider<int>((ref) => ref.watch(branchStoreProvider)?.watch() ?? Stream.value(0));

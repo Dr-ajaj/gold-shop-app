@@ -1,4 +1,4 @@
--- v185 «الباقة الماسية»: ميزان الثروة، الدرع الذهبي، القطع الراكدة، كبار العملاء، تنبيه السعر،
+-- v187 «الباقة الماسية»: ميزان الثروة، الدرع الذهبي، القطع الراكدة، كبار العملاء، تنبيه السعر،
 -- المعرض الحي، الألبوم الخاص، بوصلة المواسم؛ وشاشة الأسعار لكل الباقات؛ ومعها ملصقات القطع ورمز QR (الاحترافية والأساسية).
 --
 -- 1. Switches, closed for every shop until its package, or the developer, opens
@@ -76,6 +76,7 @@ create table if not exists public.show_links (
   pieces uuid[] not null default '{}' check (cardinality(pieces) <= 200),  -- in order
   seconds integer not null default 10 check (seconds between 3 and 120),
   dark boolean not null default true,          -- the price screen's colours
+  design text not null default '' check (length(design) <= 40), -- and its design; '' = the app's first one
   created_by uuid,
   created_at timestamptz not null default now(),
   updated_by uuid,
@@ -216,7 +217,7 @@ begin
   select case when value #>> '{}' = 'buy' then 'usd_buy' else 'usd_sell' end into v_side from public.shop_settings where shop_id = l.shop_id and key = 'price_pick';
   v_ounce := private.world_ounce(interval '10 minutes');
   if l.kind = 'prices' then
-    return jsonb_build_object('kind', l.kind, 'dark', l.dark, 'shop', (select name_ar from public.shops where id = l.shop_id),
+    return jsonb_build_object('kind', l.kind, 'dark', l.dark, 'design', l.design, 'shop', (select name_ar from public.shops where id = l.shop_id),
       'at', case when v_manual is null or v_manual = 'null'::jsonb then (select at from private.world_gold) end,
       'gold', (select coalesce(jsonb_object_agg(k, jsonb_build_array(
                  round(coalesce((v_manual -> k::text ->> 'usd_buy')::numeric, w) * 3.75, 2), round(coalesce((v_manual -> k::text ->> 'usd_sell')::numeric, w) * 3.75, 2))), '{}'::jsonb)
@@ -335,7 +336,7 @@ language sql immutable set search_path = '' as $$
 $$;
 
 create or replace function public.server_version() returns int
-language sql immutable set search_path = '' as $$ select 185 $$;
+language sql immutable set search_path = '' as $$ select 187 $$;
 revoke all on function public.server_version() from public, anon;
 grant execute on function public.server_version() to authenticated;
 notify pgrst, 'reload schema';

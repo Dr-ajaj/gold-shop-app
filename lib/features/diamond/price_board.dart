@@ -17,12 +17,17 @@ import 'diamond_page.dart';
 import 'show_app.dart' show KeepAwake;
 import 'showcase_page.dart' show LinkRow, showUrl;
 
-/// Karats on the screen, the most traded one larger.
-const boardKarats = [24, 22, 21, 18];
-const _main = 21;
+/// The designs a shop can pick: key → name and builder. Each shop may get its
+/// own; the first is a draft until he chooses (2026-12-27). A key this version
+/// does not know shows the first.
+final boardDesigns = <String, (String, Widget Function(BoardData))>{
+  '': (tr('التصميم المبدئي'), (d) => PriceBoard(d)),
+};
+Widget priceBoard(BoardData d, {String design = ''}) => (boardDesigns[design] ?? boardDesigns['']!).$2(d);
 
-class PriceBoard extends StatefulWidget {
-  const PriceBoard({super.key, required this.gold, required this.at, required this.logo, required this.currency, this.dark = true});
+/// What every design is given.
+class BoardData {
+  const BoardData({required this.gold, required this.at, required this.logo, required this.currency, this.dark = true});
 
   /// (buy, sell) of a gram, as shown.
   final Map<int, (double, double)> gold;
@@ -32,6 +37,15 @@ class PriceBoard extends StatefulWidget {
   final Widget logo;
   final String currency;
   final bool dark;
+}
+
+/// Karats on the screen, the most traded one larger.
+const boardKarats = [24, 22, 21, 18];
+const _main = 21;
+
+class PriceBoard extends StatefulWidget {
+  const PriceBoard(this.data, {super.key});
+  final BoardData data;
 
   @override
   State<PriceBoard> createState() => _PriceBoardState();
@@ -54,7 +68,7 @@ class _PriceBoardState extends State<PriceBoard> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.shop, dark = widget.dark;
+    final c = context.shop, data = widget.data, dark = data.dark;
     final bg = dark ? const Color(0xFF1C120D) : c.bg, card = dark ? const Color(0xFF2A1C15) : c.card, line = dark ? const Color(0xFF4A372B) : c.line;
     final text = dark ? const Color(0xFFF6EBD8) : c.value, soft = dark ? const Color(0xFFC0AE9B) : c.label, gold = dark ? const Color(0xFFE9C579) : c.primary;
     return LayoutBuilder(
@@ -62,7 +76,7 @@ class _PriceBoardState extends State<PriceBoard> {
         final tall = box.maxHeight > box.maxWidth;
         final u = box.maxWidth / (tall ? 1080 : 1920);
         TextStyle st(double size, Color color, {FontWeight w = FontWeight.w700}) => TextStyle(fontFamily: AppFonts.body, fontSize: size * u, height: 1.25, color: color, fontWeight: w);
-        final two = boardKarats.any((k) => widget.gold[k] != null && widget.gold[k]!.$1 != widget.gold[k]!.$2);
+        final two = boardKarats.any((k) => data.gold[k] != null && data.gold[k]!.$1 != data.gold[k]!.$2);
         final now = DateTime.now();
         Widget price(String? label, double v, double size) => Column(
           mainAxisSize: MainAxisSize.min,
@@ -76,13 +90,13 @@ class _PriceBoardState extends State<PriceBoard> {
               children: [
                 Text(f2(v), style: st(size, text).copyWith(fontFamily: AppFonts.numbers)),
                 SizedBox(width: 14 * u),
-                Text(widget.currency, style: st(34, soft, w: FontWeight.w400)),
+                Text(data.currency, style: st(34, soft, w: FontWeight.w400)),
               ],
             ),
           ],
         );
         Widget row(int k) {
-          final p = widget.gold[k], main = k == _main;
+          final p = data.gold[k], main = k == _main;
           final size = (main ? 104.0 : 76.0) * (two && tall ? .62 : 1);
           return Expanded(
             flex: main ? 13 : 10,
@@ -120,7 +134,7 @@ class _PriceBoardState extends State<PriceBoard> {
                       SizedBox(
                         height: 170 * u,
                         child: FittedBox(
-                          child: dark ? ColorFiltered(colorFilter: const ColorFilter.mode(Color(0xFFE9C579), BlendMode.srcIn), child: widget.logo) : widget.logo,
+                          child: dark ? ColorFiltered(colorFilter: const ColorFilter.mode(Color(0xFFE9C579), BlendMode.srcIn), child: data.logo) : data.logo,
                         ),
                       ),
                       const Spacer(),
@@ -140,7 +154,7 @@ class _PriceBoardState extends State<PriceBoard> {
                 Row(
                   children: [
                     Expanded(child: Text(tr('سعر الجرام دون المصنعية'), style: st(28, soft, w: FontWeight.w400))),
-                    if (widget.at != null) Text(tr('آخر تحديث {0}', [hmOf(widget.at!.toLocal())]), style: st(28, soft, w: FontWeight.w400)),
+                    if (data.at != null) Text(tr('آخر تحديث {0}', [hmOf(data.at!.toLocal())]), style: st(28, soft, w: FontWeight.w400)),
                   ],
                 ),
               ],
@@ -164,15 +178,16 @@ class PriceBoardPage extends ConsumerWidget {
     final link = saved ?? ShowLink(id: newId(), kind: ShowKind.prices, token: ShowLink.newToken(ShowKind.prices));
     final ps = ref.watch(pricesStateProvider).value;
     void save(ShowLink l) => ref.read(dataBackendProvider).diamond?.saveLink(l);
-    Widget screen() => PriceBoard(
+    Widget screen() => priceBoard(design: link.design, BoardData(
       gold: {for (final k in boardKarats) if (ps?.gold[k] case final p?) k: (LocalCur.value(p.usdBuy), LocalCur.value(p.usdSell))},
       at: ps?.goldUpdatedAt,
       logo: GoldLogo(width: 150, maskAsset: shop.logoMaskAsset, semanticLabel: shop.nameAr),
       currency: LocalCur.sym,
       dark: link.dark,
-    );
+    ));
     return DiamondPage(
-      title: tr('شاشة الأسعار'),
+      title: tr('شاشة الأسعار (مبدئي)'),
+      back: tr('الأسعار'),
       start: [
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
@@ -190,6 +205,17 @@ class PriceBoardPage extends ConsumerWidget {
             ],
           ),
         ),
+        if (boardDesigns.length > 1)
+          ShopCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(tr('شكل الشاشة'), style: TextStyle(fontSize: 13, color: c.label)),
+                const SizedBox(height: 8),
+                Seg<String>(options: [for (final e in boardDesigns.entries) (e.key, e.value.$1)], value: boardDesigns.containsKey(link.design) ? link.design : '', onChanged: (v) => save(link.copyWith(design: v))),
+              ],
+            ),
+          ),
         PillButton(
           tr('العرض على هذا الجهاز'),
           block: true,

@@ -1,4 +1,4 @@
--- v186 «الأفرع»: several branches in one shop, in the same app.
+-- v188 «الأفرع»: several branches in one shop, in the same app.
 --
 -- 1. Switches: branches (with the comparison of branches and staff),
 --    branch_transfer, owner_panel. Closed until the shop's package, or the
@@ -228,7 +228,7 @@ revoke all on public.transfers from anon;
 drop policy if exists transfers_select on public.transfers;
 drop policy if exists transfers_insert on public.transfers;
 create policy transfers_select on public.transfers for select to authenticated using (
-  private.has_role(shop_id, '{owner,manager,viewer}'::text[]) and private.feature_open(shop_id, 'branches')
+  private.is_member(shop_id) and private.feature_open(shop_id, 'branches') -- a seller must know which pieces are on their way
   and coalesce(private.my_branch(shop_id) in (from_branch, to_branch), true));
 create policy transfers_insert on public.transfers for insert to authenticated with check (
   received_at is null and received_by is null and private.can_send(shop_id, from_branch)
@@ -258,7 +258,7 @@ create trigger transfers_guard before insert on public.transfers for each row ex
 -- The receiving branch confirms: from here the goods are its own.
 create or replace function private.receive_transfer(p_id uuid) returns timestamptz
 language plpgsql security definer set search_path = '' as $$
-declare t public.transfers;
+declare t public.transfers; v_rev bigint;
 begin
   if not private.client_build_ok() then raise exception 'update required' using errcode = 'GS426'; end if;
   select * into t from public.transfers where id = p_id for update;
@@ -271,6 +271,13 @@ begin
   insert into public.branch_of (id, shop_id, branch_id) select x, t.shop_id, t.to_branch from unnest(t.pieces) x
     on conflict (id) do update set branch_id = excluded.branch_id;
   perform set_config('app.receiving', '', true);
+  -- The pieces did not change, but who may see them did: the devices of both
+  -- branches ask for them again (v169).
+  insert into private.sync_state as s (shop_id, rev) values (t.shop_id, 1)
+    on conflict (shop_id) do update set rev = s.rev + 1 returning s.rev into v_rev;
+  perform set_config('app.sync_rev', t.shop_id::text || ' ' || v_rev, true);
+  insert into private.sync_changes (shop_id, tbl, row_id, rev) select t.shop_id, 'display_pieces', x, v_rev from unnest(t.pieces) x
+    on conflict (shop_id, tbl, row_id) do update set rev = excluded.rev;
   return now();
 end $$;
 create or replace function public.receive_transfer(p_id uuid) returns timestamptz
@@ -383,11 +390,11 @@ declare n int := 0; k int;
 begin
   perform private.require_owner_or_developer(p_shop);
   if p_confirm is distinct from 'RESET' then raise exception 'confirm with RESET' using errcode = '22023'; end if;
-  -- The branches and their staff stay, like the shop's own settings.
   delete from public.transfers      where shop_id = p_shop; get diagnostics k = row_count; n := n + k;
   delete from public.opening_edits  where shop_id = p_shop; get diagnostics k = row_count; n := n + k;
   delete from public.branch_stock   where shop_id = p_shop; get diagnostics k = row_count; n := n + k;
   delete from public.branch_of      where shop_id = p_shop; get diagnostics k = row_count; n := n + k;
+  delete from public.branches       where shop_id = p_shop; get diagnostics k = row_count; n := n + k; -- a copy goes into an empty shop only
   delete from public.show_links     where shop_id = p_shop; get diagnostics k = row_count; n := n + k;
   delete from public.price_targets  where shop_id = p_shop; get diagnostics k = row_count; n := n + k;
   delete from public.customer_occasions where shop_id = p_shop; get diagnostics k = row_count; n := n + k;
@@ -425,7 +432,7 @@ language sql immutable set search_path = '' as $$
 $$;
 
 create or replace function public.server_version() returns int
-language sql immutable set search_path = '' as $$ select 186 $$;
+language sql immutable set search_path = '' as $$ select 188 $$;
 revoke all on function public.server_version() from public, anon;
 grant execute on function public.server_version() to authenticated;
 notify pgrst, 'reload schema';

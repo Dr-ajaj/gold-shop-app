@@ -1,4 +1,4 @@
--- Scenario test for 20270123000000_v185_diamond.sql (run with supabase/tests/run.sh).
+-- Scenario test for 20270125000000_v187_diamond.sql (run with supabase/tests/run.sh).
 -- The diamond tools are closed whatever the older plan says, until the hub opens them.
 \set ON_ERROR_STOP 1
 create or replace function pg_temp.as_user(p_sub uuid, p_sess uuid) returns void language plpgsql as $$
@@ -24,8 +24,8 @@ begin
   return 'ok CHECK ' || p_what;
 end $$;
 
-\ir ../migrations/20270123000000_v185_diamond.sql
-\ir ../migrations/20270123000000_v185_diamond.sql
+\ir ../migrations/20270125000000_v187_diamond.sql
+\ir ../migrations/20270125000000_v187_diamond.sql
 insert into public.developers (email) values ('dev@example.com') on conflict do nothing;
 insert into auth.users (id, email, email_confirmed_at) values
  ('00000000-0000-0000-0000-0000000000d1','dev@example.com', now()),
@@ -143,7 +143,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1', '10000000-0000-00
 insert into public.show_links (shop_id, kind, token, dark) values (:'shop', 'prices', 'P5W8NA', false);
 select pg_temp.reset();
 set role anon;
-select pg_temp.check(public.show_page('P5W8NA') - 'at' - 'shop' = '{"kind": "prices", "dark": false, "gold": {"24": [524.46, 524.46], "22": [480.75, 480.75], "21": [458.90, 458.90], "18": [393.34, 393.34]}}'::jsonb
+select pg_temp.check(public.show_page('P5W8NA') - 'at' - 'shop' = '{"kind": "prices", "dark": false, "design": "", "gold": {"24": [524.46, 524.46], "22": [480.75, 480.75], "21": [458.90, 458.90], "18": [393.34, 393.34]}}'::jsonb
   and public.show_page('P5W8NA') ->> 'at' is not null, 'the price screen: prices alone, open for every package');
 reset role;
 insert into public.shop_settings (shop_id, key, value) values (:'shop', 'manual_gold', '{"21": {"usd_buy": 100, "usd_sell": 110}}') on conflict (shop_id, key) do update set value = excluded.value;
@@ -172,6 +172,6 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1', '10000000-0000-00
 select pg_temp.check((public.storage_reset(:'shop', 'RESET') ->> 'total')::int > 0, 'reset');
 select pg_temp.reset();
 select pg_temp.check((select count(*) from public.price_targets) = 0 and (select count(*) from public.show_links) = 0, 'and empties them');
-select pg_temp.check(public.server_version() = 185, 'version');
+select pg_temp.check(public.server_version() = 187, 'version');
 select pg_temp.reset();
 select 'ALL OK';

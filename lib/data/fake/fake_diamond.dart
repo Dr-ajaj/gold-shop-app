@@ -10,7 +10,7 @@ class FakeDiamond implements DiamondRepository {
   final Map<String, PriceTarget> targetsT = {};
   final Map<String, ShowLink> linksT = {};
 
-  /// The owner's own, as on the server (v185).
+  /// The owner's own, as on the server (v187).
   bool get _allowed => b.role == Role.owner;
 
   @override
@@ -57,7 +57,7 @@ class FakeDiamond implements DiamondRepository {
   @override
   Future<void> saveLink(ShowLink l) async {
     b.require((r) => r == Role.owner);
-    linksT[l.id] = ShowLink(id: l.id, kind: l.kind, token: l.token, customerId: l.customerId, pieces: l.pieces, seconds: l.seconds, dark: l.dark, createdAt: l.createdAt ?? b.clock.now());
+    linksT[l.id] = ShowLink(id: l.id, kind: l.kind, token: l.token, customerId: l.customerId, pieces: l.pieces, seconds: l.seconds, dark: l.dark, design: l.design, createdAt: l.createdAt ?? b.clock.now());
     b.wrote('show_links', 'upsert', l.toRow());
     b.changed();
   }

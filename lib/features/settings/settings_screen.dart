@@ -121,7 +121,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final role = user?.role;
     final canSee = role?.canEditSettings ?? false;
     final version = ref.watch(appVersionProvider);
-    final branches = watchBranches(ref);
+    final branches = watchBranches(ref), hasBranches = ref.watch(branchStoreProvider) != null;
     final today = ref.watch(todayProvider);
     final lock = ref.watch(appLockProvider);
 
@@ -172,9 +172,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           final groups = <_Group>[
             _Group('tools', tr('أدوات المحل'), [
-              if (branches != null && isOwner)
-                _Row(Icons.dashboard_outlined, tr('لوحة المالك'), () => branches.names.values.join(tr('، ')), () => _push(const OwnerPanelPage())),
-              if (branches != null && isOwner)
+              // Hidden while closed, without a lock (his word, 2026-12-27).
+              if (isOwner && hasBranches && open(Features.ownerPanel))
+                _Row(Icons.dashboard_outlined, tr('لوحة المالك'), () => branches?.names.values.join(tr('، ')) ?? tr('شهرك وموظفوك ومخزونك'), () => _push(const OwnerPanelPage()))
+              else if (isOwner && branches != null)
+                _Row(Icons.dashboard_outlined, tr('مقارنة الأداء'), () => branches.names.values.join(tr('، ')), () => _push(const OwnerPanelPage())),
+              if (isOwner && hasBranches && open(Features.branches))
                 _Row(Icons.storefront_outlined, tr('الأفرع'), () => tr('إضافة فرع وتسميته وموظفوه'), () => _push(const BranchesPage())),
               if (branches != null && branches.canTransfer)
                 _Row(Icons.swap_horiz, tr('نقل بضاعة'), () => branches.incoming.isEmpty ? tr('بين الأفرع') : tr('بانتظار الاستلام: {0}', [branches.incoming.length]), () => _push(const TransferPage())),
@@ -188,8 +191,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               if (isOwner && daySummary)
                 _Row(Icons.nightlight_outlined, tr('رسالة نهاية اليوم'), () => summaryPrefs == null ? '—' : (summaryPrefs.enabled ? tr('كل يوم {0}', [dayHour(summaryPrefs.hour)]) : tr('متوقفة')), () => _push(const DaySummaryPage())),
               _Row(Icons.calculate_outlined, tr('حاسبة زكاة الذهب'), () => tx('النصاب والحول وموعد الزكاة', 'الحد الأدنى والحول وموعد الزكاة'), tool(const ZakatPage(), open: zakatOpen), locked: !zakatOpen),
-              if (isOwner && ref.watch(saudiModeProvider) && open(Features.priceScreen))
-                _Row(Icons.connected_tv_rounded, tr('شاشة الأسعار'), () => tr('أسعار الذهب على شاشة المحل'), () => _push(const PriceBoardPage())),
             ]),
             if (isOwner && ref.watch(saudiModeProvider)) // closed for the shop's package: seen, with a lock
               _Group('diamond', tr('الباقة الماسية'), [

@@ -117,7 +117,13 @@ void main() {
       await settle(t);
       await snap(t, '${tag}_4study');
       await back();
-      await open('شاشة الأسعار');
+      await group('app');
+      await open('الأسعار');
+      await t.ensureVisible(find.byKey(const ValueKey('prBoard')));
+      await settle(t);
+      await snap(t, '${tag}_5row');
+      await t.tap(find.descendant(of: find.byKey(const ValueKey('prBoard')), matching: find.text(say('فتح'))));
+      await settle(t);
       await images();
       await snap(t, '${tag}_5screen');
       await t.ensureVisible(find.text(say('العرض على هذا الجهاز')));
@@ -133,6 +139,7 @@ void main() {
         await images();
         await snap(t, '${tag}_5light');
       }
+      await back();
       await back();
       await group('diamond');
       await open('بوصلة المواسم');

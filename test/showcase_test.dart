@@ -48,7 +48,7 @@ void main() {
     Showcase.start(fetch: (_) async => '{"spot_usd_oz": 3110.34768}');
     final first = Showcase.active.value!;
     await pumpEventQueue();
-    expect(first.branches, isNull);
+    expect(first.branches, isNotNull, reason: 'the branches are a tool of real shops now');
     expect(first.prices.current.gold[24]!.usdBuy, 100);
     expect(first.prices.current.fx, isNull);
     await first.auth.signOut();

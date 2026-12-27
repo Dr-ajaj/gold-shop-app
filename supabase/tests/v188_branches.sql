@@ -1,4 +1,4 @@
--- Scenario test for 20270124000000_v186_branches.sql (run with supabase/tests/run.sh).
+-- Scenario test for 20270126000000_v188_branches.sql (run with supabase/tests/run.sh).
 -- One shop, three branches: each manager reads and writes his own, goods move
 -- between them once, and a shop without branches notices nothing.
 \set ON_ERROR_STOP 1
@@ -25,8 +25,8 @@ begin
   return 'ok CHECK ' || p_what;
 end $$;
 
-\ir ../migrations/20270124000000_v186_branches.sql
-\ir ../migrations/20270124000000_v186_branches.sql
+\ir ../migrations/20270126000000_v188_branches.sql
+\ir ../migrations/20270126000000_v188_branches.sql
 insert into public.developers (email) values ('dev@example.com') on conflict do nothing;
 insert into auth.users (id, email, email_confirmed_at) values
  ('00000000-0000-0000-0000-0000000000d1','dev@example.com', now()),
@@ -153,5 +153,5 @@ select pg_temp.check((public.storage_reset(:'shop', 'RESET') ->> 'total')::int >
 select pg_temp.reset();
 select pg_temp.check((select count(*) from public.branch_of) = 0 and (select count(*) from public.branch_stock) = 0 and (select count(*) from public.transfers) = 0, 'and empties them');
 select pg_temp.check(private.restore_tables() @> array['branches', 'branch_of', 'branch_stock', 'opening_edits', 'transfers'], 'a copy brings them back');
-select pg_temp.check(public.server_version() = 186, 'version');
+select pg_temp.check(public.server_version() = 188, 'version');
 select 'ALL OK';

@@ -253,17 +253,19 @@ class FakeBackend {
   }
 
   void changed() {
-    branches?.claim();
     hub.notify();
   }
 
   /// Called after every local write (the Supabase backend queues it for sync).
   void Function(String table, String kind, Map<String, Object?> row)? writeHook;
-  void wrote(String table, String kind, Map<String, Object?> row) => writeHook?.call(table, kind, row);
+  void wrote(String table, String kind, Map<String, Object?> row) {
+    branches?.born(table, kind, row);
+    writeHook?.call(table, kind, row);
+  }
 
   /// Sample data for the tools preview (all five tools open).
   void _seedTools() {
-    features.openForDemo({Features.scrap, Features.workshop, Features.customOrders, Features.repairs, Features.priceAlerts, Features.displayPieces, Features.pieceBarcode, Features.saleDrafts, Features.daySummary, Features.stickers, Features.pieceQr, Features.priceScreen, ...Features.diamond});
+    features.openForDemo({Features.scrap, Features.workshop, Features.customOrders, Features.repairs, Features.priceAlerts, Features.displayPieces, Features.pieceBarcode, Features.saleDrafts, Features.daySummary, Features.stickers, Features.pieceQr, Features.priceScreen, Features.branches, Features.branchTransfer, Features.ownerPanel, ...Features.diamond});
     if (!showcase) whatsNew.seedForDemo([WhatsNewItem(version: '1.3.19', build: 33, titleAr: tx('أدوات جديدة: الكسر والورشة والتفصيل والتصليح وتنبيه السعر', 'أدوات جديدة: الكسر والورشة والتفصيل والإصلاح وتنبيه السعر'))]);
     final t = _dt(DateTime.utc(2026, 11, 1, 9));
     DateTime at(int h) => t.add(Duration(hours: h));
@@ -851,11 +853,12 @@ class _FakeStock implements StockRepository {
   Future<void> setOpening(int karat, double grams) async {
     b.require((r) => r.canEditStock);
     final br = b.branches;
-    if (br != null && br.view == null) throw const DataException('branch', 'اختر الفرع أولاً');
+    if (br != null && br.active && br.view == null) throw const DataException('branch', 'اختر الفرع أولاً');
     final opening = br?.view == null ? b.openingT : br!.openingOf(br.view!);
-    br?.openingChanged(br.view!, karat, opening[karat] ?? 0, grams);
+    final at = br?.view;
+    if (at != null) br!.openingChanged(at, karat, opening[karat] ?? 0, grams);
     opening[karat] = grams;
-    b.wrote('stock_opening', 'upsert_pk', {'karat': karat, 'grams': grams});
+    if (at == null || at == br!.main) b.wrote('stock_opening', 'upsert_pk', {'karat': karat, 'grams': grams});
     b.changed();
   }
 }

@@ -185,6 +185,7 @@ String pieceLimitMessage(String? what, Object? limit) {
     'categories' => tr('وصلت إلى الحد الأقصى للتصنيفات في نسختك{0}. اختر تصنيفاً مستخدماً، أو تواصل مع المطوّر لزيادة العدد.', [n]),
     'designs' => tr('وصلت إلى الحد الأقصى للأشكال في نسختك{0}. لزيادة العدد تواصل مع المطوّر.', [n]),
     'workshops' => tr('وصلت إلى الحد الأقصى للورش في نسختك{0}. لزيادة العدد تواصل مع المطوّر.', [n]),
+    'branches' => tr('باقتك تسمح بعدد {0} من الأفرع', ['${limit ?? ''}']),
     'karats' => tr('وصلت إلى الحد الأقصى للعيارات في نسختك{0}. اختر عياراً مستخدماً، أو تواصل مع المطوّر لزيادة العدد.', [n]),
     _ => tr('وصلت إلى الحد الأقصى للقطع المعروضة في نسختك{0}. لزيادة العدد تواصل مع المطوّر.', [n]),
   };
@@ -265,7 +266,7 @@ abstract final class Features {
   /// Only carries limits (`karats`).
   static const shopLimits = 'shop_limits';
 
-  /// The diamond package's own tools (v185, Saudi shops): closed until the
+  /// The diamond package's own tools (v187, Saudi shops): closed until the
   /// shop's package, or the hub, opens them.
   static const wealth = 'wealth';
   static const shield = 'shield';
@@ -279,7 +280,13 @@ abstract final class Features {
   static const seasons = 'seasons';
   static const diamond = {wealth, shield, expertEye, opportunity, vip, showcase, album, seasons};
 
-  /// «شاشة الأسعار» (v185, Saudi shops): open for every package.
+  /// «الأفرع» (v188, Saudi shops): hidden, not locked, while closed (his word,
+  /// 2026-12-27). The other two need it open.
+  static const branches = 'branches';
+  static const branchTransfer = 'branch_transfer';
+  static const ownerPanel = 'owner_panel';
+
+  /// «شاشة الأسعار» (v187, Saudi shops): open for every package.
   static const priceScreen = 'price_screen';
 
   /// Keys open unless the server knows them and keeps them closed.

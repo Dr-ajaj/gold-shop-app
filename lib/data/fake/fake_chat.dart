@@ -37,7 +37,7 @@ class FakeChat implements ChatService {
   }
 
   bool _allowed(Member a, Member c) =>
-      a.id != c.id && a.active && c.active && canChat(a.role, c.role, sameBranch: b.branches == null || b.branches!.of(a.id) == b.branches!.of(c.id));
+      a.id != c.id && a.active && c.active && canChat(a.role, c.role, sameBranch: !(b.branches?.active ?? false) || b.branches!.of(a.id) == b.branches!.of(c.id));
 
   static bool _between(_Row r, String a, String c) => (r.from == a && r.to == c) || (r.from == c && r.to == a);
 
@@ -66,7 +66,7 @@ class FakeChat implements ChatService {
             id: m.id,
             name: m.displayName.isEmpty ? m.email : m.displayName,
             role: m.role,
-            branch: m.role == Role.owner || b.branches == null ? '' : b.branches!.names[b.branches!.of(m.id)] ?? '',
+            branch: m.role == Role.owner || !(b.branches?.active ?? false) ? '' : b.branches!.names[b.branches!.of(m.id)] ?? '',
             messages: [
               for (final r in _rows)
                 if (_between(r, me.id, m.id)) ChatMessage(id: r.id, mine: r.from == me.id, at: r.at, text: r.text, photo: r.photo, voice: r.voice, seen: r.read, replyTo: r.replyTo),

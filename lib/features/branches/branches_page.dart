@@ -38,7 +38,8 @@ class BranchesPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.shop;
-    final s = watchBranches(ref);
+    ref.watch(branchTickProvider);
+    final s = ref.watch(branchStoreProvider);
     if (s == null) return SubPage(title: tr('الأفرع'), child: const SizedBox.shrink());
     final staff = [for (final m in ref.watch(membersProvider).value ?? const <Member>[]) if (m.role != Role.owner) m];
     final full = s.limit != null && s.names.length >= s.limit!;
@@ -79,9 +80,7 @@ class BranchesPage extends ConsumerWidget {
                   onTap: () async {
                     final v = await pickBranch(context, m.label, s.names, all: true);
                     if (v == null) return;
-                    s.allBranchMembers.remove(m.id);
-                    v.isEmpty ? s.allBranchMembers.add(m.id) : s.assign(m.id, v);
-                    s.show(s.view);
+                    s.place(m.id, v.isEmpty ? null : v);
                   },
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 11),
