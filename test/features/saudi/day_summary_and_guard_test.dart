@@ -13,7 +13,7 @@ void main() {
     final c = await pumpApp(t, port);
     await t.tap(find.byIcon(Icons.settings_outlined).first);
     await settle(t);
-    await t.tap(find.byKey(const ValueKey('group_tools')));
+    await t.tap(find.byKey(const ValueKey('group_extra')));
     await settle(t);
     final row = find.byKey(const ValueKey('row_رسالة نهاية اليوم'));
     await t.ensureVisible(row);
