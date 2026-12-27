@@ -141,8 +141,8 @@ begin
     return (select coalesce(jsonb_agg(x - 'note'), '[]') from jsonb_array_elements(r) x); -- the note is the admin's alone
   elsif p_do in ('admin_support_all', 'admin_support_people') and not 'chat.staff' = any (p_keys) then
     return (select coalesce(jsonb_agg(x), '[]') from jsonb_array_elements(r) x where x ->> 'member_id' is null);
-  elsif p_do = 'admin_activity' and not coalesce((select s.support_numbers_visible from public.shops s where s.id = (a ->> 'p_shop')::uuid), false) then
-    -- Who did what and when. The shop's numbers and customers only if its owner opened them.
+  elsif p_do = 'admin_activity' then
+    -- Who did what and when, never the shop's numbers and customers.
     return (select coalesce(jsonb_agg(x - 'details'), '[]') from jsonb_array_elements(r) x);
   end if;
   -- Changes of the licence answer with the shop's row: without that note too.

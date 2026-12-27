@@ -159,7 +159,7 @@ select pg_temp.check(pg_temp.refused('{license.extend}', 'admin_set_license', js
 insert into public.activity_log (shop_id, email, action, entity, details) values (:'shop', 'sales@x.com', 'add', 'sales', '{"new":{"total":999}}');
 select pg_temp.check((select bool_and(not x ? 'details') from jsonb_array_elements(pg_temp.call('{shop.status}', 'admin_activity', jsonb_build_object('p_shop', :'shop'))) x), 'log without numbers');
 set session_replication_role = replica; update public.shops set support_numbers_visible = true where id = :'shop'; set session_replication_role = origin;
-select pg_temp.check((select bool_or(x ? 'details') from jsonb_array_elements(pg_temp.call('{shop.status}', 'admin_activity', jsonb_build_object('p_shop', :'shop'))) x), 'with them once the owner opened them');
+select pg_temp.check((select bool_and(not x ? 'details') from jsonb_array_elements(pg_temp.call('{shop.status}', 'admin_activity', jsonb_build_object('p_shop', :'shop'))) x), 'nor when support itself sees the numbers');
 select pg_temp.check(not (pg_temp.call('{chat.read}', 'admin_shops') -> 0 ? 'until'), 'a chat ticket sees only the shop''s name');
 
 -- The mark ends with the act, and a made-up one is worth nothing.
