@@ -13,13 +13,31 @@ BranchStore? watchBranches(WidgetRef ref) {
 
 /// «كل الأفرع / …» for whoever sees more than one branch; nothing otherwise.
 class BranchPicker extends ConsumerWidget {
-  const BranchPicker({super.key, this.bottom = 12});
+  const BranchPicker({super.key, this.bottom = 12, this.writes = false});
   final double bottom;
+
+  /// The page adds records: with all branches on screen, says where they go.
+  final bool writes;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = watchBranches(ref);
     if (s == null || s.lockedTo != null) return const SizedBox.shrink();
+    final picker = _picker(context, s);
+    if (!writes || s.view != null || ref.watch(currentRoleProvider) == Role.viewer) return picker;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        picker,
+        Padding(
+          padding: EdgeInsets.only(bottom: bottom),
+          child: Text(tr('الإضافة الآن على {0}. للإضافة على فرع آخر اختره من الأعلى.', [s.names[s.writeBranch]]), key: const ValueKey('branchWrites'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: context.shop.label)),
+        ),
+      ],
+    );
+  }
+
+  Widget _picker(BuildContext context, BranchStore s) {
     // More names than fit side by side: one button that opens the list.
     if (s.names.length > 3) {
       final c = context.shop;
@@ -97,3 +115,18 @@ String branchLine(BranchStore s, Role role) {
   final locked = s.lockedTo;
   return '${role.labelAr} · ${locked == null ? s.names.values.join(tr('، ')) : s.names[locked]}';
 }
+
+/// With all branches on screen: [items] under the name of each branch that has
+/// some; otherwise as they are.
+List<Widget> byBranch<T>(BuildContext context, BranchStore? s, List<T> items, String Function(T) id, Widget Function(T) build) => s == null || s.view != null
+    ? [for (final x in items) build(x)]
+    : [
+        for (final e in s.names.entries)
+          if (items.any((x) => s.of(id(x)) == e.key)) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+              child: Text(e.value, style: TextStyle(fontWeight: FontWeight.w700, color: context.shop.label)),
+            ),
+            for (final x in items) if (s.of(id(x)) == e.key) build(x),
+          ],
+      ];

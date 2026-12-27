@@ -53,7 +53,7 @@ class FakePieces implements PiecesRepository {
   @override
   Stream<List<ShopPiece>> watchAvailable() => b.hub.watch(_onDisplay);
 
-  List<ShopPiece> _onDisplay() => b.role == null ? const <ShopPiece>[] : [for (final p in available) if (!(b.branches?.inTransit(p.id) ?? false) && (b.branches?.visible(p.id) ?? true)) p];
+  List<ShopPiece> _onDisplay() => b.role == null ? const <ShopPiece>[] : [for (final p in available) if (!(b.branches?.inTransit(p.id) ?? false) && b.inView(p.id)) p];
 
   @override
   Future<ShopPiece> save(ShopPiece p) async {

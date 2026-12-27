@@ -94,11 +94,13 @@ class BranchStore {
     _put('branch_of', {'id': id, 'branch_id': branch});
   }
 
-  static const _owned = {'sales', 'purchases', 'customers', 'display_pieces'};
+  static const _owned = {'sales', 'purchases', 'customers', 'display_pieces', 'expenses', 'cash_closes', 'scrap_purchases', 'workshops', 'shop_orders'};
 
   /// Records that were here before: editing one never moves it.
   final Set<String> _seen = {};
-  void _look() => _seen.addAll([...b.salesT.keys, ...b.purchasesT.keys, ...b.customersT.keys, ...b.pieces.piecesT.keys]);
+  void _look() => _seen.addAll([
+    for (final t in [b.salesT, b.purchasesT, b.customersT, b.pieces.piecesT, b.expensesT, b.closesT, b.scrapT, b.workshopsT, b.ordersT]) ...t.keys,
+  ]);
 
   /// Called with every write, before it is queued: a new record belongs to the
   /// branch on the screen.
@@ -228,6 +230,12 @@ class BranchStore {
       for (final id in ids) {
         // The last seasons' sales and their buys stay together.
         _of[id] = id.startsWith('z') ? olaya : (i++ % 3 == 2 ? malaz : olaya);
+      }
+    }
+    for (final ids in [b.expensesT.keys, b.scrapT.keys, b.workshopsT.keys, b.ordersT.keys]) {
+      i = 0;
+      for (final id in ids) {
+        _of[id] = (i++).isEven ? olaya : malaz;
       }
     }
     i = 0;

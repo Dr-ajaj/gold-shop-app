@@ -9,6 +9,7 @@ import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:gold_shop_app/features/sales/sales_providers.dart' show selKaratProvider;
 import 'package:gold_shop_app/features/sales/widgets/sale_form.dart' show formKarats;
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
@@ -45,6 +46,7 @@ class _WorkshopsViewState extends ConsumerState<WorkshopsView> {
     final shops = ref.watch(workshopsProvider).value ?? const <Workshop>[];
     final moves = ref.watch(workshopMovesProvider).value ?? const <WorkshopMove>[];
     final bal = balancesOf(moves);
+    final branches = watchBranches(ref);
     final gold = bal.values.fold(0, (a, b) => a + b.goldUnits) / 10000;
     final wages = WorkshopBalance(0, bal.values.fold(0, (a, b) => a + b.wageCents), bal.values.fold(0, (a, b) => a + b.wageGoldUnits));
     final head = <Widget>[
@@ -82,13 +84,12 @@ class _WorkshopsViewState extends ConsumerState<WorkshopsView> {
             padding: EdgeInsets.symmetric(vertical: 24, horizontal: 8),
             child: Center(child: SmallText(tx('لا توجد ورشات بعد. أضف ورشة من «+ ورشة»', 'لا توجد ورش بعد. أضف ورشة من «+ ورشة»'), size: 16)),
           ),
-        for (final w in shops)
-          _WorkshopCard(
+        ...byBranch(context, branches, shops, (w) => w.id, (w) => _WorkshopCard(
             w: w,
             bal: bal[w.id] ?? WorkshopBalance.zero,
             last: moves.where((m) => m.workshopId == w.id).firstOrNull,
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WorkshopPage(workshopId: w.id))),
-          ),
+          )),
         if (_form && shops.isNotEmpty) ...[
           const SizedBox(height: 6),
           MoveFormCard(

@@ -71,7 +71,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const BranchPicker(),
+                        const BranchPicker(writes: true),
                         const PriceAlertStrip(),
                         const SiteWarnBanner(),
                         const PricesCard(),
@@ -144,7 +144,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
                 if (showBuy) const PurchaseSummaryCard(),
               ],
               end: [
-                const BranchPicker(),
+                const BranchPicker(writes: true),
                 if (showBuy)
                   PurchasesView(formKey: _buyFormKey, showSummary: false)
                 else if (showEx)
