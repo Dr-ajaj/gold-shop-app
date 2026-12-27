@@ -1,5 +1,5 @@
 -- v185 «الباقة الماسية»: ميزان الثروة، الدرع الذهبي، القطع الراكدة، كبار العملاء، تنبيه السعر،
--- المعرض الحي، الألبوم الخاص؛ ومعها ملصقات القطع ورمز QR (الاحترافية والأساسية).
+-- المعرض الحي، الألبوم الخاص، بوصلة المواسم؛ وشاشة الأسعار لكل الباقات؛ ومعها ملصقات القطع ورمز QR (الاحترافية والأساسية).
 --
 -- 1. Switches, closed for every shop until its package, or the developer, opens
 --    them from the hub (not part of the older full plan). The first three only
@@ -9,9 +9,10 @@
 -- 3. Every 10 minutes, and only while a price is waited for, the world gold
 --    price is read; a target that is reached gets hit_at and the owner's
 --    phones are told, once.
--- 4. show_links: the shop's screen and the private albums. Whoever has a link
+-- 4. show_links: the shop's screen, the private albums and the price screen. Whoever has a link
 --    reads show_page(token) without an account: name, karat, weight, price now
---    and photo of the chosen pieces still on display, nothing else. A closed
+--    and photo of the chosen pieces still on display (or the gold prices alone),
+--    nothing else. A closed
 --    switch or a deleted link shows nothing.
 -- 5. The storage and restore functions know the three tables.
 --
@@ -28,7 +29,9 @@ insert into public.features (key, title_ar, released, always_open, full_plan, so
   ('showcase', 'المعرض الحي', true, false, false, 125),
   ('album', 'الألبوم الخاص', true, false, false, 126),
   ('stickers', 'طباعة الملصقات', true, false, false, 127),
-  ('piece_qr', 'رمز QR للقطعة', true, false, false, 128)
+  ('piece_qr', 'رمز QR للقطعة', true, false, false, 128),
+  ('seasons', 'بوصلة المواسم', true, false, false, 129),
+  ('price_screen', 'شاشة الأسعار', true, true, false, 130)
 on conflict (key) do nothing;
 
 -- ================================================================ 2. tables
@@ -67,11 +70,12 @@ create index if not exists price_targets_waiting_idx on public.price_targets (sh
 create table if not exists public.show_links (
   id uuid primary key default gen_random_uuid(),
   shop_id uuid not null references public.shops(id) on delete cascade,
-  album boolean not null,                      -- false = the shop's screen
+  kind text not null check (kind in ('tv', 'album', 'prices')),
   token text not null unique check (token ~ '^[2-9A-HJ-NP-Z]{6,16}$'),
   customer_id uuid,                            -- the album's customer
   pieces uuid[] not null default '{}' check (cardinality(pieces) <= 200),  -- in order
   seconds integer not null default 10 check (seconds between 3 and 120),
+  dark boolean not null default true,          -- the price screen's colours
   created_by uuid,
   created_at timestamptz not null default now(),
   updated_by uuid,
@@ -81,11 +85,18 @@ create table if not exists public.show_links (
 create index if not exists show_links_shop_idx on public.show_links (shop_id);
 create index if not exists show_links_customer_idx on public.show_links (customer_id, shop_id);
 
+-- The switch a link lives under.
+create or replace function private.show_key(p_kind text) returns text
+language sql immutable set search_path = '' as $$
+  select case p_kind when 'album' then 'album' when 'prices' then 'price_screen' else 'showcase' end;
+$$;
+grant execute on function private.show_key(text) to authenticated;
+
 do $$
 declare t record; v text;
 begin
   for t in select * from (values ('customer_occasions', quote_literal('vip')), ('price_targets', quote_literal('opportunity')),
-                                 ('show_links', 'case when album then ''album'' else ''showcase'' end')) x(tbl, key) loop
+                                 ('show_links', 'private.show_key(kind)')) x(tbl, key) loop
     v := format('private.has_role(shop_id, ''{owner}''::text[]) and private.feature_open(shop_id, %s)', t.key);
     execute format('alter table public.%I enable row level security', t.tbl);
     execute format('revoke all on public.%I from anon', t.tbl);
@@ -199,13 +210,21 @@ language plpgsql security definer set search_path = '' as $$
 declare l public.show_links; v_manual jsonb; v_side text; v_ounce numeric;
 begin
   select * into l from public.show_links where token = upper(trim(p_token));
-  if not found or not private.feature_open(l.shop_id, case when l.album then 'album' else 'showcase' end)
-     or not private.feature_open(l.shop_id, 'display_pieces') then return null; end if;
+  if not found or not private.feature_open(l.shop_id, private.show_key(l.kind))
+     or (l.kind <> 'prices' and not private.feature_open(l.shop_id, 'display_pieces')) then return null; end if;
   select value into v_manual from public.shop_settings where shop_id = l.shop_id and key = 'manual_gold';
   select case when value #>> '{}' = 'buy' then 'usd_buy' else 'usd_sell' end into v_side from public.shop_settings where shop_id = l.shop_id and key = 'price_pick';
   v_ounce := private.world_ounce(interval '10 minutes');
+  if l.kind = 'prices' then
+    return jsonb_build_object('kind', l.kind, 'dark', l.dark, 'shop', (select name_ar from public.shops where id = l.shop_id),
+      'at', case when v_manual is null or v_manual = 'null'::jsonb then (select at from private.world_gold) end,
+      'gold', (select coalesce(jsonb_object_agg(k, jsonb_build_array(
+                 round(coalesce((v_manual -> k::text ->> 'usd_buy')::numeric, w) * 3.75, 2), round(coalesce((v_manual -> k::text ->> 'usd_sell')::numeric, w) * 3.75, 2))), '{}'::jsonb)
+                 from unnest(array[24, 22, 21, 18]) k cross join lateral (select round(v_ounce / 31.1034768 * k / 24, 4) as w) g
+                where coalesce((v_manual -> k::text ->> 'usd_sell')::numeric, w) is not null));
+  end if;
   return jsonb_build_object(
-    'album', l.album,
+    'kind', l.kind,
     'shop', (select name_ar from public.shops where id = l.shop_id),
     'customer', (select name from public.customers where id = l.customer_id and shop_id = l.shop_id),
     'seconds', l.seconds,
@@ -228,7 +247,7 @@ language sql stable security definer set search_path = '' as $$
     select 1 from public.display_pieces p join public.show_links l on l.shop_id = p.shop_id and p.id = any(l.pieces)
      where p.shop_id = private.piece_photo_shop(p_name) and p.shop_id || '/' || p.photo_path = p_name
        and p.sale_id is null and p.deleted_at is null
-       and private.feature_open(l.shop_id, case when l.album then 'album' else 'showcase' end)
+       and private.feature_open(l.shop_id, private.show_key(l.kind))
        and private.feature_open(l.shop_id, 'display_pieces'));
 $$;
 revoke all on function public.show_photo(text) from public;

@@ -894,7 +894,7 @@ class SyncEngine implements SyncService {
         'display_pieces', 'sale_drafts',
         if (mine(Features.vip)) 'customer_occasions',
         if (mine(Features.opportunity)) 'price_targets',
-        if (mine(Features.showcase) || mine(Features.album)) 'show_links',
+        if (mine(Features.showcase) || mine(Features.album) || mine(Features.priceScreen)) 'show_links',
       ]) {
         if (whole(t)) asked[t] = q(t);
       }
@@ -952,7 +952,7 @@ class SyncEngine implements SyncService {
       await tool(() => table('sale_drafts', l.drafts.draftsT, DraftRow.fromRow, (x) => x.id, kept: (r) => r['deleted_at'] == null));
       if (mine(Features.vip)) await tool(() => table('customer_occasions', l.diamond.occasionsT, Occasion.fromRow, (x) => x.id));
       if (mine(Features.opportunity)) await tool(() => table('price_targets', l.diamond.targetsT, PriceTarget.fromRow, (x) => x.id));
-      if (mine(Features.showcase) || mine(Features.album)) await tool(() => table('show_links', l.diamond.linksT, ShowLink.fromRow, (x) => x.id));
+      if (mine(Features.showcase) || mine(Features.album) || mine(Features.priceScreen)) await tool(() => table('show_links', l.diamond.linksT, ShowLink.fromRow, (x) => x.id));
     }
     await table('customers', l.customersT, Customer.fromRow, (c) => c.id);
     await table('members', l.membersT, Member.fromRow, (m) => m.id);
