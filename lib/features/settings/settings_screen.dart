@@ -1,6 +1,17 @@
 import 'package:gold_shop_app/core/layout/direction.dart';
 import 'package:gold_shop_app/features/branches/owner_panel.dart';
 import 'package:gold_shop_app/features/branches/transfer_page.dart';
+import 'package:gold_shop_app/features/branches/branches_page.dart';
+import 'package:gold_shop_app/features/diamond/album_page.dart';
+import 'package:gold_shop_app/features/diamond/diamond_page.dart' show expertName, opportunityName;
+import 'package:gold_shop_app/features/diamond/expert_page.dart';
+import 'package:gold_shop_app/features/diamond/opportunity_page.dart';
+import 'package:gold_shop_app/features/diamond/seasons_page.dart';
+import 'package:gold_shop_app/features/diamond/shield_page.dart';
+import 'package:gold_shop_app/features/diamond/showcase_page.dart';
+import 'package:gold_shop_app/features/diamond/study_page.dart';
+import 'package:gold_shop_app/features/diamond/vip_page.dart';
+import 'package:gold_shop_app/features/diamond/wealth_page.dart';
 import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
@@ -109,7 +120,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final role = user?.role;
     final canSee = role?.canEditSettings ?? false;
     final version = ref.watch(appVersionProvider);
-    final branches = watchBranches(ref);
+    final branches = watchBranches(ref), hasBranches = ref.watch(branchStoreProvider) != null;
     final today = ref.watch(todayProvider);
     final lock = ref.watch(appLockProvider);
 
@@ -131,6 +142,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final toolsOpen = ref.watch(featureOpenProvider(Features.settingsTools));
     final autoPrices = ref.watch(featureOpenProvider(Features.autoPrices));
     VoidCallback tool(Widget page, {bool? open}) => open ?? toolsOpen ? () => _push(page) : _locked;
+    bool open(String key) => ref.watch(featureOpenProvider(key));
+    VoidCallback diamond(String key, Widget page) => open(key) ? () => _push(page) : () => showToast(context, tr('هذه الأداة متاحة في الباقة الماسية'));
     final expensesOpen = ref.watch(featureOpenProvider(Features.expenses));
     final cashOpen = ref.watch(featureOpenProvider(Features.cashbox));
     final zakatOpen = ref.watch(featureOpenProvider(Features.zakat));
@@ -158,19 +171,37 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           final groups = <_Group>[
             _Group('tools', tr('أدوات المحل'), [
-              if (branches != null && isOwner)
-                _Row(Icons.dashboard_outlined, tr('لوحة المالك'), () => BranchStore.names.values.join(tr('، ')), () => _push(const OwnerPanelPage())),
+              // Hidden while closed, without a lock (his word, 2026-12-27).
+              if (isOwner && hasBranches && open(Features.ownerPanel))
+                _Row(Icons.dashboard_outlined, tr('لوحة المالك'), () => branches?.names.values.join(tr('، ')) ?? tr('شهرك وموظفوك ومخزونك'), () => _push(const OwnerPanelPage()))
+              else if (isOwner && branches != null)
+                _Row(Icons.dashboard_outlined, tr('مقارنة الأداء'), () => branches.names.values.join(tr('، ')), () => _push(const OwnerPanelPage())),
+              if (isOwner && hasBranches && open(Features.branches))
+                _Row(Icons.storefront_outlined, tr('الأفرع'), () => tr('إضافة فرع وتسميته وموظفوه'), () => _push(const BranchesPage())),
               if (branches != null && branches.canTransfer)
                 _Row(Icons.swap_horiz, tr('نقل بضاعة'), () => branches.incoming.isEmpty ? tr('بين الأفرع') : tr('بانتظار الاستلام: {0}', [branches.incoming.length]), () => _push(const TransferPage())),
               _Row(Icons.inventory_2_outlined, tr('المخزون'), stockSub, tool(const StockPage()), locked: !toolsOpen),
               if (ref.watch(piecesRepoProvider) != null)
                 _Row(Icons.diamond_outlined, tr('المعروضات'), () => tr('القطع المتوفرة: {0}', [fCount(ref.watch(availablePiecesProvider).value?.length ?? 0)]), () => _push(const PiecesPage())),
               _Row(Icons.receipt_long_outlined, tx('المصاريف', 'المصروفات'), () => tx('هذا الشهر: ${LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))}', tr('هذا الشهر: {0}', [LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))])), tool(const ExpensesPage(), open: expensesOpen), locked: !expensesOpen),
+              if (isOwner && ref.watch(saudiModeProvider))
+                _Row(Icons.query_stats_rounded, tr('دراسة الجدوى'), () => tr('كم تبيع لتغطي مصروفاتك'), tool(const StudyPage(), open: expensesOpen), locked: !expensesOpen),
               _Row(Icons.payments_outlined, tr('إغلاق الصندوق اليومي'), () => tr('مبيعات اليوم: {0}', [LocalCur.money(sales.where((s) => s.date == today && s.counts).fold<double>(0, (a, s) => a + s.receivedUsd))]), tool(const CashClosePage(), open: cashOpen), locked: !cashOpen),
               if (isOwner && daySummary)
                 _Row(Icons.nightlight_outlined, tr('رسالة نهاية اليوم'), () => summaryPrefs == null ? '—' : (summaryPrefs.enabled ? tr('كل يوم {0}', [dayHour(summaryPrefs.hour)]) : tr('متوقفة')), () => _push(const DaySummaryPage())),
               _Row(Icons.calculate_outlined, tr('حاسبة زكاة الذهب'), () => tx('النصاب والحول وموعد الزكاة', 'الحد الأدنى والحول وموعد الزكاة'), tool(const ZakatPage(), open: zakatOpen), locked: !zakatOpen),
             ]),
+            if (isOwner && ref.watch(saudiModeProvider)) // closed for the shop's package: seen, with a lock
+              _Group('diamond', tr('الباقة الماسية'), [
+                _Row(Icons.balance_rounded, tr('ميزان الثروة'), () => tr('قيمة ذهبك الآن'), diamond(Features.wealth, const WealthPage()), locked: !open(Features.wealth)),
+                _Row(Icons.shield_moon_outlined, tr('الدرع الذهبي'), () => tr('الذهب المطلوب لتعويض مبيعاتك'), diamond(Features.shield, const ShieldPage()), locked: !open(Features.shield)),
+                _Row(Icons.visibility_outlined, expertName, () => tr('رأس المال المتوقف في الواجهة'), diamond(Features.expertEye, const ExpertPage()), locked: !open(Features.expertEye)),
+                _Row(Icons.gps_fixed_rounded, opportunityName, () => tr('تنبيه عند السعر الذي تنتظره'), diamond(Features.opportunity, const OpportunityPage()), locked: !open(Features.opportunity)),
+                _Row(Icons.workspace_premium_outlined, tr('كبار العملاء'), () => tr('أفضل عملائك ومناسباتهم'), diamond(Features.vip, const VipPage()), locked: !open(Features.vip)),
+                _Row(Icons.tv_rounded, tr('المعرض الحي'), () => tr('قطعك على شاشة المحل'), diamond(Features.showcase, const ShowcasePage()), locked: !open(Features.showcase)),
+                _Row(Icons.photo_album_outlined, tr('الألبوم الخاص'), () => tr('رابط بقطع تختارها لعميلك'), diamond(Features.album, const AlbumPage()), locked: !open(Features.album)),
+                _Row(Icons.explore_outlined, tr('بوصلة المواسم'), () => tr('مبيعات رمضان والعيد الماضي'), diamond(Features.seasons, const SeasonsPage()), locked: !open(Features.seasons)),
+              ]),
             _Group('team', tr('الأمان والفريق'), [
               _Row(Icons.shield_outlined, tr('الأمان'), lockSub, () => _push(const SecurityPage())),
               _Row(Icons.group_outlined, tr('الموظفون'), () => tr('{0} موظفين', [fCount(members.length)]), () => _push(const EmployeesPage())),

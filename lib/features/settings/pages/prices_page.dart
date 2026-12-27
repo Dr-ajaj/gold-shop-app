@@ -6,6 +6,7 @@ import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../diamond/price_board.dart' show PriceBoardPage;
 import '../domain/dates.dart';
 import '../widgets/kit.dart';
 
@@ -249,6 +250,18 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                       ),
                     ],
                   ),
+                ),
+              if (Terms.saudi && ref.watch(currentRoleProvider) == Role.owner && ref.watch(featureOpenProvider(Features.priceScreen)))
+                ListCard(
+                  children: [
+                    ListRow(
+                      key: const ValueKey('prBoard'),
+                      leading: const IconBox(Icons.connected_tv_rounded, gold: true),
+                      title: tr('شاشة الأسعار (مبدئي)'),
+                      subtitle: tr('أسعار الذهب على شاشة المحل'),
+                      trailing: PillButton(tr('فتح'), size: BtnSize.xs, kind: BtnKind.ghost, onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PriceBoardPage()))),
+                    ),
+                  ],
                 ),
               if (auto) PillButton(tr('تعديل يدوي'), kind: BtnKind.ghost, block: true, onPressed: () => _editManually(context, ref, ps)),
               if (auto && (ps.manualGold || ps.manualFx)) ...[

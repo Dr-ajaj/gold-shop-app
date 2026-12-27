@@ -8,6 +8,7 @@ import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:gold_shop_app/features/export/export_service.dart';
 import 'package:gold_shop_app/features/reports/report_stats.dart';
 import 'package:gold_shop_app/features/reports/reports_screen.dart' show reportMonthProvider;
+import 'package:gold_shop_app/features/diamond/diamond_page.dart' show DiamondPage;
 import 'package:gold_shop_app/features/settings/widgets/kit.dart' show SubPage;
 import 'package:material_ui/material_ui.dart';
 
@@ -19,8 +20,12 @@ class OwnerPanelPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.shop;
-    final store = watchBranches(ref);
-    if (store == null || !store.isOwner) return SubPage(title: tr('لوحة المالك'), child: SizedBox.shrink());
+    ref.watch(branchTickProvider);
+    final store = ref.watch(branchStoreProvider), branches = ref.watch(branchesProvider) != null;
+    // The comparison comes with the branches; the rest is the panel's own.
+    final panel = ref.watch(featureOpenProvider(Features.ownerPanel));
+    final title = panel ? tr('لوحة المالك') : tr('مقارنة الأداء');
+    if (store == null || !store.isOwner || !(panel || branches)) return SubPage(title: title, child: const SizedBox.shrink());
     final ym = ref.watch(reportMonthProvider);
     final cur = ref.watch(todayProvider).substring(0, 7);
     final hidden = ref.watch(numbersMaskedProvider);
@@ -30,7 +35,7 @@ class OwnerPanelPage extends ConsumerWidget {
         if (s.date.startsWith(ym) && store.visible(s.id)) s,
     ];
     final t = _sum(sales);
-    final byBranch = {for (final e in BranchStore.names.entries) e.value: [for (final s in sales) if (store.of(s.id) == e.key) s]};
+    final byBranch = {for (final e in store.names.entries) e.value: [for (final s in sales) if (store.of(s.id) == e.key) s]};
     final byStaff = <String, List<Sale>>{};
     for (final s in sales) {
       final name = store.who(s.createdBy, s.createdByEmail);
@@ -68,16 +73,14 @@ class OwnerPanelPage extends ConsumerWidget {
 
     final all = store.view == null;
     final stock = [
-      for (final id in all ? BranchStore.names.keys : [store.view!])
+      for (final id in !branches ? [store.main] : all ? store.names.keys : [store.view!])
         for (final k in const [24, 22, 21, 18, 14])
           if (store.stockOf(id, k) case final g when g != 0) (id, k, g),
     ];
-    return SubPage(
-      title: tr('لوحة المالك'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const BranchPicker(),
+    return DiamondPage(
+      title: title,
+      start: [
+          if (branches) const BranchPicker(),
           Row(
             children: [
               RoundIconButton(icon: Icons.chevron_left, tooltip: tr('الشهر السابق'), onPressed: () => go(-1)),
@@ -86,7 +89,7 @@ class OwnerPanelPage extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 12),
-          StatGrid(
+          if (panel) StatGrid(
             wide: const {0},
             children: [
               StatCard(label: tr('صافي الربح (جرام)'), value: f4(t.net), unit: tr('جم'), valueColor: t.net < 0 ? c.danger : c.value),
@@ -94,10 +97,12 @@ class OwnerPanelPage extends ConsumerWidget {
               StatCard(label: tr('عدد العمليات'), value: fCount(t.count)),
             ],
           ),
-          const SizedBox(height: 16),
-          if (all) _Card(tr('الأفرع'), ranks(byBranch), key: const ValueKey('ownerBranches')),
+          if (panel) const SizedBox(height: 16),
+          if (branches && all) _Card(tr('الأفرع'), ranks(byBranch), key: const ValueKey('ownerBranches')),
+      ],
+      end: [
           _Card(tr('الموظفون'), ranks(byStaff), key: const ValueKey('ownerStaff')),
-          _Card(
+          if (panel) _Card(
             tr('المخزون'),
             hidden
                 ? const [HiddenDataCard(plain: true)]
@@ -107,7 +112,7 @@ class OwnerPanelPage extends ConsumerWidget {
                         padding: const EdgeInsets.symmetric(vertical: 6),
                         child: Row(
                           children: [
-                            Expanded(child: label(tr('عيار {0}', [k]), all ? BranchStore.names[id] : null)),
+                            Expanded(child: label(tr('عيار {0}', [k]), branches && all ? store.names[id] : null)),
                             NumText(tr('{0} جم', [f2(g)]), size: 14, weight: FontWeight.w500),
                           ],
                         ),
@@ -115,8 +120,7 @@ class OwnerPanelPage extends ConsumerWidget {
                   ],
             key: const ValueKey('ownerStock'),
           ),
-        ],
-      ),
+      ],
     );
   }
 

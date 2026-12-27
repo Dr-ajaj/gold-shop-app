@@ -31,7 +31,7 @@ abstract final class Showcase {
   static StreamSubscription<AuthState>? _sub;
 
   /// The app is a trial copy ([Env.trial]): it has nothing but the sample
-  /// shop, without «الأفرع» (no real shop has them) and with the real gold price.
+  /// shop, with the real gold price.
   static bool trial = Env.trial;
   static Fetch? _fetch;
 
@@ -50,7 +50,6 @@ abstract final class Showcase {
     });
     if (trial) {
       _fetch = fetch;
-      f.branches = null;
       f.snapshotsT.clear();
       final prices = LivePricesService(settings: f.settings, snapshots: f.priceSnapshots, clock: f.clock, saudi: true, fetch: fetch);
       active.value = DataBackend.fake(f, prices: prices);

@@ -52,7 +52,7 @@ StockPeriod stockPeriod(BranchStore store, String from, String to, List<StockCli
     }
   }
   return StockPeriod(
-    branch: store.view == null ? 'كل الأفرع' : BranchStore.names[store.view]!,
+    branch: store.view == null ? 'كل الأفرع' : store.names[store.view]!,
     rows: rows,
     movements: [for (final m in all) if (m.date.compareTo(from) >= 0 && m.date.compareTo(to) <= 0) m],
     clients: clients,

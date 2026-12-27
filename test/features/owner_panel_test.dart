@@ -42,7 +42,7 @@ void main() {
     await _pump(t, b, const OwnerPanelPage());
     expect(find.text('${count(null)}'), findsOneWidget);
     final card = find.byKey(const ValueKey('ownerBranches'));
-    for (final e in BranchStore.names.entries) {
+    for (final e in br.names.entries) {
       expect(find.descendant(of: card, matching: find.textContaining('${e.value} · ${count(e.key)} عملية', findRichText: true)), findsOneWidget);
     }
     br.show(BranchStore.malaz);

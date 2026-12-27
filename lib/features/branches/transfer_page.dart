@@ -15,7 +15,7 @@ class TransferPage extends ConsumerStatefulWidget {
 }
 
 class _TransferPageState extends ConsumerState<TransferPage> {
-  String? _from;
+  String? _from, _to;
   bool _byPiece = true;
   int _karat = 21;
   final _picked = <String>{};
@@ -28,6 +28,14 @@ class _TransferPageState extends ConsumerState<TransferPage> {
   }
 
   String _g(double v) => tr('{0} جم', [f2(v)]);
+
+  /// Side by side while they fit, a list otherwise.
+  Widget _branch(Map<String, String> names, List<String> ids, String value, ValueChanged<String> onChanged) => ids.length <= 3
+      ? Seg<String>(options: [for (final k in ids) (k, names[k]!)], value: value, onChanged: onChanged)
+      : PillButton(names[value]!, kind: BtnKind.ghost, block: true, onPressed: () async {
+          final v = await pickBranch(context, tr('الفرع'), {for (final k in ids) k: names[k]!});
+          if (v != null) onChanged(v);
+        });
 
   void _send(BranchStore s, String from, String to) {
     try {
@@ -49,7 +57,8 @@ class _TransferPageState extends ConsumerState<TransferPage> {
     final c = context.shop;
     final senders = s.sendFrom;
     final from = senders.isEmpty ? null : (senders.contains(_from) ? _from! : senders.first);
-    final to = BranchStore.names.keys.where((k) => k != from).firstOrNull;
+    final others = {for (final e in s.names.entries) if (e.key != from) e.key: e.value};
+    final to = others.containsKey(_to) ? _to : others.keys.firstOrNull;
     final pieces = [
       for (final p in ref.watch(piecesRepoProvider) == null ? const <ShopPiece>[] : s.b.pieces.available)
         if (s.of(p.id) == from && !s.inTransit(p.id)) p,
@@ -69,7 +78,7 @@ class _TransferPageState extends ConsumerState<TransferPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  CardTitle(tr('من {0} إلى {1}', [BranchStore.names[t.from], BranchStore.names[t.to]])),
+                  CardTitle(tr('من {0} إلى {1}', [s.names[t.from], s.names[t.to]])),
                   for (final (k, g) in t.grams) KvRow(tr('عيار {0}', [k]), _g(g)),
                   if (t.grams.length > 1) KvRow(tr('المجموع'), _g(t.total)),
                   const SizedBox(height: 10),
@@ -83,16 +92,17 @@ class _TransferPageState extends ConsumerState<TransferPage> {
           if (from != null && to != null) ...[
             if (senders.length > 1) ...[
               label(tr('من')),
-              gap(Seg<String>(
-                options: [for (final k in senders) (k, BranchStore.names[k]!)],
-                value: from,
-                onChanged: (v) => setState(() {
-                  _from = v;
-                  _picked.clear();
-                }),
-              )),
+              gap(_branch(s.names, senders, from, (v) => setState(() {
+                _from = v;
+                _picked.clear();
+              }))),
             ],
-            label(tr('إلى {0}', [BranchStore.names[to]])),
+            if (others.length == 1)
+              label(tr('إلى {0}', [s.names[to]]))
+            else ...[
+              label(tr('إلى')),
+              gap(_branch(s.names, others.keys.toList(), to, (v) => setState(() => _to = v))),
+            ],
             gap(Seg<bool>(options: [(true, tr('بالقطع')), (false, tr('بالجرام'))], value: _byPiece, onChanged: (v) => setState(() => _byPiece = v))),
             if (_byPiece)
               ShopCard(
@@ -127,7 +137,7 @@ class _TransferPageState extends ConsumerState<TransferPage> {
             PillButton(tr('إرسال النقل'), key: const ValueKey('trSend'), block: true, onPressed: (_byPiece ? _picked.isEmpty : _grams.text.trim().isEmpty) ? null : () => _send(s, from, to)),
           ],
           for (final t in waiting)
-            Padding(padding: const EdgeInsets.only(top: 12), child: KvRow(tr('بانتظار استلام {0}', [BranchStore.names[t.to]]), _g(t.total))),
+            Padding(padding: const EdgeInsets.only(top: 12), child: KvRow(tr('بانتظار استلام {0}', [s.names[t.to]]), _g(t.total))),
         ],
       ),
     );

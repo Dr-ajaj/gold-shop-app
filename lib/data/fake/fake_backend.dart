@@ -17,6 +17,7 @@ import 'fake_admin.dart';
 import 'fake_branches.dart';
 import 'fake_chat.dart';
 import 'fake_devices.dart';
+import 'fake_diamond.dart';
 import 'fake_drafts.dart';
 import 'fake_pieces.dart';
 import 'fake_tools.dart';
@@ -62,10 +63,12 @@ class FakeBackend {
     orders = FakeOrders(this);
     pieces = FakePieces(this);
     drafts = FakeDrafts(this);
+    diamond = FakeDiamond(this);
     if (showcase) branches = BranchStore(this);
     if (seed && showcase) pieces.seed();
     if (seed) _seed();
     if (seed && openTools) _seedTools();
+    if (seed && showcase) diamond.seed();
     if (seed) branches?.seed();
     if (showcase) chat = FakeChat(this);
     if (seed) chat?.seed();
@@ -119,6 +122,7 @@ class FakeBackend {
   late final FakeOrders orders;
   late final FakePieces pieces;
   late final FakeDrafts drafts;
+  late final FakeDiamond diamond;
 
   /// «الأفرع»; only the showcase account has them.
   BranchStore? branches;
@@ -172,6 +176,9 @@ class FakeBackend {
 
   /// «مفاتيح الأدوات» (v145): open tools (in memory; default none).
   FeatureStore features = FeatureStore.memory();
+
+  /// Asks the server for an older gold price than the ones kept here (real shops).
+  Future<PriceSnapshot?> Function(DateTime t)? goldBefore;
 
   /// «شو الجديد»: release videos offered to the shop (in memory; default none).
   WhatsNewStore whatsNew = WhatsNewStore.memory();
@@ -246,17 +253,19 @@ class FakeBackend {
   }
 
   void changed() {
-    branches?.claim();
     hub.notify();
   }
 
   /// Called after every local write (the Supabase backend queues it for sync).
   void Function(String table, String kind, Map<String, Object?> row)? writeHook;
-  void wrote(String table, String kind, Map<String, Object?> row) => writeHook?.call(table, kind, row);
+  void wrote(String table, String kind, Map<String, Object?> row) {
+    branches?.born(table, kind, row);
+    writeHook?.call(table, kind, row);
+  }
 
   /// Sample data for the tools preview (all five tools open).
   void _seedTools() {
-    features.openForDemo({Features.scrap, Features.workshop, Features.customOrders, Features.repairs, Features.priceAlerts, Features.displayPieces, Features.pieceBarcode, Features.saleDrafts, Features.daySummary});
+    features.openForDemo({Features.scrap, Features.workshop, Features.customOrders, Features.repairs, Features.priceAlerts, Features.displayPieces, Features.pieceBarcode, Features.saleDrafts, Features.daySummary, Features.stickers, Features.pieceQr, Features.priceScreen, Features.branches, Features.branchTransfer, Features.ownerPanel, ...Features.diamond});
     if (!showcase) whatsNew.seedForDemo([WhatsNewItem(version: '1.3.19', build: 33, titleAr: tx('أدوات جديدة: الكسر والورشة والتفصيل والتصليح وتنبيه السعر', 'أدوات جديدة: الكسر والورشة والتفصيل والإصلاح وتنبيه السعر'))]);
     final t = _dt(DateTime.utc(2026, 11, 1, 9));
     DateTime at(int h) => t.add(Duration(hours: h));
@@ -844,11 +853,12 @@ class _FakeStock implements StockRepository {
   Future<void> setOpening(int karat, double grams) async {
     b.require((r) => r.canEditStock);
     final br = b.branches;
-    if (br != null && br.view == null) throw const DataException('branch', 'اختر الفرع أولاً');
-    final opening = br?.view == BranchStore.malaz ? br!.openingSecond : b.openingT;
-    br?.openingChanged(br.view!, karat, opening[karat] ?? 0, grams);
+    if (br != null && br.active && br.view == null) throw const DataException('branch', 'اختر الفرع أولاً');
+    final opening = br?.view == null ? b.openingT : br!.openingOf(br.view!);
+    final at = br?.view;
+    if (at != null) br!.openingChanged(at, karat, opening[karat] ?? 0, grams);
     opening[karat] = grams;
-    b.wrote('stock_opening', 'upsert_pk', {'karat': karat, 'grams': grams});
+    if (at == null || at == br!.main) b.wrote('stock_opening', 'upsert_pk', {'karat': karat, 'grams': grams});
     b.changed();
   }
 }
@@ -976,6 +986,13 @@ class _FakeSnapshots implements PriceSnapshotsRepository {
   @override
   Stream<List<PriceSnapshot>> watchHistory({int limit = 50}) =>
       b.hub.watch(() => (b.snapshotsT.toList()..sort((x, y) => y.takenAt.compareTo(x.takenAt))).take(limit).toList());
+
+  @override
+  Future<PriceSnapshot?> lastGoldBefore(DateTime t) async {
+    final older = b.goldBefore;
+    if (older != null) return older(t);
+    return (b.snapshotsT.where((s) => s.gold.isNotEmpty && s.takenAt.isBefore(t)).toList()..sort((x, y) => y.takenAt.compareTo(x.takenAt))).firstOrNull;
+  }
 
   @override
   Future<void> add(PriceSnapshot s) async {

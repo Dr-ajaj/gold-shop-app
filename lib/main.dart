@@ -18,6 +18,7 @@ import 'data/fake/fake_backend.dart';
 import 'data/showcase.dart';
 import 'data/providers.dart';
 import 'data/supabase/supabase_backend.dart';
+import 'features/diamond/show_app.dart';
 import 'features/export/home_export_slot.dart';
 import 'features/sales/widgets/sales_view.dart' show homeExportSlotProvider;
 import 'data/sync/app_language.dart' show AppLanguage;
@@ -32,6 +33,12 @@ Future<void> main() async {
   Terms.saudi = shop.isSaudi;
   Terms.dictionary = english;
   if (shop.isSaudi) ownBrowserHistory();
+  // A link of the shop's screen or of a private album: no account, no app.
+  final shown = shop.isSaudi && shop.hasBackend ? showTokenOf(Uri.base) : null;
+  if (shown != null) {
+    final db = SupabaseClient(shop.supabaseUrl, shop.supabaseAnonKey);
+    return runApp(ShowApp(shop: shop, token: shown, source: ShowSource.server(db)));
+  }
   final info = await PackageInfo.fromPlatform();
   final build = resolveAppBuild(info.buildNumber);
   final overrides = [appVersionProvider.overrideWithValue(info.version), appBuildProvider.overrideWithValue(build), shop.isSaudi ? shopConfigProvider.overrideWith((ref) => shop.named(ref.watch(serverShopNameProvider))) : shopConfigProvider.overrideWithValue(shop), homeExportSlotProvider.overrideWithValue(homeExportSlotBuilder)];

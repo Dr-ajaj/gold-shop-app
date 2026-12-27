@@ -15,6 +15,7 @@ import '../../features/settings/data/sha256.dart';
 import '../../features/settings/data/update_service.dart';
 import '../contracts.dart';
 import '../fake/fake_backend.dart';
+import '../fake/fake_branches.dart';
 import '../pieces/piece_photos.dart';
 import '../prices/live_prices_service.dart';
 import '../providers.dart';
@@ -144,6 +145,7 @@ class SupabaseBackend {
     local.whatsNew = WhatsNewStore(store);
     await local.whatsNew.load();
     if (HomeShop.saudi) {
+      local.branches = BranchStore(local);
       // On the web a photo is kept only until it is sent.
       local.pieces.photos = PiecePhotos(
         store: store,
@@ -161,6 +163,14 @@ class SupabaseBackend {
       saudi: HomeShop.saudi,
       autoAllowed: () => local.features.isOpen(Features.autoPrices),
     );
+    local.goldBefore = (t) async {
+      if (b.shopId == null) return null;
+      var q = client.from('price_snapshots').select().eq('shop_id', b.shopId!).lt('taken_at', t.toUtc().toIso8601String()).neq('gold', '{}');
+      // As in pullPrices: never a Syrian price in a Saudi shop.
+      if (HomeShop.saudi) q = q.not('source', 'in', '(sp_today,telegram)');
+      final r = await q.order('taken_at', ascending: false).limit(1).timeout(const Duration(seconds: 12));
+      return r.isEmpty ? null : PriceSnapshot.fromRow(r.first.cast());
+    };
     local.writeHook = (t, k, r) => unawaited(b.engine.enqueue(t, k, r));
     // Not waiting: the app opens on its splash screen meanwhile
     // ([AuthStatus.unknown]) instead of an empty page.
@@ -193,6 +203,7 @@ class SupabaseBackend {
     pieces: HomeShop.saudi ? local.pieces : null,
     piecePhotos: local.pieces.photos,
     drafts: HomeShop.saudi ? local.drafts : null,
+    diamond: HomeShop.saudi ? local.diamond : null,
     writeLock: lock,
     seasonalTheme: themes,
     supportAccess: SupabaseSupportAccess(this),
@@ -390,10 +401,12 @@ class SupabaseBackend {
     saleBase.clear();
     for (final t in <Map<Object?, Object?>>[
       local.salesT, local.purchasesT, local.customersT, local.debtPaymentsT, local.customerDebtsT, local.expensesT, local.closesT, //
-      local.membersT, local.scrapT, local.workshopsT, local.workshopMovesT, local.ordersT,
+      local.membersT, local.scrapT, local.workshopsT, local.workshopMovesT, local.ordersT, //
+      local.pieces.piecesT, local.drafts.draftsT, local.diamond.occasionsT, local.diamond.targetsT, local.diamond.linksT,
     ]) {
       t.clear();
     }
+    local.branches?.clear();
     local.openingT.updateAll((_, _) => 0);
     local.snapshotsT.clear();
     local.activityT.clear();
@@ -422,6 +435,11 @@ class SupabaseBackend {
       'workshop_moves': [for (final m in local.workshopMovesT.values) m.toJson()],
       if (HomeShop.saudi) 'display_pieces': [for (final p in local.pieces.piecesT.values) p.toJson()],
       if (HomeShop.saudi) 'sale_drafts': [for (final d in local.drafts.draftsT.values) d.toJson()],
+      if (HomeShop.saudi) 'customer_occasions': [for (final o in local.diamond.occasionsT.values) o.toRow()],
+      if (HomeShop.saudi) 'price_targets': [for (final t in local.diamond.targetsT.values) t.toJson()],
+      if (HomeShop.saudi) 'show_links': [for (final x in local.diamond.linksT.values) x.toJson()],
+      if (local.branches case final s? when s.names.isNotEmpty)
+        for (final t in BranchStore.tables) t: [...s.rows[t]!.values],
       'settings': local.settingsV.toKv(),
   };
 
@@ -433,8 +451,9 @@ class SupabaseBackend {
       local.auth.current.user?.role == Role.owner &&
       [
         local.salesT, local.purchasesT, local.customersT, local.expensesT, local.closesT, local.debtPaymentsT, local.customerDebtsT, //
-        local.scrapT, local.workshopsT, local.workshopMovesT, local.ordersT, local.pieces.piecesT, local.drafts.draftsT,
+        local.scrapT, local.workshopsT, local.workshopMovesT, local.ordersT, local.pieces.piecesT, local.drafts.draftsT, local.diamond.occasionsT, local.diamond.targetsT, local.diamond.linksT,
       ].every((t) => t.isEmpty) &&
+      (local.branches?.names.isEmpty ?? true) &&
       local.openingT.values.every((g) => g == 0);
 
   /// Sends a copy's content (v171 `restore_shop`): all of it or nothing. The
@@ -534,6 +553,24 @@ class SupabaseBackend {
     for (final r in l('sale_drafts')) {
       final x = DraftRow.fromRow(r);
       local.drafts.draftsT[x.id] = x;
+    }
+    for (final r in l('customer_occasions')) {
+      final x = Occasion.fromRow(r);
+      local.diamond.occasionsT[x.id] = x;
+    }
+    for (final r in l('price_targets')) {
+      final x = PriceTarget.fromRow(r);
+      local.diamond.targetsT[x.id] = x;
+    }
+    for (final r in l('show_links')) {
+      final x = ShowLink.fromRow(r);
+      local.diamond.linksT[x.id] = x;
+    }
+    if (local.branches case final s?) {
+      for (final t in BranchStore.tables) {
+        s.rows[t]!.addAll({for (final r in l(t)) BranchStore.keyOf(t, r): r});
+      }
+      s.rebuild();
     }
     if (j['settings'] is Map) local.settingsV = ShopSettings.fromKv((j['settings'] as Map).cast());
   }
@@ -736,6 +773,13 @@ class SyncEngine implements SyncService {
         }
       case 'upsert_pk':
         await db.from(op.table).upsert(row, onConflict: 'shop_id,karat');
+      // Written once: sent again after a lost answer, it is already there.
+      case 'insert':
+        await db.from(op.table).upsert(row, ignoreDuplicates: true);
+      case 'branch_stock':
+        await db.from(op.table).upsert(row, onConflict: 'branch_id,karat');
+      case 'receive':
+        await db.rpc('receive_transfer', params: {'p_id': op.row['id']});
       case 'piece_sold':
         await db.rpc('mark_piece_sold', params: {'p_piece': op.row['id'], 'p_sale': op.row['sale_id']});
       case 'photo':
@@ -760,6 +804,9 @@ class SyncEngine implements SyncService {
   /// Where the last complete pull stood (v169, `sync_changes`), and for whom.
   ({int rev, String scope, String key, DateTime at})? _mark;
 
+  /// Tools with tables of their own that [pull] reads only while they are open.
+  static const _readBy = [Features.vip, Features.opportunity, Features.showcase, Features.album, Features.priceScreen, Features.branches];
+
   /// However quiet the server says it is, everything is read again after this.
   static const fullPullEvery = Duration(hours: 6);
 
@@ -783,7 +830,8 @@ class SyncEngine implements SyncService {
     List<Map<String, Object?>> live(List<Map<String, Object?>> rows) => b._epoch == epoch ? rows : throw StateError('signed out');
     final dirty = {for (final o in b.queue.mine) ...o.ids};
     // The role too: it decides which tables are read below.
-    final key = '$epoch $shop ${db.auth.currentUser?.id} ${l.role?.key}';
+    // So do the tools the server knows and has open: one that opens is read whole.
+    final key = '$epoch $shop ${db.auth.currentUser?.id} ${l.role?.key} ${[for (final f in _readBy) if ((l.features.known?.contains(f) ?? false) && l.features.isOpen(f)) f]}';
 
     var from = _mark;
     if (!changesOnly || from?.key != key || DateTime.now().difference(from!.at).abs() > fullPullEvery) from = _mark = null;
@@ -860,12 +908,19 @@ class SyncEngine implements SyncService {
       }
     }
 
+    // The owner's diamond records, where the server has them and they are open.
+    bool mine(String key) => l.role == Role.owner && (l.features.known?.contains(key) ?? false) && l.features.isOpen(key);
+    final branched = HomeShop.saudi && l.role != null && (l.features.known?.contains(Features.branches) ?? false) && l.features.isOpen(Features.branches);
     if (HomeShop.saudi) {
       final all = l.role?.canSeeAllSales ?? false;
       for (final t in [
         'sale_payments', 'sales', 'customers', 'members', //
         if (all) ...['purchases', 'expenses', 'cash_closes', 'debt_payments', 'customer_debts', 'scrap_purchases', 'workshops', 'shop_orders', 'workshop_moves'],
         'display_pieces', 'sale_drafts',
+        if (mine(Features.vip)) 'customer_occasions',
+        if (mine(Features.opportunity)) 'price_targets',
+        if (mine(Features.showcase) || mine(Features.album) || mine(Features.priceScreen)) 'show_links',
+        if (branched) ...BranchStore.tables,
       ]) {
         if (whole(t)) asked[t] = q(t);
       }
@@ -921,6 +976,26 @@ class SyncEngine implements SyncService {
       // Deleted ones stay on the server, marked.
       await tool(() => table('display_pieces', l.pieces.piecesT, ShopPiece.fromRow, (x) => x.id, kept: (r) => r['deleted_at'] == null));
       await tool(() => table('sale_drafts', l.drafts.draftsT, DraftRow.fromRow, (x) => x.id, kept: (r) => r['deleted_at'] == null));
+      if (mine(Features.vip)) await tool(() => table('customer_occasions', l.diamond.occasionsT, Occasion.fromRow, (x) => x.id));
+      if (mine(Features.opportunity)) await tool(() => table('price_targets', l.diamond.targetsT, PriceTarget.fromRow, (x) => x.id));
+      if (mine(Features.showcase) || mine(Features.album) || mine(Features.priceScreen)) await tool(() => table('show_links', l.diamond.linksT, ShowLink.fromRow, (x) => x.id));
+    }
+    if (l.branches case final s? when branched) {
+      for (final t in BranchStore.tables) {
+        // Keyed by branch and karat, a handful of rows: always read whole.
+        if (t == 'branch_stock') {
+          if (quiet(t) || b.queue.mine.any((o) => o.table == t)) continue;
+          await tool(() async {
+            final rows = await read(t, () => q(t));
+            s.rows[t]!
+              ..clear()
+              ..addAll({for (final r in rows) BranchStore.keyOf(t, r): r});
+            touched = true;
+          });
+          continue;
+        }
+        await tool(() => table(t, s.rows[t]!, (r) => r, (r) => '${r['id']}'));
+      }
     }
     await table('customers', l.customersT, Customer.fromRow, (c) => c.id);
     await table('members', l.membersT, Member.fromRow, (m) => m.id);
@@ -938,6 +1013,7 @@ class SyncEngine implements SyncService {
       _mark = (rev: (ch['rev'] as num).toInt(), scope: '${ch['scope']}', key: key, at: from?.at ?? DateTime.now());
     }
     if (!touched) return;
+    l.branches?.rebuild(); // after the members: names of who sent what
     l.changed();
     b.scheduleSave();
   }

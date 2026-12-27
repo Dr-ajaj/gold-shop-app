@@ -18,6 +18,7 @@ import 'piece_code.dart';
 import 'piece_logic.dart';
 import 'piece_scan.dart';
 import 'piece_widgets.dart';
+import 'stickers_page.dart' show showPieceQr;
 
 /// Returns the encoded image, or null when cancelled (tests override it).
 final piecePhotoPickerProvider = Provider<Future<Uint8List?> Function({required bool camera})>(
@@ -260,6 +261,10 @@ class _PieceFormState extends ConsumerState<_PieceForm> {
         ),
         if (widget.piece != null) ...[
           const SizedBox(height: 10),
+          if (ref.watch(featureOpenProvider(Features.pieceQr))) ...[
+            PillButton(label: tr('رمز QR للقطعة'), kind: BtnKind.ghost, small: true, onPressed: () => showPieceQr(context, widget.piece!)),
+            const SizedBox(height: 10),
+          ],
           PillButton(label: tr('حذف القطعة'), kind: BtnKind.danger, small: true, onPressed: _delete),
         ],
       ],

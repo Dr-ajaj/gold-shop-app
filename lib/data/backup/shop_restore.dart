@@ -11,12 +11,14 @@ const _tables = ['customers', 'customer_debts', 'debt_payments', 'purchases', 'e
 /// again: every number goes as it was saved.
 ///
 /// Left out on purpose: the last gold prices (fetched again) and the staff
-/// (each one joins with an account on the new server).
+/// (each one joins with an account on the new server, then is given his branch).
 Map<String, Object?> restorePayload(Map<String, Object?> data) {
   List<Map<String, Object?>> rows(String t) => [for (final r in (data[t] as List? ?? const [])) (r as Map).cast()];
   return {
     'rows': {
       for (final t in _tables) t: rows(t),
+      // Known from v187 on; an older server refuses a name it does not know.
+      for (final t in const ['customer_occasions', 'price_targets', 'show_links', 'branches', 'branch_of', 'branch_stock', 'opening_edits', 'transfers']) if (rows(t).isNotEmpty) t: rows(t),
       'sales': [for (final r in rows('sales')) {...r}..remove('payments')..remove('rate')..remove('created_by_email')],
       'sale_payments': [for (final r in rows('sales')) for (final p in Sale.fromJson(r).paymentRows('')) p..remove('shop_id')],
       'stock_opening': [for (final e in (data['stock'] as Map? ?? const {}).entries) {'karat': int.parse('${e.key}'), 'grams': numOr0(e.value)}],

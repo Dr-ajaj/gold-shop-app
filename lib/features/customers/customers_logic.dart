@@ -26,11 +26,12 @@ String? validateCustomer(String name, String phone) {
   return null;
 }
 
-/// International digits for wa.me (`09xx…` → `963 9xx…`).
+/// International digits for wa.me (`09xx…` → `963 9xx…`, `05xx…` → `966 5xx…`
+/// in a Saudi shop).
 String waPhone(String phone) {
   var d = normDigits(phone).replaceAll(RegExp(r'\D'), '');
   if (d.startsWith('00')) d = d.substring(2);
-  if (d.startsWith('0')) d = '963${d.substring(1)}';
+  if (d.startsWith('0')) d = '${Terms.saudi ? '966' : '963'}${d.substring(1)}';
   return d;
 }
 

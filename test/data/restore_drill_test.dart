@@ -15,91 +15,16 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_shop_app/data/backup/backup_crypto.dart';
-import 'package:gold_shop_app/data/backup/backup_vault_base.dart';
 import 'package:gold_shop_app/data/backup/shop_restore.dart';
 import 'package:gold_shop_app/data/data.dart';
-import 'package:gold_shop_app/data/supabase/supabase_backend.dart';
 import 'package:gold_shop_app/data/sync/sync_queue.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
-const _db = 'gold_restore_drill';
-const _owner = '00000000-0000-0000-0000-0000000000a1';
-const _seller = '00000000-0000-0000-0000-0000000000c1';
+import 'pg_server.dart';
+
 const _oldOwner = '99999999-0000-0000-0000-0000000000a1';
 const _oldSeller = '99999999-0000-0000-0000-0000000000c1';
 const _gone = '99999999-0000-0000-0000-0000000000ff';
-const _session = '10000000-0000-0000-0000-0000000000a1';
 final _jpg = Uint8List.fromList([0xFF, 0xD8, 0xFF, 1, 2, 3]);
-
-Future<(int, String, String)> _psql(String sql, {String db = _db}) async {
-  final p = await Process.start('psql', ['-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose', '-qAt', '-d', db, '-f', '-']);
-  final out = p.stdout.transform(utf8.decoder).join(), err = p.stderr.transform(utf8.decoder).join();
-  p.stdin.add(utf8.encode(sql));
-  await p.stdin.close();
-  return (await p.exitCode, await out, await err);
-}
-
-Future<String> _sql(String s, {String db = _db}) async {
-  final (code, out, err) = await _psql(s, db: db);
-  if (code != 0) fail(err.length > 3000 ? err.substring(err.length - 3000) : err);
-  return out.trim();
-}
-
-String _q(Object? v) => v == null ? 'null' : "'${(v is String ? v : jsonEncode(v)).replaceAll("'", "''")}'";
-
-/// PostgREST in miniature: reads and rpc calls, as the signed-in owner.
-class _Server {
-  final calls = <http.Request>[];
-
-  Future<http.Response> handle(http.Request r) async {
-    calls.add(r);
-    http.Response send(String body, [int s = 200]) => http.Response.bytes(utf8.encode(body), s, headers: {'content-type': 'application/json; charset=utf-8'}, request: r);
-    final path = r.url.pathSegments;
-    if (path.first == 'storage') return send('{"Key":"x","Id":"x"}');
-    if (path.first != 'rest') return send('{}');
-    final String body;
-    if (path[2] == 'rpc') {
-      final sent = r.body.isEmpty ? null : jsonDecode(r.body);
-      final args = sent is Map ? sent.cast<String, Object?>() : const <String, Object?>{};
-      body = 'select to_json(public.${path[3]}(${[for (final e in args.entries) '${e.key} => ${_q(e.value)}'].join(', ')}));';
-    } else if (r.method == 'GET') {
-      final where = <String>[], p = {...r.url.queryParameters};
-      final order = p.remove('order')?.split('.'), limit = p.remove('limit');
-      p.remove('select');
-      p.remove('offset');
-      for (final e in p.entries) {
-        final dot = e.value.indexOf('.'), op = e.value.substring(0, dot);
-        where.add('${e.key} ${op == 'eq' ? '=' : op == 'gt' ? '>' : throw StateError('filter $op')} ${_q(e.value.substring(dot + 1))}');
-      }
-      body = 'select coalesce(json_agg(x), \'[]\') from (select * from public.${path[2]}${where.isEmpty ? '' : ' where ${where.join(' and ')}'}'
-          '${order == null ? '' : ' order by ${order[0]} ${order[1]}'}${limit == null ? '' : ' limit $limit'}) x;';
-    } else {
-      return send('', 201);
-    }
-    final claims = jsonEncode({'sub': _owner, 'session_id': _session, 'role': 'authenticated', 'email': 'owner@shop.co'});
-    final (code, out, err) = await _psql("set request.jwt.claims = ${_q(claims)};\nset role authenticated;\n$body");
-    if (code == 0) return send(out.trim().isEmpty ? 'null' : out.trim());
-    final m = RegExp(r'ERROR:\s+(\w{5}): (.*)').firstMatch(err);
-    return send(jsonEncode({'code': m?[1] ?? 'XX000', 'message': m?[2] ?? err}), 400);
-  }
-}
-
-Future<SupabaseBackend> _open(_Server server, KeyValueStore store) async {
-  final client = sb.SupabaseClient('https://shop.example.test', 'key', httpClient: MockClient(server.handle));
-  addTearDown(client.dispose);
-  String part(Object o) => base64Url.encode(utf8.encode(jsonEncode(o))).replaceAll('=', '');
-  final exp = DateTime.now().add(const Duration(hours: 2)).millisecondsSinceEpoch ~/ 1000;
-  await client.auth.setInitialSession(jsonEncode({
-    'access_token': '${part({'alg': 'HS256', 'typ': 'JWT'})}.${part({'sub': _owner, 'exp': exp, 'session_id': _session, 'role': 'authenticated'})}.x',
-    'token_type': 'bearer', 'expires_in': 7200, 'refresh_token': 'r',
-    'user': {'id': _owner, 'aud': 'authenticated', 'app_metadata': {}, 'user_metadata': {}, 'email': 'owner@shop.co', 'created_at': '2026-01-01T00:00:00Z'},
-  }));
-  final b = await SupabaseBackend.open(client: client, store: store, backupVault: MemoryVault(), hubShopId: 'my_shop', appBuild: 999);
-  addTearDown(b.engine.dispose);
-  return b;
-}
 
 /// A shop after a year of work: every kind of record, awkward numbers, deleted
 /// and returned ones, sellers who left.
@@ -166,6 +91,17 @@ void _fill(FakeBackend f) {
     f.pieces.piecesT[id] = ShopPiece.fromRow({'id': id, 'number': 1001 + i, 'name': 'قطعة ${i % 40}', 'category': one(PieceCategory.values).name, 'karat': one(karats), 'weight': n(40, 3), 'making_usd': n(9, 6), 'barcode': i % 4 == 0 ? '62812345$i' : null,
       'photo_path': i % 3 == 0 ? '$id/a.jpg' : null, 'sale_id': i % 10 == 0 ? sales[i] : null, 'created_at': iso(at()), 'deleted_at': null});
   }
+  final main = newId(), second = newId(), rows = f.branches!.rows;
+  void row(String t, Map<String, Object?> r) => rows[t]![BranchStore.keyOf(t, r)] = r;
+  row('branches', {'id': main, 'name': "فرع 'العليا'", 'main': true, 'created_by': _oldOwner, 'created_at': iso(at())});
+  row('branches', {'id': second, 'name': 'فرع الملز', 'main': false, 'created_by': _oldOwner, 'created_at': iso(at())});
+  for (final id in [...sales.take(90), ...customers.take(9), ...f.pieces.piecesT.keys.take(20)]) {
+    row('branch_of', {'id': id, 'branch_id': second});
+  }
+  row('branch_stock', {'id': newId(), 'branch_id': second, 'karat': 21, 'grams': 77.125, 'weighed': -.3});
+  row('opening_edits', {'id': newId(), 'branch_id': second, 'karat': 21, 'grams': 77.125, 'created_by': _oldSeller, 'created_at': iso(at())});
+  row('transfers', {'id': newId(), 'from_branch': main, 'to_branch': second, 'pieces': f.pieces.piecesT.keys.take(3).toList(), 'grams': [[21, 14.5]], 'created_by': _oldOwner, 'created_at': iso(at()), 'received_by': _gone, 'received_at': iso(at())});
+  f.branches!.rebuild();
   f.openingT..[21] = 1234.567..[18] = .5;
   f.settingsV = f.settingsV.withDisplayCurrency(DisplayCurrency.sar).copyWith(expenseCategories: const ['إيجار', "x'y"]);
   f.membersT
@@ -176,13 +112,13 @@ void _fill(FakeBackend f) {
 /// What the shop holds, by id, with the old server's people in the new one's ids.
 Map<String, Object?> _facts(Map<String, Object?> snap) {
   Object? tidy(Object? v) => switch (v) {
-    _oldOwner => _owner,
-    _oldSeller => _seller,
+    _oldOwner => drillOwner,
+    _oldSeller => drillSeller,
     final int x => x.toDouble(),
     final Map m => {
       for (final k in m.keys.toList()..sort())
         // The server never kept the order of a sale's payment lines.
-        if (m[k] != null) '$k': k == 'payments' ? (([for (final x in m[k] as List) jsonEncode(tidy(x))])..sort()) : tidy(m[k]),
+        if (m[k] != null && k != 'shop_id') '$k': '$k'.endsWith('_at') && m[k] is String ? DateTime.parse(m[k] as String).toUtc().toIso8601String() : k == 'payments' ? (([for (final x in m[k] as List) jsonEncode(tidy(x))])..sort()) : tidy(m[k]),
     },
     final List l => [for (final x in l) tidy(x)],
     _ => v,
@@ -202,32 +138,18 @@ void main() {
     addTearDown(() => HomeShop.saudi = Terms.saudi = false);
 
     // The old shop and its encrypted copy.
-    final old = await _open(_Server(), MemoryStore());
+    final old = await openShopApp(PgServer(), MemoryStore());
     _fill(old.local);
     final before = (jsonDecode(jsonEncode(old.snapshotJson())) as Map).cast<String, Object?>();
     final salt = randomBytes(16);
     final file = await sealBackup(data: before, shop: 'my_shop', at: DateTime(2026, 12, 24), salt: salt, recipients: {'owner': await passwordPublicKey('a good password', salt, iterations: 10)}, iterations: 10);
 
     // The new server, as the tool makes it.
-    await _sql('drop database if exists $_db;\ncreate database $_db;', db: 'postgres');
-    addTearDown(() => _sql('drop database if exists $_db with (force);', db: 'postgres'));
-    final made = await Process.run('python3', ['-c', r'''
-import re, sys; sys.path.insert(0, "tool")
-import server_setup as s
-sql = s.build({"shop_id": "my_shop", "name_ar": "محل", "customer_no": 5, "country": "SA"}, "owner@shop.co", s.migrations())
-print(open("supabase/tests/stub_supabase.sql").read(), open("supabase/tests/stub_extensions.sql").read(), re.sub(r"(?m)^create extension if not exists (http|pg_cron|pg_net)\b.*$", "", sql), sep="\n")
-'''], environment: {'PYTHONIOENCODING': 'utf-8'}, stdoutEncoding: utf8);
-    expect(made.exitCode, 0, reason: '${made.stderr}');
-    await _sql('${made.stdout}');
-    await _sql('''insert into auth.users (id, email, email_confirmed_at) values ('$_owner', 'owner@shop.co', now()), ('$_seller', 'seller@shop.co', now());
-insert into public.members (shop_id, email, role, user_id) select id, 'seller@shop.co', 'sales', '$_seller' from public.shops;
--- The hub opens the shop's tools: the server hides the records of a closed one.
-update public.features set released = true;
-insert into public.shop_features (shop_id, feature, state) select s.id, f.key, 'on' from public.shops s, public.features f;''');
+    await makeServer();
 
     // The owner's app on it.
-    final server = _Server(), store = MemoryStore();
-    final now = await _open(server, store);
+    final server = PgServer(), store = MemoryStore();
+    final now = await openShopApp(server, store);
     await now.auth.restore();
     await now.engine.syncNow();
     final restore = now.data.restore!;
@@ -248,13 +170,13 @@ insert into public.shop_features (shop_id, feature, state) select s.id, f.key, '
     // Money and weight, added up by the server itself.
     double sum(String t, String k) => [for (final r in (before[t]! as List).cast<Map>()) (r[k] as num).toDouble()].fold(0, (a, b) => a + b);
     for (final (t, k) in [('sales', 'received_usd'), ('sales', 'weight'), ('sales', 'debt_usd'), ('purchases', 'total'), ('expenses', 'amount_usd'), ('debt_payments', 'amount_usd'), ('scrap_purchases', 'total'), ('workshop_moves', 'weight'), ('display_pieces', 'weight')]) {
-      expect(double.parse(await _sql('select sum($k) from public.$t;')), closeTo(sum(t, k), 1e-6), reason: '$t.$k');
+      expect(double.parse(await sql('select sum($k) from public.$t;')), closeTo(sum(t, k), 1e-6), reason: '$t.$k');
     }
 
     // Not offered again, and refused if asked anyway.
     expect(restore.available(), isFalse);
     await expectLater(restore.run(copy), throwsA(isA<DataException>().having((e) => e.code, 'code', 'not_empty')));
-    expect(await _sql('select count(*) from public.sales;'), '500');
+    expect(await sql('select count(*) from public.sales;'), '500');
   });
 
   test('nothing in a copy is left out in silence', () {
@@ -265,6 +187,9 @@ insert into public.shop_features (shop_id, feature, state) select s.id, f.key, '
     final body = b.substring(b.indexOf('Map<String, Object?> snapshotJson()'), b.indexOf('bool get holdsNothing'));
     final tables = {for (final m in RegExp(r"^\s+(?:if \(.*\) )?'(\w+)': \[", multiLine: true).allMatches(body)) m[1]!}.difference(keys);
     expect(tables, isNotEmpty);
-    expect((restorePayload(const {})['rows']! as Map).keys.toSet().containsAll(tables), isTrue, reason: '$tables');
+    final copy = {for (final t in tables) t: [<String, Object?>{'id': 'x'}]};
+    expect((restorePayload(copy)['rows']! as Map).keys.toSet().containsAll(tables), isTrue, reason: '$tables');
+    // An older server refuses a table it does not know, so empty ones stay out.
+    expect((restorePayload(const {})['rows']! as Map).keys, isNot(contains('price_targets')));
   });
 }

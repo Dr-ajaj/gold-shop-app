@@ -94,7 +94,7 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                 else if (list.isEmpty)
                   Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(tx('لا يوجد زبائن', 'لا يوجد عملاء'), style: TextStyle(color: c.label))))
                 else if (grouped)
-                  for (final e in BranchStore.names.entries) ...[
+                  for (final e in branches.names.entries) ...[
                     if (list.any((b) => branches.of(b.customer.id) == e.key)) ...[
                       Padding(padding: const EdgeInsets.fromLTRB(6, 0, 6, 6), child: Text(e.value, style: TextStyle(fontWeight: FontWeight.w700, color: c.label))),
                       _list([for (final b in list) if (branches.of(b.customer.id) == e.key) b]),
