@@ -249,6 +249,10 @@ abstract interface class PricesService {
 
   /// Back to fetched prices.
   Future<void> clearManual();
+
+  /// The app moved to another [Market] (`AppMarket.current`): show that
+  /// market's stored prices and fetch its own.
+  void marketChanged();
 }
 
 abstract interface class AuthService {

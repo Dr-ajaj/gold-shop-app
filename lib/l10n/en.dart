@@ -1528,4 +1528,12 @@ const Map<String, String> english = {
   'اكتب اسم الفرع': 'Write the branch\'s name',
   'باقتك تسمح بعدد {0} من الأفرع': 'Your package allows {0} branches',
   'إلى': 'To',
+  'تغيير الكود': 'Change the code',
+  'حذف الكود': 'Delete the code',
+  'لم يُضَف كود شام كاش بعد، يضيفه صاحب المحل': 'No Sham Cash code yet: the shop owner adds it',
+  'أضف صورة كود الاستلام في شام كاش مرة واحدة، ليظهر للزبون كلما اخترت شام كاش.': 'Add a picture of your Sham Cash receive code once; the customer sees it whenever you pick Sham Cash.',
+  'إضافة صورة': 'Add a picture',
+  'حذف كود شام كاش': 'Delete the Sham Cash code',
+  'يُطلب الكود من جديد عند اختيار شام كاش.': 'The code is asked for again when Sham Cash is picked.',
+  'تم حذف كود شام كاش': 'Sham Cash code deleted',
 };

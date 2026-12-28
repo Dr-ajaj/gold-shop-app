@@ -13,7 +13,7 @@ import 'app/back_history_stub.dart' if (dart.library.js_interop) 'app/back_histo
 import 'core/config/env.dart';
 import 'core/config/shop_config.dart';
 import 'core/providers.dart';
-import 'data/contracts.dart' show HomeShop, Terms;
+import 'data/contracts.dart' show AppMarket, DisplayCurrency, DisplayCurrencyX, HomeShop, Market, Terms;
 import 'data/fake/fake_backend.dart';
 import 'data/showcase.dart';
 import 'data/providers.dart';
@@ -32,12 +32,16 @@ Future<void> main() async {
   // now runs beside the shop's own instead of after it.
   final infoAsked = PackageInfo.fromPlatform();
   final shop = await ShopConfig.load();
-  HomeShop.saudi = shop.isSaudi;
-  Terms.saudi = shop.isSaudi;
+  HomeShop.saudi = shop.saudiBase;
+  HomeShop.country = shop.country;
+  // The wording of the market a never-chosen currency opens in; the shown
+  // currency moves it afterwards (DisplayCurrencyScope).
+  Terms.saudi = HomeShop.saudiByDefault;
+  AppMarket.current = HomeShop.saudiByDefault ? Market.saudi : Market.syria;
   Terms.dictionary = english;
-  if (shop.isSaudi) ownBrowserHistory();
+  if (shop.saudiBase) ownBrowserHistory();
   // A link of the shop's screen or of a private album: no account, no app.
-  final shown = shop.isSaudi && shop.hasBackend ? showTokenOf(Uri.base) : null;
+  final shown = shop.saudiBase && shop.hasBackend ? showTokenOf(Uri.base) : null;
   if (shown != null) {
     infoAsked.ignore();
     final db = SupabaseClient(shop.supabaseUrl, shop.supabaseAnonKey);
@@ -45,9 +49,9 @@ Future<void> main() async {
   }
   final info = await infoAsked;
   final build = resolveAppBuild(info.buildNumber);
-  final overrides = [appVersionProvider.overrideWithValue(info.version), appBuildProvider.overrideWithValue(build), shop.isSaudi ? shopConfigProvider.overrideWith((ref) => shop.named(ref.watch(serverShopNameProvider))) : shopConfigProvider.overrideWithValue(shop), homeExportSlotProvider.overrideWithValue(homeExportSlotBuilder)];
+  final overrides = [appVersionProvider.overrideWithValue(info.version), appBuildProvider.overrideWithValue(build), shop.saudiBase ? shopConfigProvider.overrideWith((ref) => shop.named(ref.watch(serverShopNameProvider))) : shopConfigProvider.overrideWithValue(shop), homeExportSlotProvider.overrideWithValue(homeExportSlotBuilder)];
   if (Env.trial) {
-    if (shop.isSaudi) await AppLanguage.load(await openDeviceStore(shop.shopId));
+    if (shop.saudiBase) await AppLanguage.load(await openDeviceStore(shop.shopId));
     Showcase.start();
   } else if (Env.demo) {
     // Explicit `--dart-define=DEMO=true` (tests / development only).
@@ -61,16 +65,24 @@ Future<void> main() async {
       authOptions: const FlutterAuthClientOptions(authFlowType: AuthFlowType.implicit),
     );
     final store = await openDeviceStore(shop.shopId);
-    if (shop.isSaudi) await AppLanguage.load(store);
+    if (shop.saudiBase) await AppLanguage.load(store);
     BackupVault? vault;
     try {
       vault = await openDeviceVault(shop.shopId);
     } catch (e) {
       debugPrint('no device backup: $e');
     }
-    final backend = await SupabaseBackend.open(backupVault: vault, client: Supabase.instance.client, store: store, appVersion: info.version, appBuild: build, hubUrl: shop.hubUrl, hubKey: shop.hubKey, hubShopId: shop.shopId, waitForSignIn: !shop.isSaudi);
+    final backend = await SupabaseBackend.open(backupVault: vault, client: Supabase.instance.client, store: store, appVersion: info.version, appBuild: build, hubUrl: shop.hubUrl, hubKey: shop.hubKey, hubShopId: shop.shopId, waitForSignIn: !shop.saudiBase);
     overrides.add(dataBackendProvider.overrideWithValue(backend.data));
-    if (backend.local.settingsV.autoRefresh) backend.prices.refresh();
+    // The market of the currency the shop chose last (REFERENCE §74).
+    final market = AppMarket.of(saudiApp: HomeShop.saudi, syrianPound: backend.local.settingsV.displayCurrency == DisplayCurrency.syp);
+    if (market != AppMarket.current) {
+      AppMarket.current = market;
+      Terms.saudi = market == Market.saudi;
+      backend.prices.marketChanged(); // its prices, fetched when allowed
+    } else if (backend.local.settingsV.autoRefresh) {
+      backend.prices.refresh();
+    }
   } else {
     // Never fall back to the demo backend in a real build.
     runApp(const ConfigErrorApp());

@@ -40,7 +40,10 @@ abstract final class Showcase {
 
   /// Opens the sample shop, signed in as its owner.
   static void start({DateTime? now, Fetch? fetch}) {
-    Terms.saudi = true; // before the seed: its texts use the Saudi words
+    // Before the seed: its texts use the Saudi words. Its currency is the
+    // riyal, so the Saudi market (DisplayCurrencyScope follows a new choice).
+    Terms.saudi = true;
+    AppMarket.current = Market.saudi;
     final n = now ?? DateTime.now();
     final shift = DateTime.utc(n.year, n.month, n.day).difference(_seedDay).inDays;
     final f = FakeBackend(clock: const SystemClock(), shiftDays: shift, showcase: true, openTools: true, signedInAs: Role.owner);
@@ -51,7 +54,7 @@ abstract final class Showcase {
     if (trial) {
       _fetch = fetch;
       f.snapshotsT.clear();
-      final prices = LivePricesService(settings: f.settings, snapshots: f.priceSnapshots, clock: f.clock, saudi: true, fetch: fetch);
+      final prices = LivePricesService(settings: f.settings, snapshots: f.priceSnapshots, clock: f.clock, saudiNow: () => AppMarket.saudi, fetch: fetch);
       active.value = DataBackend.fake(f, prices: prices);
       unawaited(prices.refresh());
       return;
@@ -64,7 +67,8 @@ abstract final class Showcase {
     _sub?.cancel();
     _sub = null;
     if (trial) return start(fetch: _fetch); // signing out starts it afresh
-    Terms.saudi = HomeShop.saudi;
+    Terms.saudi = HomeShop.saudiByDefault;
+    AppMarket.current = HomeShop.saudiByDefault ? Market.saudi : Market.syria;
     active.value = null;
   }
 }

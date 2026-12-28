@@ -113,6 +113,7 @@ class ShopConfig {
     this.screenThemes = const [],
     this.shamcashQrAsset,
     this.country = 'SY',
+    this.base = '',
     String? appName,
     this.logoGold = true,
     this.logoStar = true,
@@ -137,6 +138,14 @@ class ShopConfig {
   /// Country of the shop (shop.json `country`): `SY` (default) or `SA`.
   final String country;
   bool get isSaudi => country == 'SA';
+
+  /// The app it is built on (shop.json `base`): `saudi` for a Syrian shop on
+  /// the Saudi base app (REFERENCE §74), '' = its country's own app.
+  final String base;
+
+  /// The Saudi base app: a Saudi shop, or a Syrian one built on it. Its
+  /// market then follows the chosen currency (`HomeShop`, `Market`).
+  bool get saudiBase => isSaudi || base == 'saudi';
 
   /// The shop's Sham Cash receive-code image (shop.json `shamcash_qr`), shown
   /// when «شام كاش» is picked as a payment method. Null = not shown.
@@ -189,6 +198,7 @@ class ShopConfig {
           screenThemes: screenThemes,
           shamcashQrAsset: shamcashQrAsset,
           country: country,
+          base: base,
           appName: appName,
           logoGold: logoGold,
           logoStar: logoStar,
@@ -217,6 +227,7 @@ class ShopConfig {
       logoStar: (j['logo_star'] as bool?) ?? true,
       logoName: (j['logo_name'] as bool?) ?? false,
       country: ((j['country'] as String?) ?? 'SY').toUpperCase(),
+      base: ((j['base'] as String?) ?? '').toLowerCase(),
       shamcashQrAsset: j['shamcash_qr'] is String ? '$dir/${j['shamcash_qr']}' : null,
       screenThemes: [
         for (final t in (j['screen_themes'] as List?) ?? const [])

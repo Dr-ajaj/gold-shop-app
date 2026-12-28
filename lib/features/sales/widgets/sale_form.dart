@@ -6,7 +6,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/layout/close_x.dart';
-import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
@@ -1184,10 +1183,8 @@ class PayLineRow extends StatelessWidget {
                         : [for (final m in [PayMethod.cash, PayMethod.shamcash, PayMethod.card]) (m, m.labelAr)],
                     onChanged: (m) {
                       onChanged(line.copyWith(method: m));
-                      final qr = ProviderScope.containerOf(context, listen: false).read(shopConfigProvider).shamcashQrAsset;
-                      if (m == PayMethod.shamcash && line.method != PayMethod.shamcash && qr != null) {
-                        showShamCashQr(context, qr);
-                      }
+                      // The shop's code (its own picture, or the one added in the app).
+                      if (m == PayMethod.shamcash && line.method != PayMethod.shamcash) unawaited(openShamCashQr(context));
                     },
                     semanticsLabel: tr('طريقة الدفع'),
                   ),

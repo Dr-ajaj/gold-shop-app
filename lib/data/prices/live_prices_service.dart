@@ -68,14 +68,31 @@ class LivePricesService implements PricesService {
     required this.snapshots,
     required this.clock,
     Fetch? fetch,
-    this.saudi = false,
+    bool saudi = false,
+    bool Function()? saudiNow,
     this.server,
     this.autoAllowed,
+    this.repull,
+    this.every,
     this.telegramUrl = 'https://t.me/s/sy2naw',
-  }) : _fetch = fetch ?? (saudi ? webFetch : httpFetch) {
-    // The newest stored snapshot wins: the last one on start, then any newer
-    // one that arrives with sync (the shop server's 15-minute fetch, or
-    // another device's).
+  }) : _saudiOf = saudiNow ?? (() => saudi),
+       _fetchGiven = fetch {
+    _listen();
+    if (every != null) _timer = Timer.periodic(every!, (_) => unawaited(_tick()));
+  }
+
+  /// How often the Saudi base app fetches by itself while it is open
+  /// (REFERENCE §74): the server keeps only what the charts need.
+  static const autoEvery = Duration(minutes: 5);
+
+  /// A fetch this recent (by any device or the server) makes the next
+  /// automatic one wait for the turn after.
+  static const _fresh = Duration(minutes: 4, seconds: 30);
+
+  /// The newest stored snapshot of the market of now wins: the last one on
+  /// start, then any newer one that arrives with sync (the shop server's
+  /// fetch, or another device's).
+  void _listen() {
     _snapSub = snapshots.watchLatest().listen((l) {
       final g = l.gold, f = l.fx;
       if (g != null && (_state.gold.isEmpty || _newer(g.takenAt, _state.goldUpdatedAt))) {
@@ -94,8 +111,22 @@ class LivePricesService implements PricesService {
   final PriceSnapshotsRepository snapshots;
   final AppClock clock;
   final String telegramUrl;
-  final bool saudi;
-  final Fetch _fetch;
+  final bool Function() _saudiOf;
+  final Fetch? _fetchGiven;
+
+  /// The Saudi market now: the world gold price, no exchange rate. Fixed by
+  /// `saudi`, or followed through `saudiNow` (the Saudi base app, whose
+  /// market moves with the chosen currency).
+  bool get saudi => _saudiOf();
+  Fetch get _fetch => _fetchGiven ?? (saudi ? webFetch : httpFetch);
+
+  /// Reads the stored prices of the market of now from the shop server
+  /// (after [marketChanged]). Null = the stored ones are all on the device.
+  final Future<void> Function()? repull;
+
+  /// Fetches by itself every [every] while open; null = only when asked.
+  final Duration? every;
+  Timer? _timer;
 
   /// The shop server's fetch; tried first by [refresh]. Null = device only.
   final ServerRefresh? server;
@@ -105,7 +136,7 @@ class LivePricesService implements PricesService {
   final bool Function()? autoAllowed;
   final _hub = ChangeHub();
   PricesState _state = const PricesState();
-  late final StreamSubscription<Object?> _snapSub;
+  late StreamSubscription<Object?> _snapSub;
 
   @override
   PricesState get current {
@@ -156,6 +187,36 @@ class LivePricesService implements PricesService {
       if (r == null || !r.goldOk) _refreshGold(),
       if (r == null || !r.fxOk) _refreshFx(),
     ]);
+  }
+
+  @override
+  void marketChanged() {
+    // Nothing of the other market stays on screen: the stored prices of this
+    // one come at once, then its own fetch.
+    final old = _snapSub;
+    _set(PricesState(convSide: _state.convSide));
+    _listen();
+    unawaited(old.cancel());
+    unawaited(_afterMove());
+  }
+
+  Future<void> _afterMove() async {
+    if (repull != null) {
+      try {
+        await repull!();
+      } catch (_) {/* the device's own stay */}
+    }
+    if (settings.current.autoRefresh) await refresh();
+  }
+
+  /// The automatic fetch: skipped while the shown prices are fresh, so
+  /// devices that are open together don't each store the same prices.
+  Future<void> _tick() async {
+    if (!settings.current.autoRefresh || _state.loading) return;
+    final now = clock.now();
+    bool fresh(DateTime? t) => t != null && now.difference(t) < _fresh;
+    if (fresh(_state.goldUpdatedAt) && (saudi || fresh(_state.fxUpdatedAt))) return;
+    await refresh();
   }
 
   Future<void> _refreshWorldGold() async {
@@ -248,6 +309,7 @@ class LivePricesService implements PricesService {
   }
 
   Future<void> dispose() async {
+    _timer?.cancel();
     await _snapSub.cancel();
     await _hub.dispose();
   }

@@ -982,19 +982,20 @@ class _FakeSnapshots implements PriceSnapshotsRepository {
 
   @override
   Stream<({PriceSnapshot? gold, PriceSnapshot? fx})> watchLatest() => b.hub.watch(() {
-    final sorted = b.snapshotsT.toList()..sort((x, y) => y.takenAt.compareTo(x.takenAt));
+    // Only prices of the market of now (REFERENCE §74).
+    final sorted = b.snapshotsT.where((s) => (!HomeShop.saudi || AppMarket.takes(s.source.key))).toList()..sort((x, y) => y.takenAt.compareTo(x.takenAt));
     return (gold: sorted.where((s) => s.gold.isNotEmpty).firstOrNull, fx: sorted.where((s) => s.fx != null).firstOrNull);
   });
 
   @override
   Stream<List<PriceSnapshot>> watchHistory({int limit = 50}) =>
-      b.hub.watch(() => (b.snapshotsT.toList()..sort((x, y) => y.takenAt.compareTo(x.takenAt))).take(limit).toList());
+      b.hub.watch(() => (b.snapshotsT.where((s) => (!HomeShop.saudi || AppMarket.takes(s.source.key))).toList()..sort((x, y) => y.takenAt.compareTo(x.takenAt))).take(limit).toList());
 
   @override
   Future<PriceSnapshot?> lastGoldBefore(DateTime t) async {
     final older = b.goldBefore;
     if (older != null) return older(t);
-    return (b.snapshotsT.where((s) => s.gold.isNotEmpty && s.takenAt.isBefore(t)).toList()..sort((x, y) => y.takenAt.compareTo(x.takenAt))).firstOrNull;
+    return (b.snapshotsT.where((s) => s.gold.isNotEmpty && s.takenAt.isBefore(t) && (!HomeShop.saudi || AppMarket.takes(s.source.key))).toList()..sort((x, y) => y.takenAt.compareTo(x.takenAt))).firstOrNull;
   }
 
   @override
@@ -1191,6 +1192,9 @@ class FakePricesService implements PricesService {
       ),
     );
   }
+
+  @override
+  void marketChanged() {}
 
   @override
   Future<void> setManual({Map<int, KaratPrice>? gold, FxRate? fx}) async {

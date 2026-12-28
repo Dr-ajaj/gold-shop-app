@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers.dart';
+import '../models/home_shop.dart' show HomeShop;
+import '../models/settings.dart' show DisplayCurrency, DisplayCurrencyX, ShopSettings;
 import '../showcase.dart' show saudiModeProvider;
 import 'feature_store.dart';
 import 'sync_queue.dart';
@@ -28,7 +30,13 @@ abstract final class AppLanguage {
 }
 
 /// The shop has the language row (Saudi shops, switch «لغة التطبيق»).
-final languageOpenProvider = Provider<bool>((ref) => ref.watch(saudiModeProvider) && ref.watch(featureOpenProvider(Features.language)));
+final languageOpenProvider = Provider<bool>(
+  // English is the Saudi market's; the Syrian one keeps the shop's Arabic (§74).
+  (ref) =>
+      ref.watch(saudiModeProvider) &&
+      ref.watch(featureOpenProvider(Features.language)) &&
+      (!HomeShop.saudi || ref.watch(shopSettingsProvider.select((s) => (s.value ?? const ShopSettings()).displayCurrency)) != DisplayCurrency.syp),
+);
 
 /// English is shown now.
 final englishProvider = Provider<bool>((ref) {

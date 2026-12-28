@@ -160,14 +160,17 @@ class SupabaseBackend {
       snapshots: local.priceSnapshots,
       clock: local.clock,
       server: b.serverPrices,
-      saudi: HomeShop.saudi,
+      // The Saudi base app: its market follows the chosen currency (§74).
+      saudiNow: HomeShop.saudi ? () => AppMarket.saudi : null,
+      repull: HomeShop.saudi ? () => b.engine.pullPrices() : null,
+      every: HomeShop.saudi ? LivePricesService.autoEvery : null,
       autoAllowed: () => local.features.isOpen(Features.autoPrices),
     );
     local.goldBefore = (t) async {
       if (b.shopId == null) return null;
       var q = client.from('price_snapshots').select().eq('shop_id', b.shopId!).lt('taken_at', t.toUtc().toIso8601String()).neq('gold', '{}');
-      // As in pullPrices: never a Syrian price in a Saudi shop.
-      if (HomeShop.saudi) q = q.not('source', 'in', '(sp_today,telegram)');
+      // As in pullPrices: only prices of the market of now.
+      if (HomeShop.saudi) q = AppMarket.saudi ? q.not('source', 'in', '(sp_today,telegram)') : q.neq('source', 'world');
       final r = await q.order('taken_at', ascending: false).limit(1).timeout(const Duration(seconds: 12));
       return r.isEmpty ? null : PriceSnapshot.fromRow(r.first.cast());
     };
@@ -1026,8 +1029,9 @@ class SyncEngine implements SyncService {
       ..clear()
       ..addAll([
         for (final r in snaps)
-          // A Saudi shop never shows Syrian prices, whatever its server fetched.
-          if (!HomeShop.saudi || (r['source'] != 'sp_today' && r['source'] != 'telegram')) PriceSnapshot.fromRow(r.cast()),
+          // Only prices of the market of now (the Saudi base app: Syrian ones
+          // in the Syrian market, the world price in the Saudi one).
+          if (!HomeShop.saudi || AppMarket.takes('${r['source']}')) PriceSnapshot.fromRow(r.cast()),
       ]);
     if (notify) {
       l.changed();
@@ -1035,7 +1039,11 @@ class SyncEngine implements SyncService {
     }
   }
 
-  Future<List<Map<String, dynamic>>> _snapshots() => b.client.from('price_snapshots').select().eq('shop_id', b.shopId!).order('taken_at', ascending: false).limit(20);
+  Future<List<Map<String, dynamic>>> _snapshots() {
+    var q = b.client.from('price_snapshots').select().eq('shop_id', b.shopId!);
+    if (HomeShop.saudi) q = AppMarket.saudi ? q.not('source', 'in', '(sp_today,telegram)') : q.neq('source', 'world');
+    return q.order('taken_at', ascending: false).limit(20);
+  }
 
   void dispose() => _timer.cancel();
 }

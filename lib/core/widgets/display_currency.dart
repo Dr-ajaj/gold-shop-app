@@ -2,6 +2,8 @@
 /// only what is shown is converted to the shop's chosen currency.
 library;
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/showcase.dart';
@@ -36,14 +38,16 @@ abstract final class DispCur {
   }
 }
 
-/// «حساب العرض» only: the whole app works in the display currency, typed
-/// amounts included. Saved values and the calculation stay in USD; amounts are
-/// converted where they are typed and where they are shown.
+/// The Saudi market of the Saudi base app («حساب العرض» included): the whole
+/// app works in the display currency, typed amounts included. Saved values and
+/// the calculation stay in USD; amounts are converted where they are typed and
+/// where they are shown.
 ///
-/// [on] is false in the real shop, and every helper then answers exactly what
-/// the screens showed before (dollars).
+/// [on] is false in Dar Dahab and in the Syrian market (REFERENCE §74), and
+/// every helper then answers exactly what Dar Dahab shows (dollars typed, the
+/// lira beside them).
 abstract final class LocalCur {
-  /// Set by [DisplayCurrencyScope].
+  /// Set by [DisplayCurrencyScope]: the Saudi base app in the Saudi market.
   static bool showcase = false;
 
   static bool get on => showcase && DispCur.cur != DisplayCurrency.usd && DispCur.rate > 0;
@@ -101,6 +105,17 @@ abstract final class LocalCur {
       : PaymentLine(method: method, currency: Currency.usd, amount: usd);
 }
 
+/// The market the app works in (REFERENCE §74), from the chosen currency: on
+/// the Saudi base the new Syrian pound is the Syrian market (everything as in
+/// Dar Dahab) and any other currency the Saudi one. Dar Dahab is always
+/// Syria, and its «حساب العرض» always the Saudi sample, as before.
+final marketProvider = Provider<Market>((ref) {
+  final saudiApp = ref.watch(saudiModeProvider);
+  if (!HomeShop.saudi) return saudiApp ? Market.saudi : Market.syria;
+  final s = ref.watch(shopSettingsProvider).value ?? const ShopSettings();
+  return AppMarket.of(saudiApp: true, syrianPound: s.displayCurrency == DisplayCurrency.syp);
+});
+
 /// Provider of (currency, rate) from the shop settings and today's dollar.
 final displayCurrencyProvider = Provider<(DisplayCurrency, double)>((ref) {
   final s = ref.watch(shopSettingsProvider).value ?? const ShopSettings();
@@ -126,6 +141,7 @@ class _DisplayCurrencyScopeState extends ConsumerState<DisplayCurrencyScope> {
     DispCur.cur = DisplayCurrency.usd;
     DispCur.rate = 1;
     LocalCur.showcase = false;
+    AppMarket.current = Market.syria;
     super.dispose();
   }
 
@@ -141,12 +157,25 @@ class _DisplayCurrencyScopeState extends ConsumerState<DisplayCurrencyScope> {
   @override
   Widget build(BuildContext context) {
     final (c, r) = ref.watch(displayCurrencyProvider);
-    final showcase = ref.watch(saudiModeProvider);
-    if (DispCur.cur != c || DispCur.rate != r || LocalCur.showcase != showcase) {
+    final saudiApp = ref.watch(saudiModeProvider);
+    final market = ref.watch(marketProvider);
+    final showcase = saudiApp && market == Market.saudi;
+    final moved = AppMarket.current != market;
+    // The words follow the market on the Saudi base; «حساب العرض» of Dar
+    // Dahab keeps the ones it opened with.
+    final words = HomeShop.saudi ? market == Market.saudi : Terms.saudi;
+    if (DispCur.cur != c || DispCur.rate != r || LocalCur.showcase != showcase || moved || Terms.saudi != words) {
+      // One switch: the market moves the prices, units, payments and words.
+      AppMarket.current = market;
+      Terms.saudi = words;
       LocalCur.showcase = showcase;
       DispCur.cur = c;
       DispCur.rate = r;
       _rebuildAll();
+      if (moved) {
+        final prices = ref.read(pricesServiceProvider);
+        scheduleMicrotask(prices.marketChanged);
+      }
     }
     return widget.child;
   }

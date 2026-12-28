@@ -3,6 +3,7 @@ import 'package:gold_core/gold_core.dart' show Terms;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/config/shop_config.dart';
+import 'package:gold_shop_app/data/models/home_shop.dart' show HomeShop;
 
 import 'slide_transitions.dart';
 
@@ -16,8 +17,8 @@ abstract final class AppFonts {
   static bool browser = kIsWeb;
 
   /// Plain text: the phone's own font in an installed app (as always), the
-  /// bundled one in the Saudi web app.
-  static String? get plain => browser && Terms.saudi ? body : null;
+  /// bundled one in the Saudi web app (whichever market it is in).
+  static String? get plain => browser && (Terms.saudi || HomeShop.saudi) ? body : null;
 
   /// Headings (`--fh`).
   static const heading = 'Noto Naskh Arabic';

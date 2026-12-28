@@ -45,13 +45,13 @@ void main() {
       expect(ShopConfig.fromJson('a', const {'name_ar': 'أ', 'country': 'sa'}).isSaudi, isTrue);
     });
 
-    test('riyals are shown until another currency is chosen; no lira to choose', () {
+    test('riyals are shown until another currency is chosen; the lira is back to choose (§74)', () {
       expect(const ShopSettings().displayCurrency, DisplayCurrency.usd);
       expect(shownCurrencies, DisplayCurrency.values);
       saudiShop();
       expect(const ShopSettings().displayCurrency, DisplayCurrency.sar);
       expect(const ShopSettings().withDisplayCurrency(DisplayCurrency.usd).displayCurrency, DisplayCurrency.usd);
-      expect(shownCurrencies, isNot(contains(DisplayCurrency.syp)));
+      expect(shownCurrencies, contains(DisplayCurrency.syp));
     });
 
     test('closing the showcase goes back to the wording of the shop', () {

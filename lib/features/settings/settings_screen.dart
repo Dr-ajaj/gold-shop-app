@@ -61,7 +61,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   /// Group shown beside the list (phone held sideways).
   String _pane = 'tools';
 
-  /// «العملة» of the showcase: every amount, typed or shown, follows it.
+  /// «العملة» of the Saudi base app: every amount, typed or shown, follows it,
+  /// and the new Syrian pound turns the whole app to the Syrian market (§74).
   Future<void> _pickCurrency() async {
     final picked = await showAppSheet<DisplayCurrency>(
       context,
@@ -230,7 +231,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _Row(Icons.chat_bubble_outline, tx('راسل الدعم', 'مراسلة الدعم'), () => tx('رسالة مباشرة للمطوّر', 'رسالة مباشرة إلى المطوّر'), () => _push(const SupportChatPage())),
             ]),
             _Group('app', tr('التطبيق'), [
-              if (LocalCur.showcase) _Row(Icons.payments_outlined, tr('العملة'), () => DispCur.cur.labelAr, _pickCurrency),
+              // The Saudi base app: the currency also picks the market (§74).
+              if (saudi) _Row(Icons.payments_outlined, tr('العملة'), () => DispCur.cur.labelAr, _pickCurrency),
               _Row(Icons.sell_outlined, tx('الأسعار ومصدرها', 'الأسعار'), () => autoPrices ? tx('الذهب: الليرة اليوم · الصرف: الليرة الآن', 'تحديث تلقائي') : tr('إدخال يدوي'), () => _push(const PricesPage())),
               if (canStorage)
                 _Row(

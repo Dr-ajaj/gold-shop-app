@@ -184,16 +184,18 @@ enum DisplayCurrency {
       DisplayCurrency.values.firstWhere((e) => e.code == c, orElse: () => DisplayCurrency.usd);
 }
 
-/// Currencies to choose from. A Saudi shop has no lira rate, so no lira.
-List<DisplayCurrency> get shownCurrencies => [
-  for (final d in DisplayCurrency.values)
-    if (d != DisplayCurrency.syp || !HomeShop.saudi) d,
-];
+/// Currencies to choose from, the Syrian pound included: on the Saudi base it
+/// switches the app to the Syrian market (REFERENCE §74), whose prices bring
+/// its rate.
+List<DisplayCurrency> get shownCurrencies => DisplayCurrency.values;
 
 extension DisplayCurrencyX on ShopSettings {
-  /// Never chosen: riyals in a Saudi shop, dollars elsewhere.
-  DisplayCurrency get displayCurrency =>
-      extra['display_currency'] == null && HomeShop.saudi ? DisplayCurrency.sar : DisplayCurrency.fromCode(extra['display_currency']);
+  /// Never chosen: on the Saudi base the currency of the shop's country (the
+  /// new Syrian pound for a Syrian shop, riyals for a Saudi one), dollars
+  /// elsewhere. The last one chosen is kept in the settings.
+  DisplayCurrency get displayCurrency => extra['display_currency'] == null && HomeShop.saudi
+      ? (HomeShop.saudiByDefault ? DisplayCurrency.sar : DisplayCurrency.syp)
+      : DisplayCurrency.fromCode(extra['display_currency']);
   ShopSettings withDisplayCurrency(DisplayCurrency c) => copyWith(extra: {...extra, 'display_currency': c.code});
 
   /// Units per 1 USD for [c]: the shop's own value (`currency_rates`) or the default.
