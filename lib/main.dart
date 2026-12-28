@@ -28,6 +28,9 @@ import 'features/settings/settings_providers.dart' show appBuildProvider, appVer
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Asked at once: on the web it is a request of its own (version.json), so it
+  // now runs beside the shop's own instead of after it.
+  final infoAsked = PackageInfo.fromPlatform();
   final shop = await ShopConfig.load();
   HomeShop.saudi = shop.isSaudi;
   Terms.saudi = shop.isSaudi;
@@ -36,10 +39,11 @@ Future<void> main() async {
   // A link of the shop's screen or of a private album: no account, no app.
   final shown = shop.isSaudi && shop.hasBackend ? showTokenOf(Uri.base) : null;
   if (shown != null) {
+    infoAsked.ignore();
     final db = SupabaseClient(shop.supabaseUrl, shop.supabaseAnonKey);
     return runApp(ShowApp(shop: shop, token: shown, source: ShowSource.server(db)));
   }
-  final info = await PackageInfo.fromPlatform();
+  final info = await infoAsked;
   final build = resolveAppBuild(info.buildNumber);
   final overrides = [appVersionProvider.overrideWithValue(info.version), appBuildProvider.overrideWithValue(build), shop.isSaudi ? shopConfigProvider.overrideWith((ref) => shop.named(ref.watch(serverShopNameProvider))) : shopConfigProvider.overrideWithValue(shop), homeExportSlotProvider.overrideWithValue(homeExportSlotBuilder)];
   if (Env.trial) {

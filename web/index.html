@@ -18,6 +18,18 @@
 
   <title>دار دهب</title>
   <link rel="manifest" href="manifest.json">
+  <!-- First load: fetch the app, its fonts and the renderer's host in parallel
+       instead of one after the other (the engine asks for the fonts only
+       after main.dart.js has run). Same requests as the engine's, so nothing
+       is downloaded twice. -->
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preload" href="main.dart.js" as="script">
+  <link rel="preload" href="assets/assets/fonts/IBMPlexSansArabic-Regular.ttf" as="fetch" crossorigin>
+  <link rel="preload" href="assets/assets/fonts/IBMPlexSansArabic-Medium.ttf" as="fetch" crossorigin>
+  <link rel="preload" href="assets/assets/fonts/IBMPlexSansArabic-Bold.ttf" as="fetch" crossorigin>
+  <link rel="preload" href="assets/assets/fonts/NotoNaskhArabic-Variable.ttf" as="fetch" crossorigin>
+  <link rel="preload" href="assets/assets/fonts/Montserrat-Variable.ttf" as="fetch" crossorigin>
+  <link rel="preload" href="assets/fonts/MaterialIcons-Regular.otf" as="fetch" crossorigin>
   <style>html,body{margin:0;height:100%;background:#F7F3ED}</style>
 </head>
 <body>
