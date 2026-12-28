@@ -13,6 +13,10 @@ import 'package:gold_shop_app/core/theme/seasonal/seasonal_providers.dart';
 import 'package:gold_shop_app/core/theme/seasonal/seasonal_theme.dart';
 import 'package:gold_shop_app/core/theme/seasonal/liberation_ribbon.dart';
 import 'package:gold_shop_app/core/theme/seasonal/snow_overlay.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart' show buildTheme;
+import 'package:gold_shop_app/core/theme/theme_reveal.dart';
+import 'package:gold_shop_app/features/install/install_hint.dart';
+import 'package:gold_shop_app/data/sync/app_theme_choice.dart' show darkThemeProvider;
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 import 'package:gold_shop_app/data/contracts.dart' show HomeShop, Terms;
 import 'package:gold_shop_app/data/providers.dart';
@@ -103,14 +107,17 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
   Widget build(BuildContext context) {
     final shop = ref.watch(shopConfigProvider);
     final seasonal = ref.watch(shownSeasonalThemeProvider);
+    // «الثيم» of this phone (the Saudi base app): the shop's night palette.
+    final dark = ref.watch(darkThemeProvider);
     _speak(english: ref.watch(englishProvider));
     return MaterialApp.router(
       title: shop.nameAr,
       debugShowCheckedModeBanner: false,
       // The developer's seasonal theme (if on and the «ثلج» switch is on)
       // recolours every screen; without one this is the shop theme as is.
-      theme: buildShopTheme(shop.colors, seasonal: seasonal),
-      themeAnimationDuration: seasonalTransition,
+      theme: dark ? _night(buildTheme(shop.darkColors), seasonal) : buildShopTheme(shop.colors, seasonal: seasonal),
+      // The circle of «الثيم» is the animation of its own change.
+      themeAnimationDuration: ThemeReveal.switching ? Duration.zero : seasonalTransition,
       themeMode: ThemeMode.light,
       locale: Locale(Terms.english ? 'en' : 'ar'),
       supportedLocales: const [Locale('ar'), Locale('en')],
@@ -122,7 +129,7 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
       // Snow falls over everything while the winter theme shows (no taps).
       builder: (context, child) => Directionality(
         textDirection: appDirection,
-        child: SnowOverlay(
+        child: ThemeReveal(child: InstallHint(child: SnowOverlay(
           enabled: seasonal == SeasonalTheme.winter,
           light: HomeShop.saudi,
           // «وضع الخصوصية»: ★★★ instead of business numbers for the
@@ -132,8 +139,12 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
               child: ForceUpdateGate(child: AppLockGate(child: LicenseGate(child: WriteLockBanner(child: StorageBanner(child: child!))))),
             )),
           ),
-        ),
+        ))),
       ),
     );
   }
 }
+
+/// The night theme keeps the seasonal decorations (snow caps) without the
+/// seasonal day colours.
+ThemeData _night(ThemeData t, SeasonalTheme? seasonal) => seasonal == null ? t : t.copyWith(extensions: [...t.extensions.values, SeasonalDecor(seasonal)]);

@@ -15,7 +15,7 @@ void main() {
     await settle(t);
     await t.tap(find.byKey(const ValueKey('group_extra')));
     await settle(t);
-    final row = find.byKey(const ValueKey('row_رسالة نهاية اليوم'));
+    final row = find.byKey(const ValueKey('row_ملخص اليوم'));
     await t.ensureVisible(row);
     await settle(t);
     await t.tap(row);

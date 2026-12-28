@@ -1,6 +1,7 @@
 import 'package:gold_shop_app/core/layout/direction.dart';
 import 'package:gold_core/gold_core.dart' show tr;
 import 'data/backup/backup_vault.dart';
+import 'data/sync/app_theme_choice.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -56,6 +57,7 @@ Future<void> main() async {
       final store = await openDeviceStore(shop.shopId);
       await AppLanguage.load(store);
       await RailPrefs.load(store);
+      await AppThemeChoice.load(store);
     }
     Showcase.start();
   } else if (Env.demo) {
@@ -73,6 +75,7 @@ Future<void> main() async {
     if (shop.saudiBase) {
       await AppLanguage.load(store);
       await RailPrefs.load(store);
+      await AppThemeChoice.load(store);
     }
     BackupVault? vault;
     try {

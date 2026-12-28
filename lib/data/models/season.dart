@@ -1,6 +1,7 @@
 import 'package:gold_core/gold_core.dart' show tr;
 
 import 'common.dart' show isoDate;
+import 'settings.dart' show ShopSettings;
 
 /// The seasons of a Saudi gold shop.
 enum Season {
@@ -55,3 +56,31 @@ List<SeasonDays> seasonDays(Season s) => [
 Season nearestSeason(String today) => Season.values.reduce((a, b) => (seasonTurns(b, today).next?.from ?? '9').compareTo(seasonTurns(a, today).next?.from ?? '9') < 0 ? b : a);
 
 int daysUntil(String date, String today) => _day(date).difference(_day(today)).inDays;
+
+/// A season the shop adds itself in «مبيعات المواسم» (a name and its days,
+/// both included). Kept in the shop's settings (`custom_seasons`), no table.
+class CustomSeason {
+  const CustomSeason({required this.id, required this.name, required this.from, required this.to});
+  final String id, name;
+
+  /// `yyyy-mm-dd`.
+  final String from, to;
+
+  SeasonDays get days => SeasonDays(from, to);
+
+  Map<String, Object?> toJson() => {'id': id, 'name': name, 'from': from, 'to': to};
+  static CustomSeason? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final id = j['id'], name = j['name'], from = j['from'], to = j['to'];
+    if (id is! String || name is! String || from is! String || to is! String || from.length != 10 || to.length != 10) return null;
+    return CustomSeason(id: id, name: name, from: from, to: to);
+  }
+}
+
+extension CustomSeasonsX on ShopSettings {
+  /// Oldest first, as added.
+  List<CustomSeason> get customSeasons => [
+    for (final j in (extra['custom_seasons'] is List ? extra['custom_seasons'] as List : const [])) ?CustomSeason.fromJson(j),
+  ];
+  ShopSettings withCustomSeasons(List<CustomSeason> list) => copyWith(extra: {...extra, 'custom_seasons': [for (final s in list) s.toJson()]});
+}

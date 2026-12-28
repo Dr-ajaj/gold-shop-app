@@ -1,6 +1,7 @@
 import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/config/shop_config.dart' show ShopColors;
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/showcase.dart';
 import 'package:material_ui/material_ui.dart';
@@ -127,6 +128,7 @@ class _StockPageState extends ConsumerState<StockPage> {
               difference: branches?.view == null ? null : branches!.weighed[(branches.view!, k)],
               onWeigh: branches != null && canEdit ? () => _weigh(context, branches, branches.view!, k) : null,
               confirmSave: ref.watch(saudiModeProvider),
+              collapsible: ref.watch(saudiModeProvider),
               onSave: (v) async {
                 try {
                   await ref.read(stockRepoProvider).setOpening(k, v);
@@ -144,8 +146,12 @@ class _StockPageState extends ConsumerState<StockPage> {
 }
 
 class _KaratCard extends StatefulWidget {
-  const _KaratCard({super.key, required this.karat, required this.saved, required this.purchases, required this.sales, required this.canEdit, required this.onSave, this.confirmSave = false, this.mode = StockMode.grams, this.pieceCount, this.moved = 0, this.sample = false, this.today = 0, this.difference, this.onWeigh});
+  const _KaratCard({super.key, required this.karat, required this.saved, required this.purchases, required this.sales, required this.canEdit, required this.onSave, this.confirmSave = false, this.mode = StockMode.grams, this.pieceCount, this.moved = 0, this.sample = false, this.today = 0, this.difference, this.onWeigh, this.collapsible = false});
   final int karat;
+
+  /// The Saudi base app: a folded card with the karat and its stock big; a tap
+  /// opens the opening balance and the moves (his word, 2026-12-28).
+  final bool collapsible;
   final double saved;
   final List<Purchase> purchases;
   final List<Sale> sales;
@@ -181,6 +187,10 @@ class _KaratCardState extends State<_KaratCard> {
   bool _savedNow = false;
   bool _editing = false; // sample shop: the pencil was tapped
 
+  /// Folded card open; one still waiting for its opening grams opens by itself.
+  late bool _open = widget.canEdit && widget.saved == 0;
+  bool _touched = false; // opened or folded by hand
+
   @override
   void initState() {
     super.initState();
@@ -195,6 +205,8 @@ class _KaratCardState extends State<_KaratCard> {
     super.didUpdateWidget(old);
     // The stored amount arrived or changed (branch switch): show it.
     if (old.saved != widget.saved && !_focus.hasFocus) _ctl.text = _fmt(widget.saved);
+    // The stored grams came after the first frame: fold it again.
+    if (!_touched && old.saved == 0 && widget.saved != 0 && _draft == null) _open = false;
   }
 
   @override
@@ -240,6 +252,43 @@ class _KaratCardState extends State<_KaratCard> {
       if (widget.today != 0) tr('{0} اليوم', [ltr(tr('{0} جم', [signedGrams(widget.today)]))]),
       if (widget.difference case final d?) d == 0 ? tr('الوزن مطابق') : tr('{0} فرق الوزن', [ltr(tr('{0} جم', [signedGrams(d)]))]),
     ];
+    final details = <Widget>[
+      if (asksOpening)
+        LabeledField(
+          label: tx('الرصيد الافتتاحي (غ)', 'الرصيد الافتتاحي (جم)'),
+          controller: _ctl,
+          focusNode: _focus,
+          numeric: true,
+          readOnly: !widget.canEdit,
+          hint: '0',
+          fieldKey: ValueKey('opening${widget.karat}'),
+          onChanged: (t) {
+            final v = t.trim().isEmpty ? 0.0 : parseNum(t);
+            setState(() {
+              _draft = (v.isFinite && v >= 0) ? v : null;
+              _savedNow = false;
+            });
+          },
+        ),
+      if (widget.confirmSave && widget.canEdit && asksOpening)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: PillButton(_savedNow ? tr('تم الحفظ ✓') : tr('حفظ'), key: ValueKey('saveOpening${widget.karat}'), size: BtnSize.sm, block: true, onPressed: _draft == null || _draft == widget.saved ? null : _commit),
+        ),
+      if (!asksOpening)
+        Row(
+          children: [
+            Expanded(child: KvRow(tr('الرصيد الافتتاحي'), tr('{0} جم', [f2(widget.saved)]))),
+            if (widget.canEdit) QuietIcon(Icons.edit_outlined, key: ValueKey('editOpening${widget.karat}'), tooltip: tr('تعديل'), onPressed: () => setState(() => _editing = true)),
+          ],
+        ),
+      if (widget.mode == StockMode.both && widget.pieceCount != null) KvRow(tr('عدد القطع'), tr('{0} قطعة', [widget.pieceCount])),
+      if (widget.moved != 0) KvRow(tr('± المنقول'), tr('{0} جم', [f2(widget.moved)])),
+      KvRow(tr('+ المشتريات'), tx('${f2(line.purchased)} غ', tr('{0} جم', [f2(line.purchased)]))),
+      KvRow(tr('− المبيعات'), tx('${f2(line.sold)} غ', tr('{0} جم', [f2(line.sold)]))),
+    ];
+    final caption = [weightWords(line.current.abs()), if (notes.isNotEmpty) '(${notes.join(tr('، '))})'].join('\n');
+    if (widget.collapsible) return _folded(c, line, details, caption);
     return ShopCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -248,59 +297,120 @@ class _KaratCardState extends State<_KaratCard> {
             tr('عيار {0}', [widget.karat]),
             trailing: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-              decoration: BoxDecoration(color: c.value, borderRadius: BorderRadius.circular(999)),
-              child: Text('${f2(line.current)} g', textDirection: TextDirection.ltr, style: numberStyle(c, size: 13).copyWith(color: const Color(0xFFF7F3ED))),
-            ),
-          ),
-          if (asksOpening) LabeledField(
-            label: tx('الرصيد الافتتاحي (غ)', 'الرصيد الافتتاحي (جم)'),
-            controller: _ctl,
-            focusNode: _focus,
-            numeric: true,
-            readOnly: !widget.canEdit,
-            hint: '0',
-            fieldKey: ValueKey('opening${widget.karat}'),
-            onChanged: (t) {
-              final v = t.trim().isEmpty ? 0.0 : parseNum(t);
-              setState(() {
-                _draft = (v.isFinite && v >= 0) ? v : null;
-                _savedNow = false;
-              });
-            },
-          ),
-          if (widget.confirmSave && widget.canEdit && asksOpening)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: PillButton(
-                _savedNow ? tr('تم الحفظ ✓') : tr('حفظ'),
-                key: ValueKey('saveOpening${widget.karat}'),
-                size: BtnSize.sm,
-                block: true,
-                onPressed: _draft == null || _draft == widget.saved ? null : _commit,
+              decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(999)),
+              child: Text(
+                '${f2(line.current)} g',
+                textDirection: TextDirection.ltr,
+                style: numberStyle(c, size: 13).copyWith(color: c.onInk),
               ),
             ),
-          if (!asksOpening)
-            Row(
-              children: [
-                Expanded(child: KvRow(tr('الرصيد الافتتاحي'), tr('{0} جم', [f2(widget.saved)]))),
-                if (widget.canEdit) QuietIcon(Icons.edit_outlined, key: ValueKey('editOpening${widget.karat}'), tooltip: tr('تعديل'), onPressed: () => setState(() => _editing = true)),
-              ],
-            ),
-          if (widget.mode == StockMode.both && widget.pieceCount != null) KvRow(tr('عدد القطع'), tr('{0} قطعة', [widget.pieceCount])),
-          if (widget.moved != 0) KvRow(tr('± المنقول'), tr('{0} جم', [f2(widget.moved)])),
-          KvRow(tr('+ المشتريات'), tx('${f2(line.purchased)} غ', tr('{0} جم', [f2(line.purchased)]))),
-          KvRow(tr('− المبيعات'), tx('${f2(line.sold)} غ', tr('{0} جم', [f2(line.sold)]))),
+          ),
+          ...details,
           const SizedBox(height: 6),
           GestureDetector(
             key: ValueKey('stockNow${widget.karat}'),
             behavior: HitTestBehavior.opaque,
             onTap: widget.onWeigh,
-            child: HeroValue(
-              label: tr('المخزون الحالي'),
-              value: tx('${f2(line.current)} غ', tr('{0} جم', [f2(line.current)])),
-              caption: [weightWords(line.current.abs()), if (notes.isNotEmpty) '(${notes.join(tr('، '))})'].join('\n'),
-              negative: line.current < 0,
+            child: HeroValue(label: tr('المخزون الحالي'), value: tx('${f2(line.current)} غ', tr('{0} جم', [f2(line.current)])), caption: caption, negative: line.current < 0),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Folded: «عيار 21» and the stock big; open: the opening balance (edit),
+  /// the moves, and the weighed difference.
+  Widget _folded(ShopColors c, StockLine line, List<Widget> details, String caption) {
+    final neg = line.current < 0;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: c.card,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _open ? c.primary.withValues(alpha: .55) : c.line, width: _open ? 1 : .5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            button: true,
+            expanded: _open,
+            child: InkWell(
+              key: ValueKey('karatFold${widget.karat}'),
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => setState(() {
+                _open = !_open;
+                _touched = true;
+              }),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 54,
+                      height: 54,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: c.ink, shape: BoxShape.circle),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('${widget.karat}', style: numberStyle(c, size: 19).copyWith(color: c.onInk, height: 1.05)),
+                          Text(tr('عيار'), style: TextStyle(fontSize: 10, height: 1.1, color: c.onInk)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(tr('المخزون الحالي'), style: TextStyle(fontSize: 12, color: c.label)),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text(
+                              tx('${f2(line.current)} غ', tr('{0} جم', [f2(line.current)])),
+                              key: ValueKey('stockBig${widget.karat}'),
+                              style: numberStyle(c, size: 26).copyWith(color: neg ? c.danger : c.value),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    AnimatedRotation(
+                      turns: _open ? .5 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      child: Icon(Icons.expand_more_rounded, color: c.label),
+                    ),
+                  ],
+                ),
+              ),
             ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: !_open
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Divider(color: c.line, height: 1),
+                        const SizedBox(height: 12),
+                        ...details,
+                        const SizedBox(height: 4),
+                        GestureDetector(
+                          key: ValueKey('stockNow${widget.karat}'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: widget.onWeigh,
+                          child: Text(caption, style: TextStyle(fontSize: 12, height: 1.5, color: c.label)),
+                        ),
+                      ],
+                    ),
+                  ),
           ),
         ],
       ),

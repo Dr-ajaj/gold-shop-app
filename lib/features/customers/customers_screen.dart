@@ -5,6 +5,7 @@ import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/layout/landscape.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/data/showcase.dart' show saudiModeProvider;
 import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
@@ -13,6 +14,7 @@ import 'customer_detail_screen.dart';
 import 'customer_form.dart';
 import 'customers_logic.dart';
 import 'customers_providers.dart';
+import 'top_buyers.dart';
 
 /// الزبائن tab: search, add, list with debts.
 class CustomersScreen extends ConsumerStatefulWidget {
@@ -88,8 +90,11 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                   ],
                 ),
     ];
+    final masked = ref.watch(numbersMaskedProvider);
     final rows = <Widget>[
-                if (ref.watch(numbersMaskedProvider))
+                // The owner's ranking (Saudi base app), above the list.
+                if (!masked && ref.watch(saudiModeProvider) && ref.watch(currentRoleProvider) == Role.owner) const TopBuyersCard(),
+                if (masked)
                   const HiddenDataCard()
                 else if (list.isEmpty)
                   Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(tx('لا يوجد زبائن', 'لا يوجد عملاء'), style: TextStyle(color: c.label))))

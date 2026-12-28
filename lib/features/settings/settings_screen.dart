@@ -3,7 +3,7 @@ import 'package:gold_shop_app/features/branches/owner_panel.dart';
 import 'package:gold_shop_app/features/branches/transfer_page.dart';
 import 'package:gold_shop_app/features/branches/branches_page.dart';
 import 'package:gold_shop_app/features/diamond/album_page.dart';
-import 'package:gold_shop_app/features/diamond/diamond_page.dart' show expertName, opportunityName;
+import 'package:gold_shop_app/features/diamond/diamond_page.dart' show expertName, occasionsName, opportunityName, seasonsName, shieldName, wealthName, wealthSub;
 import 'package:gold_shop_app/features/diamond/expert_page.dart';
 import 'package:gold_shop_app/features/diamond/opportunity_page.dart';
 import 'package:gold_shop_app/features/diamond/seasons_page.dart';
@@ -46,6 +46,7 @@ import 'pages/stock_page.dart';
 import 'pages/zakat_page.dart';
 import 'settings_providers.dart';
 import 'widgets/kit.dart';
+import 'widgets/theme_switch.dart';
 
 /// الإعدادات tab: collapsed groups (أدوات المحل / أدوات إضافية / الأمان والفريق / التطبيق).
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -90,6 +91,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (mounted) showToast(context, e.messageAr);
     }
   }
+
+  final _themeSwitch = GlobalKey();
+
+  /// «الثيم»: light ⇄ dark, the circle starting at the switch.
+  void _flipTheme() => flipTheme(context, from: _themeSwitch);
 
   void _push(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
@@ -155,6 +161,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final zakatOpen = ref.watch(featureOpenProvider(Features.zakat));
     final daySummary = ref.watch(daySummaryProvider) != null;
     final summaryPrefs = ownerTools && daySummary ? ref.watch(daySummaryPrefsProvider).value : null;
+    final dark = ref.watch(darkThemeProvider);
 
     return SafeArea(
       bottom: false,
@@ -177,18 +184,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           final groups = <_Group>[
             _Group('tools', tr('أدوات المحل'), [
-              // Hidden while closed, without a lock (his word, 2026-12-27).
+              // Closed by the plan: hidden in the Syrian app (his word,
+              // 2026-12-27); kept with a lock in the Saudi base app, nothing
+              // disappears there (his word, 2026-12-28).
               if (ownerTools && hasBranches && open(Features.ownerPanel))
                 _Row(Icons.dashboard_outlined, tr('لوحة المالك'), () => branches?.names.values.join(tr('، ')) ?? tr('شهرك وموظفوك ومخزونك'), () => _push(const OwnerPanelPage()))
               else if (ownerTools && branches != null)
-                _Row(Icons.dashboard_outlined, tr('مقارنة الأداء'), () => branches.names.values.join(tr('، ')), () => _push(const OwnerPanelPage())),
+                _Row(Icons.dashboard_outlined, tr('مقارنة الأداء'), () => branches.names.values.join(tr('، ')), () => _push(const OwnerPanelPage()))
+              else if (ownerTools && saudi)
+                _Row(Icons.dashboard_outlined, tr('لوحة المالك'), () => tr('شهرك وموظفوك ومخزونك'), _locked, locked: true),
               if (ownerTools && hasBranches && open(Features.branches))
-                _Row(Icons.storefront_outlined, tr('الأفرع'), () => tr('إضافة فرع وتسميته وموظفوه'), () => _push(const BranchesPage())),
+                _Row(Icons.storefront_outlined, tr('الأفرع'), () => tr('إضافة فرع وتسميته وموظفوه'), () => _push(const BranchesPage()))
+              else if (ownerTools && saudi)
+                _Row(Icons.storefront_outlined, tr('الأفرع'), () => tr('إضافة فرع وتسميته وموظفوه'), _locked, locked: true),
               if (branches != null && branches.canTransfer)
                 _Row(Icons.swap_horiz, tr('نقل بضاعة'), () => branches.incoming.isEmpty ? tr('بين الأفرع') : tr('بانتظار الاستلام: {0}', [branches.incoming.length]), () => _push(const TransferPage())),
               _Row(Icons.inventory_2_outlined, tr('المخزون'), stockSub, tool(const StockPage()), locked: !toolsOpen),
               if (ref.watch(piecesRepoProvider) != null)
-                _Row(Icons.diamond_outlined, tr('المعروضات'), () => tr('القطع المتوفرة: {0}', [fCount(ref.watch(availablePiecesProvider).value?.length ?? 0)]), () => _push(const PiecesPage())),
+                _Row(Icons.diamond_outlined, tr('المعروضات'), () => tr('القطع المتوفرة: {0}', [fCount(ref.watch(availablePiecesProvider).value?.length ?? 0)]), () => _push(const PiecesPage()))
+              else if (saudi)
+                _Row(Icons.diamond_outlined, tr('المعروضات'), () => tr('قطعك المعروضة بصورها وأوزانها'), _locked, locked: true),
               _Row(Icons.receipt_long_outlined, tx('المصاريف', 'المصروفات'), () => tx('هذا الشهر: ${LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))}', tr('هذا الشهر: {0}', [LocalCur.money(monthExpenseTotal(monthExp, today.substring(0, 7)))])), tool(const ExpensesPage(), open: expensesOpen), locked: !expensesOpen),
               _Row(Icons.payments_outlined, tr('إغلاق الصندوق اليومي'), () => tr('مبيعات اليوم: {0}', [LocalCur.money(sales.where((s) => s.date == today && s.counts).fold<double>(0, (a, s) => a + s.receivedUsd))]), tool(const CashClosePage(), open: cashOpen), locked: !cashOpen),
               if (!saudi && ownerTools && daySummary)
@@ -199,16 +214,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             if (ownerTools && saudi)
               _Group('extra', tr('أدوات إضافية'), [
                 _Row(Icons.query_stats_rounded, tr('دراسة الجدوى'), () => tr('كم تبيع لتغطي مصروفاتك'), tool(const StudyPage(), open: expensesOpen), locked: !expensesOpen),
-              if (daySummary)
-                _Row(Icons.nightlight_outlined, tr('رسالة نهاية اليوم'), () => summaryPrefs == null ? '—' : (summaryPrefs.enabled ? tr('كل يوم {0}', [dayHour(summaryPrefs.hour)]) : tr('متوقفة')), () => _push(const DaySummaryPage())),
-                more(Features.wealth, Icons.balance_rounded, tr('ميزان الثروة'), tr('قيمة ذهبك الآن'), const WealthPage()),
-                more(Features.shield, Icons.shield_moon_outlined, tr('الدرع الذهبي'), tr('الذهب المطلوب لتعويض مبيعاتك'), const ShieldPage()),
+                _Row(Icons.nightlight_outlined, tr('ملخص اليوم'), () => !daySummary ? tr('رسالة بأرقام يومك كل مساء') : summaryPrefs == null ? '—' : (summaryPrefs.enabled ? tr('كل يوم {0}', [dayHour(summaryPrefs.hour)]) : tr('متوقفة')), daySummary ? () => _push(const DaySummaryPage()) : _locked, locked: !daySummary),
+                more(Features.wealth, Icons.balance_rounded, wealthName, wealthSub(), const WealthPage()),
+                more(Features.shield, Icons.shield_moon_outlined, shieldName, tr('الذهب الذي تحتاج شراءه بدل ما بعته'), const ShieldPage()),
                 more(Features.expertEye, Icons.visibility_outlined, expertName, tr('رأس المال المتوقف في الواجهة'), const ExpertPage()),
                 more(Features.opportunity, Icons.gps_fixed_rounded, opportunityName, tr('تنبيه عند السعر الذي تنتظره'), const OpportunityPage()),
-                more(Features.vip, Icons.workspace_premium_outlined, tr('كبار العملاء'), tr('أفضل عملائك ومناسباتهم'), const VipPage()),
+                more(Features.vip, Icons.event_outlined, occasionsName, tr('أعياد عملائك ومناسباتك القادمة'), const VipPage()),
                 more(Features.showcase, Icons.tv_rounded, tr('المعرض الحي'), tr('قطعك على شاشة المحل'), const ShowcasePage()),
                 more(Features.album, Icons.photo_album_outlined, tr('الألبوم الخاص'), tr('رابط بقطع تختارها لعميلك'), const AlbumPage()),
-                more(Features.seasons, Icons.explore_outlined, tr('بوصلة المواسم'), tr('مبيعات رمضان والعيد الماضي'), const SeasonsPage()),
+                more(Features.seasons, Icons.explore_outlined, seasonsName, tr('رمضان والأعياد ومواسمك الخاصة'), const SeasonsPage()),
               ]),
             _Group('team', tr('الأمان والفريق'), [
               _Row(Icons.shield_outlined, tr('الأمان'), lockSub, () => _push(const SecurityPage())),
@@ -233,6 +247,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _Group('app', tr('التطبيق'), [
               // The Saudi base app: the currency also picks the market (§74).
               if (saudi) _Row(Icons.payments_outlined, tr('العملة'), () => DispCur.cur.labelAr, _pickCurrency),
+              // This phone's own look; the dark one spreads from the switch.
+              if (saudi)
+                _Row(
+                  dark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
+                  tr('الثيم'),
+                  () => dark ? tr('داكن') : tr('فاتح'),
+                  _flipTheme,
+                  trailing: ThemeSwitch(key: _themeSwitch, dark: dark, onChanged: (_) => _flipTheme()),
+                  chevron: false,
+                ),
               _Row(Icons.sell_outlined, tx('الأسعار ومصدرها', 'الأسعار'), () => autoPrices ? tx('الذهب: الليرة اليوم · الصرف: الليرة الآن', 'تحديث تلقائي') : tr('إدخال يدوي'), () => _push(const PricesPage())),
               if (canStorage)
                 _Row(
@@ -255,7 +279,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   width: 64,
                   height: 64,
                   padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(color: c.value, borderRadius: BorderRadius.circular(16)),
+                  decoration: BoxDecoration(color: c.dark ? c.bg : c.value, borderRadius: BorderRadius.circular(16)),
                   child: Image.asset(shop.logoAsset, fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox()),
                 ),
                 const SizedBox(width: 14),

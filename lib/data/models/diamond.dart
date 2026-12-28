@@ -20,16 +20,24 @@ enum OccasionKind {
   static OccasionKind from(Object? v) => values.firstWhere((k) => k.name == v, orElse: () => other);
 }
 
-/// A customer's day, every year (table `customer_occasions`).
+/// A day that comes every year (table `customer_occasions`): a customer's
+/// ([customerId]), or the shop's own with a free [name] (v196; [customerId]
+/// is then empty).
 class Occasion {
-  const Occasion({required this.id, required this.customerId, required this.kind, required this.month, required this.day, this.createdAt});
-  factory Occasion.create({required String customerId, required OccasionKind kind, required int month, required int day}) =>
-      Occasion(id: newId(), customerId: customerId, kind: kind, month: month, day: day);
+  const Occasion({required this.id, required this.customerId, required this.kind, required this.month, required this.day, this.name = '', this.createdAt});
+  factory Occasion.create({String customerId = '', required OccasionKind kind, required int month, required int day, String name = ''}) =>
+      Occasion(id: newId(), customerId: customerId, kind: kind, month: month, day: day, name: name.trim());
 
   final String id, customerId;
+
+  /// The name of an occasion of the shop's own («مناسبة أخرى»); '' for a customer's.
+  final String name;
   final OccasionKind kind;
   final int month, day;
   final DateTime? createdAt;
+
+  /// Of the shop itself, not of a customer.
+  bool get own => customerId.isEmpty;
 
   /// Days from [today] to the next time it comes (0 = today). 29 February is
   /// kept on 1 March in a common year.
@@ -40,10 +48,12 @@ class Occasion {
     return next.difference(t).inDays;
   }
 
-  Map<String, Object?> toRow() => {'id': id, 'customer_id': customerId, 'kind': kind.name, 'month': month, 'day': day};
+  /// A customer's row is the same as before v196, so an older server keeps it.
+  Map<String, Object?> toRow() => {'id': id, 'customer_id': own ? null : customerId, 'kind': kind.name, 'month': month, 'day': day, if (own) 'name': name};
   factory Occasion.fromRow(Map<String, Object?> r) => Occasion(
     id: r['id'] as String,
-    customerId: r['customer_id'] as String,
+    customerId: (r['customer_id'] as String?) ?? '',
+    name: (r['name'] as String?) ?? '',
     kind: OccasionKind.from(r['kind']),
     month: (r['month'] as num).toInt(),
     day: (r['day'] as num).toInt(),

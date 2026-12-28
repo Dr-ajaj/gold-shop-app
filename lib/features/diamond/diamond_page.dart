@@ -2,7 +2,8 @@ import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/layout/landscape.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/features/settings/widgets/kit.dart';
-import 'package:gold_core/gold_core.dart' show NumMask, tr;
+import 'package:gold_core/gold_core.dart' show NumMask, Terms, tr;
+import 'package:gold_shop_app/data/models/settings.dart' show DisplayCurrency;
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -81,9 +82,39 @@ class DiamondPage extends StatelessWidget {
   }
 }
 
-/// The names he chose (2026-12-26); each is written here alone.
+/// The names he chose (2026-12-26, 2026-12-28); each is written here alone.
 String get expertName => tr('القطع الراكدة');
 String get opportunityName => tr('تنبيه السعر');
+String get wealthName => tr('قيمة ذهبك الآن');
+String get shieldName => tr('ذهب التعويض');
+String get occasionsName => tr('مناسباتك');
+String get seasonsName => tr('مبيعات المواسم');
+
+/// The currency of «قيمة ذهبك الآن»: the one the shop chose (the Syrian pound
+/// too, at the app's day rate), dollars when it has no rate.
+DisplayCurrency get wealthCurrency => DispCur.cur != DisplayCurrency.usd && DispCur.rate > 0 ? DispCur.cur : DisplayCurrency.usd;
+
+/// [usd] as a whole number in [wealthCurrency], with its symbol.
+String wealthMoneySym(double usd) {
+  final cur = wealthCurrency;
+  if (NumMask.on) return '${NumMask.text} ${cur.symbol}';
+  final v = (cur == DisplayCurrency.usd ? usd : usd * DispCur.rate).round();
+  final n = '${v < 0 ? '\u200E-' : ''}${v.abs().toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},')}';
+  return Terms.english ? '${cur.symbol} $n' : '$n ${cur.symbol}';
+}
+
+/// «بالليرة السورية» / «بالريال السعودي» …: the currency the value is shown in.
+String wealthSub() => switch (wealthCurrency) {
+  DisplayCurrency.usd => tr('بالدولار'),
+  DisplayCurrency.syp => tr('بالليرة السورية'),
+  DisplayCurrency.sar => tr('بالريال السعودي'),
+  DisplayCurrency.kwd => tr('بالدينار الكويتي'),
+  DisplayCurrency.qar => tr('بالريال القطري'),
+  DisplayCurrency.aed => tr('بالدرهم الإماراتي'),
+  DisplayCurrency.bhd => tr('بالدينار البحريني'),
+  DisplayCurrency.omr => tr('بالريال العماني'),
+  DisplayCurrency.jod => tr('بالدينار الأردني'),
+};
 
 /// A name, its number and a bar.
 class NameBar extends StatelessWidget {

@@ -16,7 +16,7 @@ Future<void> _extras(WidgetTester t) async {
   await settle(t);
   await t.tap(find.byKey(const ValueKey('group_extra')));
   await settle(t);
-  for (final r in ['ميزان الثروة', 'الدرع الذهبي', 'بوصلة المواسم']) {
+  for (final r in ['قيمة ذهبك الآن', 'ذهب التعويض', 'مبيعات المواسم']) {
     expect(find.byKey(ValueKey('row_$r')), findsOneWidget, reason: r);
   }
 }

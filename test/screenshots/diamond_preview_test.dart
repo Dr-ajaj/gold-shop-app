@@ -76,7 +76,7 @@ void main() {
       await t.tap(find.byKey(ValueKey(size == land ? 'groupPick_extra' : 'group_extra')));
       await settle(t);
       await snap(t, '${tag}_1settings');
-      for (final (n, r) in [('2wealth', 'ميزان الثروة'), ('3shield', 'الدرع الذهبي'), ('4expert', 'القطع الراكدة'), ('5hunter', 'تنبيه السعر'), ('6vip', 'كبار العملاء'), ('7show', 'المعرض الحي'), ('8album', 'الألبوم الخاص')]) {
+      for (final (n, r) in [('2wealth', 'قيمة ذهبك الآن'), ('3shield', 'ذهب التعويض'), ('4expert', 'القطع الراكدة'), ('5hunter', 'تنبيه السعر'), ('6vip', 'مناسباتك'), ('7show', 'المعرض الحي'), ('8album', 'الألبوم الخاص')]) {
         final row = find.byKey(ValueKey('row_${en ? english[r]! : r}'));
         await t.ensureVisible(row);
         await settle(t);
@@ -109,7 +109,7 @@ void main() {
           Navigator.of(t.element(find.byKey(const ValueKey('albumLook')))).pop();
           await settle(t);
         }
-        final open = {'5hunter': 'سعر جديد أنتظره', '6vip': 'إضافة'}[n];
+        final open = {'5hunter': 'سعر جديد أنتظره', '6vip': '+ إضافة مناسبة'}[n];
         if (open != null && !en) {
           await t.tap(find.text(open));
           await settle(t);

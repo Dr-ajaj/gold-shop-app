@@ -51,10 +51,10 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
         selected: on,
         onSelected: (_) => tap(),
         showCheckmark: false,
-        selectedColor: c.value,
+        selectedColor: c.ink,
         backgroundColor: c.card,
         side: BorderSide(color: c.line, width: .5),
-        labelStyle: TextStyle(fontSize: 13, color: on ? const Color(0xFFF7F3ED) : c.value),
+        labelStyle: TextStyle(fontSize: 13, color: on ? c.onInk : c.value),
         shape: const StadiumBorder(),
       ),
     );

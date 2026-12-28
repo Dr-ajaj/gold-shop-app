@@ -14,7 +14,7 @@ class FakeDiamond implements DiamondRepository {
   bool get _allowed => b.role == Role.owner;
 
   @override
-  Stream<List<Occasion>> watchOccasions() => b.hub.watch(() => _allowed ? [for (final o in occasionsT.values) if (b.customersT.containsKey(o.customerId)) o] : const []);
+  Stream<List<Occasion>> watchOccasions() => b.hub.watch(() => _allowed ? [for (final o in occasionsT.values) if (o.own || b.customersT.containsKey(o.customerId)) o] : const []);
 
   @override
   Future<void> saveOccasion(Occasion o) async {
@@ -124,6 +124,9 @@ class FakeDiamond implements DiamondRepository {
       final d = today.add(Duration(days: days));
       occasionsT['o$i'] = Occasion(id: 'o$i', customerId: who, kind: kind, month: d.month, day: d.day, createdAt: now);
     }
+    // One of the shop's own (v196).
+    final own = today.add(const Duration(days: 12));
+    occasionsT['o9'] = Occasion(id: 'o9', customerId: '', name: 'ذكرى افتتاح المحل', kind: OccasionKind.other, month: own.month, day: own.day, createdAt: now);
     _seedSeasons(isoDate(today));
     final gold = FakeBackend.demoGold;
     targetsT['t0'] = PriceTarget(id: 't0', karat: 21, down: true, usd: gold[21]!.usdSell * .97, createdAt: now.subtract(const Duration(days: 2)));
