@@ -17,6 +17,8 @@ create or replace function cron.schedule(p_name text, p_schedule text, p_command
   insert into cron.job (jobname, schedule, command) values (p_name, p_schedule, p_command)
   on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command returning jobid $$;
 create function cron.unschedule(bigint) returns boolean language sql as $$ delete from cron.job where jobid = $1 returning true $$;
+create function cron.alter_job(job_id bigint, schedule text default null) returns void language sql as $$
+  update cron.job set schedule = coalesce(alter_job.schedule, job.schedule) where jobid = job_id $$;
 create function cron.unschedule(text) returns boolean language plpgsql as $$ begin
   delete from cron.job where jobname = $1;
   if not found then raise exception 'could not find valid entry for job ''%''', $1; end if;

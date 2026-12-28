@@ -108,8 +108,9 @@ def build(shop, owner, files):
         if ref:
             sql = sql.replace("<project-ref>", ref[1])
         parts.append(f"-- ===== {name} =====\n{sql.rstrip()}\n")
-    # Tools that no package decides are open in a Saudi shop; the hub's switch closes them (2026-12-26).
-    v["open_tools"] = SAUDI_OPEN if shop.get("country") == "SA" else ""
+    # Tools that no package decides are open in a shop on the Saudi base app (a
+    # Saudi one, or a Syrian one with "base": "saudi", §74); the hub's switch closes them (2026-12-26).
+    v["open_tools"] = SAUDI_OPEN if saudi or shop.get("base") == "saudi" else ""
     parts += [IDENTITY.format(**v), "commit;\n"]
     return "\n".join(parts)
 

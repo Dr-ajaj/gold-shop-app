@@ -60,7 +60,7 @@ class RunIt(unittest.TestCase):
         self.assertEqual(self.psql("-c", "select name_ar, customer_no, staff_limit_set from public.shops"), f"{SA['name_ar']}|7|f")
         self.assertEqual(self.psql("-c", "select email, role, user_id is null from public.members"), "owner@shop.co|owner|t")
         self.assertEqual(self.psql("-c", "select value #>> '{}' from public.app_config where key = 'manifest_url'"), "https://dr-ajaj.github.io/myshop/latest.json")
-        self.assertEqual(self.psql("-c", "select jobname from cron.job order by 1"), "chat-purge-hourly\nday-summary-hourly\nprice-targets-10m\nsync_min_build\ntrim-cron-log-daily")
+        self.assertEqual(self.psql("-c", "select jobname from cron.job order by 1"), "chat-purge-hourly\nday-summary-hourly\nprice-history-trim\nprice-targets-10m\nsync_min_build\ntrim-cron-log-daily")
         self.assertEqual(self.psql("-c", "select count(*) from public.shop_features"), "0")
         self.assertEqual(self.psql("-c", "select count(*) from public.features where not released"), "0")
         # What no package decides is open by itself in a Saudi shop.
@@ -84,6 +84,15 @@ class RunIt(unittest.TestCase):
     def test_syrian_keeps_its_price_job(self):
         self.install(SY)
         self.assertIn("https://abcxyz.supabase.co/functions", self.psql("-c", "select command from cron.job where jobname = 'fetch-prices-15m'"))
+        # Every 5 minutes since v193, and its history trims itself.
+        self.assertEqual(self.psql("-c", "select schedule from cron.job where jobname = 'fetch-prices-15m'"), "*/5 * * * *")
+        self.assertEqual(self.psql("-c", "select schedule from cron.job where jobname = 'price-history-trim'"), "17 3 * * *")
+
+    def test_syrian_on_the_saudi_base(self):
+        self.install({**SY, "base": "saudi"})
+        self.assertIn("https://abcxyz.supabase.co/functions", self.psql("-c", "select command from cron.job where jobname = 'fetch-prices-15m'"))
+        outside = "select string_agg(key, ',' order by key) from public.features where always_open and key in ('piece_barcode', 'photo_webp', 'staff_confirm', 'staff_chat')"
+        self.assertEqual(self.psql("-c", outside), "photo_webp,piece_barcode,staff_chat,staff_confirm")
 
     def test_a_failure_leaves_nothing(self):
         files = ss.migrations() + [("99999999999999_v999_bad", "select 1/0;")]
