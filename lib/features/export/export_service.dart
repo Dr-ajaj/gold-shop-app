@@ -67,7 +67,16 @@ Future<ExportOutcome> runExport(WidgetRef ref, ExportKind kind, String? from, St
   }
   if (from.compareTo(to) > 0) return const ExportOutcome('تاريخ البداية بعد تاريخ النهاية');
   try {
-    final data = await ref.read(exportDataProvider.future);
+    // Kept listened while it loads: a bare read of a stream nobody watches
+    // (the home export card) is disposed before its first value and threw
+    // ProviderDisposedException → «حدث خطأ أثناء إنشاء ملف PDF».
+    final keep = ref.listenManual(exportDataProvider, (_, _) {});
+    final ExportData data;
+    try {
+      data = await ref.read(exportDataProvider.future);
+    } finally {
+      keep.close();
+    }
     final hasSales = data.salesIn(from, to).isNotEmpty;
     // The sample shop also exports the stock of the period (الجرد) and clients.
     final store = ref.read(branchesProvider);

@@ -12,6 +12,7 @@
 library;
 
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -345,7 +346,11 @@ Future<DeliveryResult> shareSaleInvoice(WidgetRef ref, Sale sale, {Rect? sharePo
 });
 
 /// What to say when sending failed.
-String sendErrorText(Object e) => e is DataException && e.code == 'tool_locked' ? e.messageAr : tr('تعذّر التصدير');
+/// The reason goes to the debug log (the toast stays short).
+String sendErrorText(Object e) {
+  debugPrint('send failed: ${e.runtimeType}: $e');
+  return e is DataException && e.code == 'tool_locked' ? e.messageAr : tr('تعذّر التصدير');
+}
 
 /// Sending is part of the shop's package (v172).
 void ensureCanSend(WidgetRef ref) {

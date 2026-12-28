@@ -52,7 +52,8 @@ abstract interface class FileDelivery {
   });
 }
 
-bool get _isDesktop => Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+/// `Platform` throws on the web, so the web is asked about first.
+bool get _isDesktop => !kIsWeb && (Platform.isWindows || Platform.isMacOS || Platform.isLinux);
 
 class PlatformFileDelivery implements FileDelivery {
   const PlatformFileDelivery();
@@ -163,7 +164,8 @@ class WhatsAppDirectDelivery implements FileDelivery {
     String? text,
     Rect? sharePositionOrigin,
   }) async {
-    if (Platform.isWindows && phoneDigits.length >= 9 && mime.startsWith('image/')) {
+    // Not on the web: `Platform` throws there («تعذّر التصدير» on every invoice).
+    if (!kIsWeb && Platform.isWindows && phoneDigits.length >= 9 && mime.startsWith('image/')) {
       try {
         final tmp = await getTemporaryDirectory();
         final f = File(p.join(tmp.path, filename));
