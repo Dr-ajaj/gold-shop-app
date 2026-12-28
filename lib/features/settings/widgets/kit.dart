@@ -334,8 +334,8 @@ class IconBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
-    final bg = gold ? c.primary : (soft ? c.soft : c.value);
-    final fg = gold ? c.onPrimary : (soft ? c.value : const Color(0xFFF7F3ED));
+    final bg = gold ? c.primary : (soft ? c.soft : c.ink);
+    final fg = gold ? c.onPrimary : (soft ? c.value : c.onInk);
     return Container(
       width: 34,
       height: 34,

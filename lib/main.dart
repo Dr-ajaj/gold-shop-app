@@ -1,6 +1,7 @@
 import 'package:gold_shop_app/core/layout/direction.dart';
 import 'package:gold_core/gold_core.dart' show tr;
 import 'data/backup/backup_vault.dart';
+import 'data/sync/app_theme_choice.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -51,7 +52,11 @@ Future<void> main() async {
   final build = resolveAppBuild(info.buildNumber);
   final overrides = [appVersionProvider.overrideWithValue(info.version), appBuildProvider.overrideWithValue(build), shop.saudiBase ? shopConfigProvider.overrideWith((ref) => shop.named(ref.watch(serverShopNameProvider))) : shopConfigProvider.overrideWithValue(shop), homeExportSlotProvider.overrideWithValue(homeExportSlotBuilder)];
   if (Env.trial) {
-    if (shop.saudiBase) await AppLanguage.load(await openDeviceStore(shop.shopId));
+    if (shop.saudiBase) {
+      final store = await openDeviceStore(shop.shopId);
+      await AppLanguage.load(store);
+      await AppThemeChoice.load(store);
+    }
     Showcase.start();
   } else if (Env.demo) {
     // Explicit `--dart-define=DEMO=true` (tests / development only).
@@ -65,7 +70,10 @@ Future<void> main() async {
       authOptions: const FlutterAuthClientOptions(authFlowType: AuthFlowType.implicit),
     );
     final store = await openDeviceStore(shop.shopId);
-    if (shop.saudiBase) await AppLanguage.load(store);
+    if (shop.saudiBase) {
+      await AppLanguage.load(store);
+      await AppThemeChoice.load(store);
+    }
     BackupVault? vault;
     try {
       vault = await openDeviceVault(shop.shopId);

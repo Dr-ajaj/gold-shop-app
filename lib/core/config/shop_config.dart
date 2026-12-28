@@ -22,17 +22,29 @@ class ShopColors {
     required this.danger,
     required this.ok,
     Color? onPrimary,
+    this.dark = false,
     // ignore: prefer_initializing_formals
   }) : _onPrimary = onPrimary;
 
   final Color bg, card, line, text, label, value, primary, primaryPress, soft, danger, ok;
   final Color? _onPrimary;
 
+  /// The night palette («الثيم» داكن): light words on dark cards.
+  final bool dark;
+
+  /// Fill of the dark pills and boxes (`.kpill`, the karat pill, icon boxes):
+  /// the dark brown [value] by day, the gold [primary] at night (cream words on
+  /// cream would not read).
+  Color get ink => dark ? primary : value;
+
+  /// Words and icons on [ink].
+  Color get onInk => dark ? onPrimary : const Color(0xFFF7F3ED);
+
   /// Text / icons on [primary] (the shop palette uses [text]; a seasonal
   /// palette with a dark primary sets white).
   Color get onPrimary => _onPrimary ?? text;
 
-  ShopColors copyWith({Color? bg, Color? card, Color? line, Color? text, Color? label, Color? value, Color? primary, Color? primaryPress, Color? soft, Color? danger, Color? ok, Color? onPrimary}) => ShopColors(
+  ShopColors copyWith({Color? bg, Color? card, Color? line, Color? text, Color? label, Color? value, Color? primary, Color? primaryPress, Color? soft, Color? danger, Color? ok, Color? onPrimary, bool? dark}) => ShopColors(
     bg: bg ?? this.bg,
     card: card ?? this.card,
     line: line ?? this.line,
@@ -45,6 +57,7 @@ class ShopColors {
     danger: danger ?? this.danger,
     ok: ok ?? this.ok,
     onPrimary: onPrimary ?? _onPrimary,
+    dark: dark ?? this.dark,
   );
 
   /// Colour-by-colour blend (theme switch animation).
@@ -63,6 +76,7 @@ class ShopColors {
       danger: l(a.danger, b.danger),
       ok: l(a.ok, b.ok),
       onPrimary: (a._onPrimary == null && b._onPrimary == null) ? null : l(a.onPrimary, b.onPrimary),
+      dark: t < .5 ? a.dark : b.dark,
     );
   }
 
@@ -71,7 +85,8 @@ class ShopColors {
     return Color(int.parse(s.length == 6 ? 'FF$s' : s, radix: 16));
   }
 
-  factory ShopColors.fromJson(Map<String, Object?> j) => ShopColors(
+  factory ShopColors.fromJson(Map<String, Object?> j, {bool dark = false}) => ShopColors(
+    dark: dark,
     bg: _hex(j['bg'], '#F7F3ED'),
     card: _hex(j['card'], '#FCFAF7'),
     line: _hex(j['line'], '#D6CBBE'),
@@ -89,6 +104,24 @@ class ShopColors {
 
   /// Ivory palette of customer #1 (fallback).
   static final ivory = ShopColors.fromJson(const {});
+
+  /// The charcoal night palette (solid, no gradients): a shop without its own
+  /// `dark_colors` in shop.json gets this one.
+  static final charcoal = ShopColors.fromJson(charcoalJson, dark: true);
+  static const charcoalJson = {
+    'bg': '#1E1D1B',
+    'card': '#282624',
+    'line': '#3D3A36',
+    'soft': '#33302D',
+    'text': '#F3EEE6',
+    'label': '#B8AFA3',
+    'value': '#E9E2D6',
+    'primary': '#D4AF5A',
+    'primary_press': '#B8963F',
+    'danger': '#E58A75',
+    'ok': '#9DBF6E',
+    'on_primary': '#1E1D1B',
+  };
 }
 
 /// White-label config loaded from `shops/<SHOP>/shop.json`, or from
@@ -118,7 +151,14 @@ class ShopConfig {
     this.logoGold = true,
     this.logoStar = true,
     this.logoName = false,
-  }) : appName = appName ?? nameAr;
+    ShopColors? darkColors,
+  }) : appName = appName ?? nameAr,
+       // ignore: prefer_initializing_formals
+       _darkColors = darkColors;
+
+  /// The night palette of «الثيم» (shop.json `dark_colors`, else charcoal).
+  ShopColors get darkColors => _darkColors ?? ShopColors.charcoal;
+  final ShopColors? _darkColors;
 
   /// The app's name on the phone (shop.json `display_name`, else [nameAr]).
   final String appName;
@@ -203,6 +243,7 @@ class ShopConfig {
           logoGold: logoGold,
           logoStar: logoStar,
           logoName: logoName,
+          darkColors: _darkColors,
         );
 
   factory ShopConfig.fromJson(String shopId, Map<String, Object?> j, {String? dir}) {
@@ -215,6 +256,7 @@ class ShopConfig {
       owner: (j['owner'] as String?) ?? '',
       taglineAr: (j['tagline_ar'] as String?) ?? tr('حسابات المبيعات والمشتريات'),
       colors: ShopColors.fromJson((j['colors'] as Map?)?.cast<String, Object?>() ?? const {}),
+      darkColors: j['dark_colors'] is Map ? ShopColors.fromJson({...ShopColors.charcoalJson, ...(j['dark_colors'] as Map).cast<String, Object?>()}, dark: true) : null,
       logoAsset: '$dir/${(j['logo'] as String?) ?? 'logo.png'}',
       logoMaskAsset: '$dir/${(j['logo_mask'] as String?) ?? 'logo_mask.png'}',
       supabaseUrl: Env.supabaseUrl.isNotEmpty ? Env.supabaseUrl : (j['supabase_url'] as String?) ?? '',

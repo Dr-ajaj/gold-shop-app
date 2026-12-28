@@ -26,6 +26,20 @@
     "ok": "#4D6B2A",
     "on_primary": "#24221F"
   },
+  "dark_colors": {
+    "bg": "#1E1D1B",
+    "card": "#282624",
+    "line": "#3D3A36",
+    "soft": "#33302D",
+    "text": "#F3EEE6",
+    "label": "#B8AFA3",
+    "value": "#E9E2D6",
+    "primary": "#D4AF5A",
+    "primary_press": "#B8963F",
+    "danger": "#E58A75",
+    "ok": "#9DBF6E",
+    "on_primary": "#1E1D1B"
+  },
   "icon_bg": "#2B2927",
   "supabase_url": "https://cucqucdvfmxboltpdirp.supabase.co",
   "supabase_anon_key": "sb_publishable_LAK58dRXTAVIW1QflYrpSg_V66jk2dK",

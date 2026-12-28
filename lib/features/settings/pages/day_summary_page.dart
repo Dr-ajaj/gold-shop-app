@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/data/showcase.dart' show saudiModeProvider;
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/kit.dart';
@@ -74,7 +75,8 @@ class _DaySummaryPageState extends ConsumerState<DaySummaryPage> {
     final push = ref.watch(pushServiceProvider);
     final small = TextStyle(fontSize: 13, color: c.label);
     return SubPage(
-      title: tr('رسالة نهاية اليوم'),
+      // «ملخص اليوم» in the Saudi base app (his word, 2026-12-28).
+      title: ref.watch(saudiModeProvider) ? tr('ملخص اليوم') : tr('رسالة نهاية اليوم'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

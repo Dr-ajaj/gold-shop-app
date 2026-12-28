@@ -14,7 +14,6 @@ import 'package:material_ui/material_ui.dart';
 import '../sales_providers.dart';
 import 'ui.dart';
 
-const _cream = Color(0xFFF7F3ED);
 
 class PricesCard extends ConsumerWidget {
   const PricesCard({super.key});
@@ -273,12 +272,12 @@ class _KPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
-    final fg = usd ? c.value : _cream;
+    final fg = usd ? c.value : c.onInk;
     return Container(
       height: 32,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        color: usd ? c.soft : c.value,
+        color: usd ? c.soft : c.ink,
         borderRadius: BorderRadius.circular(999),
         border: usd ? Border.all(color: c.line, width: .5) : null,
       ),

@@ -44,7 +44,7 @@ class _ShieldPageState extends ConsumerState<ShieldPage> {
     final done = s.needPure == 0;
     final change = s.change ?? 0;
     return DiamondPage(
-      title: tr('الدرع الذهبي'),
+      title: shieldName,
       start: [
         const BranchPicker(),
         Seg<ShieldPeriod>(

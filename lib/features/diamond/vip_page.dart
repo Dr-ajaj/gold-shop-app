@@ -2,15 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
-import 'package:gold_shop_app/features/customers/customer_detail_screen.dart';
 import 'package:gold_shop_app/features/customers/customers_logic.dart' show waPhone;
-import 'package:gold_shop_app/features/settings/settings_providers.dart';
 import 'package:gold_shop_app/features/settings/widgets/kit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'customer_field.dart';
-import 'diamond_logic.dart';
 import 'diamond_page.dart';
 
 /// The ready WhatsApp text of [kind]; the owner can change it before sending.
@@ -27,117 +24,106 @@ String occasionMessage(OccasionKind kind, String customer, String shop) {
   });
 }
 
-/// «كبار العملاء»: who buys most, and whose day is near.
-class VipPage extends ConsumerStatefulWidget {
+/// Months for «12 آذار» (Levant names in the Syrian market, as the rest of
+/// the app; the Saudi one reads the same list through [tr]).
+String occasionDay(Occasion o) => '${o.day} ${monthsAr[o.month - 1]}';
+
+/// «اليوم» / «غداً» / «بعد 6 أيام».
+String daysLeftWords(int d) => switch (d) {
+  0 => Terms.english ? 'Today' : tr('اليوم'),
+  1 => tr('غداً'),
+  2 => tr('بعد يومين'),
+  _ => d <= 10 ? tr('بعد {0} أيام', [d]) : tr('بعد {0} يوماً', [d]),
+};
+
+/// «مناسباتك» (the `vip` switch): the customers' days and the shop's own,
+/// nearest first, with the days left. Who buys most moved to «العملاء».
+class VipPage extends ConsumerWidget {
   const VipPage({super.key});
 
-  @override
-  ConsumerState<VipPage> createState() => _VipPageState();
-}
-
-class _VipPageState extends ConsumerState<VipPage> {
-  bool _year = true;
-
-  Future<void> _write(Occasion o, Customer c) async {
+  Future<void> _write(WidgetRef ref, Occasion o, Customer c) async {
     final text = occasionMessage(o.kind, c.name, ref.read(shopConfigProvider).nameAr);
     await launchUrl(Uri.parse('https://wa.me/${waPhone(c.phone)}?text=${Uri.encodeComponent(text)}'), mode: LaunchMode.externalApplication);
   }
 
+  Future<void> _remove(BuildContext context, WidgetRef ref, Occasion o, String title) async {
+    final ok = await confirmDialog(context, title: tr('حذف المناسبة'), message: '$title · ${occasionDay(o)}', confirmLabel: tr('حذف'), danger: true);
+    if (ok) await ref.read(dataBackendProvider).diamond?.deleteOccasion(o.id);
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.shop;
     final today = ref.watch(todayProvider);
     final customers = ref.watch(shopCustomersProvider).value ?? const <Customer>[];
-    final best = bestCustomers(customers, ref.watch(allSalesProvider).value ?? const [], since: _year ? '${today.substring(0, 4)}-01-01' : '').take(10).toList();
     final byId = {for (final x in customers) x.id: x};
     final day = DateTime.parse(today);
     final near = [
       for (final o in ref.watch(occasionsProvider).value ?? const <Occasion>[])
-        if (byId[o.customerId] case final who?) (o: o, who: who, left: o.daysLeft(day)),
+        if (o.own)
+          (o: o, who: null, title: o.name, left: o.daysLeft(day))
+        else if (byId[o.customerId] case final who?)
+          (o: o, who: who, title: who.name, left: o.daysLeft(day)),
     ]..sort((a, b) => a.left.compareTo(b.left));
-    String when(int d) => switch (d) {
-      0 => Terms.english ? 'Today' : tr('اليوم'),
-      1 => tr('غداً'),
-      2 => tr('بعد يومين'),
-      _ => d <= 10 ? tr('بعد {0} أيام', [d]) : tr('بعد {0} يوماً', [d]),
-    };
     return DiamondPage(
-      title: tr('كبار العملاء'),
+      title: tr('مناسبات قادمة'),
       start: [
-        _Head(tr('المناسبات القادمة'), action: tr('إضافة'), onTap: customers.isEmpty ? null : () => showShopSheet<void>(context, (_) => const _OccasionForm())),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: PillButton(tr('+ إضافة مناسبة'), key: const ValueKey('occasionAdd'), block: true, onPressed: () => showShopSheet<void>(context, (_) => const _OccasionForm())),
+        ),
         if (near.isEmpty) ShopCard(child: Center(child: Text(tr('لا توجد مناسبات محفوظة'), style: TextStyle(color: c.label)))),
         if (near.isNotEmpty)
           ListCard(
             children: [
-              for (final x in near.take(8))
+              for (final x in near)
                 ListRow(
                   key: ValueKey('occasion_${x.o.id}'),
-                  leading: IconBox(switch (x.o.kind) { OccasionKind.birthday => Icons.cake_outlined, OccasionKind.wedding => Icons.favorite_border, OccasionKind.newborn => Icons.child_care, OccasionKind.other => Icons.celebration_outlined }, gold: x.left <= 7, soft: x.left > 7),
-                  title: x.who.name,
-                  subtitle: '${x.o.kind.labelAr} · ${when(x.left)}',
+                  leading: _DaysBadge(left: x.left),
+                  title: x.title,
+                  subtitle: '${x.o.own ? tr('مناسبة المحل') : x.o.kind.labelAr} · ${occasionDay(x.o)} · ${daysLeftWords(x.left)}',
                   chevron: false,
-                  onTap: () => _remove(x.o, x.who),
-                  trailing: x.who.phone.trim().isEmpty ? null : PillButton(tr('واتساب'), kind: BtnKind.wa, size: BtnSize.xs, onPressed: () => _write(x.o, x.who)),
+                  onTap: () => _remove(context, ref, x.o, x.title),
+                  trailing: x.who == null || x.who!.phone.trim().isEmpty ? null : PillButton(tr('واتساب'), kind: BtnKind.wa, size: BtnSize.xs, onPressed: () => _write(ref, x.o, x.who!)),
                 ),
             ],
           ),
         const SizedBox(height: 16),
       ],
-      end: [
-        _Head(tr('الأكثر شراءً')),
-        Seg<bool>(options: [(true, tr('هذه السنة')), (false, tr('كل المدة'))], value: _year, onChanged: (v) => setState(() => _year = v)),
-        const SizedBox(height: 12),
-        if (best.isEmpty) ShopCard(child: Center(child: Text(tr('لا توجد مبيعات بأسماء عملاء'), style: TextStyle(color: c.label)))),
-        if (best.isNotEmpty)
-          ListCard(
-            children: [
-              for (final (i, w) in best.indexed)
-                ListRow(
-                  key: ValueKey('vip_${w.customer.id}'),
-                  leading: Container(
-                    width: 36,
-                    height: 36,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: i < 3 ? c.value : c.soft, shape: BoxShape.circle),
-                    child: Text('${i + 1}', style: numberStyle(c, size: 15).copyWith(color: i < 3 ? c.card : c.value)),
-                  ),
-                  title: w.customer.name,
-                  subtitle: tr('المشتريات {0} · {1} جم', [fCount(w.count), f2(w.grams)]),
-                  trailing: Text(wholeMoneySym(w.usd), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.value)),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CustomerDetailScreen(customerId: w.customer.id))),
-                ),
-            ],
-          ),
-      ],
     );
   }
+}
 
-  Future<void> _remove(Occasion o, Customer who) async {
-    final ok = await confirmDialog(context, title: tr('حذف المناسبة'), message: '${who.name} · ${o.kind.labelAr} · ${o.day}/${o.month}', confirmLabel: tr('حذف'), danger: true);
-    if (ok) await ref.read(dataBackendProvider).diamond?.deleteOccasion(o.id);
+/// The days left, big, in a rounded square (gold within a week).
+class _DaysBadge extends StatelessWidget {
+  const _DaysBadge({required this.left});
+  final int left;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    final soon = left <= 7;
+    final fg = soon ? c.onPrimary : c.value;
+    return Container(
+      width: 46,
+      height: 46,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: soon ? c.primary : c.soft, borderRadius: BorderRadius.circular(14), border: soon ? null : Border.all(color: c.line, width: .5)),
+      child: left == 0
+          ? Icon(Icons.celebration_outlined, size: 22, color: fg)
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('$left', style: numberStyle(c, size: 17).copyWith(color: fg, height: 1.05)),
+                Text(left == 1 ? tr('يوم') : tr('أيام'), style: TextStyle(fontSize: 10, height: 1.1, color: fg)),
+              ],
+            ),
+    );
   }
 }
 
-class _Head extends StatelessWidget {
-  const _Head(this.text, {this.action, this.onTap});
-  final String text;
-  final String? action;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(4, 0, 0, 8),
-    child: SizedBox(
-      height: 40,
-      child: Row(
-        children: [
-          Expanded(child: Text(text, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: context.shop.value))),
-          if (action != null) PillButton(action!, kind: BtnKind.ghost, size: BtnSize.xs, onPressed: onTap),
-        ],
-      ),
-    ),
-  );
-}
+/// Whose occasion: a customer's, or another of the shop's own.
+enum _Whose { customer, own }
 
 class _OccasionForm extends ConsumerStatefulWidget {
   const _OccasionForm();
@@ -147,16 +133,31 @@ class _OccasionForm extends ConsumerStatefulWidget {
 }
 
 class _OccasionFormState extends ConsumerState<_OccasionForm> {
+  _Whose _whose = _Whose.customer;
   Customer? _who;
   OccasionKind _kind = OccasionKind.birthday;
+  final _name = TextEditingController();
   late String _date = ref.read(todayProvider);
 
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
   Future<void> _save() async {
-    final who = _who;
-    if (who == null) return showToast(context, tr('اختر العميل'));
     final p = _date.split('-').map(int.parse).toList();
+    final Occasion o;
+    if (_whose == _Whose.customer) {
+      final who = _who;
+      if (who == null) return showToast(context, tr('اختر العميل'));
+      o = Occasion.create(customerId: who.id, kind: _kind, month: p[1], day: p[2]);
+    } else {
+      if (_name.text.trim().isEmpty) return showToast(context, tr('اكتب اسم المناسبة'));
+      o = Occasion.create(kind: OccasionKind.other, name: _name.text, month: p[1], day: p[2]);
+    }
     try {
-      await ref.read(dataBackendProvider).diamond?.saveOccasion(Occasion.create(customerId: who.id, kind: _kind, month: p[1], day: p[2]));
+      await ref.read(dataBackendProvider).diamond?.saveOccasion(o);
       if (mounted) Navigator.of(context).pop();
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
@@ -169,17 +170,30 @@ class _OccasionFormState extends ConsumerState<_OccasionForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SheetTitle(tr('مناسبة جديدة')),
-        CustomerField(chosen: _who?.id, onChanged: (x) => setState(() => _who = x)),
-        DropdownButtonFormField<OccasionKind>(
-          key: const ValueKey('occasionKind'),
-          initialValue: _kind,
-          decoration: InputDecoration(labelText: tr('المناسبة'), floatingLabelBehavior: FloatingLabelBehavior.always),
-          items: [for (final k in OccasionKind.values) DropdownMenuItem(value: k, child: Text(k.labelAr))],
-          onChanged: (v) => _kind = v ?? _kind,
+        Seg<_Whose>(
+          key: const ValueKey('occasionWhose'),
+          options: [(_Whose.customer, tr('مناسبة عميل')), (_Whose.own, tr('مناسبة أخرى'))],
+          value: _whose,
+          onChanged: (v) => setState(() => _whose = v),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
+        if (_whose == _Whose.customer) ...[
+          CustomerField(chosen: _who?.id, onChanged: (x) => setState(() => _who = x)),
+          DropdownButtonFormField<OccasionKind>(
+            key: const ValueKey('occasionKind'),
+            initialValue: _kind,
+            decoration: InputDecoration(labelText: tr('نوع المناسبة'), floatingLabelBehavior: FloatingLabelBehavior.always),
+            items: [
+              for (final k in const [OccasionKind.birthday, OccasionKind.wedding, OccasionKind.other])
+                DropdownMenuItem(value: k, child: Text(k == OccasionKind.other ? tr('أخرى') : k.labelAr)),
+            ],
+            onChanged: (v) => _kind = v ?? _kind,
+          ),
+          const SizedBox(height: 12),
+        ] else
+          LabeledField(label: tr('اسم المناسبة'), controller: _name, hint: tr('مثلاً: ذكرى افتتاح المحل'), fieldKey: const ValueKey('occasionName')),
         DateField(label: tr('التاريخ'), value: _date, first: DateTime(1930), onChanged: (d) => setState(() => _date = d)),
-        PillButton(tr('حفظ'), block: true, onPressed: _save),
+        PillButton(tr('حفظ'), key: const ValueKey('occasionSave'), block: true, onPressed: _save),
       ],
     );
   }

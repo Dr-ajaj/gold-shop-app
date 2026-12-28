@@ -13,7 +13,7 @@ class WebStore extends MemoryStore {
   WebStore(this.shopId);
   final String shopId;
 
-  static const kept = {'device_id', 'auth_logged', 'app_language', 'seasonal_theme', 'features'};
+  static const kept = {'device_id', 'auth_logged', 'app_language', 'app_theme', 'seasonal_theme', 'features'};
   String _name(String key) => 'shop.$shopId.$key';
 
   @override

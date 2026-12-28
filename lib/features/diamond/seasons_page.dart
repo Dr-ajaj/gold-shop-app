@@ -11,8 +11,36 @@ import 'package:material_ui/material_ui.dart';
 import 'diamond_page.dart';
 import 'seasons.dart';
 
-/// «بوصلة المواسم»: what the last Ramadan and Eid sold, and what is missing now
-/// to be ready for the next one.
+/// One season of the list: a built-in one ([season]) or the shop's own ([own]).
+class _Pick {
+  const _Pick.builtIn(Season this.season) : own = null;
+  const _Pick.own(CustomSeason this.own) : season = null;
+  final Season? season;
+  final CustomSeason? own;
+
+  String get key => season?.name ?? 'own:${own!.id}';
+  String get label => season?.label ?? own!.name;
+
+  /// The turn running on [today] or the next one, and the last one that
+  /// ended; a season of the shop's own has one turn.
+  ({SeasonDays? next, SeasonDays? last}) turns(String today) {
+    if (season case final s?) return seasonTurns(s, today);
+    final d = own!.days;
+    return d.to.compareTo(today) < 0 ? (next: null, last: d) : (next: d, last: null);
+  }
+
+  /// The days whose sales are counted: the last turn, or the running one so far.
+  SeasonDays? counted(String today) {
+    final (:next, :last) = turns(today);
+    if (season != null) return last;
+    if (last != null) return last;
+    if (next != null && next.from.compareTo(today) <= 0) return SeasonDays(next.from, today);
+    return null;
+  }
+}
+
+/// «مبيعات المواسم»: what Ramadan, the two Eids and the shop's own seasons
+/// sold, and what is missing now to be ready for the next one.
 class SeasonsPage extends ConsumerStatefulWidget {
   const SeasonsPage({super.key});
 
@@ -21,53 +49,115 @@ class SeasonsPage extends ConsumerStatefulWidget {
 }
 
 class _SeasonsPageState extends ConsumerState<SeasonsPage> {
-  Season? _picked;
+  String? _picked;
+
+  Future<void> _save(List<CustomSeason> list) async {
+    final prefs = ref.read(shopSettingsProvider).value ?? const ShopSettings();
+    try {
+      await ref.read(settingsRepoProvider).save(prefs.withCustomSeasons(list));
+    } on DataException catch (e) {
+      if (mounted) showToast(context, e.messageAr);
+    }
+  }
+
+  Future<void> _add(List<CustomSeason> list) async {
+    final added = await showShopSheet<CustomSeason>(context, (_) => const _SeasonForm());
+    if (added == null) return;
+    await _save([...list, added]);
+    if (mounted) setState(() => _picked = 'own:${added.id}');
+  }
+
+  Future<void> _remove(List<CustomSeason> list, CustomSeason s) async {
+    final ok = await confirmDialog(context, title: tr('حذف الموسم'), message: s.name, confirmLabel: tr('حذف'), danger: true);
+    if (!ok) return;
+    await _save([for (final x in list) if (x.id != s.id) x]);
+    if (mounted && _picked == 'own:${s.id}') setState(() => _picked = null);
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
     final today = ref.watch(todayProvider);
     final branches = watchBranches(ref);
-    final season = _picked ?? nearestSeason(today);
-    final (:next, :last) = seasonTurns(season, today);
+    final own = (ref.watch(shopSettingsProvider).value ?? const ShopSettings()).customSeasons;
+    final picks = [for (final s in Season.values) _Pick.builtIn(s), for (final s in own) _Pick.own(s)];
+    final nearest = nearestSeason(today);
+    final pick = picks.where((p) => p.key == _picked).firstOrNull ?? picks.firstWhere((p) => p.season == nearest);
     bool mine(String id) => branches?.visible(id) ?? true;
     final sales = [for (final s in ref.watch(allSalesProvider).value ?? const <Sale>[]) if (mine(s.id)) s];
     final purchases = [for (final p in ref.watch(allPurchasesProvider).value ?? const <Purchase>[]) if (mine(p.id)) p];
     final stock = stockLines(opening: ref.watch(stockOpeningProvider).value ?? const {}, purchases: purchases, sales: sales, moved: (k) => branches?.moved(k, branches.view) ?? 0);
-    final r = last == null ? null : SeasonReport.of(sales, last);
+    final (:next, last: _) = pick.turns(today);
+    final counted = pick.counted(today);
+    final r = counted == null ? null : SeasonReport.of(sales, counted);
     final empty = r == null || r.count == 0;
-    final needs = empty ? const <({int karat, double sold, double have, double need})>[] : seasonNeeds(r, stock);
+    final needs = empty || pick.own != null ? const <({int karat, double sold, double have, double need})>[] : seasonNeeds(r, stock);
     final wait = next == null ? null : daysUntil(next.from, today);
     Widget small(String t) => Text(t, style: TextStyle(fontSize: 13, color: c.label));
+    String grams(_Pick p) {
+      final d = p.counted(today);
+      if (d == null) return '—';
+      final g = SeasonReport.of(sales, d).grams;
+      return tr('{0} جم', [f2(g)]);
+    }
+
     return DiamondPage(
-      title: tr('بوصلة المواسم'),
+      title: seasonsName,
       start: [
         const BranchPicker(),
-        Seg<Season>(options: [for (final s in Season.values) (s, s.label)], value: season, onChanged: (v) => setState(() => _picked = v)),
-        const SizedBox(height: 12),
-        if (next != null && wait != null)
+        // Every season with what it sold; a tap opens it below.
+        ListCard(
+          children: [
+            for (final p in picks)
+              ListRow(
+                key: ValueKey('season_${p.key}'),
+                leading: IconBox(p.own == null ? Icons.nightlight_round : Icons.event_outlined, gold: p.key == pick.key, soft: p.key != pick.key),
+                title: p.label,
+                subtitle: switch (p.own) {
+                  final s? => '${s.from} ← ${s.to}',
+                  null => p.turns(today).last == null ? tr('لا يوجد موسم سابق') : tr('الموسم الماضي'),
+                },
+                trailing: Text(grams(p), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.value)),
+                chevron: false,
+                onTap: () => setState(() => _picked = p.key),
+              ),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: PillButton(tr('+ موسم خاص'), key: const ValueKey('seasonAdd'), kind: BtnKind.ghost, block: true, onPressed: () => _add(own)),
+        ),
+        if (next != null && wait != null && wait > 0)
           ShopCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                small(wait <= 0 ? tr('الموسم الآن') : tr('يبدأ بعد')),
+                small(tr('{0} يبدأ بعد', [pick.label])),
                 const SizedBox(height: 4),
-                Text(
-                  wait <= 0 ? season.label : tr('{0} يوماً', [wait]),
-                  key: const ValueKey('seasonWait'),
-                  style: numberStyle(c, size: 34).copyWith(color: c.value),
-                ),
+                Text(tr('{0} يوماً', [wait]), key: const ValueKey('seasonWait'), style: numberStyle(c, size: 34).copyWith(color: c.value)),
                 const SizedBox(height: 4),
-                small(tr('{0} حسب تقويم أم القرى', [next.from])),
+                small(pick.own == null ? tr('{0} حسب تقويم أم القرى', [next.from]) : next.from),
               ],
             ),
           ),
-        if (!empty)
+      ],
+      end: [
+        if (empty)
+          ShopCard(
+            child: Center(
+              child: Text(
+                pick.own != null && counted == null ? tr('يبدأ الموسم بعد. ستظهر مبيعاته هنا في أيامه.') : tr('لا توجد مبيعات مسجلة من الموسم الماضي. سجّل مبيعات هذا الموسم لتظهر المقارنة في الموسم القادم.'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: c.label, height: 1.6),
+              ),
+            ),
+          )
+        else ...[
           ShopCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                CardTitle(tr('الموسم الماضي')),
+                CardTitle(pick.own == null ? tr('{0} الماضي', [pick.label]) : pick.label),
                 StatGrid(
                   children: [
                     StatCard(label: tr('الوزن المباع'), value: f2(r.grams), unit: tr('جم')),
@@ -81,32 +171,24 @@ class _SeasonsPageState extends ConsumerState<SeasonsPage> {
               ],
             ),
           ),
-      ],
-      end: [
-        if (empty)
-          ShopCard(
-            child: Center(
-              child: Text(tr('لا توجد مبيعات مسجلة من الموسم الماضي. سجّل مبيعات هذا الموسم لتظهر المقارنة في الموسم القادم.'), textAlign: TextAlign.center, style: TextStyle(color: c.label, height: 1.6)),
+          if (needs.isNotEmpty)
+            ShopCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CardTitle(tr('جهّز بضاعتك')),
+                  for (final n in needs)
+                    KaratBar(
+                      karat: n.karat,
+                      sub: tr('بيع {0} جم · لديك {1} جم', [f2(n.sold), f2(n.have)]),
+                      value: n.need > 0 ? tr('{0} جم', [f2(n.need)]) : tr('يكفي'),
+                      valueSub: n.need > 0 ? tr('ناقص') : null,
+                      fraction: NumMask.on ? 0 : n.have / n.sold,
+                      color: n.need > 0 ? c.value : c.ok,
+                    ),
+                ],
+              ),
             ),
-          )
-        else ...[
-          ShopCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                CardTitle(tr('جهّز بضاعتك')),
-                for (final n in needs)
-                  KaratBar(
-                    karat: n.karat,
-                    sub: tr('بيع {0} جم · لديك {1} جم', [f2(n.sold), f2(n.have)]),
-                    value: n.need > 0 ? tr('{0} جم', [f2(n.need)]) : tr('يكفي'),
-                    valueSub: n.need > 0 ? tr('ناقص') : null,
-                    fraction: NumMask.on ? 0 : n.have / n.sold,
-                    color: n.need > 0 ? c.value : c.ok,
-                  ),
-              ],
-            ),
-          ),
           if (r.names.isNotEmpty)
             ShopCard(
               child: Column(
@@ -118,6 +200,52 @@ class _SeasonsPageState extends ConsumerState<SeasonsPage> {
               ),
             ),
         ],
+        if (pick.own case final s?)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: PillButton(tr('حذف هذا الموسم'), key: const ValueKey('seasonRemove'), kind: BtnKind.danger, block: true, onPressed: () => _remove(own, s)),
+          ),
+      ],
+    );
+  }
+}
+
+/// A season of the shop's own: its name and first and last days.
+class _SeasonForm extends ConsumerStatefulWidget {
+  const _SeasonForm();
+
+  @override
+  ConsumerState<_SeasonForm> createState() => _SeasonFormState();
+}
+
+class _SeasonFormState extends ConsumerState<_SeasonForm> {
+  final _name = TextEditingController();
+  late String _from = ref.read(todayProvider);
+  late String _to = isoDate(DateTime.parse('${_from}T00:00:00Z').add(const Duration(days: 9)));
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    final name = _name.text.trim();
+    if (name.isEmpty) return showToast(context, tr('اكتب اسم الموسم'));
+    if (_to.compareTo(_from) < 0) return showToast(context, tr('تاريخ النهاية قبل البداية'));
+    Navigator.of(context).pop(CustomSeason(id: newId(), name: name, from: _from, to: _to));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SheetTitle(tr('موسم جديد')),
+        LabeledField(label: tr('اسم الموسم'), controller: _name, hint: tr('مثلاً: موسم الأعراس'), fieldKey: const ValueKey('seasonName')),
+        DateField(label: tr('من'), value: _from, first: DateTime(2020), onChanged: (d) => setState(() => _from = d)),
+        DateField(label: tr('إلى'), value: _to, first: DateTime(2020), onChanged: (d) => setState(() => _to = d)),
+        PillButton(tr('حفظ'), key: const ValueKey('seasonSave'), block: true, onPressed: _done),
       ],
     );
   }

@@ -49,7 +49,7 @@ class _WealthPageState extends ConsumerState<WealthPage> {
     final diff = was == null || !was.complete || !w.complete ? null : w.usd - was.usd;
     final top = w.lines.fold(0.0, (a, l) => l.usd > a ? l.usd : a);
     return DiamondPage(
-      title: tr('ميزان الثروة'),
+      title: wealthName,
       start: [
         const BranchPicker(),
         Seg<Side>(
@@ -62,12 +62,12 @@ class _WealthPageState extends ConsumerState<WealthPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(tr('قيمة ذهبك الآن'), style: TextStyle(fontSize: 13, color: c.label)),
+              Text(wealthSub(), key: const ValueKey('wealthCurrency'), style: TextStyle(fontSize: 13, color: c.label)),
               const SizedBox(height: 4),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: AlignmentDirectional.centerStart,
-                child: Text(wholeMoneySym(w.usd), key: const ValueKey('wealthTotal'), style: numberStyle(c, size: 34).copyWith(color: c.value)),
+                child: Text(wealthMoneySym(w.usd), key: const ValueKey('wealthTotal'), style: numberStyle(c, size: 34).copyWith(color: c.value)),
               ),
               if (diff != null) ...[
                 const SizedBox(height: 10),
@@ -82,7 +82,7 @@ class _WealthPageState extends ConsumerState<WealthPage> {
                         Icon(diff < 0 ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded, size: 16, color: diff < 0 ? c.danger : c.primaryPress),
                         const SizedBox(width: 4),
                         Text(
-                          '${wholeMoneySym(diff.abs())} ${tr('عن أمس')}',
+                          '${wealthMoneySym(diff.abs())} ${tr('عن أمس')}',
                           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: diff < 0 ? c.danger : c.primaryPress),
                         ),
                       ],
@@ -106,8 +106,8 @@ class _WealthPageState extends ConsumerState<WealthPage> {
                 KaratBar(
                   karat: l.karat,
                   sub: tr('{0} جم', [f2(l.grams)]),
-                  value: l.usdPerGram == null ? '—' : wholeMoneySym(l.usd),
-                  valueSub: l.usdPerGram == null ? null : tr('الجرام {0}', [LocalCur.n2(l.usdPerGram)]),
+                  value: l.usdPerGram == null ? '—' : wealthMoneySym(l.usd),
+                  valueSub: l.usdPerGram == null ? null : tr('الجرام {0}', [DispCur.amt(l.usdPerGram)]),
                   fraction: NumMask.on || top == 0 ? 0 : l.usd / top,
                 ),
               if (w.lines.isEmpty) Text(tr('أدخل الرصيد الافتتاحي في المخزون'), style: TextStyle(color: c.label)),
