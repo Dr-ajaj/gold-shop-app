@@ -226,7 +226,7 @@ class MonthSummary extends ConsumerWidget {
               ],
             ),
           ),
-          Text('$sign${LocalCur.money(usd)}', textDirection: TextDirection.ltr, style: numberStyle(c, size: 16, weight: FontWeight.w600).copyWith(color: usd < 0 && !NumMask.on ? negColor : c.value)),
+          Text('$sign${_money(usd)}', textDirection: TextDirection.ltr, style: numberStyle(c, size: 16, weight: FontWeight.w600).copyWith(color: usd < 0 && !NumMask.on ? negColor : c.value)),
         ],
       ),
     );
@@ -263,7 +263,7 @@ class MonthSummary extends ConsumerWidget {
           child: Row(
             children: [
               Expanded(child: Text(tr('الصافي'), style: TextStyle(fontSize: 17, color: c.value, fontWeight: FontWeight.w700))),
-              Text(LocalCur.money(m.net), textDirection: TextDirection.ltr, style: numberStyle(c, size: 22, weight: FontWeight.w600).copyWith(color: m.net < 0 && !NumMask.on ? negColor : c.value)),
+              Text(_money(m.net), textDirection: TextDirection.ltr, style: numberStyle(c, size: 22, weight: FontWeight.w600).copyWith(color: m.net < 0 && !NumMask.on ? negColor : c.value)),
             ],
           ),
         ),
@@ -279,3 +279,7 @@ class MonthSummary extends ConsumerWidget {
     );
   }
 }
+
+
+/// The lira market on the Saudi base shows the month in lira (owner, 2026-12-28).
+String _money(double usd) => HomeShop.saudi && !AppMarket.saudi ? DispCur.money(usd) : LocalCur.money(usd);

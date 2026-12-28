@@ -320,6 +320,31 @@ class _PriceValue extends StatelessWidget {
     final c = context.shop;
     final official = this.syp;
     final syp = official ?? ((usd != null && conv != null) ? usd! * conv! : null);
+    // Syrian pound chosen on the Saudi base (Al-Joud): the lira is the main
+    // number and the dollar is the small «≈» line under it (owner, 2026-12-28).
+    // Dar Dahab keeps the dollar on top.
+    if (HomeShop.saudi && !AppMarket.saudi && syp != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(k, style: TextStyle(fontSize: 11, color: c.label, height: 1.2)),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FittedBox(fit: BoxFit.scaleDown, child: NumText(tr('{0} ل.س', [liraNumText(syp, mode)]), size: size)),
+          ),
+          if (usd != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                '≈ ${f2(usd)} \$',
+                textDirection: TextDirection.ltr,
+                textAlign: startSide,
+                style: numberStyle(c, size: 11).copyWith(color: c.label.withValues(alpha: .8), height: 1.4),
+              ),
+            ),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
