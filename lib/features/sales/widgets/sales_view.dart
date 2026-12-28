@@ -15,6 +15,7 @@ import 'package:gold_shop_app/core/widgets/number_mask.dart';
 import '../sales_providers.dart';
 import 'package:gold_shop_app/features/export/invoice_image.dart';
 import 'drafts_card.dart';
+import 'period_chips.dart' show periodChipsShownProvider;
 import 'sale_card.dart';
 import 'sale_form.dart';
 import 'ui.dart';
@@ -124,6 +125,7 @@ class _ModeAndSummary extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(saleModeProvider);
+    final periodChips = ref.watch(periodChipsShownProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -144,7 +146,8 @@ class _ModeAndSummary extends ConsumerWidget {
           onChanged: (i) => ref.read(saleModeProvider.notifier).set(SaleMode.values[i]),
           builder: (_, i) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [_Picker(SaleMode.values[i]), _Summary(SaleMode.values[i])],
+            // Saudi app: the date sits in the header ([PeriodChips]).
+            children: [if (!periodChips) _Picker(SaleMode.values[i]), _Summary(SaleMode.values[i])],
           ),
         ),
       ],

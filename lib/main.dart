@@ -21,6 +21,7 @@ import 'data/supabase/supabase_backend.dart';
 import 'features/diamond/show_app.dart';
 import 'features/export/home_export_slot.dart';
 import 'features/sales/widgets/sales_view.dart' show homeExportSlotProvider;
+import 'app/rail_prefs.dart' show RailPrefs;
 import 'data/sync/app_language.dart' show AppLanguage;
 import 'l10n/en.dart';
 import 'data/sync/device_store.dart';
@@ -51,7 +52,11 @@ Future<void> main() async {
   final build = resolveAppBuild(info.buildNumber);
   final overrides = [appVersionProvider.overrideWithValue(info.version), appBuildProvider.overrideWithValue(build), shop.saudiBase ? shopConfigProvider.overrideWith((ref) => shop.named(ref.watch(serverShopNameProvider))) : shopConfigProvider.overrideWithValue(shop), homeExportSlotProvider.overrideWithValue(homeExportSlotBuilder)];
   if (Env.trial) {
-    if (shop.saudiBase) await AppLanguage.load(await openDeviceStore(shop.shopId));
+    if (shop.saudiBase) {
+      final store = await openDeviceStore(shop.shopId);
+      await AppLanguage.load(store);
+      await RailPrefs.load(store);
+    }
     Showcase.start();
   } else if (Env.demo) {
     // Explicit `--dart-define=DEMO=true` (tests / development only).
@@ -65,7 +70,10 @@ Future<void> main() async {
       authOptions: const FlutterAuthClientOptions(authFlowType: AuthFlowType.implicit),
     );
     final store = await openDeviceStore(shop.shopId);
-    if (shop.saudiBase) await AppLanguage.load(store);
+    if (shop.saudiBase) {
+      await AppLanguage.load(store);
+      await RailPrefs.load(store);
+    }
     BackupVault? vault;
     try {
       vault = await openDeviceVault(shop.shopId);

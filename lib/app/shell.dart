@@ -8,6 +8,12 @@ import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/shops/shop_screens.dart' show NavBuilder;
 
 import 'package:gold_shop_app/core/layout/landscape.dart';
+import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/features/sales/widgets/ui.dart' show showToast;
+import 'package:gold_shop_app/features/tools/locked_tool.dart' show settingsToolLockedMessage;
+
+import 'rail_pages.dart';
+import 'rail_prefs.dart';
 import 'side_rail.dart';
 import 'bottom_nav.dart';
 import 'desktop_panel.dart';
@@ -52,7 +58,11 @@ List<AppTab> tabsFor(Role? role) => [
 /// open tab goes back one page; sideways the sections follow the finger
 /// ([FingerBranchContainer]), and an opened page goes back with it.
 class AppShell extends ConsumerWidget {
-  const AppShell({super.key, required this.shell, this.navKeys = const [], this.bottomNav});
+  const AppShell({super.key, required this.shell, this.navKeys = const [], this.bottomNav, this.railWatch});
+
+  /// Watches «الإعدادات» for the rail pages ([railExtras]); null = no rail
+  /// pages.
+  final RailPageWatch? railWatch;
 
   /// The customer's own bottom bar; null = [BottomNav].
   final NavBuilder? bottomNav;
@@ -79,8 +89,7 @@ class AppShell extends ConsumerWidget {
     final selected = tabs.indexWhere((t) => t.branch == shell.currentIndex).clamp(0, tabs.length - 1);
     final saudi = ref.watch(saudiModeProvider);
     NavigatorState? nav() => shell.currentIndex < navKeys.length ? navKeys[shell.currentIndex].currentState : null;
-    void go(int i) {
-      final b = tabs[i].branch;
+    void goBranch(int b) {
       // The open tab tapped inside one of its pages goes back one page.
       if (saudi && b == shell.currentIndex && (nav()?.canPop() ?? false)) {
         nav()!.maybePop();
@@ -88,6 +97,8 @@ class AppShell extends ConsumerWidget {
       }
       shell.goBranch(b, initialLocation: b == shell.currentIndex);
     }
+
+    void go(int i) => goBranch(tabs[i].branch);
 
     // Saudi app: «رجوع» in any section opens «الرئيسية»; only there it leaves.
     Widget backHome(Widget child) => PopScope(
@@ -98,14 +109,72 @@ class AppShell extends ConsumerWidget {
       child: child,
     );
 
+    // Saudi app, side rail only: «المعروضات» and «المخزون» under «العملاء».
+    final watch = railWatch;
+    final extras = saudi && watch != null ? railExtras(ref) : const <AppTab>[];
+    final railTabs = withRailExtras(tabs, extras);
+    final railLocked = {...locked, if (extras.isNotEmpty && railStockLocked(ref)) railStockId};
+    // The rail's own entries light up while their page is open.
+    Widget rail(Widget Function(int index, ValueChanged<int> onTap) build) {
+      void tap(int i) {
+        final t = railTabs[i];
+        if (t.branch >= 0) return goBranch(t.branch);
+        if (railLocked.contains(t.branch)) return showToast(context, settingsToolLockedMessage);
+        openRailPage(
+          id: t.branch,
+          nav: () => settingsBranch < navKeys.length ? navKeys[settingsBranch].currentState : null,
+          watch: watch!,
+          inSettings: shell.currentIndex == settingsBranch,
+          toSettings: () => shell.goBranch(settingsBranch),
+        );
+      }
+
+      if (extras.isEmpty) return build(selected, go);
+      return ValueListenableBuilder<int?>(
+        valueListenable: watch!.open,
+        builder: (_, open, _) {
+          final page = shell.currentIndex == settingsBranch && open != null ? railTabs.indexWhere((t) => t.branch == open) : -1;
+          return build(page >= 0 ? page : railTabs.indexOf(tabs[selected]), tap);
+        },
+      );
+    }
+
     if (isDesktopLayout(context)) {
+      if (!saudi) {
+        return backHome(
+          Scaffold(
+            body: Row(
+              children: [
+                DesktopSidePanel(tabs: tabs, index: selected, onTap: go, locked: locked),
+                Expanded(child: shell),
+              ],
+            ),
+          ),
+        );
+      }
+      // Saudi app: a small round button on the rail's edge folds it to icons
+      // and back; the choice stays on this device.
       return backHome(
         Scaffold(
-          body: Row(
-            children: [
-              DesktopSidePanel(tabs: tabs, index: selected, onTap: go, locked: locked),
-              Expanded(child: shell),
-            ],
+          body: ValueListenableBuilder<bool>(
+            valueListenable: RailPrefs.collapsed,
+            builder: (context, folded, _) => Stack(
+              children: [
+                Row(
+                  children: [
+                    rail((i, tap) => DesktopSidePanel(tabs: railTabs, index: i, onTap: tap, locked: railLocked, collapsed: folded)),
+                    Expanded(child: shell),
+                  ],
+                ),
+                TweenAnimationBuilder<double>(
+                  tween: Tween(end: folded ? DesktopSidePanel.collapsedWidth : DesktopSidePanel.width),
+                  duration: DesktopSidePanel.slide,
+                  curve: DesktopSidePanel.slideCurve,
+                  builder: (_, w, child) => PositionedDirectional(start: w - RailFoldButton.size / 2, top: 14, child: child!),
+                  child: RailFoldButton(folded: folded, onTap: RailPrefs.toggle),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -116,7 +185,7 @@ class AppShell extends ConsumerWidget {
         Scaffold(
           body: Row(
             children: [
-              SideRail(tabs: tabs, index: selected, onTap: go, locked: locked),
+              rail((i, tap) => SideRail(tabs: railTabs, index: i, onTap: tap, locked: railLocked)),
               // The camera cut-out on the bar's side is the bar's business.
               Expanded(
                 child: MediaQuery.removePadding(
@@ -132,5 +201,50 @@ class AppShell extends ConsumerWidget {
       );
     }
     return backHome(Scaffold(body: shell, bottomNavigationBar: bottomNav?.call(tabs: tabs, index: selected, onTap: go, locked: locked) ?? BottomNav(tabs: tabs, index: selected, onTap: go, locked: locked)));
+  }
+}
+
+/// The round button on the desktop rail's edge: folds the rail to icons and
+/// opens it again. The arrow points where the edge will move.
+class RailFoldButton extends StatelessWidget {
+  const RailFoldButton({super.key, required this.folded, required this.onTap});
+  final bool folded;
+  final VoidCallback onTap;
+
+  static const size = 28.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    return Tooltip(
+      message: folded ? tr('إظهار القائمة') : tr('طيّ القائمة'),
+      child: Semantics(
+        button: true,
+        label: folded ? tr('إظهار القائمة') : tr('طيّ القائمة'),
+        excludeSemantics: true,
+        child: Material(
+          key: const ValueKey('railFold'),
+          color: c.card,
+          shape: CircleBorder(side: BorderSide(color: c.line)),
+          elevation: 1,
+          shadowColor: c.text.withValues(alpha: .25),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox.square(
+              dimension: size,
+              child: AnimatedRotation(
+                turns: folded ? .5 : 0,
+                duration: DesktopSidePanel.slide,
+                curve: DesktopSidePanel.slideCurve,
+                // chevron_left follows the reading direction: it points at
+                // the rail's edge in Arabic too.
+                child: Icon(Icons.chevron_left_rounded, size: 20, color: c.label),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

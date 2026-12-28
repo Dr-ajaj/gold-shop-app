@@ -15,6 +15,7 @@ import 'package:gold_shop_app/features/settings/widgets/whats_new_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../sales_providers.dart';
+import 'period_chips.dart';
 import 'ui.dart';
 
 
@@ -98,7 +99,7 @@ class LandHomeBar extends ConsumerWidget {
 Widget _chips(BuildContext context, {required bool themed}) => Row(
   children: themed
       ? [
-          const Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: AccountChip())),
+          const Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: _AccountAndPeriod())),
           const WhatsNewChip(),
           const UpdateChip(),
           const SnowToggle(),
@@ -107,12 +108,54 @@ Widget _chips(BuildContext context, {required bool themed}) => Row(
       : [
           // Expanded + Align (not Flexible + Spacer): the chips after it stay
           // at the end of the row on wide screens too.
-          const Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: AccountChip())),
+          const Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: _AccountAndPeriod())),
           const WhatsNewChip(),
           const UpdateChip(),
           FreeBadge(onTap: () => _openFreeVersion(context)),
         ],
 );
+
+/// The account chip, then the date and its net (Saudi app, «بيع»). The
+/// date and net keep their size while the row has room; the account chip
+/// gives way first (down to [_accountMin]), then the date and net shrink
+/// together rather than run out of the row.
+class _AccountAndPeriod extends ConsumerWidget {
+  const _AccountAndPeriod();
+
+  static const _accountMin = 96.0;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(periodChipsShownProvider)) return const AccountChip();
+    return CustomMultiChildLayout(
+      delegate: _StartRow(Directionality.of(context), _accountMin),
+      children: [
+        LayoutId(id: #period, child: const FittedBox(fit: BoxFit.scaleDown, child: PeriodChips())),
+        LayoutId(id: #account, child: const AccountChip()),
+      ],
+    );
+  }
+}
+
+class _StartRow extends MultiChildLayoutDelegate {
+  _StartRow(this.dir, this.accountMin);
+  final TextDirection dir;
+  final double accountMin;
+
+  @override
+  void performLayout(Size size) {
+    final h = BoxConstraints(maxHeight: size.height);
+    final period = layoutChild(#period, h.copyWith(maxWidth: (size.width - accountMin).clamp(0, size.width)));
+    final account = layoutChild(#account, h.copyWith(maxWidth: size.width - period.width));
+    final rtl = dir == TextDirection.rtl;
+    double y(Size s) => (size.height - s.height) / 2;
+    positionChild(#account, Offset(rtl ? size.width - account.width : 0, y(account)));
+    positionChild(#period, Offset(rtl ? size.width - account.width - period.width : account.width, y(period)));
+  }
+
+  @override
+  bool shouldRelayout(_StartRow old) => old.dir != dir || old.accountMin != accountMin;
+}
 
 /// The free-version chip opens «النسخة المجانية» directly (not Settings).
 void _openFreeVersion(BuildContext context) =>

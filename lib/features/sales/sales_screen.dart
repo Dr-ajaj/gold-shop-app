@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'sales_providers.dart';
 import 'widgets/home_header.dart';
+import 'widgets/period_chips.dart' show monthBarHiddenProvider;
 import 'widgets/prices_card.dart';
 import 'widgets/sale_form.dart';
 import 'widgets/sales_view.dart';
@@ -53,6 +54,8 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
     ref.watch(landscapeProvider);
     if (isPhoneLandscape(context)) return _landscape(context, canBuy: canBuy, showBuy: showBuy, showEx: showEx);
     const h = EdgeInsets.symmetric(horizontal: 16);
+    // «شهري» (Saudi app): the header carries the month and its net.
+    final hideBar = ref.watch(monthBarHiddenProvider);
     return ColoredBox(
       color: c.bg,
       child: SafeArea(
@@ -61,7 +64,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
           controller: _scroll,
           slivers: [
             const SliverPadding(padding: h, sliver: SliverToBoxAdapter(child: HomeHeader())),
-            if (!showBuy && !showEx) const SliverPersistentHeader(pinned: true, delegate: _BarDelegate()),
+            if (!showBuy && !showEx && !hideBar) const SliverPersistentHeader(pinned: true, delegate: _BarDelegate()),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
               sliver: SliverToBoxAdapter(
@@ -122,7 +125,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
       // The keyboard takes half the height: the bar steps aside meanwhile.
       child: LayoutBuilder(builder: (context, k) => Column(
         children: [
-          if (k.maxHeight > 280) LandHomeBar(showNet: !showBuy && !showEx),
+          if (k.maxHeight > 280) LandHomeBar(showNet: !showBuy && !showEx && !ref.watch(monthBarHiddenProvider)),
           Expanded(
             child: LandPanes(
               endController: _scroll,
@@ -187,7 +190,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Padding(padding: EdgeInsets.symmetric(horizontal: 24), child: HomeHeader(compact: true)),
-                if (!showBuy && !showEx) const MonthNetBar(),
+                if (!showBuy && !showEx && !ref.watch(monthBarHiddenProvider)) const MonthNetBar(),
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, k) {

@@ -19,6 +19,7 @@ import 'package:gold_shop_app/features/workshop/workshop_screen.dart';
 import 'package:gold_shop_app/shops/shop_screens.dart';
 
 import 'back_steps.dart';
+import 'rail_pages.dart' show RailPageWatch;
 import 'routes.dart';
 import 'shell.dart';
 import 'tab_transitions.dart';
@@ -69,6 +70,8 @@ GoRouter buildRouter({required AuthService auth, String? initialLocation, ShopSc
   final refresh = AuthRefresh(auth);
   // One per branch, by branch index (shell: tab re-tap and swipe back).
   final navKeys = [for (var i = 0; i < 5; i++) GlobalKey<NavigatorState>(debugLabel: 'tab$i')];
+  // The rail's «المعروضات» and «المخزون» open on «الإعدادات» (Saudi app).
+  final railWatch = RailPageWatch();
   return GoRouter(
     initialLocation: initialLocation ?? Routes.splash,
     refreshListenable: refresh,
@@ -82,7 +85,7 @@ GoRouter buildRouter({required AuthService auth, String? initialLocation, ShopSc
       StatefulShellRoute(
         // Each section counts its own pages ([BackSteps]), not the root too.
         notifyRootObserver: false,
-        builder: (context, state, shell) => AppShell(shell: shell, navKeys: navKeys, bottomNav: screens.bottomNav),
+        builder: (context, state, shell) => AppShell(shell: shell, navKeys: navKeys, bottomNav: screens.bottomNav, railWatch: railWatch),
         // Tabs stay alive like an indexed stack but slide when switching.
         // The Saudi app's follow the finger (not in the wide desktop layout).
         navigatorContainerBuilder: (context, shell, children) => Consumer(
@@ -101,7 +104,7 @@ GoRouter buildRouter({required AuthService auth, String? initialLocation, ShopSc
           StatefulShellBranch(navigatorKey: navKeys[0], observers: [?steps?.tabs[0]], routes: [GoRoute(path: Routes.main, builder: (_, _) => screens.home?.call() ?? const SalesScreen())]),
           StatefulShellBranch(navigatorKey: navKeys[1], observers: [?steps?.tabs[1]], routes: [GoRoute(path: Routes.reports, builder: (_, _) => LockedTab(tool: Features.reports, title: tr('التقارير'), message: tr('التقارير غير مفعّلة لهذا المحل'), builder: (_) => screens.reports?.call() ?? const ReportsScreen()))]),
           StatefulShellBranch(navigatorKey: navKeys[2], observers: [?steps?.tabs[2]], routes: [GoRoute(path: Routes.customers, builder: (_, _) => LockedTab(tool: Features.customers, title: tx('الزبائن', 'العملاء'), message: tx('الزبائن غير مفعّلين لهذا المحل', 'سجل العملاء غير مفعّل لهذا المحل'), builder: (_) => screens.customers?.call() ?? const CustomersScreen()))]),
-          StatefulShellBranch(navigatorKey: navKeys[3], observers: [?steps?.tabs[3]], routes: [GoRoute(path: Routes.settings, builder: (_, _) => screens.settings?.call() ?? const SettingsScreen())]),
+          StatefulShellBranch(navigatorKey: navKeys[3], observers: [?steps?.tabs[3], railWatch], routes: [GoRoute(path: Routes.settings, builder: (_, _) => screens.settings?.call() ?? const SettingsScreen())]),
           StatefulShellBranch(navigatorKey: navKeys[4], observers: [?steps?.tabs[4]], routes: [GoRoute(path: Routes.workshop, builder: (_, _) => screens.workshop?.call() ?? const WorkshopScreen())]),
         ],
       ),

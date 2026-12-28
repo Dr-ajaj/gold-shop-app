@@ -11,8 +11,8 @@ import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/settings/pages/account_sheets.dart';
 
 /// Rounded 30 px chip used in the header row (`.chip` / `.freeb`).
-class _HeaderChip extends StatelessWidget {
-  const _HeaderChip({super.key, required this.child, required this.onTap, required this.label, this.soft = false});
+class HeaderChip extends StatelessWidget {
+  const HeaderChip({super.key, required this.child, required this.onTap, required this.label, this.soft = false});
   final Widget child;
   final VoidCallback? onTap;
   final String label;
@@ -60,7 +60,7 @@ class AccountChip extends ConsumerWidget {
     final c = context.shop;
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .6),
-      child: _HeaderChip(
+      child: HeaderChip(
         label: tr('الحساب: {0}', [u.displayName]),
         onTap: onTap ?? () => showAccountSheet(context),
         child: ConstrainedBox(
@@ -267,7 +267,7 @@ class SyncChip extends ConsumerWidget {
     final s = ref.watch(syncStateProvider).value ?? const SyncState();
     final c = context.shop;
     final color = s.allSynced ? c.ok : (s.online ? c.primaryPress : c.danger);
-    final chip = _HeaderChip(
+    final chip = HeaderChip(
       label: s.labelAr,
       soft: !s.allSynced,
       onTap: () => ref.read(syncServiceProvider).syncNow(),
@@ -303,7 +303,7 @@ class FreeBadge extends ConsumerWidget {
     final c = context.shop;
     final d = exp.daysLeft;
     final text = tx('مجانية · باقي $d ${d >= 3 && d <= 10 ? 'أيام' : 'يوم'}', tr('مجانية · المتبقي {0} {1}', [d, dayUnit(d)]));
-    return _HeaderChip(
+    return HeaderChip(
       label: text,
       soft: true,
       onTap: onTap,
@@ -339,7 +339,7 @@ class SnowToggle extends ConsumerWidget {
       padding: const EdgeInsetsDirectional.only(end: 8),
       child: Semantics(
         toggled: on,
-        child: _HeaderChip(
+        child: HeaderChip(
           key: const ValueKey('snowToggle'),
           label: theme.switchLabelAr,
           onTap: () => ref.read(seasonalThemeStoreProvider).setEnabled(!on),
