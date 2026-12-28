@@ -12,7 +12,7 @@ parameters:
     displayName: التطبيق (المحل)
     type: string
     default: dar_dahab
-    values: [dar_dahab]
+    values: [dar_dahab, al_joud]
   - name: android
     displayName: Android (APK)
     type: boolean

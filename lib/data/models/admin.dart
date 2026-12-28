@@ -27,6 +27,7 @@ class LicenseInfo {
     this.paused = false,
     this.ownerMessage = '',
     this.shopName = '',
+    this.plan = '',
   });
 
   /// What a shop gets when nothing is known yet.
@@ -50,6 +51,14 @@ class LicenseInfo {
   /// The shop's name on its server (the developer renames it from the hub).
   final String shopName;
 
+  /// The shop's plan on its server (`shops.plan`: `trial`, `basic`, `full`, …;
+  /// '' when unknown or from a server older than v194).
+  final String plan;
+
+  /// The copy's kind for «حول التطبيق»: a trial, paid by the month (a
+  /// license until a date), or paid for good (a permanent license).
+  String get copyKindAr => plan == 'trial' ? tr('تجريبية') : (type == LicenseType.until ? tr('مدفوعة شهرية') : tr('مدفوعة دائمة'));
+
   /// Active (not blocked) members right now (server answer; null when unknown).
   final int? membersUsed;
 
@@ -61,6 +70,7 @@ class LicenseInfo {
     membersUsed: membersUsed,
     paused: paused ?? this.paused,
     ownerMessage: ownerMessage ?? this.ownerMessage,
+    plan: plan,
   );
 
   factory LicenseInfo.fromJson(Map<String, Object?> j) => LicenseInfo(
@@ -72,6 +82,7 @@ class LicenseInfo {
     paused: (j['paused'] as bool?) ?? false,
     ownerMessage: (j['owner_message'] as String?) ?? '',
     shopName: ((j['name_ar'] as String?) ?? '').trim(),
+    plan: ((j['plan'] as String?) ?? '').trim(),
   );
   Map<String, Object?> toJson() => {
     'type': type.key,
@@ -82,6 +93,7 @@ class LicenseInfo {
     'paused': paused,
     'owner_message': ownerMessage,
     'name_ar': shopName,
+    'plan': plan,
   };
 
   @override
@@ -93,9 +105,10 @@ class LicenseInfo {
       other.note == note &&
       other.paused == paused &&
       other.ownerMessage == ownerMessage &&
-      other.shopName == shopName;
+      other.shopName == shopName &&
+      other.plan == plan;
   @override
-  int get hashCode => Object.hash(type, until, active, note, paused, ownerMessage, shopName);
+  int get hashCode => Object.hash(type, until, active, note, paused, ownerMessage, shopName, plan);
 }
 
 enum LicenseVerdict {

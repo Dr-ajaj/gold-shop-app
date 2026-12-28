@@ -51,6 +51,15 @@ void main() {
     expect(l.membersUsed, 3);
     expect(LicenseInfo.fromJson(l.toJson()), l);
 
+    // «حول التطبيق»: the copy's kind (v194 sends shops.plan with the license).
+    final trial = LicenseInfo.fromJson({'type': 'until', 'until': '2027-01-04', 'plan': 'trial'});
+    expect(trial.plan, 'trial');
+    expect(LicenseInfo.fromJson(trial.toJson()), trial);
+    expect(trial.copyKindAr, 'تجريبية');
+    expect(LicenseInfo.fromJson({'type': 'until', 'until': '2027-01-28', 'plan': 'basic'}).copyKindAr, 'مدفوعة شهرية');
+    expect(LicenseInfo.fromJson({'type': 'permanent', 'plan': 'full'}).copyKindAr, 'مدفوعة دائمة');
+    expect(LicenseInfo.permanent.copyKindAr, 'مدفوعة دائمة'); // an older server: no plan
+
     final a = AccessStatus.fromJson({
       'developer': false,
       'today': '2026-11-30',

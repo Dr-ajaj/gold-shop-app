@@ -5,7 +5,8 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
-import 'package:gold_shop_app/data/providers.dart' show authServiceProvider;
+import 'package:gold_shop_app/data/data.dart' show LicenseInfo, LicenseType;
+import 'package:gold_shop_app/data/providers.dart' show authServiceProvider, licenseServiceProvider, licenseStateProvider;
 import 'package:gold_shop_app/data/showcase.dart';
 import '../data/update_service.dart';
 import '../settings_providers.dart';
@@ -24,6 +25,10 @@ class AboutPage extends ConsumerWidget {
     // «حساب العرض»: the real owner's name is not shown to visitors.
     final showcase = ref.watch(authServiceProvider).current.user?.email == Showcase.email;
     final ownerName = showcase ? tr('نسخة عرض') : (shop.owner.isNotEmpty ? shop.owner : shop.nameAr);
+    // The copy's kind from the license the server last gave (trial / monthly / permanent).
+    final license = ref.watch(licenseStateProvider).value?.info ?? ref.watch(licenseServiceProvider).current.info ?? LicenseInfo.permanent;
+    final until = license.type == LicenseType.until ? license.until : null;
+    final kind = until == null ? license.copyKindAr : tr('{0} · حتى {1}', [license.copyKindAr, '\u2066$until\u2069']);
     return SubPage(
       title: tr('حول التطبيق'),
       child: Column(
@@ -44,7 +49,7 @@ class AboutPage extends ConsumerWidget {
             children: [
               ListRow(title: tr('الإصدار'), trailing: Text('v$version', key: const ValueKey('aboutVersion'), textDirection: TextDirection.ltr, style: numberStyle(c, size: 14, weight: FontWeight.w500))),
               ListRow(title: tr('المالك: {0}', [ownerName]), trailing: Text('#${shop.customerNo}', key: const ValueKey('aboutCustomer'), style: TextStyle(fontSize: 13, color: c.label))),
-              ListRow(title: tr('النوع'), trailing: Text(tr('نسخة مدفوعة'), style: TextStyle(fontSize: 13, color: c.label))),
+              ListRow(title: tr('النوع'), trailing: Text(kind, key: const ValueKey('aboutKind'), style: TextStyle(fontSize: 13, color: c.label))),
             ],
           ),
           ShopCard(

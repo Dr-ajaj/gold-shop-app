@@ -106,8 +106,8 @@ jobs:
       - name: Build iOS (unsigned)
         run: |
           defines=(--dart-define=SHOP="$SHOP" --dart-define=APP_BUILD="$BUILD")
-          [ -n "$SUPABASE_URL" ] && defines+=(--dart-define=SUPABASE_URL="$SUPABASE_URL")
-          [ -n "$SUPABASE_ANON_KEY" ] && defines+=(--dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY")
+          [ "$SHOP" = dar_dahab ] && [ -n "$SUPABASE_URL" ] && defines+=(--dart-define=SUPABASE_URL="$SUPABASE_URL")
+          [ "$SHOP" = dar_dahab ] && [ -n "$SUPABASE_ANON_KEY" ] && defines+=(--dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY")
           # Verbose output goes to build-ios.log; on failure the real Xcode
           # errors are printed (flutter itself only shows a generic hint) and
           # the build is retried once (runner hiccups have failed it before).

@@ -131,8 +131,8 @@ jobs:
       - name: Build APK
         run: |
           defines=(--dart-define=SHOP="$SHOP" --dart-define=APP_BUILD="$BUILD")
-          [ -n "$SUPABASE_URL" ] && defines+=(--dart-define=SUPABASE_URL="$SUPABASE_URL")
-          [ -n "$SUPABASE_ANON_KEY" ] && defines+=(--dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY")
+          [ "$SHOP" = dar_dahab ] && [ -n "$SUPABASE_URL" ] && defines+=(--dart-define=SUPABASE_URL="$SUPABASE_URL")
+          [ "$SHOP" = dar_dahab ] && [ -n "$SUPABASE_ANON_KEY" ] && defines+=(--dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY")
           flutter build apk --release "${defines[@]}"
           mkdir -p out
           cp build/app/outputs/flutter-apk/app-release.apk "out/$SHOP-$VERSION.apk"
@@ -182,8 +182,8 @@ jobs:
       - name: Build Windows
         run: |
           $defines = @("--dart-define=SHOP=$env:SHOP", "--dart-define=APP_BUILD=$env:BUILD")
-          if ($env:SUPABASE_URL) { $defines += "--dart-define=SUPABASE_URL=$env:SUPABASE_URL" }
-          if ($env:SUPABASE_ANON_KEY) { $defines += "--dart-define=SUPABASE_ANON_KEY=$env:SUPABASE_ANON_KEY" }
+          if ($env:SHOP -eq 'dar_dahab' -and $env:SUPABASE_URL) { $defines += "--dart-define=SUPABASE_URL=$env:SUPABASE_URL" }
+          if ($env:SHOP -eq 'dar_dahab' -and $env:SUPABASE_ANON_KEY) { $defines += "--dart-define=SUPABASE_ANON_KEY=$env:SUPABASE_ANON_KEY" }
           flutter build windows --release @defines
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Zip release folder
@@ -243,8 +243,8 @@ jobs:
         run: |
           slug="${SHOP//_/}"
           defines=(--dart-define=SHOP="$SHOP" --dart-define=APP_BUILD="$BUILD")
-          [ -n "$SUPABASE_URL" ] && defines+=(--dart-define=SUPABASE_URL="$SUPABASE_URL")
-          [ -n "$SUPABASE_ANON_KEY" ] && defines+=(--dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY")
+          [ "$SHOP" = dar_dahab ] && [ -n "$SUPABASE_URL" ] && defines+=(--dart-define=SUPABASE_URL="$SUPABASE_URL")
+          [ "$SHOP" = dar_dahab ] && [ -n "$SUPABASE_ANON_KEY" ] && defines+=(--dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY")
           flutter build web --release --base-href "/$slug/app/" --pwa-strategy=none "${defines[@]}"
       - name: Stage the web build in a private draft release (Actions artifact storage is not used)
         shell: bash
