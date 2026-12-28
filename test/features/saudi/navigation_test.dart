@@ -283,6 +283,16 @@ void main() {
     expect(find.byType(TextField), findsNothing);
   });
 
+  testWidgets('a moving section is cut at the content area: the tab bar stays on top', (t) async {
+    await _pump(t, saudi: true);
+    // Like the Syrian app's SlidingBranchContainer: the pages (and the pages
+    // pushed inside them) never paint over the tab bar or the side rail.
+    final pager = find.byKey(const ValueKey('tabSwipe'));
+    final clip = find.ancestor(of: pager, matching: find.byType(ClipRect));
+    expect(find.descendant(of: find.byType(FingerBranchContainer), matching: clip), findsOneWidget);
+    expect(find.ancestor(of: find.byType(BottomNav), matching: find.byType(FingerBranchContainer)), findsNothing);
+  });
+
   testWidgets('the Syrian app is unchanged: no swipe', (t) async {
     await _pump(t, saudi: false);
     await _swipe(t, 250);
