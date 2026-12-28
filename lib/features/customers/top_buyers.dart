@@ -56,9 +56,7 @@ class _TopBuyersCardState extends ConsumerState<TopBuyersCard> {
     };
     final best = bestCustomers(ref.watch(shopCustomersProvider).value ?? const <Customer>[], ref.watch(allSalesProvider).value ?? const [], since: since);
     final shown = best.take(_all ? 10 : 3).toList();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: ShopCard(
+    return ShopCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -101,7 +99,6 @@ class _TopBuyersCardState extends ConsumerState<TopBuyersCard> {
               ),
           ],
         ),
-      ),
     );
   }
 }

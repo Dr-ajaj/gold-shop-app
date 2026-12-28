@@ -81,10 +81,10 @@ void main() {
 
   test('records of the tools: the owner alone, and they follow the customer', () async {
     final f = FakeBackend(showcase: true, signedInAs: Role.owner);
-    expect((await f.diamond.watchOccasions().first).length, 4);
+    expect((await f.diamond.watchOccasions().first).length, 5); // 4 customers' and the shop's own
     f.customersT.remove('c1');
     f.changed();
-    expect((await f.diamond.watchOccasions().first).length, 3);
+    expect((await f.diamond.watchOccasions().first).length, 4);
     final t = PriceTarget.create(karat: 18, down: true, usd: 80);
     await f.diamond.saveTarget(t);
     expect((await f.diamond.watchTargets().first).map((x) => x.id), contains(t.id));

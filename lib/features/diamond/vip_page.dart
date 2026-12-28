@@ -81,7 +81,7 @@ class VipPage extends ConsumerWidget {
                   key: ValueKey('occasion_${x.o.id}'),
                   leading: _DaysBadge(left: x.left),
                   title: x.title,
-                  subtitle: '${x.o.own ? tr('مناسبة المحل') : x.o.kind.labelAr} · ${occasionDay(x.o)} · ${daysLeftWords(x.left)}',
+                  subtitle: '${x.o.own ? tr('مناسبة المحل') : x.o.kind.labelAr} · ${occasionDay(x.o)}',
                   chevron: false,
                   onTap: () => _remove(context, ref, x.o, x.title),
                   trailing: x.who == null || x.who!.phone.trim().isEmpty ? null : PillButton(tr('واتساب'), kind: BtnKind.wa, size: BtnSize.xs, onPressed: () => _write(ref, x.o, x.who!)),
@@ -110,12 +110,12 @@ class _DaysBadge extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(color: soon ? c.primary : c.soft, borderRadius: BorderRadius.circular(14), border: soon ? null : Border.all(color: c.line, width: .5)),
       child: left == 0
-          ? Icon(Icons.celebration_outlined, size: 22, color: fg)
+          ? Semantics(label: daysLeftWords(0), child: Icon(Icons.celebration_outlined, size: 22, color: fg))
           : Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text('$left', style: numberStyle(c, size: 17).copyWith(color: fg, height: 1.05)),
-                Text(left == 1 ? tr('يوم') : tr('أيام'), style: TextStyle(fontSize: 10, height: 1.1, color: fg)),
+                Text(left == 1 ? tr('يوم') : left == 2 ? tr('يومان') : left <= 10 ? tr('أيام') : tr('يوماً'), style: TextStyle(fontSize: 10, height: 1.1, color: fg)),
               ],
             ),
     );

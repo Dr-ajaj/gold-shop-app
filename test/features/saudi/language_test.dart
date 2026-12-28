@@ -51,7 +51,7 @@ const _typed = [
   'المحل الأول', 'أبو أحمد', 'أبو فهد', 'أم عبدالله', 'أحمد', 'سعد', 'رامي', 'هبة', 'أبو سلطان', 'أم ريان', 'أبو تركي', 'نورة السالم', 'سالم', 'ماجد', 'ورشة الرياض', 'ورشة جدة', //
   'سلسلة باسم "سارة"', 'خاتم خطوبة بحجر', 'أسورة مبرومة', 'القفل مكسور', 'تصغير قياس', 'حلق', 'لحام', 'ضيافة', 'صيانة الميزان', 'فاتورة أكتوبر',
   'سبيكة 10 جرامات', 'طقم عروس', 'تعليقة قطرة', 'سلسلة رفيعة', 'عقد كلاسيكي', 'قرط متدلٍّ', 'قرط دائري', 'محبس محفور', 'محبس سادة', 'خاتم ناعم', 'خاتم مشغول', 'سوار بفصوص', 'سوار مبروم', //
-  'طقم', 'خاتم', 'محبس', 'أسورة', 'تعليقة', 'عقد', 'العربية', 'أ', 'س', 'ر', 'ه', 'ن',
+  'ذكرى افتتاح المحل', 'سلسلة',   'طقم', 'خاتم', 'محبس', 'أسورة', 'تعليقة', 'عقد', 'العربية', 'أ', 'س', 'ر', 'ه', 'ن',
 ];
 
 /// [found] without what the shop typed.
@@ -85,7 +85,7 @@ void main() {
     }
     check('settings');
     // The activity log shows the sample shop's own lines, so it is not here.
-    for (final r in ['Stock', 'Display pieces', 'Expenses', 'Daily cash closing', 'Gold zakat calculator', 'Wealth scale', 'Golden shield', 'Slow pieces', 'Price alert', 'VIP customers', 'Live showcase', 'Private album', 'Security', 'Staff', 'Message support', 'Prices', 'Server storage', 'About the app', 'Currency']) {
+    for (final r in ['Stock', 'Display pieces', 'Expenses', 'Daily cash closing', 'Gold zakat calculator', 'Your gold is worth', 'Replacement gold', 'Slow pieces', 'Price alert', 'Your occasions', 'Season sales', 'Live showcase', 'Private album', 'Security', 'Staff', 'Message support', 'Prices', 'Server storage', 'About the app', 'Currency']) {
       final row = find.byKey(ValueKey('row_$r'));
       await t.ensureVisible(row);
       await t.tap(row);

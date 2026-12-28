@@ -142,7 +142,7 @@ void main() {
       await back();
       await back();
       await group('tools');
-      await open('بوصلة المواسم');
+      await open('مبيعات المواسم');
       await snap(t, '${tag}_6seasons');
       if (size == port) {
         await t.drag(find.byType(Scrollable).last, const Offset(0, -520));
