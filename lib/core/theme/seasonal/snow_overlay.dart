@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -46,11 +45,11 @@ class SnowField extends StatefulWidget {
   final int seed;
 
   /// Saudi app (2026-12-26): snow on every screen frame kept the phone drawing
-  /// the whole page without end. Here it moves [lightPerSecond] times a second
-  /// and stands still from a touch until [lightRest] after it, so a swipe or a
-  /// scroll has the phone to itself.
+  /// the whole page without end. Here it moves [lightPerSecond] times a second.
+  /// It keeps falling while a finger touches or scrolls the screen (2026-12-28:
+  /// standing still under the finger read as frozen snow).
   final bool light;
-  static const lightPerSecond = 20, lightRest = Duration(milliseconds: 400);
+  static const lightPerSecond = 20;
 
   /// Flakes per screen area (clamped to [minFlakes]..[maxFlakes]).
   static const minFlakes = 60, maxFlakes = 90, reducedFlakes = 24;
@@ -64,18 +63,16 @@ class _SnowFieldState extends State<SnowField> with SingleTickerProviderStateMix
   final _time = ValueNotifier<double>(0);
   Duration _last = Duration.zero;
   double _t = 0;
-  Timer? _steps, _rest;
+  Timer? _steps;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (widget.light) GestureBinding.instance.pointerRouter.addGlobalRoute(_onPointer);
     _run(true);
   }
 
   void _run(bool on) {
-    _rest?.cancel();
     if (widget.light) {
       _steps?.cancel();
       const step = 1 / SnowField.lightPerSecond;
@@ -85,15 +82,6 @@ class _SnowFieldState extends State<SnowField> with SingleTickerProviderStateMix
       _ticker.start();
     } else if (!on && _ticker.isActive) {
       _ticker.stop();
-    }
-  }
-
-  void _onPointer(PointerEvent e) {
-    if (e is PointerDownEvent) {
-      _run(false);
-    } else if (e is PointerUpEvent || e is PointerCancelEvent) {
-      _rest?.cancel();
-      _rest = Timer(SnowField.lightRest, () => _run(true));
     }
   }
 
@@ -110,9 +98,7 @@ class _SnowFieldState extends State<SnowField> with SingleTickerProviderStateMix
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    if (widget.light) GestureBinding.instance.pointerRouter.removeGlobalRoute(_onPointer);
     _steps?.cancel();
-    _rest?.cancel();
     _ticker.dispose();
     _time.dispose();
     super.dispose();

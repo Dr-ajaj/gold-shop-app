@@ -227,6 +227,22 @@ void main() {
       }
     });
 
+    testWidgets('light snow (Saudi) keeps falling while a finger is down or scrolling', (t) async {
+      await t.pumpWidget(const MaterialApp(home: SnowOverlay(enabled: true, light: true, child: SizedBox.expand())));
+      await t.pump(const Duration(milliseconds: 700));
+      double time() => (t.widget<CustomPaint>(find.byKey(const ValueKey('snowPaint'))).painter! as SnowPainter).time.value;
+      final g = await t.startGesture(const Offset(200, 300));
+      final before = time();
+      await t.pump(const Duration(milliseconds: 300));
+      await g.moveBy(const Offset(0, -120));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(time(), greaterThan(before + .4));
+      await g.up();
+      final up = time();
+      await t.pump(const Duration(milliseconds: 100));
+      expect(time(), greaterThan(up));
+    });
+
     testWidgets('snow pauses in the background; reduce motion → fewer flakes', (t) async {
       await t.pumpWidget(const MaterialApp(home: SnowOverlay(enabled: true, child: SizedBox.expand())));
       await t.pump(const Duration(milliseconds: 100));

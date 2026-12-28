@@ -69,7 +69,8 @@ void main() {
   testWidgets('save as draft, edit it, turn it into an invoice', (tester) async {
     final c = await _pump(tester, _showcase());
     final before = (await tester.runAsync(() => c.read(salesRepoProvider).watchSales().first))!.length;
-    expect(find.text('المسودات'), findsOneWidget);
+    // No drafts yet: no card at all.
+    expect(find.text('المسودات'), findsNothing);
 
     c.read(saleFormProvider.notifier).open(const SaleFormRequest.create());
     await tester.pump(const Duration(milliseconds: 500));
@@ -81,6 +82,7 @@ void main() {
     await _tap(tester, find.byKey(_draftBtn));
     var d = c.read(saleDraftsProvider).single;
     expect(d.weightText, '4.31');
+    expect(find.text('المسودات'), findsOneWidget);
     expect(d.priceAuto, isTrue);
     expect(c.read(saleFormProvider), isNull);
     // Not a sale: nothing reached the shop's data.
@@ -110,6 +112,8 @@ void main() {
     final s = sales.singleWhere((x) => x.id == c.read(openSaleCardProvider));
     expect(s.weight, 5);
     expect(s.receivedUsd, 700);
+    // The last draft became an invoice: the card is gone again.
+    expect(find.text('المسودات'), findsNothing);
     await tester.pump(const Duration(seconds: 5));
   });
 

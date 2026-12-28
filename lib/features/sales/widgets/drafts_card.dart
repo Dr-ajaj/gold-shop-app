@@ -22,6 +22,8 @@ class DraftsCard extends ConsumerWidget {
     if (!ref.watch(draftsEnabledProvider) || ref.watch(numbersMaskedProvider)) return const SizedBox.shrink();
     if (!ref.watch(currentRoleProvider.select((r) => r?.canAddSales ?? false))) return const SizedBox.shrink();
     final drafts = ref.watch(saleDraftsProvider);
+    // Shown only while there is at least one draft (2026-12-28).
+    if (drafts.isEmpty) return const SizedBox.shrink();
     final openId = ref.watch(saleFormProvider)?.draft?.id;
     void open(SaleDraft d, {required bool issue}) {
       ref.read(saleFormProvider.notifier).open(SaleFormRequest.draft(d, issue: issue));
@@ -32,11 +34,10 @@ class DraftsCard extends ConsumerWidget {
       key: const ValueKey('draftsCard'),
       semanticsLabel: tr('المسودات'),
       title: tr('المسودات'),
-      trailing: drafts.isEmpty ? null : Badge2('${drafts.length}', key: const ValueKey('draftsCount')),
+      trailing: Badge2('${drafts.length}', key: const ValueKey('draftsCount')),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (drafts.isEmpty) SmallText(tr('لا توجد مسودات. يمكنك حفظ أي عملية بيع كمسودة وإكمالها لاحقًا.')),
           for (final (i, d) in drafts.indexed) ...[
             if (i > 0) Divider(height: 24, thickness: .5, color: context.shop.line),
             _DraftRow(

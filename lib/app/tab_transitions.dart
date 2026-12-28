@@ -17,7 +17,11 @@ class FingerBranchContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bg = Theme.of(context).scaffoldBackgroundColor;
-    return FingerPager(
+    // Cut at the content area like [SlidingBranchContainer]: the pager's Stack
+    // clips only overflow from layout, not the pages' sideways paint shift, so
+    // a moving section (or a page pushed inside it) slid over the tab bar and
+    // the side rail.
+    return ClipRect(child: FingerPager(
       key: const ValueKey('tabSwipe'),
       index: order.indexOf(currentIndex),
       count: order.length,
@@ -27,7 +31,7 @@ class FingerBranchContainer extends StatelessWidget {
       canDrag: canDrag,
       onChanged: (i) => onBranch(order[i]),
       builder: (_, i) => ColoredBox(color: bg, child: children[order[i]]),
-    );
+    ));
   }
 }
 

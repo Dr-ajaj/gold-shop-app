@@ -94,7 +94,8 @@ void main() {
   testWidgets('a draft is saved with the shop and opens again', (t) async {
     final b = _backend();
     final c = await _pump(t, b, const SalesScreen());
-    expect(find.text('المسودات'), findsOneWidget);
+    // Hidden while there is no draft.
+    expect(find.text('المسودات'), findsNothing);
     c.read(saleFormProvider.notifier).open(const SaleFormRequest.create());
     await t.pumpAndSettle();
     await t.enterText(input('وزن القطعة بالجرام'), '4.31');
@@ -103,6 +104,7 @@ void main() {
     expect(b.drafts.draftsT.values.single.data['weight'], '4.31');
     expect(b.salesT, isEmpty);
     expect(c.read(saleDraftsProvider).single.weightText, '4.31');
+    expect(find.text('المسودات'), findsOneWidget);
     // Added on another device: shows by itself.
     b.drafts.draftsT['x'] = DraftRow(id: 'x', savedAt: DateTime(2030), data: const {'note': 'سوار من جهاز آخر', 'weight': '2'}, createdBy: 'u9');
     b.changed();
