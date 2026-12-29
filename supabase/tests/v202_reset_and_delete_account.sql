@@ -5,7 +5,11 @@
 -- the last owner, his own account and a hidden account are refused; a second
 -- owner makes the first deletable. «أنشئ الحساب بكلمة السر»: the developer
 -- makes a confirmed sign-in account for a member who never signed up; owners
--- refused; linked, existing, hidden and own e-mails refused.
+-- refused; linked, existing, hidden and own e-mails refused. «حذف» a device:
+-- owners refused; from the plain list (record + approvals, sessions cleared)
+-- and from the protected list (one approval; the record only with its last);
+-- a blocked one goes with its block, its hardware twin stays blocked; his own
+-- device in this session refused; it signs in again as a new one.
 \set ON_ERROR_STOP 1
 create or replace function pg_temp.as_user(p_sub uuid, p_sess uuid) returns void language plpgsql as $$
 begin
@@ -213,6 +217,89 @@ select pg_temp.reset();
 select pg_temp.check((select encrypted_password = extensions.crypt('other-pass', encrypted_password) from auth.users where id = :'u_new'), 'new password set');
 select pg_temp.check((select count(*) = 0 from private.staff_acts where fn = 'admin_create_member_account'), 'not a hub employee''s act');
 select pg_temp.check(not has_function_privilege('anon', 'public.admin_create_member_account(uuid, text)', 'execute'), 'anon cannot call it');
+
+-- ---------- «حذف» a device (admin_delete_device) ----------
+\set s_dev '00000000-0000-0000-0000-00000000dd01'
+\set s_o2 '00000000-0000-0000-0000-00000000dd02'
+set session_replication_role = replica;
+insert into public.client_devices (device_id, user_id, email, platform, label, hardware_id, blocked, blocked_reason) values
+  ('devPlainAAAAAAAAAAAA', :'u_owner2', 'owner2@x.com', 'android', 'Galaxy', null, false, null),
+  ('devTwoShopsBBBBBBBBB', :'u_owner2', 'owner2@x.com', 'web', null, null, false, null),
+  ('devBlockedCCCCCCCCCC', :'u_owner2', 'owner2@x.com', 'android', null, 'hwBLOCK123', true, 'سرقة'),
+  ('devTwinDDDDDDDDDDDDD', :'u_owner2', 'owner2@x.com', 'android', null, 'hwBLOCK123', true, 'سرقة'),
+  ('devMineEEEEEEEEEEEEE', :'u_dev', 'boss@x.com', 'web', null, null, false, null);
+insert into public.client_sessions (session_id, user_id, build, platform, device_id) values
+  (:'s_o2', :'u_owner2', 1, 'android', 'devPlainAAAAAAAAAAAA'),
+  (:'s_dev', :'u_dev', 1, 'web', 'devMineEEEEEEEEEEEEE');
+insert into public.device_approvals (shop_id, user_id, device_id, status) values
+  (:'shop', :'u_owner2', 'devPlainAAAAAAAAAAAA', 'approved'),
+  (:'shop', :'u_owner2', 'devTwoShopsBBBBBBBBB', 'approved'),
+  (:'shop2', :'u_owner2', 'devTwoShopsBBBBBBBBB', 'approved'),
+  (:'shop', :'u_owner2', 'devBlockedCCCCCCCCCC', 'blocked');
+set session_replication_role = origin;
+select id as a_two1 from public.device_approvals where shop_id = :'shop' and device_id = 'devTwoShopsBBBBBBBBB' \gset
+select id as a_two2 from public.device_approvals where shop_id = :'shop2' and device_id = 'devTwoShopsBBBBBBBBB' \gset
+
+-- anyone but the developer is refused
+select pg_temp.as_user(:'u_owner2', gen_random_uuid());
+select pg_temp.expect_err('select public.admin_delete_device(''devPlainAAAAAAAAAAAA'')', '42501');
+select pg_temp.expect_err('select private.admin_delete_device(''devPlainAAAAAAAAAAAA'', null)', '42501');
+select pg_temp.reset();
+select pg_temp.check(not has_function_privilege('anon', 'public.admin_delete_device(text, uuid)', 'execute'), 'anon cannot delete a device');
+
+-- refusals
+select pg_temp.as_user(:'u_dev', :'s_dev');
+select pg_temp.expect_err('select public.admin_delete_device()', '22023');
+select pg_temp.expect_err(format('select public.admin_delete_device(''devPlainAAAAAAAAAAAA'', %L)', :'a_two1'), '22023');
+select pg_temp.expect_err('select public.admin_delete_device(''devNoSuchFFFFFFFFFFF'')', 'P0002');
+select pg_temp.expect_err(format('select public.admin_delete_device(null, %L)', gen_random_uuid()), 'P0002');
+select pg_temp.expect_hint('select public.admin_delete_device(''devMineEEEEEEEEEEEEE'')', 'own_device');
+select pg_temp.reset();
+select pg_temp.check((select count(*) = 1 from public.client_devices where device_id = 'devMineEEEEEEEEEEEEE'), 'his own device stays');
+
+-- from the plain list: record, approvals and the session's link go
+select pg_temp.as_user(:'u_dev', :'s_dev');
+select public.admin_delete_device('devPlainAAAAAAAAAAAA') as d1 \gset
+select pg_temp.reset();
+select pg_temp.check((:'d1'::jsonb ->> 'device_deleted')::boolean and (:'d1'::jsonb ->> 'approvals')::int = 1
+  and not (:'d1'::jsonb ->> 'was_blocked')::boolean, 'plain delete result');
+select pg_temp.check((select count(*) = 0 from public.client_devices where device_id = 'devPlainAAAAAAAAAAAA'), 'device record gone');
+select pg_temp.check((select count(*) = 0 from public.device_approvals where device_id = 'devPlainAAAAAAAAAAAA'), 'its approval gone');
+select pg_temp.check((select device_id is null from public.client_sessions where session_id = :'s_o2'), 'session names no device now');
+select pg_temp.check((select count(*) = 1 from public.client_sessions where session_id = :'s_o2'), 'nobody signed out');
+select pg_temp.check((select count(*) = 1 from public.activity_log where entity = 'device' and action = 'delete' and shop_id = :'shop'
+  and details ->> 'label' = 'Galaxy' and details ->> 'email' = 'owner2@x.com'), 'a line in his shop');
+
+-- it signs in again: a new device
+select pg_temp.as_user(:'u_owner2', :'s_o2');
+select public.register_device('devPlainAAAAAAAAAAAA', 'android', 'Galaxy', 1, null);
+select pg_temp.reset();
+select pg_temp.check((select not blocked from public.client_devices where device_id = 'devPlainAAAAAAAAAAAA'), 'back as a new device');
+
+-- from the protected list: one approval; the record stays while another shop has one
+select pg_temp.as_user(:'u_dev', :'s_dev');
+select public.admin_delete_device(null, :'a_two1') as d2 \gset
+select pg_temp.reset();
+select pg_temp.check(not (:'d2'::jsonb ->> 'device_deleted')::boolean, 'record kept for the other shop');
+select pg_temp.check((select count(*) = 1 from public.device_approvals where device_id = 'devTwoShopsBBBBBBBBB' and id = :'a_two2'), 'other shop''s approval stays');
+select pg_temp.check((select count(*) = 1 from public.activity_log where entity = 'device' and entity_id = :'a_two1' and shop_id = :'shop'), 'one line, this shop');
+select pg_temp.as_user(:'u_dev', :'s_dev');
+select pg_temp.check((public.admin_delete_device(null, :'a_two2') ->> 'device_deleted')::boolean, 'last approval takes the record');
+select pg_temp.reset();
+select pg_temp.check((select count(*) = 0 from public.client_devices where device_id = 'devTwoShopsBBBBBBBBB'), 'record gone with its last approval');
+
+-- a blocked device goes with its block; its hardware twin stays blocked
+select pg_temp.as_user(:'u_dev', :'s_dev');
+select public.admin_delete_device('devBlockedCCCCCCCCCC') as d3 \gset
+select pg_temp.reset();
+select pg_temp.check((:'d3'::jsonb ->> 'was_blocked')::boolean, 'reported as blocked');
+select pg_temp.check((select count(*) = 0 from public.client_devices where device_id = 'devBlockedCCCCCCCCCC'), 'blocked record gone');
+select pg_temp.check((select blocked from public.client_devices where device_id = 'devTwinDDDDDDDDDDDDD'), 'twin still blocked');
+select pg_temp.as_user(:'u_owner2', gen_random_uuid());
+select public.register_device('devBlockedCCCCCCCCCC', 'android', null, 1, 'hwBLOCK123');
+select pg_temp.reset();
+select pg_temp.check((select blocked from public.client_devices where device_id = 'devBlockedCCCCCCCCCC'), 'same phone comes back blocked');
+select pg_temp.check((select count(*) = 0 from private.staff_acts where fn = 'admin_delete_device'), 'device delete not a hub employee''s act');
 
 select pg_temp.check(public.server_version() = 202, 'version');
 select 'ALL OK';

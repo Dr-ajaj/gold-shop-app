@@ -30,6 +30,20 @@
 --   characters (22023 weak_password). The password is never logged, kept in
 --   clear or returned. One line in the shop's activity_log (entity
 --   'account', action 'add'). Not in private.staff_acts.
+-- * admin_delete_device(device, approval): developer only, «حذف» in the
+--   hub's «الأجهزة». Give one of the two: p_device (a row of admin_devices,
+--   protection off) deletes that device record, with its approvals in every
+--   shop; p_approval (a row of admin_shop_devices, protection on) deletes
+--   that approval, and the device record too once no other shop has an
+--   approval for it. Sessions that named the device are cleared to «no
+--   device» (no dangling id). Nobody is signed out: the device signs in
+--   again as a new one (pending where the protection is on). A block goes
+--   with the deleted record: the hub warns before deleting a blocked
+--   device. Other ids of the same phone (same hardware) keep their own block,
+--   so a reinstall there is still blocked. Refuses: neither or both given
+--   (22023), the developer's own device in this session (42501 hint
+--   own_device), a device or approval not there (P0002). One line per shop
+--   in activity_log (entity 'device'). Not in private.staff_acts.
 -- * server_version() = 202.
 --
 -- Deletes no data on install. Safe to run twice. Not applied automatically.
@@ -185,8 +199,80 @@ grant execute on function private.admin_create_member_account(uuid, text) to aut
 revoke execute on function public.admin_create_member_account(uuid, text) from public, anon;
 grant execute on function public.admin_create_member_account(uuid, text) to authenticated;
 
+-- ---------------------------------------------------------------- 4. delete a device from «الأجهزة»
+
+create or replace function private.admin_delete_device(p_device text, p_approval uuid)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  a public.device_approvals; d public.client_devices; v_dev text; v_gone boolean := false;
+  v_blocked boolean := false; v_n int := 0; v_shops uuid[];
+begin
+  perform private.require_developer();
+  if (p_device is null) = (p_approval is null) then
+    raise exception 'give a device or an approval' using errcode = '22023';
+  end if;
+  if p_approval is not null then
+    select * into a from public.device_approvals where id = p_approval;
+    if a.id is null then raise exception 'device not found' using errcode = 'P0002'; end if;
+    v_dev := a.device_id;
+  else
+    v_dev := p_device;
+  end if;
+  select * into d from public.client_devices where device_id = v_dev for update;
+  if d.device_id is null and a.id is null then raise exception 'device not found' using errcode = 'P0002'; end if;
+  if exists (select 1 from public.client_sessions c
+             where c.session_id = private.session_id() and c.device_id = v_dev) then
+    raise exception 'own device' using errcode = '42501', hint = 'own_device';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('devices:' || coalesce(a.shop_id::text, v_dev), 0));
+
+  -- Which shops get a line: those it had an approval in, or its person's.
+  select array_agg(distinct x) into v_shops from (
+    select y.shop_id x from public.device_approvals y
+     where y.device_id = v_dev and (p_approval is null or y.id = p_approval)
+    union
+    select m.shop_id from public.members m
+     where p_approval is null and d.user_id is not null and m.user_id = d.user_id) z;
+  v_blocked := coalesce(d.blocked, false) or (a.id is not null and (a.status = 'blocked' or a.barred))
+    or (p_approval is null and exists (select 1 from public.device_approvals y
+          where y.device_id = v_dev and (y.status = 'blocked' or y.barred)));
+
+  if p_approval is not null then
+    delete from public.device_approvals where id = p_approval;
+    get diagnostics v_n = row_count;
+  else
+    select count(*) into v_n from public.device_approvals where device_id = v_dev;
+  end if;
+  -- The record goes with its last approval (or at once from the plain list).
+  if d.device_id is not null and (p_approval is null
+       or not exists (select 1 from public.device_approvals y where y.device_id = v_dev)) then
+    delete from public.client_devices where device_id = v_dev; -- its approvals go with it (on delete cascade)
+    v_gone := found;
+    update public.client_sessions set device_id = null where device_id = v_dev;
+  end if;
+
+  insert into public.activity_log (shop_id, user_id, email, action, entity, entity_id, details)
+  select s, (select auth.uid()), (select auth.jwt() ->> 'email'), 'delete', 'device', a.id,
+         jsonb_build_object('label', d.label, 'platform', d.platform, 'email', coalesce(d.email,
+           (select m.email from public.members m where m.shop_id = a.shop_id and m.user_id = a.user_id limit 1)),
+           'was_blocked', v_blocked, 'device_deleted', v_gone)
+  from unnest(coalesce(v_shops, '{}'::uuid[])) s
+  where exists (select 1 from public.shops x where x.id = s);
+  return jsonb_build_object('ok', true, 'device_deleted', v_gone, 'approvals', v_n,
+                            'was_blocked', v_blocked, 'shops', coalesce(to_jsonb(v_shops), '[]'::jsonb));
+end $$;
+
+create or replace function public.admin_delete_device(p_device text default null, p_approval uuid default null) returns jsonb
+language sql security invoker set search_path = '' as $$ select private.admin_delete_device(p_device, p_approval); $$;
+
+revoke execute on function private.admin_delete_device(text, uuid) from public, anon;
+grant execute on function private.admin_delete_device(text, uuid) to authenticated;
+revoke execute on function public.admin_delete_device(text, uuid) from public, anon;
+grant execute on function public.admin_delete_device(text, uuid) to authenticated;
+
 -- None is a hub employee's act (v186: «clearing» has no way in).
-delete from private.staff_acts where fn in ('storage_reset', 'admin_delete_member_account', 'admin_create_member_account');
+delete from private.staff_acts where fn in ('storage_reset', 'admin_delete_member_account', 'admin_create_member_account',
+                                         'admin_delete_device');
 
 create or replace function public.server_version() returns int
 language sql immutable set search_path = '' as $$ select 202 $$;
