@@ -179,6 +179,7 @@ const Map<String, String> english = {
   'الدخول بحساب Apple متاح بالنسخة المدفوعة': 'Apple sign-in is available in the paid version',
   'إنشاء حساب': 'Create account',
   'الإيميل': 'E-mail',
+  'تذكّرني': 'Remember me',
   'كلمة السر': 'Password',
   'دخول': 'Sign in',
   'عندي حساب': 'I have an account',

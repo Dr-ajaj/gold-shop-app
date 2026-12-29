@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart' show FilteringTextInputFormatter, LengthLimitingTextInputFormatter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:gold_shop_app/app/remember_me.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/config/env.dart';
@@ -296,11 +297,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     if (_error != null) _err(c),
                     if (_info != null) _infoText(c),
+                    if (!shop.saudiBase) ...[
                     const SizedBox(height: 14),
                     Opacity(
                       opacity: .85,
                       child: Text(tr('الدخول بحساب Apple متاح بالنسخة المدفوعة'), textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 12)),
                     ),
+                    ],
                   ] else ...[
                     Text(_signUp ? tr('إنشاء حساب') : tr('الدخول بالإيميل'), textAlign: TextAlign.center, style: h2),
                     const SizedBox(height: 14),
@@ -323,6 +326,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       onSubmitted: (_) => _submit(),
                       toggleKey: const ValueKey('loginPassEye'),
                     ), c),
+                    if (shop.saudiBase && !_signUp) ...[
+                      const SizedBox(height: 6),
+                      ValueListenableBuilder<bool>(
+                        valueListenable: RememberMe.on,
+                        builder: (context, on, _) => InkWell(
+                          key: const ValueKey('loginRemember'),
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => RememberMe.set(!on),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Row(children: [
+                              SizedBox(width: 28, height: 28, child: Checkbox(value: on, onChanged: (v) => RememberMe.set(v ?? true), activeColor: c.primary, checkColor: c.onPrimary)),
+                              const SizedBox(width: 6),
+                              Text(tr('تذكّرني'), style: TextStyle(color: c.value, fontSize: 14)),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    ],
                     if (_error != null) _err(c),
                     if (_info != null) _infoText(c),
                     const SizedBox(height: 14),

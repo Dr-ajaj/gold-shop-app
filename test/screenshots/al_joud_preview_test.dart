@@ -168,6 +168,12 @@ void main() {
       await pump(t, const LoginScreen(), dark: dark, role: null);
       await save(t, 'joud_login_$tag');
     });
+    testWidgets('sign-in e-mail form $tag', (t) async {
+      await pump(t, const LoginScreen(), dark: dark, role: null);
+      await t.tap(find.text('الدخول بالإيميل'));
+      await _settle(t);
+      await save(t, 'joud_login_email_$tag');
+    });
     testWidgets('about $tag', (t) async {
       await pump(t, const AboutPage(), dark: dark);
       await save(t, 'joud_about_$tag');

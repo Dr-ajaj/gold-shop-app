@@ -5,11 +5,13 @@ import 'data/sync/app_theme_choice.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
+import 'app/remember_me.dart';
 import 'app/back_history_stub.dart' if (dart.library.js_interop) 'app/back_history_web.dart';
 import 'core/config/env.dart';
 import 'core/config/shop_config.dart';
@@ -69,10 +71,19 @@ Future<void> main() async {
       url: shop.supabaseUrl,
       publishableKey: shop.supabaseAnonKey,
       // implicit: email links (reset / confirm) open in a browser that has no PKCE verifier
-      authOptions: const FlutterAuthClientOptions(authFlowType: AuthFlowType.implicit),
+      // Two shops on one server and one site (dr-ajaj.github.io) would share
+      // the browser's session; each Saudi-base shop keeps its own.
+      authOptions: FlutterAuthClientOptions(
+        authFlowType: AuthFlowType.implicit,
+        localStorage: shop.saudiBase && kIsWeb ? SharedPreferencesLocalStorage(persistSessionKey: 'sb-${shop.shopId}-auth-token') : null,
+      ),
     );
     final store = await openDeviceStore(shop.shopId);
     if (shop.saudiBase) {
+      await RememberMe.load(store);
+      if (!RememberMe.on.value && Supabase.instance.client.auth.currentSession != null) {
+        await Supabase.instance.client.auth.signOut(scope: SignOutScope.local);
+      }
       await AppLanguage.load(store);
       await RailPrefs.load(store);
       await AppThemeChoice.load(store);
