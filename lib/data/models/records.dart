@@ -450,13 +450,24 @@ class ActivityEntry {
     action: ActivityAction.fromKey(r['action'] as String),
     userId: r['user_id'] as String?,
     email: r['email'] as String?,
-    who: (r['email'] as String?)?.split('@').first ?? '—',
+    who: (r['email'] as String?)?.split('@').first ?? (r['entity'] == 'support_access' ? tr('الدعم الفني') : '—'),
     entity: r['entity'] as String?,
     entityId: r['entity_id'] as String?,
     details: ((r['details'] as Map?) ?? const {}).cast<String, Object?>(),
     summary: activitySummary(r['entity'] as String?, ((r['details'] as Map?) ?? const {}).cast<String, Object?>()),
   );
 }
+
+/// v199 «دخول الدعم» steps in سجل النشاط.
+String supportStepAr(String? step) => switch (step) {
+  'requested' => tr('طلب الدخول لإجراء تعديل'),
+  'approved' => tr('وافق على دخول الدعم الفني'),
+  'rejected' => tr('رفض دخول الدعم الفني'),
+  'expired' => tr('انتهت مهلة طلب الدعم بلا رد'),
+  'ended_cancelled' => tr('ألغى طلب الدخول'),
+  'ended_idle' => tr('انتهت جلسة الدعم بلا استخدام'),
+  _ => tr('انتهت جلسة الدعم وعاد التطبيق للعمل'),
+};
 
 /// Arabic one-liner from a trigger's `details` jsonb.
 String activitySummary(String? entity, Map<String, Object?> d) {
@@ -493,6 +504,8 @@ String activitySummary(String? entity, Map<String, Object?> d) {
     case 'display_pieces':
       if (row == null) return tr('المعروضات: تعديل');
       return tr('المعروضات: {0} · {1} جم', [row['name'], n(row['weight'])]);
+    case 'support_access':
+      return supportStepAr(d['step'] as String?);
     default:
       return (Terms.saudi ? _saudiEntities[entity] : null) ?? entity ?? '';
   }

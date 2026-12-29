@@ -30,6 +30,7 @@ import '../sync/sync_queue.dart';
 import '../storage/storage.dart';
 import '../chat/translator.dart';
 import '../support_chat/mic_recorder.dart';
+import '../support_consent/support_consent.dart';
 import '../support_chat/support_chat.dart';
 import '../sync/write_lock.dart';
 import '../watch.dart';
@@ -218,6 +219,7 @@ class SupabaseBackend {
     chat: HomeShop.saudi ? SupabaseChat(this) : null,
     daySummary: HomeShop.saudi ? SupabaseDaySummary(this) : null,
     devices: SupabaseDevices(this),
+    supportConsent: HomeShop.saudi ? SupabaseSupportConsent(client) : null,
     push: webPushSupported() ? SupabasePush(this) : null,
     deviceBackup: deviceBackup,
     restore: deviceBackup == null ? null : ShopRestore(shopId: hubShopId.isEmpty ? deviceBackup!.shopId : hubShopId, available: () => holdsNothing, send: restore),
@@ -1418,6 +1420,8 @@ class SupabaseAuthService implements AuthService {
       if (b.queue.pending > 0) await b.engine.syncNow().timeout(const Duration(seconds: 8));
     } catch (_) {}
     await _logAuth('logout');
+    // v199: the developer's visit ends with his sign-out (nothing for others).
+    if (HomeShop.saudi) await SupabaseSupportConsent(b.client).end().timeout(const Duration(seconds: 4), onTimeout: () {});
     try {
       await b.client.auth.signOut(scope: sb.SignOutScope.local);
     } catch (_) {}

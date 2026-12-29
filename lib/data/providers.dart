@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'contracts.dart';
 import 'storage/storage.dart';
 import 'support_chat/support_chat.dart';
+import 'support_consent/support_consent.dart';
 import 'push/push_service.dart';
 import 'fake/fake_backend.dart';
 import 'chat/chat.dart';
@@ -60,6 +61,7 @@ class DataBackend {
     this.chat,
     this.daySummary,
     this.devices,
+    this.supportConsent,
     this.push,
     this.deviceBackup,
     this.restore,
@@ -182,6 +184,9 @@ class DataBackend {
   /// «رسالة نهاية اليوم» (owner); null = not offered.
   final DaySummaryService? daySummary;
   final DevicesService? devices;
+
+  /// «دخول الدعم بموافقة المحل» (v199); null = not offered (Dar Dahab, demo).
+  final SupportConsentService? supportConsent;
 
   /// The daily encrypted copy kept on this device.
   final DeviceBackup? deviceBackup;
@@ -328,6 +333,7 @@ final shopDevicesProvider = FutureProvider.autoDispose<ShopDevices>((ref) async 
 });
 
 final chatProvider = Provider<ChatService?>((ref) => ref.watch(dataBackendProvider).chat);
+final supportConsentProvider = Provider<SupportConsentService?>((ref) => ref.watch(dataBackendProvider).supportConsent);
 final supportChatProvider = Provider<SupportChatService?>((ref) => ref.watch(dataBackendProvider).supportChat);
 final pushServiceProvider = Provider<PushService?>((ref) => ref.watch(dataBackendProvider).push);
 final deviceBackupProvider = Provider<DeviceBackup?>((ref) => ref.watch(dataBackendProvider).deviceBackup);

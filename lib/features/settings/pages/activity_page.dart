@@ -149,7 +149,7 @@ class _LogLine extends StatelessWidget {
                   TextSpan(
                     children: [
                       TextSpan(text: entry.who, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      TextSpan(text: ' $verb${entry.summary.isEmpty ? '' : ' · ${maskDigits(entry.summary)}'}'),
+                      TextSpan(text: entry.entity == 'support_access' ? ' · ${entry.summary}' : ' $verb${entry.summary.isEmpty ? '' : ' · ${maskDigits(entry.summary)}'}'),
                     ],
                   ),
                   style: const TextStyle(fontSize: 14),

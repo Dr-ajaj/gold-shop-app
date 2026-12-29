@@ -21,6 +21,9 @@ for t in supabase/tests/v*.sql; do
     if [ -n "$missing" ]; then echo "skip $(basename "$f") (no$missing)"; continue; fi
     $P -d gold_shop_test -f "$f" >/dev/null
   done
+  # The scenarios before v199 meet a developer who needs no shop's yes; v199's
+  # own test switches the yes back on.
+  $P -d gold_shop_test -c "do \$\$ begin if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'shops' and column_name = 'support_consent') then alter table public.shops alter column support_consent set default false; update public.shops set support_consent = false; end if; end \$\$"
   echo "== $(basename "$t")"
   $P -d gold_shop_test -f "$t" | grep -E "ALL OK|ok [0-9A-Z]{5}|ok CHECK"
 done

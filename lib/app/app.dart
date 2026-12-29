@@ -26,6 +26,7 @@ import 'package:gold_shop_app/features/settings/widgets/force_update_gate.dart';
 import 'package:gold_shop_app/features/settings/widgets/lock_gate.dart';
 import 'package:gold_shop_app/features/settings/widgets/write_lock_banner.dart';
 import 'package:gold_shop_app/features/storage/storage_banner.dart';
+import 'package:gold_shop_app/features/support_consent/support_gate.dart';
 import 'package:gold_shop_app/shops/registry.dart';
 
 class GoldShopApp extends ConsumerStatefulWidget {
@@ -136,7 +137,7 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
           // developer account until the owner allows tech support.
           child: NumberMaskScope(
             child: DisplayCurrencyScope(child: LiberationRibbon(
-              child: ForceUpdateGate(child: AppLockGate(child: LicenseGate(child: WriteLockBanner(child: StorageBanner(child: child!))))),
+              child: ForceUpdateGate(child: AppLockGate(child: SupportGate(child: LicenseGate(child: WriteLockBanner(child: StorageBanner(child: child!)))))),
             )),
           ),
         ))),
