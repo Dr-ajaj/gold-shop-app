@@ -1,6 +1,6 @@
 # The Al-Joud (مجوهرات الجود) app for Android, signed with the shops' own key, same number as the
 # web version. It publishes nothing: the APK waits on the branch «built-aljoud»
-# (one commit, replaced each time) until the owner says yes. Build 2.
+# (one commit, replaced each time) until the owner says yes. Build 3.
 name: Al-Joud Android
 
 on:
