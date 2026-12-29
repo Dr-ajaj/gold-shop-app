@@ -71,13 +71,13 @@ end $$;
 -- ---------- before any request: nothing of the shop ----------
 select pg_temp.dev();
 select pg_temp.check(public.support_state() ->> 'status' = 'none' and (public.support_state() ->> 'on')::boolean, 'no request yet');
-select pg_temp.check(not private.is_developer(), 'no developer rights');
+select pg_temp.check(private.is_developer(), 'is_developer stays (hub controls), shop data still closed');
 select pg_temp.check(not private.is_member(:'shop'), 'his member row does not let him in');
 select pg_temp.check(not private.has_role(:'shop', array['owner']), 'no owner role either');
 select pg_temp.check((select count(*) = 0 from public.customers), 'no customers to read');
 select pg_temp.check((public.access_status() ->> 'developer')::boolean, 'access_status still says developer');
 select pg_temp.check((public.access_status() ->> 'support_waiting')::boolean, '… and that he waits');
-select pg_temp.check(not private.is_developer(), 'the probe ends with access_status');
+select pg_temp.check(not private.is_member(:'shop'), 'the probe ends with access_status');
 select pg_temp.expect_err(format('insert into public.customers (shop_id, name) values (%L, %L)', :'shop', 'x'), '42501');
 
 -- ---------- request → yes → in, the shop paused ----------
@@ -86,7 +86,7 @@ select pg_temp.check(public.support_request() ->> 'status' = 'pending', 'a secon
 select pg_temp.reset();
 select pg_temp.check((select count(*) = 1 from public.support_sessions), 'one row');
 select pg_temp.dev();
-select pg_temp.check(not private.is_developer(), 'still nothing while it waits');
+select pg_temp.check(not private.is_member(:'shop'), 'still nothing while it waits');
 select pg_temp.expect_err(format('select public.support_answer(%L, true)', pg_temp.last_id()), '42501');
 select pg_temp.seller();
 select pg_temp.check(public.support_state() -> 'ask' = 'null'::jsonb, 'sales are not asked');
@@ -110,7 +110,7 @@ select pg_temp.check(public.support_beat(true) ->> 'status' = 'approved', 'heart
 
 -- ---------- sign-out → the shop goes on ----------
 select pg_temp.check(public.support_end() ->> 'status' = 'ended', 'signed out');
-select pg_temp.check(not private.is_developer() and (select count(*) = 0 from public.customers), 'locked again');
+select pg_temp.check((select count(*) = 0 from public.customers), 'locked again');
 select pg_temp.owner();
 select pg_temp.check(not (public.support_state() ->> 'paused')::boolean, 'the owner''s app goes on');
 select pg_temp.seller();
@@ -123,7 +123,7 @@ select pg_temp.manager();
 select pg_temp.check(public.support_answer(pg_temp.last_id(), false) -> 'ask' = 'null'::jsonb, 'the manager says no');
 select pg_temp.dev();
 select pg_temp.check(public.support_state() ->> 'status' = 'rejected', 'developer: rejected');
-select pg_temp.check(not private.is_developer() and (select count(*) = 0 from public.customers), 'stays out');
+select pg_temp.check((select count(*) = 0 from public.customers), 'stays out');
 select pg_temp.owner();
 select pg_temp.check(not (public.support_state() ->> 'paused')::boolean, 'no pause after a no');
 
@@ -148,7 +148,7 @@ select public.support_answer(pg_temp.last_id(), true);
 select pg_temp.reset();
 update public.support_sessions set last_seen_at = now() - interval '6 minutes' where id = pg_temp.last_id();
 select pg_temp.dev();
-select pg_temp.check(not private.is_developer(), 'a closed app has no rights at once');
+select pg_temp.check(not private.is_member(:'shop'), 'a closed app has no rights at once');
 select pg_temp.check(public.support_state() ->> 'end_reason' = 'closed', 'closed → ended');
 select public.support_request();
 select pg_temp.owner();
