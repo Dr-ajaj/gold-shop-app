@@ -87,11 +87,9 @@ grant execute on function private.developer_identity(), private.support_live(uui
   private.support_consent_on(uuid), private.support_blocked(uuid) to authenticated;
 
 -- As in v186, and at a shop that wants its yes only with one.
-create or replace function private.is_developer()
-returns boolean language sql stable security definer set search_path = '' as $$
-  select (private.developer_identity() and not private.support_blocked(null))
-    or private.staff_acting();
-$$;
+-- 2026-12-29 (Christine): is_developer() is NOT changed here, so the hub, which signs in to
+-- the shop server as the developer, keeps its licence/trial/member controls. Only shop data
+-- (is_member / has_role) waits for the shop's yes.
 
 -- As in v175 + not private.support_blocked(p_shop).
 create or replace function private.is_member(p_shop uuid)
