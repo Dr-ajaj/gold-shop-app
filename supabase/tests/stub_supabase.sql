@@ -7,7 +7,15 @@ do $$ begin
 end $$;
 create schema auth;
 create table auth.users (id uuid primary key default gen_random_uuid(), email text, email_confirmed_at timestamptz, created_at timestamptz default now(),
-  encrypted_password text, updated_at timestamptz default now());
+  encrypted_password text, updated_at timestamptz default now(),
+  -- the rest of what GoTrue keeps per user (v202 writes them for a new account)
+  instance_id uuid, aud varchar(255), role varchar(255), raw_app_meta_data jsonb, raw_user_meta_data jsonb,
+  confirmation_token varchar(255), recovery_token varchar(255), email_change_token_new varchar(255), email_change varchar(255));
+-- Supabase's sign-in identities (one 'email' row per e-mail account).
+create table auth.identities (id uuid primary key default gen_random_uuid(), provider_id text not null,
+  user_id uuid not null references auth.users (id) on delete cascade, identity_data jsonb not null, provider text not null,
+  last_sign_in_at timestamptz, created_at timestamptz, updated_at timestamptz,
+  email text generated always as (lower(identity_data ->> 'email')) stored, unique (provider_id, provider));
 -- Supabase keeps sessions / refresh tokens here (refresh_tokens.user_id is varchar there too).
 create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid not null);
 create table auth.refresh_tokens (id bigserial primary key, token text, user_id varchar(255), session_id uuid);
