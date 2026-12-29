@@ -1,5 +1,7 @@
 import 'package:gold_shop_app/features/chat/chat_pages.dart';
 import 'package:gold_shop_app/features/chat/chat_providers.dart';
+import 'package:gold_shop_app/features/support_chat/support_chat_page.dart';
+import 'package:gold_shop_app/features/support_chat/support_notice.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -70,7 +72,7 @@ class AccountChip extends ConsumerWidget {
             children: [
               Badge(
                 key: const ValueKey('chatDot'),
-                isLabelVisible: ref.watch(chatUnreadProvider) > 0,
+                isLabelVisible: ref.watch(chatUnreadProvider) > 0 || ref.watch(supportAcceptedProvider),
                 backgroundColor: c.danger,
                 smallSize: 9,
                 child: CircleAvatar(
@@ -154,6 +156,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
             if (sync != null) ...[const SizedBox(height: 16), const SyncChip(expand: true)],
             const SizedBox(height: 16),
             const _LanguageRow(),
+            const _SupportAcceptedRow(),
             const _ChatRow(),
             AccountCard(email: u.email),
             const SizedBox(height: 4),
@@ -224,6 +227,32 @@ class _LanguageRow extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// «تم قبول طلبك، تفضل إلى المحادثة» while an accepted chat is not opened yet.
+class _SupportAcceptedRow extends ConsumerWidget {
+  const _SupportAcceptedRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(supportAcceptedProvider)) return const SizedBox.shrink();
+    final c = context.shop;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: ListTile(
+        key: const ValueKey('supportAccepted'),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+        shape: StadiumBorder(side: BorderSide(color: c.primary, width: .8)),
+        leading: Badge(smallSize: 9, backgroundColor: c.danger, child: Icon(Icons.support_agent_rounded, color: c.primary)),
+        title: Text(supportAcceptedText, style: TextStyle(color: c.value, fontWeight: FontWeight.w700, fontSize: 14)),
+        onTap: () {
+          final nav = Navigator.of(context, rootNavigator: true);
+          nav.pop();
+          nav.push(MaterialPageRoute<void>(builder: (_) => const SupportChatPage()));
+        },
       ),
     );
   }

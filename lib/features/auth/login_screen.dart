@@ -10,6 +10,7 @@ import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/widgets/widgets.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/showcase.dart';
+import 'package:gold_shop_app/features/auth/device_help_box.dart';
 
 /// Login gate (prototype `#login`): shimmering logo, Google button, e-mail
 /// form, muted Apple note. Nothing else of the app is reachable before this.
@@ -200,6 +201,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ],
                     const SizedBox(height: 16),
+                    if (blocked && auth?.deviceState == 'pending' && ref.watch(deviceHelpProvider) != null) ...[
+                      const DeviceHelpBox(),
+                      const SizedBox(height: 10),
+                    ],
                     if (blocked && (auth?.deviceState ?? 'ok') != 'ok') ...[
                       PillButton(
                         key: const ValueKey('blockedRecheck'),

@@ -11,6 +11,7 @@ import '../sync/whats_new_store.dart';
 import '../storage/storage.dart';
 import '../support_chat/support_chat.dart';
 import '../support_chat/support_session.dart';
+import '../devices/device_help.dart';
 import '../push/push_service.dart';
 import '../sync/write_lock.dart';
 import '../watch.dart';
@@ -127,6 +128,7 @@ class FakeBackend {
   late final FakeStorageService storage;
   late final FakeSupportChat supportChat;
   late final FakeSupportSessions supportSessions;
+  late final FakeDeviceHelp deviceHelp = FakeDeviceHelp(clock: () => clock.now());
   late final FakeDevices devices;
   late final FakeScrap scrap;
   late final FakeWorkshops workshops;
