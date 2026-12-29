@@ -357,7 +357,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     if (demo) ...[
                       const SizedBox(height: 14),
                       Text(
-                        tr('حسابات التجربة:\nabdulrahman@dardahab.com (المدير)\nsamer@dardahab.com (تسجيل مبيعات فقط)\nlayla@dardahab.com (مشاهدة التقارير)\nأي كلمة سر'),
+                        HomeShop.saudi
+                            ? tr('حسابات التجربة:\n{0} (المدير)\n{1} (تسجيل مبيعات فقط)\n{2} (مشاهدة التقارير)\nأي كلمة سر', [neutralSample.owner, neutralSample.sales, neutralSample.viewer])
+                            : tr('حسابات التجربة:\nabdulrahman@dardahab.com (المدير)\nsamer@dardahab.com (تسجيل مبيعات فقط)\nlayla@dardahab.com (مشاهدة التقارير)\nأي كلمة سر'),
                         textAlign: TextAlign.center,
                         style: TextStyle(color: c.label, fontSize: 12, height: 1.8),
                       ),

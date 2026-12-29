@@ -55,7 +55,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
     if (isPhoneLandscape(context)) return _landscape(context, canBuy: canBuy, showBuy: showBuy, showEx: showEx);
     const h = EdgeInsets.symmetric(horizontal: 16);
     // «شهري» (Saudi app): the header carries the month and its net.
-    final hideBar = ref.watch(monthBarHiddenProvider);
+    final hideBar = ref.watch(_noMonthBarProvider);
     return ColoredBox(
       color: c.bg,
       child: SafeArea(
@@ -125,7 +125,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
       // The keyboard takes half the height: the bar steps aside meanwhile.
       child: LayoutBuilder(builder: (context, k) => Column(
         children: [
-          if (k.maxHeight > 280) LandHomeBar(showNet: !showBuy && !showEx && !ref.watch(monthBarHiddenProvider)),
+          if (k.maxHeight > 280) LandHomeBar(showNet: !showBuy && !showEx && !ref.watch(_noMonthBarProvider)),
           Expanded(
             child: LandPanes(
               endController: _scroll,
@@ -190,7 +190,7 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Padding(padding: EdgeInsets.symmetric(horizontal: 24), child: HomeHeader(compact: true)),
-                if (!showBuy && !showEx && !ref.watch(monthBarHiddenProvider)) const MonthNetBar(),
+                if (!showBuy && !showEx && !ref.watch(_noMonthBarProvider)) const MonthNetBar(),
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, k) {
@@ -251,6 +251,11 @@ class _SalesScreenState extends ConsumerState<SalesScreen> {
     );
   }
 }
+
+/// No month bar: the Saudi base app has none at all (owner, 2026-12-28; the
+/// header pill shows the date and its net), and elsewhere «شهري» hides it
+/// where the header carries the month ([monthBarHiddenProvider]).
+final _noMonthBarProvider = Provider<bool>((ref) => HomeShop.saudi || ref.watch(monthBarHiddenProvider));
 
 class _BarDelegate extends SliverPersistentHeaderDelegate {
   const _BarDelegate();

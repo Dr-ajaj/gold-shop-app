@@ -231,6 +231,20 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                   ],
                 ),
               ),
+              // Saudi base in the Syrian pound: the small «≈ \$» line under
+              // each lira gram price on «أسعار اليوم» (owner, 2026-12-28).
+              if (HomeShop.saudi && prefs.displayCurrency == DisplayCurrency.syp)
+                ListCard(
+                  children: [
+                    ToggleRow(
+                      key: const ValueKey('prUsdHint'),
+                      title: tr('إظهار السعر التقريبي بالدولار'),
+                      subtitle: tr('سطر «≈ \$» الصغير تحت سعر الغرام بالليرة'),
+                      value: prefs.showUsdHint,
+                      onChanged: (v) => save(prefs.withUsdHint(v)),
+                    ),
+                  ],
+                ),
               if (screenThemes.isNotEmpty)
                 ShopCard(
                   child: Column(
@@ -251,13 +265,13 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                     ],
                   ),
                 ),
-              if (Terms.saudi && ref.watch(currentRoleProvider) == Role.owner && ref.watch(featureOpenProvider(Features.priceScreen)))
+              if (HomeShop.saudi && ref.watch(currentRoleProvider) == Role.owner && ref.watch(featureOpenProvider(Features.priceScreen)))
                 ListCard(
                   children: [
                     ListRow(
                       key: const ValueKey('prBoard'),
                       leading: const IconBox(Icons.connected_tv_rounded, gold: true),
-                      title: tr('شاشة الأسعار (مبدئي)'),
+                      title: tr('شاشة الأسعار'),
                       subtitle: tr('أسعار الذهب على شاشة المحل'),
                       trailing: PillButton(tr('فتح'), size: BtnSize.xs, kind: BtnKind.ghost, onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PriceBoardPage()))),
                     ),

@@ -36,7 +36,12 @@ class PricesCard extends ConsumerWidget {
     // Prices already shown in the display currency need no second line.
     final conv = LocalCur.showcase ? null : fx?.pick(ps!.convSide);
     final fxUnit = saudi ? _dollarUnit : null;
+    // Syrian pound on the Saudi base: the lira sits beside each number, small
+    // (owner, 2026-12-28), so the dollar row's labels carry no unit.
+    final liraSide = HomeShop.saudi && !AppMarket.saudi && fxUnit == null;
     final unit = fxUnit != null ? fxUnit.$1 : mode == LiraMode.oldLira ? tr('ل.س قديمة') : tr('ل.س جديدة');
+    // «إظهار السعر التقريبي بالدولار» (prices settings; on unless switched off).
+    final usdHint = ref.watch(shopSettingsProvider.select((s) => s.value?.showUsdHint ?? true));
     return SnowCap(
       seed: 'pricesCard',
       child: GCard(
@@ -63,13 +68,13 @@ class PricesCard extends ConsumerWidget {
               onTap: ps == null ? null : () => openKaratPicker(context, ref),
               semanticsLabel: tr('اختيار العيار'),
               pill: _KPill(label: tr('عيار {0}', [karat]), chevron: true),
-              a: _PriceValue(k: tx('شراء / غ', 'شراء / جم'), usd: p?.usdBuy, syp: LocalCur.showcase ? null : p?.sypBuy, conv: conv, mode: mode),
-              b: _PriceValue(k: tx('مبيع / غ', 'بيع / جم'), usd: p?.usdSell, syp: LocalCur.showcase ? null : p?.sypSell, conv: conv, mode: mode),
+              a: _PriceValue(k: tx('شراء / غ', 'شراء / جم'), usd: p?.usdBuy, syp: LocalCur.showcase ? null : p?.sypBuy, conv: conv, mode: mode, usdHint: usdHint),
+              b: _PriceValue(k: tx('مبيع / غ', 'بيع / جم'), usd: p?.usdSell, syp: LocalCur.showcase ? null : p?.sypSell, conv: conv, mode: mode, usdHint: usdHint),
             ),
             _PRow(
               pill: _KPill(label: tr('الدولار'), usd: true),
-              a: _FxValue(k: tr('شراء ({0})', [unit]), v: fxUnit != null ? fxUnit.$2 : fx?.buy, mode: mode, sar: saudi),
-              b: _FxValue(k: tx('مبيع ($unit)', tr('بيع ({0})', [unit])), v: fxUnit != null ? fxUnit.$3 : fx?.sell, mode: mode, sar: saudi),
+              a: _FxValue(k: liraSide ? tr('شراء') : tr('شراء ({0})', [unit]), v: fxUnit != null ? fxUnit.$2 : fx?.buy, mode: mode, sar: saudi, lira: liraSide),
+              b: _FxValue(k: liraSide ? tx('مبيع', 'بيع') : tx('مبيع ($unit)', tr('بيع ({0})', [unit])), v: fxUnit != null ? fxUnit.$3 : fx?.sell, mode: mode, sar: saudi, lira: liraSide),
             ),
             if (ps != null && !ps.hasPrices) SmallText(tx('لا توجد أسعار محفوظة بعد', 'لا توجد أسعار محفوظة بعد'), color: c.label),
             if (ps?.fallbackNotice != null) SmallText(ps!.fallbackNotice!, key: const ValueKey('fxFallback'), color: c.label),
@@ -309,11 +314,14 @@ const _sarBuy = 3.74, _sarSell = 3.76;
 String _rateText(double v) => v < 1 ? v.toStringAsFixed(3) : f2(v);
 
 class _PriceValue extends StatelessWidget {
-  const _PriceValue({required this.k, required this.usd, required this.conv, required this.mode, this.syp, this.size = 19});
+  const _PriceValue({required this.k, required this.usd, required this.conv, required this.mode, this.syp, this.size = 19, this.usdHint = true});
   final String k;
   final double? usd, conv, syp;
   final LiraMode mode;
   final double size;
+
+  /// The small «≈ \$» line under the lira (Saudi base, Syrian pound).
+  final bool usdHint;
 
   @override
   Widget build(BuildContext context) {
@@ -330,9 +338,9 @@ class _PriceValue extends StatelessWidget {
           Text(k, style: TextStyle(fontSize: 11, color: c.label, height: 1.2)),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: FittedBox(fit: BoxFit.scaleDown, child: NumText(tr('{0} ل.س', [liraNumText(syp, mode)]), size: size)),
+            child: FittedBox(fit: BoxFit.scaleDown, child: _LiraPrice(syp, mode: mode, size: size)),
           ),
-          if (usd != null)
+          if (usd != null && usdHint)
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: Text(
@@ -387,9 +395,32 @@ class _LocalPrice extends StatelessWidget {
   );
 }
 
+/// The lira number in full size, «ل.س» small on its left (as [_LocalPrice]).
+class _LiraPrice extends StatelessWidget {
+  const _LiraPrice(this.amount, {required this.mode, required this.size});
+  final double amount, size;
+  final LiraMode mode;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    textDirection: appDirection,
+    crossAxisAlignment: CrossAxisAlignment.baseline,
+    textBaseline: TextBaseline.alphabetic,
+    children: [
+      LiraNum(amount, mode: mode, size: size),
+      const SizedBox(width: 4),
+      Text(tr('ل.س'), style: TextStyle(fontSize: size * .55, color: context.shop.label, fontWeight: FontWeight.w500)),
+    ],
+  );
+}
+
 class _FxValue extends StatelessWidget {
-  const _FxValue({required this.k, required this.v, required this.mode, this.sar = false});
+  const _FxValue({required this.k, required this.v, required this.mode, this.sar = false, this.lira = false});
   final bool sar;
+
+  /// The rate with «ل.س» small on its left (Saudi base, Syrian pound).
+  final bool lira;
   final String k;
   final double? v;
   final LiraMode mode;
@@ -403,7 +434,13 @@ class _FxValue extends StatelessWidget {
         Text(k, style: TextStyle(fontSize: 11, color: c.label, height: 1.2)),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: v == null ? const NumText('—') : sar ? NumText(_rateText(v!), size: 18) : LiraNum(v!, mode: mode, size: 18),
+          child: v == null
+              ? const NumText('—')
+              : sar
+              ? NumText(_rateText(v!), size: 18)
+              : lira
+              ? FittedBox(fit: BoxFit.scaleDown, child: _LiraPrice(v!, mode: mode, size: 18))
+              : LiraNum(v!, mode: mode, size: 18),
         ),
       ],
     );
@@ -423,6 +460,7 @@ Future<void> openKaratPicker(BuildContext context, WidgetRef ref) async {
         final sel = ref.watch(selKaratProvider);
         final mode = ref.watch(liraModeProvider);
         final conv = LocalCur.showcase ? null : ps?.fx?.pick(ps.convSide);
+        final usdHint = ref.watch(shopSettingsProvider.select((s) => s.value?.showUsdHint ?? true));
         return Column(
           children: [
             for (final k in karats)
@@ -454,6 +492,7 @@ Future<void> openKaratPicker(BuildContext context, WidgetRef ref) async {
                                 conv: conv,
                                 mode: mode,
                                 size: 16,
+                                usdHint: usdHint,
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -465,6 +504,7 @@ Future<void> openKaratPicker(BuildContext context, WidgetRef ref) async {
                                 conv: conv,
                                 mode: mode,
                                 size: 16,
+                                usdHint: usdHint,
                               ),
                             ),
                             SizedBox(

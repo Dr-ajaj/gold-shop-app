@@ -96,6 +96,8 @@ class LandHomeBar extends ConsumerWidget {
 /// «شو الجديد» chip before that while a release video waits).
 /// While a seasonal theme is on, the «ثلج» switch sits before the badge and
 /// the account chip takes the room left (so nothing overflows on phones).
+/// The Saudi base app has no free-version badge (his word, 2026-12-28): a
+/// trial shop sees its days left in «الإعدادات» instead ([TrialChip]).
 Widget _chips(BuildContext context, {required bool themed}) => Row(
   children: themed
       ? [
@@ -103,7 +105,7 @@ Widget _chips(BuildContext context, {required bool themed}) => Row(
           const WhatsNewChip(),
           const UpdateChip(),
           const SnowToggle(),
-          FreeBadge(onTap: () => _openFreeVersion(context)),
+          if (!HomeShop.saudi) FreeBadge(onTap: () => _openFreeVersion(context)),
         ]
       : [
           // Expanded + Align (not Flexible + Spacer): the chips after it stay
@@ -111,7 +113,7 @@ Widget _chips(BuildContext context, {required bool themed}) => Row(
           const Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: _AccountAndPeriod())),
           const WhatsNewChip(),
           const UpdateChip(),
-          FreeBadge(onTap: () => _openFreeVersion(context)),
+          if (!HomeShop.saudi) FreeBadge(onTap: () => _openFreeVersion(context)),
         ],
 );
 

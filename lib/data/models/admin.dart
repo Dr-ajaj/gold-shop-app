@@ -59,6 +59,16 @@ class LicenseInfo {
   /// license until a date), or paid for good (a permanent license).
   String get copyKindAr => plan == 'trial' ? tr('تجريبية') : (type == LicenseType.until ? tr('مدفوعة شهرية') : tr('مدفوعة دائمة'));
 
+  /// Days left of a trial copy after [today] (`yyyy-MM-dd`): 0 on its last
+  /// day, null when the copy is not a trial with an end date.
+  int? trialDaysLeft(String today) {
+    if (plan != 'trial' || type != LicenseType.until || until == null) return null;
+    final end = DateTime.tryParse(until!), now = DateTime.tryParse(today);
+    if (end == null || now == null) return null;
+    final d = DateTime.utc(end.year, end.month, end.day).difference(DateTime.utc(now.year, now.month, now.day)).inDays;
+    return d < 0 ? 0 : d;
+  }
+
   /// Active (not blocked) members right now (server answer; null when unknown).
   final int? membersUsed;
 

@@ -1,5 +1,6 @@
 import 'package:gold_shop_app/core/layout/direction.dart';
 import 'package:gold_shop_app/features/branches/owner_panel.dart';
+import 'package:gold_shop_app/features/settings/widgets/trial_chip.dart';
 import 'package:gold_shop_app/features/branches/transfer_page.dart';
 import 'package:gold_shop_app/features/branches/branches_page.dart';
 import 'package:gold_shop_app/features/diamond/album_page.dart';
@@ -289,7 +290,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(shop.nameAr, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: c.value)),
+                      // A trial copy: its days left beside the name (Saudi base).
+                      Row(
+                        children: [
+                          Flexible(child: Text(shop.nameAr, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17, color: c.value))),
+                          const SizedBox(width: 8),
+                          const TrialChip(),
+                        ],
+                      ),
                       Text(user == null ? '—' : '${user.displayName} · ${user.email}', key: const ValueKey('setWho'), textDirection: TextDirection.ltr, textAlign: startSide, style: TextStyle(fontSize: 13, color: c.label)),
                       const SizedBox(height: 4),
                       if (role != null)
