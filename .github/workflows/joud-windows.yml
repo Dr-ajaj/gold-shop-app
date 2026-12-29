@@ -1,0 +1,69 @@
+# The Al-Joud (مجوهرات الجود) app for Windows (installer + zip), same number as
+# the Android and web builds. It publishes nothing: the files wait on the branch
+# «built-aljoud-win» (one commit, replaced each time). Build 1.
+name: Al-Joud Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/joud-trial-1228]
+    paths: ['.github/workflows/joud-windows.yml']
+
+concurrency:
+  group: joud-windows
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  SHOP: al_joud
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: dart tool/shop_identity.dart
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - name: Multi-size Windows icon
+        run: |
+          python -m pip install --quiet pillow
+          python tool/make_app_icon.py $env:SHOP --ico-only
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build Windows
+        run: |
+          $full = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)').Matches[0].Groups[1].Value
+          $env:VERSION = $full.Split('+')[0]; $env:BUILD = $full.Split('+')[1]
+          "VERSION=$env:VERSION" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          flutter build windows --release "--dart-define=SHOP=$env:SHOP" "--dart-define=APP_BUILD=$env:BUILD"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Zip and installer
+        run: |
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          $dir = (Resolve-Path 'build/windows/x64/runner/Release').Path
+          Compress-Archive -Path "$dir\*" -DestinationPath "out/$env:SHOP-$env:VERSION-windows.zip" -Force
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
+          $shopJson = Get-Content "shops/$env:SHOP/shop.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+          $exe = (Get-ChildItem -Path $dir -Filter *.exe | Select-Object -First 1).Name
+          & $iscc "/DAppName=$($shopJson.name_en)" "/DAppVersion=$env:VERSION" "/DAppExe=$exe" "/DSourceDir=$dir" "/DOutDir=$((Resolve-Path out).Path)" "/DOutName=$env:SHOP-$env:VERSION-setup" "/DAppId=$env:SHOP" distribution/windows/installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem out | Format-Table Name, Length
+      - name: Keep it on a branch
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out && git init -q -b built-aljoud-win && git add -A
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Al-Joud Windows $VERSION"
+          git push -q -f "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" built-aljoud-win
