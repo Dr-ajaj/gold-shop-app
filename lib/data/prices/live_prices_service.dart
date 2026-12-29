@@ -176,7 +176,7 @@ class LivePricesService implements PricesService {
       // Snapshots were pulled by [server]; the listener already shows them.
       if (r.goldOk) _set(_state.copyWith(goldStatus: SourceStatus.ok));
       if (r.fxOk) {
-        final pref = settings.current.pricesSource;
+        final pref = _fxPref;
         final want = pref == PricesSourcePref.telegram ? 'telegram' : 'sp_today';
         final notice = (r.fxSource == null || r.fxSource == want) ? null : tr('تعذّر {0} — الصرف من {1}', [pref.labelAr, pref == PricesSourcePref.telegram ? PricesSourcePref.site.labelAr : PricesSourcePref.telegram.labelAr]);
         _set(_state.copyWith(fxStatus: SourceStatus.ok, fallbackNotice: () => notice));
@@ -251,10 +251,14 @@ class LivePricesService implements PricesService {
     }
   }
 
+  /// The dollar source: the shop's choice; always الليرة اليوم on the Saudi
+  /// base, whose Syrian market offers no choice (and no Telegram).
+  PricesSourcePref get _fxPref => HomeShop.saudi ? PricesSourcePref.site : settings.current.pricesSource;
+
   /// USD/SYP from the chosen source ([ShopSettings.pricesSource]); when it
   /// fails the other source is tried and [PricesState.fallbackNotice] is set.
   Future<void> _refreshFx() async {
-    final pref = settings.current.pricesSource;
+    final pref = _fxPref;
     final order = pref == PricesSourcePref.telegram
         ? [PricesSourcePref.telegram, PricesSourcePref.site]
         : [PricesSourcePref.site, PricesSourcePref.telegram];

@@ -21,6 +21,14 @@ String freshness(DateTime? at, DateTime now, {bool manual = false}) {
 /// The one line of «الأسعار ومصدرها» when the plan has no automatic prices.
 String get manualOnlyLine => tx('تُدخل الأسعار يدوياً كل يوم. التحديث التلقائي متاح في النسخة الكاملة.', 'تُدخل الأسعار يدوياً كل يوم. التحديث التلقائي متاح في النسخة الكاملة.');
 
+/// The Syrian metals authority, source of the gold lira price of a Syrian
+/// shop on the Saudi base.
+String get pmaName => tr('الهيئة العامة لإدارة المعادن الثمينة');
+
+/// «مصدر الأسعار» of a Syrian shop on the Saudi base, in place of the
+/// site / Telegram choice.
+String get pmaSourceLine => tr('المصدر: {0}', [pmaName]);
+
 /// الأسعار ومصدرها.
 class PricesPage extends ConsumerStatefulWidget {
   const PricesPage({super.key});
@@ -54,6 +62,10 @@ class _PricesPageState extends ConsumerState<PricesPage> {
     final alertsOn = ref.watch(featureOpenProvider(Features.priceAlerts)) && (ref.watch(currentRoleProvider)?.canEditSettings ?? false);
     // «تحديث الأسعار التلقائي» (plan): closed → prices are typed by hand.
     final auto = ref.watch(featureOpenProvider(Features.autoPrices));
+    // A Syrian shop on the Saudi base, in the lira (Syrian market): the gold
+    // lira price comes from the metals authority (server `pma_prices`), the
+    // dollar rate from الليرة اليوم; no source to choose, no Telegram.
+    final pma = HomeShop.saudi && ref.watch(marketProvider) == Market.syria;
     Future<void> save(ShopSettings s) async {
       try {
         await ref.read(settingsRepoProvider).save(s);
@@ -101,7 +113,18 @@ class _PricesPageState extends ConsumerState<PricesPage> {
               // Automatic prices (the plan's `auto_prices` open): as before.
               if (auto) ...[
               // The Saudi copy does not name where prices come from.
-              if (!Terms.saudi)
+              if (pma)
+                ShopCard(
+                  key: const ValueKey('prSourcePma'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      CardTitle(tr('مصدر الأسعار')),
+                      Text(pmaSourceLine, style: TextStyle(fontSize: 13, color: c.value, height: 1.6)),
+                    ],
+                  ),
+                )
+              else if (!Terms.saudi)
               ShopCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -129,15 +152,16 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                 children: [
                   ListRow(
                     leading: const IconBox(Icons.sell_outlined, gold: true),
-                    title: tx('الذهب: الليرة اليوم', 'الذهب'),
-                    subtitle: '${tx('sp-today.com · ', '')}${freshness(ps.goldUpdatedAt, now, manual: ps.manualGold)}',
-                    subtitleLtr: !Terms.saudi,
-                    trailing: Terms.saudi ? null : PillButton(tr('فتح الليرة اليوم'), size: BtnSize.xs, kind: BtnKind.ghost, onPressed: () => launchUrl(Uri.parse('https://sp-today.com'), mode: LaunchMode.externalApplication)),
+                    title: pma ? tr('الذهب: {0}', [pmaName]) : tx('الذهب: الليرة اليوم', 'الذهب'),
+                    subtitle: pma ? freshness(ps.goldUpdatedAt, now, manual: ps.manualGold) : '${tx('sp-today.com · ', '')}${freshness(ps.goldUpdatedAt, now, manual: ps.manualGold)}',
+                    subtitleLtr: !Terms.saudi && !pma,
+                    // No link of the authority in the app: no «فتح» button.
+                    trailing: Terms.saudi || pma ? null : PillButton(tr('فتح الليرة اليوم'), size: BtnSize.xs, kind: BtnKind.ghost, onPressed: () => launchUrl(Uri.parse('https://sp-today.com'), mode: LaunchMode.externalApplication)),
                   ),
                   ListRow(
                     leading: const IconBox(Icons.payments_outlined, gold: true),
-                    title: Terms.saudi ? tr('سعر الصرف') : prefs.pricesSource == PricesSourcePref.site ? tr('الصرف: الليرة اليوم') : tr('الصرف: قناة الليرة الآن'),
-                    subtitle: '${Terms.saudi ? '' : '${prefs.pricesSource == PricesSourcePref.site ? 'sp-today.com' : 't.me/sy2naw'} · '}${freshness(ps.fxUpdatedAt ?? (Terms.saudi ? ps.goldUpdatedAt : null), now, manual: ps.manualFx)}',
+                    title: Terms.saudi ? tr('سعر الصرف') : pma || prefs.pricesSource == PricesSourcePref.site ? tr('الصرف: الليرة اليوم') : tr('الصرف: قناة الليرة الآن'),
+                    subtitle: '${Terms.saudi ? '' : '${pma || prefs.pricesSource == PricesSourcePref.site ? 'sp-today.com' : 't.me/sy2naw'} · '}${freshness(ps.fxUpdatedAt ?? (Terms.saudi ? ps.goldUpdatedAt : null), now, manual: ps.manualFx)}',
                     subtitleLtr: !Terms.saudi,
                     trailing: PillButton(_refreshing ? '…' : tr('تحديث الآن'), size: BtnSize.xs, onPressed: _refreshing ? null : _refresh),
                   ),
@@ -157,7 +181,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                 ShopCard(child: Text(PricesState.formatChangedMessage, key: const ValueKey('formatChanged'), style: TextStyle(color: c.danger, fontSize: 13))),
               if (ps.fallbackNotice != null)
                 ShopCard(child: Text(ps.fallbackNotice!, key: const ValueKey('fxFallbackPage'), style: TextStyle(color: c.label, fontSize: 13))),
-              _HowGroup(open: _howOpen, onToggle: () => setState(() => _howOpen = !_howOpen)),
+              _HowGroup(open: _howOpen, pma: pma, onToggle: () => setState(() => _howOpen = !_howOpen)),
               ],
               ShopCard(
                 child: Column(
@@ -322,9 +346,19 @@ List<TextSpan> _howSaudi(TextStyle b) => [
   TextSpan(text: tr('إذا تعذّرت قراءة الأسعار، يُبقي التطبيق على آخر سعر محفوظ ويعرض تنبيهاً، ويمكنك إدخال السعر يدوياً.')),
 ];
 
+/// «كيف يقرأ التطبيق الأسعار» of a Syrian shop on the Saudi base: the gold
+/// lira price from the metals authority, the dollar from الليرة اليوم.
+List<TextSpan> _howPma(TextStyle b) => [
+  TextSpan(text: tr('الذهب'), style: b),
+  TextSpan(text: tr(': سعر الغرام بالليرة لعيارات 24 و21 و18 من الهيئة العامة لإدارة المعادن الثمينة، وسعر الغرام بالدولار (شراء ومبيع) من موقع الليرة اليوم، وهو المعتمد في الحساب. عيارا 22 و14 بالليرة = الدولار × سعر الصرف.\n')),
+  TextSpan(text: tr('الصرف'), style: b),
+  TextSpan(text: tr(': من موقع الليرة اليوم (المبيع افتراضياً)، وبالسعر نفسه تُحوَّل دفعات الليرة إلى دولار.\n')),
+  TextSpan(text: tr('إذا تعذّرت قراءة الأسعار، يُبقي التطبيق على آخر سعر محفوظ ويعرض تنبيهاً، ويمكنك إدخال السعر يدوياً.')),
+];
+
 class _HowGroup extends StatelessWidget {
-  const _HowGroup({required this.open, required this.onToggle});
-  final bool open;
+  const _HowGroup({required this.open, required this.onToggle, this.pma = false});
+  final bool open, pma;
   final VoidCallback onToggle;
 
   @override
@@ -373,7 +407,7 @@ class _HowGroup extends StatelessWidget {
               child: Text.rich(
                 TextSpan(
                   style: style,
-                  children: Terms.saudi ? _howSaudi(b) : [
+                  children: Terms.saudi ? _howSaudi(b) : pma ? _howPma(b) : [
                     TextSpan(text: tr('الذهب'), style: b),
                     TextSpan(
                       text:

@@ -10,6 +10,7 @@ import 'package:gold_shop_app/core/layout/discard_guard.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:gold_core/gold_core.dart';
+import 'package:gold_shop_app/data/models/home_shop.dart' show HomeShop;
 import 'package:gold_shop_app/data/showcase.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -399,43 +400,78 @@ class SegControl<T> extends StatelessWidget {
         margin: margin ?? EdgeInsets.only(bottom: small ? 12 : 16),
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(999)),
-        child: Row(
-          children: [
-            for (var i = 0; i < options.length; i++) ...[
-              if (i > 0) const SizedBox(width: 4),
-              Expanded(
-                child: locked.contains(options[i].$1)
-                    ? PressBounce(
-                        onTap: () => onLockedTap?.call(options[i].$1),
-                        child: _SegButton(label: options[i].$2, selected: false, locked: true, onTap: null),
-                      )
-                    : _SegButton(
-                        label: options[i].$2,
-                        selected: options[i].$1 == selected,
-                        onTap: () => onChanged(options[i].$1),
-                      ),
-              ),
-            ],
-          ],
-        ),
+        // The Saudi base keeps every label on one line, all at one size: when
+        // one would wrap, the font of all of them shrinks to fit it.
+        child: HomeShop.saudi ? LayoutBuilder(builder: (context, box) => _row(_oneLineSize(context, box.maxWidth))) : _row(null),
       ),
     );
+  }
+
+  Widget _row(double? fontSize) => Row(
+    children: [
+      for (var i = 0; i < options.length; i++) ...[
+        if (i > 0) const SizedBox(width: 4),
+        Expanded(
+          child: locked.contains(options[i].$1)
+              ? PressBounce(
+                  onTap: () => onLockedTap?.call(options[i].$1),
+                  child: _SegButton(label: options[i].$2, selected: false, locked: true, onTap: null, fontSize: fontSize),
+                )
+              : _SegButton(
+                  label: options[i].$2,
+                  selected: options[i].$1 == selected,
+                  onTap: () => onChanged(options[i].$1),
+                  fontSize: fontSize,
+                ),
+        ),
+      ],
+    ],
+  );
+
+  /// One font size for every label, at most 16 and at least 11, so that the
+  /// widest (bold, as when selected) fits its segment on one line.
+  double _oneLineSize(BuildContext context, double width) {
+    if (!width.isFinite || options.isEmpty) return 16;
+    final room = (width - 4.0 * (options.length - 1)) / options.length - 2 * _SegButton.padX;
+    if (room <= 0) return 11;
+    final base = DefaultTextStyle.of(context).style.merge(const TextStyle(fontSize: 16, fontWeight: FontWeight.w700));
+    var widest = 0.0;
+    for (final o in options) {
+      final tp = TextPainter(text: TextSpan(text: o.$2, style: base), textDirection: Directionality.of(context), textScaler: MediaQuery.textScalerOf(context), maxLines: 1)..layout();
+      // A locked option carries its badge beside the label.
+      final w = tp.width + (locked.contains(o.$1) ? 14 : 0);
+      tp.dispose();
+      if (w > widest) widest = w;
+    }
+    if (widest <= room) return 16;
+    return (16 * room / widest).floorToDouble().clamp(11, 16).toDouble();
   }
 }
 
 class _SegButton extends StatelessWidget {
-  const _SegButton({required this.label, required this.selected, required this.onTap, this.locked = false});
+  const _SegButton({required this.label, required this.selected, required this.onTap, this.locked = false, this.fontSize});
   final String label;
   final bool selected, locked;
   final VoidCallback? onTap;
 
+  /// Set on the Saudi base ([SegControl] picks one size for all labels): the
+  /// label then stays on one line.
+  final double? fontSize;
+
+  /// Room kept on each side of a one-line label.
+  static const padX = 6.0;
+
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
+    final oneLine = fontSize != null;
     final text = Text(
       label,
+      maxLines: oneLine ? 1 : null,
+      softWrap: oneLine ? false : null,
+      overflow: oneLine ? TextOverflow.visible : null,
       style: TextStyle(
-        fontSize: 16,
+        fontSize: fontSize ?? 16,
         color: selected ? c.value : c.label,
         fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
       ),
@@ -450,6 +486,7 @@ class _SegButton extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           constraints: const BoxConstraints(minHeight: 44),
+          padding: oneLine ? const EdgeInsets.symmetric(horizontal: padX) : null,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected ? c.card : Colors.transparent,
