@@ -171,8 +171,9 @@ class SupabaseBackend {
     local.goldBefore = (t) async {
       if (b.shopId == null) return null;
       var q = client.from('price_snapshots').select().eq('shop_id', b.shopId!).lt('taken_at', t.toUtc().toIso8601String()).neq('gold', '{}');
-      // As in pullPrices: only prices of the market of now.
-      if (HomeShop.saudi) q = AppMarket.saudi ? q.not('source', 'in', '(sp_today,telegram)') : q.neq('source', 'world');
+      // As in pullPrices: only prices of the market of now (no Telegram
+      // dollar in the Syrian one, owner 2026-12-29).
+      if (HomeShop.saudi) q = AppMarket.saudi ? q.not('source', 'in', '(sp_today,telegram)') : q.not('source', 'in', '(world,telegram)');
       final r = await q.order('taken_at', ascending: false).limit(1).timeout(const Duration(seconds: 12));
       return r.isEmpty ? null : PriceSnapshot.fromRow(r.first.cast());
     };
@@ -209,6 +210,9 @@ class SupabaseBackend {
     piecePhotos: local.pieces.photos,
     drafts: HomeShop.saudi ? local.drafts : null,
     diamond: HomeShop.saudi ? local.diamond : null,
+    // «الأفرع» and «لوحة المالك» read this store; without it the two rows of
+    // «أدوات المحل» stayed locked even with the tools open (2026-12-29).
+    branches: HomeShop.saudi ? local.branches : null,
     writeLock: lock,
     seasonalTheme: themes,
     supportAccess: SupabaseSupportAccess(this),
@@ -1049,7 +1053,7 @@ class SyncEngine implements SyncService {
 
   Future<List<Map<String, dynamic>>> _snapshots() {
     var q = b.client.from('price_snapshots').select().eq('shop_id', b.shopId!);
-    if (HomeShop.saudi) q = AppMarket.saudi ? q.not('source', 'in', '(sp_today,telegram)') : q.neq('source', 'world');
+    if (HomeShop.saudi) q = AppMarket.saudi ? q.not('source', 'in', '(sp_today,telegram)') : q.not('source', 'in', '(world,telegram)');
     return q.order('taken_at', ascending: false).limit(20);
   }
 

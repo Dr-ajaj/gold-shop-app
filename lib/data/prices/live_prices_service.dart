@@ -259,7 +259,10 @@ class LivePricesService implements PricesService {
   /// fails the other source is tried and [PricesState.fallbackNotice] is set.
   Future<void> _refreshFx() async {
     final pref = _fxPref;
-    final order = pref == PricesSourcePref.telegram
+    // The Saudi base never falls back to Telegram (owner, 2026-12-29).
+    final order = HomeShop.saudi
+        ? [PricesSourcePref.site]
+        : pref == PricesSourcePref.telegram
         ? [PricesSourcePref.telegram, PricesSourcePref.site]
         : [PricesSourcePref.site, PricesSourcePref.telegram];
     SourceStatus? firstFail;

@@ -70,6 +70,23 @@ void main() {
     expect(p.current.fallbackNotice, isNotNull);
   });
 
+  test('the Saudi base never asks Telegram for the dollar, even with the site down (owner, 2026-12-29)', () async {
+    HomeShop.saudi = true;
+    addTearDown(() => HomeShop.saudi = false);
+    final b = FakeBackend(signedInAs: Role.owner, seed: false);
+    final asked = <String>[];
+    final p = make(b, (u) async {
+      asked.add(u.host);
+      if (u.host == 't.me') return tg;
+      if (u.path.contains('currency')) throw const SocketException('down');
+      return sp;
+    });
+    await p.refresh();
+    expect(asked, isNot(contains('t.me')));
+    expect(b.snapshotsT.where((s) => s.source == PriceSourceKind.telegram), isEmpty);
+    expect(p.current.fxStatus, isNot(SourceStatus.ok));
+  });
+
   group('shop server (fetch-prices)', () {
     PriceSnapshot goldSnap(DateTime at, double sell) =>
         PriceSnapshot(id: 'g$sell', takenAt: at, source: PriceSourceKind.spToday, gold: {21: KaratPrice(usdBuy: sell - 2, usdSell: sell)});

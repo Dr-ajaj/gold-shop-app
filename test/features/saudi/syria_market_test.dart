@@ -112,7 +112,8 @@ void main() {
       );
       addTearDown(p.dispose);
       await p.refresh();
-      expect(asked.toSet(), {'sp-today.com', 't.me'});
+      // الليرة اليوم alone: no Telegram fallback on the Saudi base (owner, 2026-12-29).
+      expect(asked.toSet(), {'sp-today.com'});
       asked.clear();
       AppMarket.current = Market.saudi;
       p.marketChanged();

@@ -274,6 +274,10 @@ void main() {
       final b = await open(store);
       await settle(b);
       expect(b.data.pieces, isNotNull);
+      // «الأفرع» and «لوحة المالك» read it: without it they stayed locked
+      // with the tools open (owner, 2026-12-29).
+      expect(b.data.branches, same(b.local.branches));
+      expect(b.data.branches, isNotNull);
       expect(b.local.features.isOpen(Features.saleDrafts), isTrue);
       calls.clear();
 
@@ -373,6 +377,7 @@ void main() {
       await settle(b);
       expect(b.data.pieces, isNull);
       expect(b.data.drafts, isNull);
+      expect(b.data.branches, isNull);
       expect(b.snapshotJson().keys, isNot(contains('display_pieces')));
       expect([for (final r in calls) r.url.path].where((p) => p.contains('display_pieces') || p.contains('sale_drafts')), isEmpty);
     });
