@@ -98,6 +98,9 @@ class AppShell extends ConsumerWidget {
         nav()!.maybePop();
         return;
       }
+      // …and at its first page it goes back to the top (Saudi app; switching
+      // tabs keeps each tab where it was).
+      if (saudi && b == shell.currentIndex) scrollTabToTop(nav()?.context);
       shell.goBranch(b, initialLocation: b == shell.currentIndex);
     }
 
@@ -253,4 +256,21 @@ class RailFoldButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Scrolls every vertical list of the open tab's page back to its top: the
+/// open tab tapped again on the bottom bar or the rail.
+void scrollTabToTop(BuildContext? tab) {
+  if (tab == null) return;
+  void visit(Element e) {
+    if (e is StatefulElement && e.state is ScrollableState) {
+      final p = (e.state as ScrollableState).position;
+      if (p.axis == Axis.vertical && p.hasPixels && p.pixels > p.minScrollExtent) {
+        p.animateTo(p.minScrollExtent, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+      }
+    }
+    e.visitChildren(visit);
+  }
+
+  (tab as Element).visitChildren(visit);
 }

@@ -19,7 +19,10 @@ import 'workshop_page.dart';
 import 'workshop_providers.dart';
 
 class WorkshopsView extends ConsumerStatefulWidget {
-  const WorkshopsView({super.key, this.lead});
+  const WorkshopsView({super.key, this.lead, this.query = ''});
+
+  /// «بحث» (lower-cased): only the workshops that match.
+  final String query;
 
   /// Phone held sideways: the page's head, above this view's own on the start pane.
   final List<Widget>? lead;
@@ -84,7 +87,13 @@ class _WorkshopsViewState extends ConsumerState<WorkshopsView> {
             padding: EdgeInsets.symmetric(vertical: 24, horizontal: 8),
             child: Center(child: SmallText(tx('لا توجد ورشات بعد. أضف ورشة من «+ ورشة»', 'لا توجد ورش بعد. أضف ورشة من «+ ورشة»'), size: 16)),
           ),
-        ...byBranch(context, branches, shops, (w) => w.id, (w) => _WorkshopCard(
+        if (shops.isNotEmpty && widget.query.isNotEmpty && !shops.any((w) => workshopMatches(w, moves, widget.query)))
+          Padding(
+            key: const ValueKey('wsNoMatch'),
+            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
+            child: Center(child: SmallText(tr('لا نتائج للبحث'), size: 16)),
+          ),
+        ...byBranch(context, branches, [for (final w in shops) if (workshopMatches(w, moves, widget.query)) w], (w) => w.id, (w) => _WorkshopCard(
             w: w,
             bal: bal[w.id] ?? WorkshopBalance.zero,
             last: moves.where((m) => m.workshopId == w.id).firstOrNull,

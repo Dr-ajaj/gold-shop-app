@@ -155,6 +155,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // Plan switches (v148): the four settings tools and automatic prices.
     final toolsOpen = ref.watch(featureOpenProvider(Features.settingsTools));
     final autoPrices = ref.watch(featureOpenProvider(Features.autoPrices));
+    // A Syrian shop on the Saudi base, in the lira: its own sources, no Telegram.
+    final pmaLine = HomeShop.saudi && ref.watch(marketProvider) == Market.syria
+        ? tr('الذهب: {0} · الصرف: الليرة اليوم', [(ref.watch(shopSettingsProvider).value ?? const ShopSettings()).goldSource == GoldSourcePref.pma ? pmaShort : tr('الليرة اليوم')])
+        : null;
     VoidCallback tool(Widget page, {bool? open}) => open ?? toolsOpen ? () => _push(page) : _locked;
     bool open(String key) => ref.watch(featureOpenProvider(key));
     _Row more(String key, IconData icon, String title, String sub, Widget page) => _Row(icon, title, () => sub, tool(page, open: open(key)), locked: !open(key));
@@ -260,7 +264,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   trailing: ThemeSwitch(key: _themeSwitch, dark: dark, onChanged: (_) => _flipTheme()),
                   chevron: false,
                 ),
-              _Row(Icons.sell_outlined, tx('الأسعار ومصدرها', 'الأسعار'), () => autoPrices ? tx('الذهب: الليرة اليوم · الصرف: الليرة الآن', 'تحديث تلقائي') : tr('إدخال يدوي'), () => _push(const PricesPage())),
+              _Row(Icons.sell_outlined, tx('الأسعار ومصدرها', 'الأسعار'), () => autoPrices ? pmaLine ?? tx('الذهب: الليرة اليوم · الصرف: الليرة الآن', 'تحديث تلقائي') : tr('إدخال يدوي'), () => _push(const PricesPage())),
               if (canStorage)
                 _Row(
                   Icons.storage_rounded,

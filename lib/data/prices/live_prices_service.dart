@@ -142,6 +142,15 @@ class LivePricesService implements PricesService {
   PricesState get current {
     final s = settings.current;
     var st = _state.copyWith(convSide: s.convSide);
+    // A Syrian shop on the Saudi base that picked الليرة اليوم for gold: the
+    // lira gram is the USD gram × the dollar rate, the authority's official
+    // lira grams are kept only where a karat has no USD price (its backup).
+    if (HomeShop.saudi && !saudi && s.goldSource == GoldSourcePref.spToday) {
+      st = st.copyWith(gold: {
+        for (final e in st.gold.entries)
+          e.key: e.value.usdSell > 0 ? KaratPrice(usdBuy: e.value.usdBuy, usdSell: e.value.usdSell) : e.value,
+      });
+    }
     if (s.manualGold != null) st = st.copyWith(gold: {...st.gold, ...s.manualGold!}, manualGold: true);
     if (s.manualFx != null) st = st.copyWith(fx: () => s.manualFx, manualFx: true);
     return st;

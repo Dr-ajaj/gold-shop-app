@@ -88,7 +88,9 @@ void main() {
     testWidgets('a Syrian shop in the lira: the authority, no Telegram, no wrong link', (t) async {
       await _pumpPrices(t, _syrian);
       expect(find.byKey(const ValueKey('prSourcePma')), findsOneWidget);
-      expect(find.text('المصدر: الهيئة العامة لإدارة المعادن الثمينة'), findsOneWidget);
+      // The gold source is the authority by default, الليرة اليوم its backup.
+      expect(find.byKey(const ValueKey('prGoldSource')), findsOneWidget);
+      expect(find.text('احتياطي: الليرة اليوم'), findsOneWidget);
       expect(find.byKey(const ValueKey('prSource')), findsNothing);
       expect(find.textContaining('تيليغرام'), findsNothing);
       expect(find.textContaining('t.me'), findsNothing);

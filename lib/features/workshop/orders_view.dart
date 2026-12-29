@@ -38,7 +38,10 @@ String nextStepLabel(OrderStatus s) => switch (s) {
 };
 
 class OrdersView extends ConsumerStatefulWidget {
-  const OrdersView({super.key, required this.kind, this.lead});
+  const OrdersView({super.key, required this.kind, this.lead, this.query = ''});
+
+  /// «بحث» (lower-cased): only the orders that match.
+  final String query;
 
   /// Phone held sideways: the page's head, above this view's own on the start pane.
   final List<Widget>? lead;
@@ -116,6 +119,11 @@ class _OrdersViewState extends ConsumerState<OrdersView> {
     final wsNames = {for (final w in shops) w.id: w.name};
     final open = list.where((o) => o.status != OrderStatus.delivered).toList();
     final done = list.where((o) => o.status == OrderStatus.delivered).toList();
+    final q = widget.query;
+    final shown = [
+      for (final o in [...open, ...done])
+        if (orderMatches(o, q, customer: o.customerId == null ? null : names[o.customerId], workshop: o.workshopId == null ? null : wsNames[o.workshopId])) o,
+    ];
     final f = _form;
     final branches = watchBranches(ref);
     // An order goes to a workshop of its own branch.
@@ -150,7 +158,13 @@ class _OrdersViewState extends ConsumerState<OrdersView> {
             padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
             child: Center(child: SmallText(_repair ? tx('لا توجد تصليحات', 'لا توجد طلبات إصلاح') : tx('لا توجد طلبات تفصيل', 'لا توجد طلبات تفصيل'), size: 16)),
           ),
-        ...byBranch(context, branches, [...open, ...done], (o) => o.id, (o) => OrderCard(
+        if (list.isNotEmpty && widget.query.isNotEmpty && shown.isEmpty)
+          Padding(
+            key: const ValueKey('ordersNoMatch'),
+            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
+            child: Center(child: SmallText(tr('لا نتائج للبحث'), size: 16)),
+          ),
+        ...byBranch(context, branches, shown, (o) => o.id, (o) => OrderCard(
             order: o,
             customer: o.customerId == null ? null : names[o.customerId],
             workshop: o.workshopId == null ? null : wsNames[o.workshopId],

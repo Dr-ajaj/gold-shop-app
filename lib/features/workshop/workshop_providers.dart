@@ -42,3 +42,17 @@ Map<String, WorkshopBalance> balancesOf(List<WorkshopMove> moves) {
   }
   return {for (final e in by.entries) e.key: WorkshopBalance.of(e.value)};
 }
+
+/// «بحث» of the «الورشة» tab (the Saudi base): lower-cased, trimmed text.
+String workshopQuery(String q) => q.trim().toLowerCase();
+
+bool _has(String? s, String q) => s != null && s.toLowerCase().contains(q);
+
+/// A workshop matches by its name, number, phone or note, or by the note of
+/// any of its moves. Empty [q] = everything.
+bool workshopMatches(Workshop w, List<WorkshopMove> moves, String q) =>
+    q.isEmpty || _has(w.name, q) || _has(w.number, q) || _has(w.phone, q) || _has(w.note, q) || moves.any((m) => m.workshopId == w.id && _has(m.note, q));
+
+/// An order / repair matches by its title, problem, note, customer or workshop.
+bool orderMatches(ShopOrder o, String q, {String? customer, String? workshop}) =>
+    q.isEmpty || _has(o.title, q) || _has(o.problem, q) || _has(o.note, q) || _has(customer, q) || _has(workshop, q);

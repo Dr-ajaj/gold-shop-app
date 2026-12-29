@@ -29,6 +29,12 @@ String get pmaName => tr('الهيئة العامة لإدارة المعادن 
 /// site / Telegram choice.
 String get pmaSourceLine => tr('المصدر: {0}', [pmaName]);
 
+/// The authority's short name, for the source pill.
+String get pmaShort => tr('هيئة المعادن');
+
+/// The gold source by its full name.
+String goldSourceName(GoldSourcePref g) => g == GoldSourcePref.pma ? pmaName : tr('الليرة اليوم');
+
 /// الأسعار ومصدرها.
 class PricesPage extends ConsumerStatefulWidget {
   const PricesPage({super.key});
@@ -120,7 +126,30 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       CardTitle(tr('مصدر الأسعار')),
-                      Text(pmaSourceLine, style: TextStyle(fontSize: 13, color: c.value, height: 1.6)),
+                      Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(tr('الذهب'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c.label))),
+                      Seg<GoldSourcePref>(
+                        key: const ValueKey('prGoldSource'),
+                        small: true,
+                        options: [(GoldSourcePref.pma, pmaShort), (GoldSourcePref.spToday, tr('الليرة اليوم'))],
+                        value: prefs.goldSource,
+                        onChanged: (v) {
+                          if (v == prefs.goldSource) return;
+                          save(prefs.withGoldSource(v));
+                          showToast(context, tr('مصدر الذهب: {0}', [goldSourceName(v)]));
+                        },
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(tr('احتياطي: {0}', [goldSourceName(prefs.goldSource == GoldSourcePref.pma ? GoldSourcePref.spToday : GoldSourcePref.pma)]), key: const ValueKey('prGoldBackup'), style: TextStyle(fontSize: 12, color: c.label)),
+                      ),
+                      const SizedBox(height: 12),
+                      Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(tr('الصرف'), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c.label))),
+                      // No dollar rate is read from the authority: الليرة اليوم only.
+                      Seg<int>(key: const ValueKey('prFxSource'), small: true, options: [(0, tr('الليرة اليوم'))], value: 0, onChanged: (_) {}),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(tr('الصرف من الليرة اليوم وحدها؛ لا يقرأ التطبيق سعر صرف من الهيئة.'), key: const ValueKey('prFxOnly'), style: TextStyle(fontSize: 12, color: c.label, height: 1.6)),
+                      ),
                     ],
                   ),
                 )
@@ -152,7 +181,7 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                 children: [
                   ListRow(
                     leading: const IconBox(Icons.sell_outlined, gold: true),
-                    title: pma ? tr('الذهب: {0}', [pmaName]) : tx('الذهب: الليرة اليوم', 'الذهب'),
+                    title: pma ? tr('الذهب: {0}', [goldSourceName(prefs.goldSource)]) : tx('الذهب: الليرة اليوم', 'الذهب'),
                     subtitle: pma ? freshness(ps.goldUpdatedAt, now, manual: ps.manualGold) : '${tx('sp-today.com · ', '')}${freshness(ps.goldUpdatedAt, now, manual: ps.manualGold)}',
                     subtitleLtr: !Terms.saudi && !pma,
                     // No link of the authority in the app: no «فتح» button.
@@ -177,11 +206,14 @@ class _PricesPageState extends ConsumerState<PricesPage> {
                   ),
                 ],
               ),
+              // The authority chosen but its lira grams are not in: the backup shows.
+              if (pma && prefs.goldSource == GoldSourcePref.pma && k21 != null && k21.sypSell == null)
+                ShopCard(child: Text(tr('تعذّرت قراءة {0} — الذهب الآن من الليرة اليوم (الدولار × الصرف).', [pmaName]), key: const ValueKey('prPmaFallback'), style: TextStyle(color: c.label, fontSize: 13, height: 1.6))),
               if (ps.formatChanged)
                 ShopCard(child: Text(PricesState.formatChangedMessage, key: const ValueKey('formatChanged'), style: TextStyle(color: c.danger, fontSize: 13))),
               if (ps.fallbackNotice != null)
                 ShopCard(child: Text(ps.fallbackNotice!, key: const ValueKey('fxFallbackPage'), style: TextStyle(color: c.label, fontSize: 13))),
-              _HowGroup(open: _howOpen, pma: pma, onToggle: () => setState(() => _howOpen = !_howOpen)),
+              _HowGroup(open: _howOpen, pma: pma, goldSource: prefs.goldSource, onToggle: () => setState(() => _howOpen = !_howOpen)),
               ],
               ShopCard(
                 child: Column(
@@ -346,19 +378,28 @@ List<TextSpan> _howSaudi(TextStyle b) => [
   TextSpan(text: tr('إذا تعذّرت قراءة الأسعار، يُبقي التطبيق على آخر سعر محفوظ ويعرض تنبيهاً، ويمكنك إدخال السعر يدوياً.')),
 ];
 
-/// «كيف يقرأ التطبيق الأسعار» of a Syrian shop on the Saudi base: the gold
-/// lira price from the metals authority, the dollar from الليرة اليوم.
-List<TextSpan> _howPma(TextStyle b) => [
+/// «كيف يقرأ التطبيق الأسعار» of a Syrian shop on the Saudi base: what the
+/// app does today (owner 2026-12-30), by the gold source picked.
+List<TextSpan> _howPma(TextStyle b, GoldSourcePref g) => [
+  TextSpan(text: tr('التحديث'), style: b),
+  TextSpan(text: tr(': يجلب الخادم الأسعار كل خمس دقائق، ويجلبها التطبيق أيضاً كل خمس دقائق ما دام مفتوحاً، أو فوراً عند الضغط على «تحديث الآن».\n')),
   TextSpan(text: tr('الذهب'), style: b),
-  TextSpan(text: tr(': سعر الغرام بالليرة لعيارات 24 و21 و18 من الهيئة العامة لإدارة المعادن الثمينة، وسعر الغرام بالدولار (شراء ومبيع) من موقع الليرة اليوم، وهو المعتمد في الحساب. عيارا 22 و14 بالليرة = الدولار × سعر الصرف.\n')),
+  if (g == GoldSourcePref.pma)
+    TextSpan(text: tr(': سعر الغرام بالليرة لعيارات 24 و21 و18 من الهيئة العامة لإدارة المعادن الثمينة (المصدر المختار). عيارا 22 و14، اللذان لا تنشرهما الهيئة، بالليرة = سعر الغرام بالدولار من الليرة اليوم × سعر الصرف. إذا تعذّرت قراءة الهيئة، يبقى آخر سعر رسمي حتى 36 ساعة، ثم ينتقل التطبيق تلقائياً إلى الاحتياطي (الليرة اليوم) ويعرض ملاحظة.\n'))
+  else
+    TextSpan(text: tr(': سعر الغرام بالدولار (شراء ومبيع) من الليرة اليوم (المصدر المختار)، وبالليرة = الدولار × سعر الصرف لكل العيارات. أسعار الهيئة العامة لإدارة المعادن الثمينة احتياطية.\n')),
   TextSpan(text: tr('الصرف'), style: b),
-  TextSpan(text: tr(': من موقع الليرة اليوم (المبيع افتراضياً)، وبالسعر نفسه تُحوَّل دفعات الليرة إلى دولار.\n')),
-  TextSpan(text: tr('إذا تعذّرت قراءة الأسعار، يُبقي التطبيق على آخر سعر محفوظ ويعرض تنبيهاً، ويمكنك إدخال السعر يدوياً.')),
+  TextSpan(text: tr(': من الليرة اليوم وحدها (سعر المبيع افتراضياً)؛ لا يقرأ التطبيق سعر صرف من الهيئة. وبالسعر نفسه تُحوَّل دفعات الليرة إلى دولار.\n')),
+  TextSpan(text: tr('عند التعذّر'), style: b),
+  TextSpan(text: tr(': إذا لم يُقرأ أي مصدر، يبقى آخر سعر محفوظ ويظهر تنبيه.\n')),
+  TextSpan(text: tr('التعديل اليدوي'), style: b),
+  TextSpan(text: tr(': «تعديل يدوي» يثبّت السعر الذي تكتبه بدل المسحوب، حتى تضغط «رجوع للأسعار المسحوبة».')),
 ];
 
 class _HowGroup extends StatelessWidget {
-  const _HowGroup({required this.open, required this.onToggle, this.pma = false});
+  const _HowGroup({required this.open, required this.onToggle, this.pma = false, this.goldSource = GoldSourcePref.pma});
   final bool open, pma;
+  final GoldSourcePref goldSource;
   final VoidCallback onToggle;
 
   @override
@@ -407,7 +448,7 @@ class _HowGroup extends StatelessWidget {
               child: Text.rich(
                 TextSpan(
                   style: style,
-                  children: Terms.saudi ? _howSaudi(b) : pma ? _howPma(b) : [
+                  children: Terms.saudi ? _howSaudi(b) : pma ? _howPma(b, goldSource) : [
                     TextSpan(text: tr('الذهب'), style: b),
                     TextSpan(
                       text:

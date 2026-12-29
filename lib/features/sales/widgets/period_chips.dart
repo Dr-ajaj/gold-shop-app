@@ -21,6 +21,11 @@ final periodChipsShownProvider = Provider<bool>((ref) {
   return !canBuy || ref.watch(mainSegmentProvider) == MainSegment.sale;
 });
 
+/// The date and net pill in the home header: the Saudi app, on «بيع» and
+/// «شراء» alike, so the header never shows an empty space (owner,
+/// 2026-12-30). The net is always the sales' net of the period.
+final periodPillShownProvider = Provider<bool>((ref) => ref.watch(saudiModeProvider));
+
 /// «شهري» carries the month's net up here, so the month bar steps aside.
 final monthBarHiddenProvider = Provider<bool>((ref) => ref.watch(periodChipsShownProvider) && ref.watch(saleModeProvider) == SaleMode.month);
 
@@ -30,7 +35,7 @@ class PeriodChips extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(periodChipsShownProvider)) return const SizedBox.shrink();
+    if (!ref.watch(periodPillShownProvider)) return const SizedBox.shrink();
     final c = context.shop;
     final mode = ref.watch(saleModeProvider);
     final d = ref.watch(selDateProvider);

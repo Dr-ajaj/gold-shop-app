@@ -128,7 +128,7 @@ class _AccountAndPeriod extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(periodChipsShownProvider)) return const AccountChip();
+    if (!ref.watch(periodPillShownProvider)) return const AccountChip();
     return CustomMultiChildLayout(
       delegate: _StartRow(Directionality.of(context), _accountMin),
       children: [

@@ -16,6 +16,7 @@ import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
 import 'package:gold_shop_app/features/tools/locked_tool.dart';
 import 'orders_view.dart';
+import 'workshop_providers.dart';
 import 'workshops_view.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -36,6 +37,10 @@ class _WorkshopScreenState extends ConsumerState<WorkshopScreen> {
   /// A locked segment was tapped: show its faded look.
   _Seg? _lockedTap;
 
+  /// «بحث» (the Saudi base): the field is open / its text.
+  bool _searching = false;
+  String _q = '';
+
   @override
   Widget build(BuildContext context) {
     final open = {for (final s in _Seg.values) s: ref.watch(featureOpenProvider(_segKeys[s]!))};
@@ -55,14 +60,46 @@ class _WorkshopScreenState extends ConsumerState<WorkshopScreen> {
                     }),
                   );
     ref.watch(landscapeProvider);
+    // The Saudi base: a search icon by the title, as on «الزبائن».
+    final canSearch = ref.watch(saudiModeProvider) && anyOpen;
+    final q = canSearch ? workshopQuery(_q) : '';
+    final c = context.shop;
+    final heading = Text(tr('الورشة'), style: Theme.of(context).textTheme.headlineLarge);
+    final title = !canSearch
+        ? heading
+        : Row(
+            children: [
+              Expanded(child: heading),
+              QuietIcon(Icons.search_rounded, key: const ValueKey('wsSearchOpen'), tooltip: tr('بحث'), onPressed: () => setState(() {
+                _searching = !_searching;
+                if (!_searching) _q = '';
+              })),
+            ],
+          );
+    final search = <Widget>[
+      if (canSearch && _searching) ...[
+        TextField(
+          key: const ValueKey('wsSearch'),
+          autofocus: true,
+          onChanged: (v) => setState(() => _q = v),
+          decoration: InputDecoration(
+            hintText: tr('ابحث بالاسم أو الزبون أو الملاحظة'),
+            prefixIcon: const Icon(Icons.search),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide(color: c.line, width: .5)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide(color: c.line, width: .5)),
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
+    ];
     if (anyOpen && _lockedTap == null && isPhoneLandscape(context)) {
-      final lead = [Text(tr('الورشة'), style: Theme.of(context).textTheme.headlineLarge), const SizedBox(height: 10), const BranchPicker(writes: true), segs];
+      final lead = [title, const SizedBox(height: 10), ...search, const BranchPicker(writes: true), segs];
       return SafeArea(
         bottom: false,
         child: switch (seg) {
-          _Seg.workshops => WorkshopsView(lead: lead),
-          _Seg.custom => OrdersView(key: const ValueKey('customOrders'), kind: OrderKind.custom, lead: lead),
-          _Seg.repairs => OrdersView(key: const ValueKey('repairs'), kind: OrderKind.repair, lead: lead),
+          _Seg.workshops => WorkshopsView(lead: lead, query: q),
+          _Seg.custom => OrdersView(key: const ValueKey('customOrders'), kind: OrderKind.custom, lead: lead, query: q),
+          _Seg.repairs => OrdersView(key: const ValueKey('repairs'), kind: OrderKind.repair, lead: lead, query: q),
         },
       );
     }
@@ -77,8 +114,9 @@ class _WorkshopScreenState extends ConsumerState<WorkshopScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(tr('الورشة'), style: Theme.of(context).textTheme.headlineLarge),
+                title,
                 const SizedBox(height: 12),
+                ...search,
                 // Nothing opened for the shop: the workshop's faded look, as before.
                 if (!anyOpen) ...[
                   LockedToolNote(tx('الورشة مقفلة لهذا المحل. هذا شكلها فقط، والأرقام أمثلة.', 'الورشة غير مفعّلة لهذا المحل. هذا عرض توضيحي فقط، والأرقام أمثلة.')),
@@ -97,9 +135,9 @@ class _WorkshopScreenState extends ConsumerState<WorkshopScreen> {
                       canGo: (i) => open[_Seg.values[i]]!,
                       onChanged: (i) => setState(() => _seg = _Seg.values[i]),
                       builder: (_, i) => switch (_Seg.values[i]) {
-                        _Seg.workshops => const WorkshopsView(),
-                        _Seg.custom => const OrdersView(key: ValueKey('customOrders'), kind: OrderKind.custom),
-                        _Seg.repairs => const OrdersView(key: ValueKey('repairs'), kind: OrderKind.repair),
+                        _Seg.workshops => WorkshopsView(query: q),
+                        _Seg.custom => OrdersView(key: const ValueKey('customOrders'), kind: OrderKind.custom, query: q),
+                        _Seg.repairs => OrdersView(key: const ValueKey('repairs'), kind: OrderKind.repair, query: q),
                       },
                     ),
                 ],

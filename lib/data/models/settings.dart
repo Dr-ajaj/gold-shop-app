@@ -160,6 +160,24 @@ extension UsdHintX on ShopSettings {
   ShopSettings withUsdHint(bool on) => copyWith(extra: {...extra, 'usd_hint': on});
 }
 
+/// Where the lira gram price of a Syrian shop on the Saudi base comes from
+/// («الأسعار ومصادرها», owner 2026-12-30): the metals authority (default)
+/// or الليرة اليوم (USD gram × the dollar rate). The one not picked is the
+/// automatic backup. Stored as `gold_source`.
+enum GoldSourcePref {
+  pma('pma'),
+  spToday('sp_today');
+
+  const GoldSourcePref(this.key);
+  final String key;
+  static GoldSourcePref fromKey(Object? k) => k == 'sp_today' ? GoldSourcePref.spToday : GoldSourcePref.pma;
+}
+
+extension GoldSourceX on ShopSettings {
+  GoldSourcePref get goldSource => GoldSourcePref.fromKey(extra['gold_source']);
+  ShopSettings withGoldSource(GoldSourcePref g) => copyWith(extra: {...extra, 'gold_source': g.key});
+}
+
 /// Interface currency (display only: amounts are stored and calculated in USD
 /// exactly as before). Stored as `display_currency`; default USD = today's look.
 enum DisplayCurrency {
