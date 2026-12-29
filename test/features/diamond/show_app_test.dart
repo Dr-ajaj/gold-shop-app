@@ -17,8 +17,8 @@ void main() {
   Map<String, Object?> piece(String name, {num? price = 4777, String? photo}) => {'name': name, 'category': 'rings', 'karat': 21, 'weight': 10, 'price': price, 'photo': photo};
   Map<String, Object?> page({bool album = false, List<Object?>? pieces}) => {'kind': album ? 'album' : 'tv', 'shop': 'محل النور', 'customer': album ? 'أم ريان' : null, 'seconds': 6, 'pieces': pieces ?? [piece('خاتم الندى'), piece('سوار المها')]};
 
-  Future<void> open(WidgetTester t, Future<Map<String, Object?>?> Function() answer, {List<String>? photos}) async {
-    t.view.physicalSize = const Size(1280, 720);
+  Future<void> open(WidgetTester t, Future<Map<String, Object?>?> Function() answer, {List<String>? photos, Size size = const Size(1280, 720)}) async {
+    t.view.physicalSize = size;
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final shop = await t.runAsync(ShopConfig.load);
@@ -102,16 +102,37 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a screen standing upright (a phone) gets the board one part under the other, not a small 16:9 in the middle', (t) async {
+    Map<String, Object?> board() => {
+      'kind': 'prices', 'dark': true, 'design': '', 'shop': 'محل النور', 'at': '2026-12-27T09:00:00Z', 'currency': 'SYP',
+      'gold': {'21': [16350, 16650], '24': [18580.4, 18920.5]}, 'fx': [110, 112], 'ounce': 4512.3,
+    };
+    await open(t, () async => board(), size: const Size(720, 1480));
+    expect(find.byKey(const ValueKey('boardTall')), findsOneWidget);
+    final chart = t.getRect(find.byKey(const ValueKey('boardChart')));
+    const screen = Size(720, 1480);
+    expect(chart.width, greaterThan(screen.width * .85), reason: 'the chart is as wide as the screen');
+    expect(chart.height, greaterThan(screen.height * .25), reason: 'and takes the lower part of it');
+    expect(find.text('4512.30 \$'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await open(t, () async => board());
+    expect(find.byKey(const ValueKey('boardTall')), findsNothing, reason: 'a TV lying flat keeps Dar Dahab\'s 16:9 screen');
+    await t.pumpWidget(const SizedBox());
+  });
+
   test('the live widgets are Dar Dahab\'s: TradingView gold, its colours, the shop\'s time zone', () {
-    final chart = tvChartHtml(dark: true, background: const Color(0xFF1E1613), gold: const Color(0xFFC9A44A), link: const Color(0xFFA8978A), timezone: 'Asia/Damascus');
-    expect(chart, contains('embed-widget-advanced-chart.js'));
-    for (final s in ['"symbol":"TVC:GOLD"', '"interval":"15"', '"timezone":"Asia/Damascus"', '"theme":"dark"', '"backgroundColor":"#1E1613"', '"gridColor":"rgba(201,164,74,0.08)"', '"hide_top_toolbar":true', '"allow_symbol_change":false', 'by TradingView']) {
-      expect(chart, contains(s));
+    final chart = tvChart(dark: true, background: const Color(0xFF1E1613), gold: const Color(0xFFC9A44A), link: const Color(0xFFA8978A), timezone: 'Asia/Damascus');
+    expect(chart.scriptSrc, 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js');
+    for (final s in ['"symbol":"TVC:GOLD"', '"interval":"15"', '"timezone":"Asia/Damascus"', '"theme":"dark"', '"backgroundColor":"#1E1613"', '"gridColor":"rgba(201,164,74,0.08)"', '"hide_top_toolbar":true', '"allow_symbol_change":false']) {
+      expect(chart.configJson, contains(s));
     }
-    final light = tvQuoteHtml(dark: false);
-    expect(light, contains('embed-widget-single-quote.js'));
-    expect(light, contains('"colorTheme":"light"'));
-    expect(light, contains('scale(2.6)'));
+    expect(chart.linkColor, '#A8978A', reason: 'the «by TradingView» line, as Dar Dahab\'s');
+    final light = tvQuote(dark: false);
+    expect(light.scriptSrc, endsWith('embed-widget-single-quote.js'));
+    expect(light.configJson, contains('"colorTheme":"light"'));
+    expect(light.containerStyle, contains('scale(2.6)'));
+    expect(light.id, isNot(tvQuote(dark: true).id), reason: 'a new widget when the colours change');
+    expect(liveOunceFetch, isNull, reason: 'no spot price asked in tests');
     expect(tvLive, isFalse, reason: 'tests run off the web');
   });
 

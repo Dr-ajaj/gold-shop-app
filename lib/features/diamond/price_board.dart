@@ -72,8 +72,12 @@ const _key = {21, 18};
 /// the Saudi base app (owner, 2026-12-28/29): the logo with its shine, the
 /// clock, the shop's prices with TradingView's live ounce above them and its
 /// live gold chart beside them, on a 1920 × 1080 stage that fits any screen.
+/// A screen standing upright (a phone, a TV on its side) gets the same parts
+/// one under the other on a 1080 × 1920 stage, the chart filling the rest,
+/// so nothing sits small in the middle of an empty screen (owner, 2026-12-29).
 /// The live widgets need a browser (`tv_view.dart`); elsewhere the ounce is
-/// the shop's own and the chart's card says where the live chart is. «داكنة» = Dar Dahab's dark
+/// the world spot price asked every few seconds (else the shop's own) and the
+/// chart's card says where the live chart is. «داكنة» = Dar Dahab's dark
 /// screen; «ألوان المحل» = the shop's own colours.
 class PriceBoard extends StatefulWidget {
   const PriceBoard(this.data, {super.key});
@@ -85,16 +89,34 @@ class PriceBoard extends StatefulWidget {
 
 class _PriceBoardState extends State<PriceBoard> {
   late final Timer _t = Timer.periodic(const Duration(seconds: 10), (_) => setState(() {}));
+  Timer? _spotTimer;
+
+  /// The live spot ounce off the web, and the one before it (for its arrow).
+  double? _spot, _spotBefore;
 
   @override
   void initState() {
     super.initState();
     _t;
+    if (liveOunceFetch case final fetch?) {
+      Future<void> ask() async {
+        final o = await fetch();
+        if (!mounted || o == null) return;
+        setState(() {
+          if (o != _spot) _spotBefore = _spot;
+          _spot = o;
+        });
+      }
+
+      unawaited(ask());
+      _spotTimer = Timer.periodic(const Duration(seconds: 5), (_) => unawaited(ask()));
+    }
   }
 
   @override
   void dispose() {
     _t.cancel();
+    _spotTimer?.cancel();
     super.dispose();
   }
 
@@ -149,51 +171,159 @@ class _PriceBoardState extends State<PriceBoard> {
       if (data.at != null) tr('آخر تحديث {0}', [hmOf(data.at!.toLocal())]),
     ].join(' · ');
 
-    // Dar Dahab's chart sits on the screen's own dark, or on the card in the light.
-    final quote = tvView(tvQuoteHtml(dark: dark));
-    final chart = tvView(tvChartHtml(dark: dark, background: dark ? p.bg : p.card, gold: p.gold, link: p.muted, timezone: data.lira ? 'Asia/Damascus' : 'Asia/Riyadh'));
-    final stage = Container(
+    // Off the web: the live spot ounce when the source answers, else ours.
+    final ounce = _spot ?? data.ounce;
+    final up = _spot != null && _spotBefore != null && _spot! > _spotBefore!, down = _spot != null && _spotBefore != null && _spot! < _spotBefore!;
+    final live = tvLive || _spot != null;
+
+    Widget logo() => FittedBox(alignment: AlignmentDirectional.centerStart, child: data.logo);
+    Widget title() => Text(tr('سعر الذهب العالمي مباشر'), textAlign: TextAlign.center, style: st(40, p.gold));
+    Widget clockBox() => Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        // 12 hours with ص / م, as Dar Dahab's screen (the numbers' font has
+        // no Arabic letters).
+        Row(
+          key: const ValueKey('boardClock'),
+          mainAxisSize: MainAxisSize.min,
+          textDirection: TextDirection.ltr,
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(clock, style: st(44, p.text, num: true)),
+            const SizedBox(width: 10),
+            Text(half, style: st(34, p.text)),
+          ],
+        ),
+        Text('${daysAr[now.weekday % 7]} ${now.day} ${monthsAr[now.month - 1]} ${now.year}', style: st(22, p.muted, w: FontWeight.w400)),
+      ],
+    );
+
+    // The ounce: TradingView's live quote (as Dar Dahab's screen, its label
+    // over the quote's end), else the spot price / ours.
+    Widget ounceBox() {
+      final quote = tvView(tvQuote(dark: dark));
+      return Container(
+        height: 190,
+        margin: const EdgeInsets.only(bottom: 4),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.edge))),
+        child: Stack(
+          children: [
+            if (quote != null)
+              Positioned.fill(child: quote)
+            else
+              PositionedDirectional(
+                start: 0,
+                end: 0,
+                bottom: 14,
+                child: Align(
+                  alignment: AlignmentDirectional.bottomEnd,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      textDirection: TextDirection.ltr,
+                      children: [
+                        Text(ounce == null ? '—' : '${f2(ounce)} \$', key: const ValueKey('boardOunce'), textDirection: TextDirection.ltr, style: st(64, p.text, num: true)),
+                        if (up || down) ...[
+                          const SizedBox(width: 12),
+                          Icon(up ? Icons.arrow_drop_up_rounded : Icons.arrow_drop_down_rounded, size: 64, color: up ? const Color(0xFF4CAF7D) : const Color(0xFFE0645A)),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            PositionedDirectional(
+              start: 0,
+              bottom: 18,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tr('الأونصة'), style: st(34, p.gold)),
+                  Text(live ? tr('مباشر بالدولار') : tr('بالدولار'), style: st(18, p.muted, w: FontWeight.w400)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    Widget prices() => Container(
+      padding: const EdgeInsets.fromLTRB(28, 22, 28, 18),
+      decoration: card,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(data.shopName.isEmpty ? tr('أسعار اليوم') : tr('أسعار {0} اليوم', [data.shopName]), maxLines: 1, overflow: TextOverflow.ellipsis, style: st(30, p.gold)),
+          ounceBox(),
+          Padding(
+            padding: const EdgeInsets.only(top: 10, bottom: 4),
+            child: Row(
+              children: [
+                SizedBox(width: 120, child: Text(tx('الغرام', 'الجرام'), style: st(22, p.muted, w: FontWeight.w500))),
+                const SizedBox(width: 14),
+                if (two) ...[
+                  Expanded(child: Text(tx('مبيع', 'بيع'), style: st(22, p.muted, w: FontWeight.w500))),
+                  const SizedBox(width: 14),
+                  Expanded(child: Text(tr('شراء'), style: st(22, p.muted, w: FontWeight.w500))),
+                ] else
+                  Expanded(child: Text(tr('السعر'), style: st(22, p.muted, w: FontWeight.w500))),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final k in karats) cells(tr('عيار {0}', [k]), data.gold[k], key: _key.contains(k)),
+                if (data.fx != null) cells(tr('الدولار'), data.fx, key: false),
+              ],
+            ),
+          ),
+          Padding(padding: const EdgeInsets.only(top: 8), child: Text(foot, style: st(17, p.muted, w: FontWeight.w400))),
+        ],
+      ),
+    );
+
+    // TradingView's live gold chart, as Dar Dahab's screen.
+    Widget chart() {
+      final live = tvView(tvChart(dark: dark, background: dark ? p.bg : p.card, gold: p.gold, link: p.muted, timezone: data.lira ? 'Asia/Damascus' : 'Asia/Riyadh'));
+      return Container(
+        key: const ValueKey('boardChart'),
+        padding: const EdgeInsets.all(8),
+        decoration: card,
+        clipBehavior: Clip.antiAlias,
+        child: live ?? Center(child: Text(tr('الرسم المباشر يظهر على رابط الشاشة'), style: st(22, p.muted, w: FontWeight.w400))),
+      );
+    }
+
+    Widget frame(Widget child) => Container(
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(28), border: Border.all(color: p.gold, width: 2)),
+      child: child,
+    );
+
+    // 1920 × 1080: logo · title · clock over the prices and the chart.
+    Widget wide() => Container(
       width: 1920,
       height: 1080,
       color: p.bg,
       padding: const EdgeInsets.all(18),
-      child: Container(
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(28), border: Border.all(color: p.gold, width: 2)),
-        child: Column(
+      child: frame(
+        Column(
           children: [
-            // Logo · title · clock.
             Container(
               height: 150,
               padding: const EdgeInsets.symmetric(horizontal: 50),
               decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.edge))),
               child: Row(
                 children: [
-                  SizedBox(height: 110, width: 320, child: FittedBox(alignment: AlignmentDirectional.centerStart, child: data.logo)),
-                  Expanded(child: Text(tr('سعر الذهب العالمي مباشر'), textAlign: TextAlign.center, style: st(40, p.gold))),
-                  SizedBox(
-                    width: 320,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        // 12 hours with ص / م, as Dar Dahab's screen (the
-                        // numbers' font has no Arabic letters).
-                        Row(
-                          key: const ValueKey('boardClock'),
-                          mainAxisSize: MainAxisSize.min,
-                          textDirection: TextDirection.ltr,
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Text(clock, style: st(44, p.text, num: true)),
-                            const SizedBox(width: 10),
-                            Text(half, style: st(34, p.text)),
-                          ],
-                        ),
-                        Text('${daysAr[now.weekday % 7]} ${now.day} ${monthsAr[now.month - 1]} ${now.year}', style: st(22, p.muted, w: FontWeight.w400)),
-                      ],
-                    ),
-                  ),
+                  SizedBox(height: 110, width: 320, child: logo()),
+                  Expanded(child: title()),
+                  SizedBox(width: 320, child: clockBox()),
                 ],
               ),
             ),
@@ -203,92 +333,9 @@ class _PriceBoardState extends State<PriceBoard> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // The shop's prices.
-                    Container(
-                      width: 760,
-                      padding: const EdgeInsets.fromLTRB(28, 22, 28, 18),
-                      decoration: card,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(data.shopName.isEmpty ? tr('أسعار اليوم') : tr('أسعار {0} اليوم', [data.shopName]), maxLines: 1, overflow: TextOverflow.ellipsis, style: st(30, p.gold)),
-                          // The ounce: TradingView's live quote (as Dar Dahab's
-                          // screen, its label over the quote's end), else ours.
-                          Container(
-                            height: 190,
-                            margin: const EdgeInsets.only(bottom: 4),
-                            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.edge))),
-                            child: Stack(
-                              children: [
-                                if (quote != null)
-                                  Positioned.fill(child: quote)
-                                else
-                                  PositionedDirectional(
-                                    start: 0,
-                                    end: 0,
-                                    bottom: 14,
-                                    child: Align(
-                                      alignment: AlignmentDirectional.bottomEnd,
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Text(data.ounce == null ? '—' : '${f2(data.ounce)} \$', key: const ValueKey('boardOunce'), textDirection: TextDirection.ltr, style: st(64, p.text, num: true)),
-                                      ),
-                                    ),
-                                  ),
-                                PositionedDirectional(
-                                  start: 0,
-                                  bottom: 18,
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(tr('الأونصة'), style: st(34, p.gold)),
-                                      Text(quote != null ? tr('مباشر بالدولار') : tr('بالدولار'), style: st(18, p.muted, w: FontWeight.w400)),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.only(top: 10, bottom: 4),
-                            child: Row(
-                              children: [
-                                SizedBox(width: 120, child: Text(tx('الغرام', 'الجرام'), style: st(22, p.muted, w: FontWeight.w500))),
-                                const SizedBox(width: 14),
-                                if (two) ...[
-                                  Expanded(child: Text(tx('مبيع', 'بيع'), style: st(22, p.muted, w: FontWeight.w500))),
-                                  const SizedBox(width: 14),
-                                  Expanded(child: Text(tr('شراء'), style: st(22, p.muted, w: FontWeight.w500))),
-                                ] else
-                                  Expanded(child: Text(tr('السعر'), style: st(22, p.muted, w: FontWeight.w500))),
-                              ],
-                            ),
-                          ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                for (final k in karats) cells(tr('عيار {0}', [k]), data.gold[k], key: _key.contains(k)),
-                                if (data.fx != null) cells(tr('الدولار'), data.fx, key: false),
-                              ],
-                            ),
-                          ),
-                          Padding(padding: const EdgeInsets.only(top: 8), child: Text(foot, style: st(17, p.muted, w: FontWeight.w400))),
-                        ],
-                      ),
-                    ),
+                    SizedBox(width: 760, child: prices()),
                     const SizedBox(width: 24),
-                    // TradingView's live gold chart, as Dar Dahab's screen.
-                    Expanded(
-                      child: Container(
-                        key: const ValueKey('boardChart'),
-                        padding: const EdgeInsets.all(8),
-                        decoration: card,
-                        clipBehavior: Clip.antiAlias,
-                        child: chart ?? Center(child: Text(tr('الرسم المباشر يظهر على رابط الشاشة'), style: st(22, p.muted, w: FontWeight.w400))),
-                      ),
-                    ),
+                    Expanded(child: chart()),
                   ],
                 ),
               ),
@@ -297,7 +344,65 @@ class _PriceBoardState extends State<PriceBoard> {
         ),
       ),
     );
-    return Material(color: p.bg, child: Center(child: FittedBox(child: stage)));
+
+    // 1080 × 1920: logo and clock, the title under them, the prices with the
+    // ounce at their top, and the chart filling the rest.
+    Widget tall() => Container(
+      key: const ValueKey('boardTall'),
+      width: 1080,
+      height: 1920,
+      color: p.bg,
+      padding: const EdgeInsets.all(18),
+      child: frame(
+        Column(
+          children: [
+            Container(
+              height: 230,
+              padding: const EdgeInsets.fromLTRB(40, 18, 40, 14),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.edge))),
+              child: Column(
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        SizedBox(height: 110, width: 340, child: logo()),
+                        const Spacer(),
+                        SizedBox(width: 340, child: clockBox()),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  title(),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(height: karats.length + (data.fx == null ? 0 : 1) > 4 ? 960 : 880, child: prices()),
+                    const SizedBox(height: 24),
+                    Expanded(child: chart()),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    return Material(
+      color: p.bg,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final upright = box.hasBoundedWidth && box.hasBoundedHeight && box.maxHeight > box.maxWidth;
+          return Center(child: FittedBox(child: upright ? tall() : wide()));
+        },
+      ),
+    );
   }
 }
 
