@@ -155,6 +155,7 @@ void main() {
       final shop = ShopConfig.fromJson('dar_dahab', (jsonDecode(File('shops/dar_dahab/shop.json').readAsStringSync()) as Map).cast<String, Object?>());
       final f = FakeBackend(signedInAs: Role.owner, showcase: true);
       f.chat!.replyAfter = null;
+      f.supportSessions.accept(); // v201: the chat opens inside a session
       await t.pumpWidget(ProviderScope(
         overrides: [
           dataBackendProvider.overrideWithValue(DataBackend.fake(f)),

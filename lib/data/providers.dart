@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'contracts.dart';
 import 'storage/storage.dart';
 import 'support_chat/support_chat.dart';
+import 'support_chat/support_session.dart';
 import 'support_consent/support_consent.dart';
 import 'push/push_service.dart';
 import 'fake/fake_backend.dart';
@@ -57,6 +58,7 @@ class DataBackend {
     this.whatsNew,
     this.storage,
     this.supportChat,
+    this.supportSessions,
     this.translator,
     this.chat,
     this.daySummary,
@@ -103,6 +105,7 @@ class DataBackend {
     whatsNew: f.whatsNew,
     storage: f.storage,
     supportChat: f.supportChat,
+    supportSessions: f.supportSessions,
     chat: f.chat,
     daySummary: FakeDaySummary(),
     devices: f.devices,
@@ -174,6 +177,9 @@ class DataBackend {
 
   /// «راسل الدعم» (owner ↔ developer); null = not offered.
   final SupportChatService? supportChat;
+
+  /// «الدعم الفني» as a session (v201); null = the open thread.
+  final SupportSessionService? supportSessions;
 
   /// Translates the chats; null = this backend cannot.
   final Translator? translator;
@@ -335,6 +341,7 @@ final shopDevicesProvider = FutureProvider.autoDispose<ShopDevices>((ref) async 
 final chatProvider = Provider<ChatService?>((ref) => ref.watch(dataBackendProvider).chat);
 final supportConsentProvider = Provider<SupportConsentService?>((ref) => ref.watch(dataBackendProvider).supportConsent);
 final supportChatProvider = Provider<SupportChatService?>((ref) => ref.watch(dataBackendProvider).supportChat);
+final supportSessionsProvider = Provider<SupportSessionService?>((ref) => ref.watch(dataBackendProvider).supportSessions);
 final pushServiceProvider = Provider<PushService?>((ref) => ref.watch(dataBackendProvider).push);
 final deviceBackupProvider = Provider<DeviceBackup?>((ref) => ref.watch(dataBackendProvider).deviceBackup);
 final shopRestoreProvider = Provider<ShopRestore?>((ref) => ref.watch(dataBackendProvider).restore);

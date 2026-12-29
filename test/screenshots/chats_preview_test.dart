@@ -79,6 +79,7 @@ void main() {
     Future<FakeBackend> show(Widget page, {Role role = Role.owner, List<SupportMessage>? support}) async {
       final f = FakeBackend(signedInAs: role, showcase: true);
       f.chat!.replyAfter = null;
+      f.supportSessions.accept();
       await t.pumpWidget(
         RepaintBoundary(
           key: shot,

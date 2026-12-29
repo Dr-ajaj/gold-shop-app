@@ -108,7 +108,7 @@ void main() {
     addTearDown(t.view.reset);
     final photo = File('assets/sample_pieces/bangle.jpg').readAsBytesSync();
     ImagePickerPlatform.instance = _OnePicture(photo);
-    final b = chat ? (FakeBackend(signedInAs: Role.owner, showcase: true)..chat!.replyAfter = null) : FakeBackend(signedInAs: Role.owner, seed: false);
+    final b = chat ? (FakeBackend(signedInAs: Role.owner, showcase: true)..chat!.replyAfter = null..supportSessions.accept()) : FakeBackend(signedInAs: Role.owner, seed: false);
     if (!chat) {
       b.features.openForDemo({Features.workshop, Features.customOrders, Features.repairs, Features.priceAlerts, Features.saleDrafts});
       await b.settings.save(b.settings.current.withDisplayCurrency(DisplayCurrency.jod));

@@ -32,6 +32,7 @@ import '../chat/translator.dart';
 import '../support_chat/mic_recorder.dart';
 import '../support_consent/support_consent.dart';
 import '../support_chat/support_chat.dart';
+import '../support_chat/support_session.dart';
 import '../sync/write_lock.dart';
 import '../watch.dart';
 import 'admin_backend.dart';
@@ -215,6 +216,7 @@ class SupabaseBackend {
     whatsNew: local.whatsNew,
     storage: SupabaseStorageService(this),
     supportChat: SupabaseSupportChat(this),
+    supportSessions: HomeShop.saudi ? SupabaseSupportSessions(this) : null,
     translator: SupabaseTranslator(this),
     chat: HomeShop.saudi ? SupabaseChat(this) : null,
     daySummary: HomeShop.saudi ? SupabaseDaySummary(this) : null,
@@ -1730,6 +1732,53 @@ class SupabaseSupportChat implements SupportChatService {
         }
         await b.client.rpc('support_send', params: {'p_shop': _shop(), 'p_body': t});
       });
+}
+
+/// «الدعم الفني» as a session (v201): `support_chat_state` / `_request` /
+/// `_cancel` / `_seen`. A server before v201 answers [SupportSession.off].
+class SupabaseSupportSessions implements SupportSessionService {
+  SupabaseSupportSessions(this.b);
+  final SupabaseBackend b;
+
+  String _shop() {
+    final u = b.local.auth.current.user;
+    final shop = b.shopId;
+    if (u == null || shop == null || u.isDeveloper) throw DataException.permission;
+    return shop;
+  }
+
+  Future<SupportSession> _rpc(String fn, [Map<String, Object?> more = const {}]) async {
+    try {
+      if (await b.serverVersion() < 201) return SupportSession.off;
+      final r = await b.client.rpc(fn, params: {'p_shop': _shop(), ...more});
+      return r is Map ? SupportSession.fromJson(r.cast<String, Object?>()) : SupportSession.off;
+    } on sb.PostgrestException catch (e) {
+      throw switch (e.code) {
+        '42501' => DataException.permission,
+        '54000' => const DataException('rate', 'طلبات كثيرة خلال ساعة، جرّب بعد قليل'),
+        'PGRST202' || '42883' => const DataException('server', 'الخدمة لم تُفعَّل على الخادم بعد'),
+        _ => DataException('server', e.message),
+      };
+    } catch (e) {
+      if (e is DataException) rethrow;
+      throw const DataException('network', 'لا يوجد اتصال — حاول بعد قليل');
+    }
+  }
+
+  @override
+  Future<SupportSession> state() => _rpc('support_chat_state');
+
+  @override
+  Future<SupportSession> request(String subject) {
+    unawaited(b.registerPush(ask: true)); // so «accepted» can ring
+    return _rpc('support_chat_request', {'p_subject': subject.trim()});
+  }
+
+  @override
+  Future<SupportSession> cancel() => _rpc('support_chat_cancel');
+
+  @override
+  Future<SupportSession> seen() => _rpc('support_chat_seen');
 }
 
 /// The words of a chat in another language, through the shop's own `translate`

@@ -55,6 +55,7 @@ void main() {
   Future<FakeBackend> open(WidgetTester t, Widget page, {Translator? words, SupportChatService Function(FakeBackend)? support, Role role = Role.owner}) async {
     final f = FakeBackend(signedInAs: role, showcase: true);
     f.chat!.replyAfter = null;
+    f.supportSessions.accept(); // v201: the chat opens inside a session
     await t.pumpWidget(ProviderScope(
       overrides: [
         dataBackendProvider.overrideWithValue(DataBackend.fake(f)),
