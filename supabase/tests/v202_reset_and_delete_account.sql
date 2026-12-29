@@ -302,4 +302,79 @@ select pg_temp.check((select blocked from public.client_devices where device_id 
 select pg_temp.check((select count(*) = 0 from private.staff_acts where fn = 'admin_delete_device'), 'device delete not a hub employee''s act');
 
 select pg_temp.check(public.server_version() = 202, 'version');
+-- ---------- «اطلب الموافقة من الدعم» (device_help_*) ----------
+\set u_help '00000000-0000-0000-0000-0000000000f9'
+\set s_help '00000000-0000-0000-0000-00000000ff01'
+insert into auth.users (id, email, email_confirmed_at) values (:'u_help', 'helper@x.com', now());
+set session_replication_role = replica;
+insert into public.members (shop_id, email, role, user_id, active) values (:'shop', 'helper@x.com', 'sales', :'u_help', true);
+set session_replication_role = origin;
+insert into public.shop_device_rules (shop_id, enabled) values (:'shop', true)
+  on conflict (shop_id) do update set enabled = true;
+-- the device signs in: waiting for approval
+select pg_temp.as_user(:'u_help', :'s_help');
+select public.register_device('devHelpGGGGGGGGGGGGG', 'web', 'Chrome', 1, null);
+select pg_temp.check(private.device_state(:'shop') = 'pending', 'helper: device waits');
+select pg_temp.check((public.device_help_state() ->> 'left_today')::int = 3 and (public.device_help_state() ->> 'wait_seconds')::int = 0, 'nothing sent yet');
+select public.device_help_request('  أنا الموظف الجديد،   جهاز المحل  ') as h1 \gset
+select pg_temp.check((:'h1'::jsonb ->> 'sent')::int = 1 and (:'h1'::jsonb ->> 'left_today')::int = 2, 'sent once, two left');
+select pg_temp.check((:'h1'::jsonb ->> 'wait_seconds')::int between 290 and 300, 'next one in 5 minutes');
+select pg_temp.expect_hint('select public.device_help_request()', 'wait');
+select pg_temp.expect_err('select public.device_help_request()', '54000');
+select pg_temp.expect_err('select public.admin_device_requests()', '42501');
+select pg_temp.reset();
+select pg_temp.check((select note = 'أنا الموظف الجديد، جهاز المحل' and email = 'helper@x.com' and label = 'Chrome' and status = 'open'
+  from public.device_help_requests where user_id = :'u_help'), 'note trimmed, e-mail and device kept');
+select pg_temp.check((select count(*) = 1 from public.device_help_requests where user_id = :'u_help'), 'one row');
+-- a long note is cut to 80
+update public.device_help_requests set created_at = created_at - interval '6 minutes' where user_id = :'u_help';
+select pg_temp.as_user(:'u_help', :'s_help');
+select public.device_help_request(repeat('ب', 200)) as h2 \gset
+select pg_temp.check((:'h2'::jsonb ->> 'left_today')::int = 1, 'second send, one left');
+select pg_temp.reset();
+select pg_temp.check((select length(note) = 80 from public.device_help_requests where user_id = :'u_help' order by created_at desc limit 1), 'note cut to 80');
+update public.device_help_requests set created_at = created_at - interval '6 minutes' where user_id = :'u_help';
+select pg_temp.as_user(:'u_help', :'s_help');
+select public.device_help_request(null) as h3 \gset
+select pg_temp.check((:'h3'::jsonb ->> 'left_today')::int = 0, 'third send, none left');
+select pg_temp.reset();
+update public.device_help_requests set created_at = created_at - interval '6 minutes' where user_id = :'u_help';
+select pg_temp.as_user(:'u_help', :'s_help');
+select pg_temp.expect_hint('select public.device_help_request()', 'too_many');
+select pg_temp.check((public.device_help_state() ->> 'wait_seconds')::int > 3600, 'next after the day''s window');
+-- a session without a device, and someone whose device is not waiting
+select pg_temp.as_user(:'u_help', gen_random_uuid());
+select pg_temp.check(not (public.device_help_state() ->> 'device')::boolean, 'no device in this session');
+select pg_temp.expect_hint('select public.device_help_request()', 'no_device');
+select pg_temp.reset();
+insert into public.client_devices (device_id, user_id, email, platform) values ('devOkHHHHHHHHHHHHHHH', :'u_owner2', 'owner2@x.com', 'web');
+insert into public.client_sessions (session_id, user_id, build, platform, device_id) values ('00000000-0000-0000-0000-00000000ff02', :'u_owner2', 1, 'web', 'devOkHHHHHHHHHHHHHHH');
+select pg_temp.as_user(:'u_owner2', '00000000-0000-0000-0000-00000000ff02');
+select pg_temp.expect_hint('select public.device_help_request()', 'not_pending');
+select pg_temp.reset();
+select pg_temp.check(not has_function_privilege('anon', 'public.device_help_request(text)', 'execute'), 'anon cannot send');
+select pg_temp.check(not has_function_privilege('anon', 'public.admin_device_requests()', 'execute'), 'anon cannot list');
+select pg_temp.check((select keys = '{devices.decide}' from private.staff_acts where fn = 'admin_device_requests'), 'hub employees: devices.decide');
+
+-- the developer sees one line per waiting device (the newest send), approves it
+select pg_temp.as_user(:'u_dev', :'s_dev');
+select public.admin_device_requests() as list \gset
+select pg_temp.check(jsonb_array_length(:'list'::jsonb) = 1, 'one line for the device');
+select pg_temp.check((:'list'::jsonb -> 0 ->> 'times')::int = 3 and :'list'::jsonb -> 0 ->> 'shop_name' is not null
+  and :'list'::jsonb -> 0 ->> 'role' = 'sales' and :'list'::jsonb -> 0 ->> 'note' is null, 'newest send, three today, shop and role');
+select (:'list'::jsonb -> 0 ->> 'approval_id') as help_approval \gset
+select public.admin_decide_device(:'help_approval', true) is not null;
+select pg_temp.check(jsonb_array_length(public.admin_device_requests()) = 0, 'gone from the list once approved');
+select pg_temp.reset();
+select pg_temp.check((select bool_and(status = 'approved' and decided_at is not null) from public.device_help_requests where user_id = :'u_help'), 'requests closed as approved');
+select pg_temp.as_user(:'u_help', :'s_help');
+select pg_temp.check(private.device_state(:'shop') = 'ok', 'the device is in («تحديث» works)');
+select pg_temp.check(public.device_help_state() ->> 'status' = 'approved', 'the screen can tell');
+select pg_temp.reset();
+-- rings carry what to open
+select pg_temp.check(position('''open''' in pg_get_functiondef('private.support_chat_push()'::regprocedure)) > 0
+  and position('تم قبول طلبك، تفضل إلى المحادثة' in pg_get_functiondef('private.support_chat_push()'::regprocedure)) > 0, 'accept ring says what to open');
+select pg_temp.check(position('''member''' in pg_get_functiondef('private.support_push()'::regprocedure)) > 0, 'message ring names the conversation');
+select pg_temp.check(exists (select 1 from pg_trigger where tgname = 'device_help_push'), 'device request rings');
+
 select 'ALL OK';
