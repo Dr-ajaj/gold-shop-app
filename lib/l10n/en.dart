@@ -183,6 +183,7 @@ const Map<String, String> english = {
   'دخول': 'Sign in',
   'عندي حساب': 'I have an account',
   'نسيت كلمة السر': 'Forgot password',
+  'حسابات التجربة:\n{0} (المدير)\n{1} (تسجيل مبيعات فقط)\n{2} (مشاهدة التقارير)\nأي كلمة سر': 'Demo accounts:\n{0} (manager)\n{1} (sales only)\n{2} (view reports)\nAny password',
   'حسابات التجربة:\nabdulrahman@dardahab.com (المدير)\nsamer@dardahab.com (تسجيل مبيعات فقط)\nlayla@dardahab.com (مشاهدة التقارير)\nأي كلمة سر': 'Demo accounts:\nabdulrahman@dardahab.com (manager)\nsamer@dardahab.com (sales only)\nlayla@dardahab.com (view reports)\nAny password',
   'الإضافة الآن على {0}. للإضافة على فرع آخر اختره من الأعلى.': 'New records go to {0}. For another branch, pick it above.',
   'صندوق كل فرع': 'Cash drawer by branch',

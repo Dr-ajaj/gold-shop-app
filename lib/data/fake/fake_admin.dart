@@ -31,7 +31,8 @@ class FakeAdminRepository implements AdminRepository {
   final FakeBackend b;
 
   static const shopId = 'shop-demo';
-  final shopName = 'دار دهب';
+  /// The demo shop's name (a Saudi-base shop's sample names no real shop).
+  final shopName = HomeShop.saudi ? 'المحل التجريبي' : 'دار دهب';
   LicenseInfo license = LicenseInfo.permanent;
 
   /// Developer «مهلة» of the demo shop (mirrored into [FakeBackend.writeLock]).
@@ -52,7 +53,7 @@ class FakeAdminRepository implements AdminRepository {
 
   ShopLicense get _shop => ShopLicense(
     shopId: shopId,
-    nameAr: 'دار دهب',
+    nameAr: shopName,
     customerNo: 1,
     license: LicenseInfo(
       type: license.type,

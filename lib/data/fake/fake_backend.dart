@@ -32,6 +32,9 @@ import 'fake_tools.dart';
 /// * samer@dardahab.com — sales (سامر)
 /// * layla@dardahab.com — viewer (ليلى)
 /// Login e-mail of the showcase account (`lib/data/showcase.dart`).
+/// The sample's e-mails in a Saudi-base shop (no shop's real names).
+const neutralSample = (owner: 'owner@example.com', sales: 'sales@example.com', viewer: 'viewer@example.com');
+
 const showcaseEmail = Env.trial ? 'demo@demo.local' : 'demo@dardahab.demo';
 
 class FakeBackend {
@@ -92,9 +95,14 @@ class FakeBackend {
   String _logMoney(double usd) => showcase ? '${f2(usd * 3.75)} ر.س' : '${f2(usd)} \$';
   String _seedMoney(String usd) => showcase ? _logMoney(double.parse(usd)) : '$usd \$';
 
-  String get _ownerName => showcase ? 'أبو أحمد' : 'عبد الرحمن';
-  String get _salesName => showcase ? 'رامي' : 'سامر';
-  String get _viewerEmail => showcase ? 'hiba@demo.local' : 'layla@dardahab.com';
+  /// A Saudi-base shop's sample (previews, the demo): neutral names and
+  /// e-mails, nothing of Dar Dahab's (owner, 2026-12-28). Dar Dahab keeps its
+  /// own sample. Read when the sample is seeded.
+  final bool _neutral = HomeShop.saudi;
+
+  String get _ownerName => showcase ? 'أبو أحمد' : _neutral ? 'المالك' : 'عبد الرحمن';
+  String get _salesName => showcase ? 'رامي' : _neutral ? 'موظف المبيعات' : 'سامر';
+  String get _viewerEmail => showcase ? 'hiba@demo.local' : _neutral ? neutralSample.viewer : 'layla@dardahab.com';
 
   late final FakeAuthService auth;
   late final SalesRepository sales;
@@ -359,7 +367,7 @@ class FakeBackend {
       }
     }
     customersT['c1'] = Customer(id: 'c1', name: showcase ? 'أبو فهد' : 'أبو خالد', phone: showcase ? '0551234567' : '0933123456', createdAt: _dt(DateTime.utc(2026, 11, 1)));
-    customersT['c2'] = Customer(id: 'c2', name: showcase ? 'أم عبدالله' : 'أم سامر', phone: showcase ? '0559876543' : '0944765432', createdAt: _dt(DateTime.utc(2026, 11, 1, 0, 1)));
+    customersT['c2'] = Customer(id: 'c2', name: showcase ? 'أم عبدالله' : _neutral ? 'أم محمد' : 'أم سامر', phone: showcase ? '0559876543' : '0944765432', createdAt: _dt(DateTime.utc(2026, 11, 1, 0, 1)));
     for (final e in [
       Expense(id: 'e1', date: _d('2026-11-02'), category: 'كهرباء', amountUsd: 35, note: tx('فاتورة تشرين ١', 'فاتورة أكتوبر')),
       Expense(id: 'e2', date: _d('2026-11-03'), category: 'أخرى', amountUsd: 20, note: 'صيانة الميزان'),
@@ -369,9 +377,9 @@ class FakeBackend {
     }
     openingT.addAll({24: 25, 22: 0, 21: 150, 18: 40, 14: 0});
     for (final m in [
-      Member(id: 'm0', email: showcase ? showcaseEmail : 'abdulrahman@dardahab.com', role: Role.owner, userId: 'u-owner', displayName: _ownerName),
-      Member(id: 'm1', email: showcase ? 'rami@demo.local' : 'samer@dardahab.com', role: Role.sales, userId: 'u-samer', displayName: _salesName),
-      Member(id: 'm2', email: _viewerEmail, role: Role.viewer, userId: 'u-layla', displayName: showcase ? 'هبة' : 'ليلى'),
+      Member(id: 'm0', email: showcase ? showcaseEmail : _neutral ? neutralSample.owner : 'abdulrahman@dardahab.com', role: Role.owner, userId: 'u-owner', displayName: _ownerName),
+      Member(id: 'm1', email: showcase ? 'rami@demo.local' : _neutral ? neutralSample.sales : 'samer@dardahab.com', role: Role.sales, userId: 'u-samer', displayName: _salesName),
+      Member(id: 'm2', email: _viewerEmail, role: Role.viewer, userId: 'u-layla', displayName: showcase ? 'هبة' : _neutral ? 'مشاهد التقارير' : 'ليلى'),
     ]) {
       membersT[m.id] = m;
     }
@@ -380,7 +388,7 @@ class FakeBackend {
     activityT.addAll([
       a('2026-11-05 13:20', _ownerName, ActivityAction.add, tx('بيع: عقد · 5.20 غ · ${_seedMoney('650')}', 'بيع: عقد · 5.20 جم · ${_seedMoney('650')}')),
       a('2026-11-05 11:05', _salesName, ActivityAction.add, tx('بيع: طوق · 5.10 غ · ${_seedMoney('650')}', 'بيع: طقم · 5.10 جم · ${_seedMoney('650')}')),
-      a('2026-11-04 17:42', _ownerName, ActivityAction.edit, tx('بيع: خاتم · ربط بالزبون ${showcase ? 'أم عبدالله' : 'أم سامر'}', 'بيع: خاتم · ربط بالعميل ${showcase ? 'أم عبدالله' : 'أم سامر'}')),
+      a('2026-11-04 17:42', _ownerName, ActivityAction.edit, tx('بيع: خاتم · ربط بالزبون ${showcase ? 'أم عبدالله' : _neutral ? 'أم محمد' : 'أم سامر'}', 'بيع: خاتم · ربط بالعميل ${showcase ? 'أم عبدالله' : _neutral ? 'أم محمد' : 'أم سامر'}')),
       a('2026-11-04 16:30', _salesName, ActivityAction.add, tx('بيع: خاتم · 4.31 غ · ${_seedMoney('535')}', 'بيع: خاتم · 4.31 جم · ${_seedMoney('535')}')),
       a('2026-11-04 12:10', _salesName, ActivityAction.add, tx('بيع: قطعة · 4.31 غ · ${_seedMoney('535')}', 'بيع: قطعة · 4.31 جم · ${_seedMoney('535')}')),
       a('2026-11-04 09:00', _ownerName, ActivityAction.add, tx('شراء: 6.50 غ عيار 21 · ${_seedMoney('110.20')}/غ', 'شراء: 6.50 جم عيار 21 · ${_seedMoney('110.20')}/جم')),
