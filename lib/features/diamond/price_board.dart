@@ -73,7 +73,7 @@ const _key = {21, 18};
 /// clock, the shop's prices with TradingView's live ounce above them and its
 /// live gold chart beside them, on a 1920 × 1080 stage that fits any screen.
 /// A screen standing upright (a phone, a TV on its side) gets the same parts
-/// one under the other on a 1080 × 1920 stage, the chart filling the rest,
+/// one under the other on a stage 1080 wide and as tall as the screen, the chart filling the rest,
 /// so nothing sits small in the middle of an empty screen (owner, 2026-12-29).
 /// The live widgets need a browser (`tv_view.dart`); elsewhere the ounce is
 /// the world spot price asked every few seconds (else the shop's own) and the
@@ -345,12 +345,13 @@ class _PriceBoardState extends State<PriceBoard> {
       ),
     );
 
-    // 1080 × 1920: logo and clock, the title under them, the prices with the
-    // ounce at their top, and the chart filling the rest.
-    Widget tall() => Container(
+    // 1080 wide and as tall as the screen's own shape (1920 for 9:16, more
+    // for a long phone): logo and clock, the title under them, the prices
+    // with the ounce at their top, and the chart filling the rest.
+    Widget tall(double height) => Container(
       key: const ValueKey('boardTall'),
       width: 1080,
-      height: 1920,
+      height: height,
       color: p.bg,
       padding: const EdgeInsets.all(18),
       child: frame(
@@ -399,7 +400,7 @@ class _PriceBoardState extends State<PriceBoard> {
       child: LayoutBuilder(
         builder: (context, box) {
           final upright = box.hasBoundedWidth && box.hasBoundedHeight && box.maxHeight > box.maxWidth;
-          return Center(child: FittedBox(child: upright ? tall() : wide()));
+          return Center(child: FittedBox(child: upright ? tall((1080 * box.maxHeight / box.maxWidth).clamp(1600.0, 2600.0)) : wide()));
         },
       ),
     );
