@@ -5,6 +5,8 @@ import 'package:gold_shop_app/data/contracts.dart';
 import 'package:gold_shop_app/features/diamond/show_app.dart';
 import 'package:gold_shop_app/features/diamond/show_view.dart';
 import 'package:gold_shop_app/features/diamond/showcase_page.dart' show showUrl;
+import 'package:gold_shop_app/features/diamond/tv_html.dart';
+import 'package:gold_shop_app/features/diamond/tv_view.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The page behind a link: what a stranger sees, and when it is gone.
@@ -80,7 +82,7 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
-  testWidgets('a Syrian-market shop (v198): lira, the dollar row, the ounce and the chart', (t) async {
+  testWidgets('a Syrian-market shop (v198): lira, the dollar row, the ounce, and no 24-hour karat chart', (t) async {
     await open(t, () async => {
       'kind': 'prices', 'dark': false, 'design': '', 'shop': 'محل النور', 'at': '2026-12-27T09:00:00Z', 'currency': 'SYP',
       'gold': {'21': [16350, 16650], '24': [18580.4, 18920.5]}, 'fx': [110, 112], 'ounce': 4512.3,
@@ -91,9 +93,26 @@ void main() {
     expect(find.text('الدولار'), findsOneWidget);
     expect(find.text('112'), findsOneWidget);
     expect(find.text('ل.س'), findsNWidgets(6));
-    expect(find.text('4512.30 \$'), findsOneWidget);
+    expect(find.text('4512.30 \$'), findsOneWidget, reason: 'no browser here: the ounce is the server\'s');
+    expect(find.text('سعر الذهب العالمي مباشر'), findsOneWidget);
     expect(find.byKey(const ValueKey('boardChart')), findsOneWidget);
+    expect(find.text('الرسم المباشر يظهر على رابط الشاشة'), findsOneWidget, reason: 'the live chart needs a browser; no drawn stand-in');
+    expect(find.text('عيار 21 · آخر 24 ساعة'), findsNothing);
+    expect(find.byType(CustomPaint).evaluate().where((e) => (e.widget as CustomPaint).painter != null && '${(e.widget as CustomPaint).painter.runtimeType}'.contains('Chart')), isEmpty);
     await t.pumpWidget(const SizedBox());
+  });
+
+  test('the live widgets are Dar Dahab\'s: TradingView gold, its colours, the shop\'s time zone', () {
+    final chart = tvChartHtml(dark: true, background: const Color(0xFF1E1613), gold: const Color(0xFFC9A44A), link: const Color(0xFFA8978A), timezone: 'Asia/Damascus');
+    expect(chart, contains('embed-widget-advanced-chart.js'));
+    for (final s in ['"symbol":"TVC:GOLD"', '"interval":"15"', '"timezone":"Asia/Damascus"', '"theme":"dark"', '"backgroundColor":"#1E1613"', '"gridColor":"rgba(201,164,74,0.08)"', '"hide_top_toolbar":true', '"allow_symbol_change":false', 'by TradingView']) {
+      expect(chart, contains(s));
+    }
+    final light = tvQuoteHtml(dark: false);
+    expect(light, contains('embed-widget-single-quote.js'));
+    expect(light, contains('"colorTheme":"light"'));
+    expect(light, contains('scale(2.6)'));
+    expect(tvLive, isFalse, reason: 'tests run off the web');
   });
 
   testWidgets('a deleted link and an empty one say so; no connection waits', (t) async {

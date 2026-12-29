@@ -173,8 +173,9 @@ class _ShowAppState extends State<ShowApp> {
                 ?int.tryParse('${e.key}'): (((e.value as List)[0] as num).toDouble(), ((e.value as List)[1] as num).toDouble()),
             };
             if (page?['kind'] == 'prices' && gold.isNotEmpty) {
-              // v198: the shop's market (lira in the Syrian one), the ounce,
-              // the dollar and the chart; an older server sends riyals alone.
+              // v198: the shop's market (lira in the Syrian one), the ounce
+              // and the dollar; an older server sends riyals alone. The
+              // chart is TradingView's live one (its `history` is not used).
               final lira = page!['currency'] == 'SYP';
               final fx = page['fx'] is List && (page['fx'] as List).length == 2 ? page['fx'] as List : null;
               final data = BoardData(
@@ -187,11 +188,6 @@ class _ShowAppState extends State<ShowApp> {
                 lira: lira,
                 fx: fx == null ? null : ((fx[0] as num).toDouble(), (fx[1] as num).toDouble()),
                 ounce: (page['ounce'] as num?)?.toDouble(),
-                history: [
-                  for (final h in page['history'] as List? ?? const [])
-                    if (h is List && h.length == 2 && h[1] is num)
-                      if (DateTime.tryParse('${h[0]}') case final t?) (t, (h[1] as num).toDouble()),
-                ],
               );
               return KeepAwake(child: priceBoard(data, design: '${page['design'] ?? ''}'));
             }

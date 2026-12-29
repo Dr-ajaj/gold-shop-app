@@ -16,6 +16,8 @@ import 'package:material_ui/material_ui.dart';
 import 'diamond_page.dart';
 import 'show_app.dart' show KeepAwake;
 import 'showcase_page.dart' show LinkRow, showUrl;
+import 'tv_html.dart';
+import 'tv_view.dart';
 
 /// The designs a shop can pick: key → name and builder. Each shop may get its
 /// own; the first is a draft until he chooses (2026-12-27). A key this version
@@ -37,7 +39,6 @@ class BoardData {
     this.lira = false,
     this.fx,
     this.ounce,
-    this.history = const [],
   });
 
   /// (buy, sell) of a gram, as shown.
@@ -58,11 +59,9 @@ class BoardData {
   /// (buy, sell) of the dollar in [currency] (the Syrian market's «الدولار» row).
   final (double, double)? fx;
 
-  /// Dollars per troy ounce.
+  /// Dollars per troy ounce from the shop's own prices: shown where
+  /// TradingView's live quote cannot be (Android, Windows).
   final double? ounce;
-
-  /// 21-karat sell over the last day, oldest first (the chart).
-  final List<(DateTime, double)> history;
 }
 
 /// Karats on the screen; 21 and 18 are the larger rows.
@@ -70,9 +69,11 @@ const boardKarats = [24, 22, 21, 18];
 const _key = {21, 18};
 
 /// Dar Dahab's TV screen (`shops/dar_dahab/screen`, REFERENCE §34/§36) for
-/// the Saudi base app (owner, 2026-12-28): the logo with its shine, the clock,
-/// the shop's prices with the ounce above them and their chart beside them,
-/// on a 1920 × 1080 stage that fits any screen. «داكنة» = Dar Dahab's dark
+/// the Saudi base app (owner, 2026-12-28/29): the logo with its shine, the
+/// clock, the shop's prices with TradingView's live ounce above them and its
+/// live gold chart beside them, on a 1920 × 1080 stage that fits any screen.
+/// The live widgets need a browser (`tv_view.dart`); elsewhere the ounce is
+/// the shop's own and the chart's card says where the live chart is. «داكنة» = Dar Dahab's dark
 /// screen; «ألوان المحل» = the shop's own colours.
 class PriceBoard extends StatefulWidget {
   const PriceBoard(this.data, {super.key});
@@ -148,6 +149,9 @@ class _PriceBoardState extends State<PriceBoard> {
       if (data.at != null) tr('آخر تحديث {0}', [hmOf(data.at!.toLocal())]),
     ].join(' · ');
 
+    // Dar Dahab's chart sits on the screen's own dark, or on the card in the light.
+    final quote = tvView(tvQuoteHtml(dark: dark));
+    final chart = tvView(tvChartHtml(dark: dark, background: dark ? p.bg : p.card, gold: p.gold, link: p.muted, timezone: data.lira ? 'Asia/Damascus' : 'Asia/Riyadh'));
     final stage = Container(
       width: 1920,
       height: 1080,
@@ -165,7 +169,7 @@ class _PriceBoardState extends State<PriceBoard> {
               child: Row(
                 children: [
                   SizedBox(height: 110, width: 320, child: FittedBox(alignment: AlignmentDirectional.centerStart, child: data.logo)),
-                  Expanded(child: Text(tr('سعر الذهب مباشر'), textAlign: TextAlign.center, style: st(40, p.gold))),
+                  Expanded(child: Text(tr('سعر الذهب العالمي مباشر'), textAlign: TextAlign.center, style: st(40, p.gold))),
                   SizedBox(
                     width: 320,
                     child: Column(
@@ -208,27 +212,21 @@ class _PriceBoardState extends State<PriceBoard> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(data.shopName.isEmpty ? tr('أسعار اليوم') : tr('أسعار {0} اليوم', [data.shopName]), maxLines: 1, overflow: TextOverflow.ellipsis, style: st(30, p.gold)),
+                          // The ounce: TradingView's live quote (as Dar Dahab's
+                          // screen, its label over the quote's end), else ours.
                           Container(
-                            height: 150,
+                            height: 190,
+                            margin: const EdgeInsets.only(bottom: 4),
                             decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.edge))),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.end,
+                            child: Stack(
                               children: [
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 18),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(tr('الأونصة'), style: st(34, p.gold)),
-                                      Text(tr('بالدولار'), style: st(18, p.muted, w: FontWeight.w400)),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 24),
-                                Expanded(
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(bottom: 14),
+                                if (quote != null)
+                                  Positioned.fill(child: quote)
+                                else
+                                  PositionedDirectional(
+                                    start: 0,
+                                    end: 0,
+                                    bottom: 14,
                                     child: Align(
                                       alignment: AlignmentDirectional.bottomEnd,
                                       child: FittedBox(
@@ -236,6 +234,17 @@ class _PriceBoardState extends State<PriceBoard> {
                                         child: Text(data.ounce == null ? '—' : '${f2(data.ounce)} \$', key: const ValueKey('boardOunce'), textDirection: TextDirection.ltr, style: st(64, p.text, num: true)),
                                       ),
                                     ),
+                                  ),
+                                PositionedDirectional(
+                                  start: 0,
+                                  bottom: 18,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(tr('الأونصة'), style: st(34, p.gold)),
+                                      Text(quote != null ? tr('مباشر بالدولار') : tr('بالدولار'), style: st(18, p.muted, w: FontWeight.w400)),
+                                    ],
                                   ),
                                 ),
                               ],
@@ -270,27 +279,14 @@ class _PriceBoardState extends State<PriceBoard> {
                       ),
                     ),
                     const SizedBox(width: 24),
-                    // The chart: 21 karat over the last day.
+                    // TradingView's live gold chart, as Dar Dahab's screen.
                     Expanded(
                       child: Container(
-                        padding: const EdgeInsets.fromLTRB(28, 22, 28, 22),
+                        key: const ValueKey('boardChart'),
+                        padding: const EdgeInsets.all(8),
                         decoration: card,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(tr('عيار 21 · آخر 24 ساعة'), style: st(26, p.gold)),
-                            const SizedBox(height: 12),
-                            Expanded(
-                              child: data.history.length < 2
-                                  ? Center(child: Text(tr('يظهر الرسم بعد أول تحديثات للسعر'), style: st(22, p.muted, w: FontWeight.w400)))
-                                  : CustomPaint(
-                                      key: const ValueKey('boardChart'),
-                                      painter: _ChartPainter(data.history, line: p.gold, grid: p.row, label: st(18, p.muted, w: FontWeight.w400, num: true), format: data.lira ? (v) => fmtL(v.round()) : f2),
-                                      size: Size.infinite,
-                                    ),
-                            ),
-                          ],
-                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: chart ?? Center(child: Text(tr('الرسم المباشر يظهر على رابط الشاشة'), style: st(22, p.muted, w: FontWeight.w400))),
                       ),
                     ),
                   ],
@@ -311,64 +307,6 @@ class BoardPalette {
   final Color bg, card, text, gold, muted, edge, row, sub;
 }
 
-/// A plain line (no fill, no glow) with three level lines and their values.
-class _ChartPainter extends CustomPainter {
-  _ChartPainter(this.points, {required this.line, required this.grid, required this.label, required this.format});
-  final List<(DateTime, double)> points;
-  final Color line, grid;
-  final TextStyle label;
-  final String Function(double) format;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    var lo = points.map((p) => p.$2).reduce((a, b) => a < b ? a : b), hi = points.map((p) => p.$2).reduce((a, b) => a > b ? a : b);
-    if (hi - lo < 1e-9) {
-      lo -= 1;
-      hi += 1;
-    }
-    final pad = (hi - lo) * .12;
-    lo -= pad;
-    hi += pad;
-    const gutter = 150.0; // the values, on the left
-    final w = size.width - gutter, h = size.height;
-    final t0 = points.first.$1.millisecondsSinceEpoch, t1 = points.last.$1.millisecondsSinceEpoch;
-    final span = (t1 - t0) == 0 ? 1 : t1 - t0;
-    double x(DateTime t) => gutter + (t.millisecondsSinceEpoch - t0) / span * w;
-    double y(double v) => h - (v - lo) / (hi - lo) * h;
-    final gridPaint = Paint()
-      ..color = grid
-      ..strokeWidth = 1.5;
-    for (final f in [0.0, .5, 1.0]) {
-      final v = lo + pad + (hi - lo - 2 * pad) * f;
-      final yy = y(v);
-      canvas.drawLine(Offset(gutter, yy), Offset(size.width, yy), gridPaint);
-      final tp = TextPainter(text: TextSpan(text: format(v), style: label), textDirection: TextDirection.ltr)..layout(maxWidth: gutter - 12);
-      tp.paint(canvas, Offset(gutter - 12 - tp.width, yy - tp.height / 2));
-    }
-    final path = Path()..moveTo(x(points.first.$1), y(points.first.$2));
-    for (final p in points.skip(1)) {
-      path.lineTo(x(p.$1), y(p.$2));
-    }
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = line
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 4
-        ..strokeJoin = StrokeJoin.round
-        ..strokeCap = StrokeCap.round,
-    );
-    final last = points.last;
-    canvas.drawCircle(Offset(x(last.$1), y(last.$2)), 8, Paint()..color = line);
-  }
-
-  @override
-  bool shouldRepaint(_ChartPainter old) => old.points != points || old.line != line || old.grid != grid;
-}
-
-/// The shop's stored prices of the market of now, newest first (the chart).
-final _historyProvider = StreamProvider.autoDispose<List<PriceSnapshot>>((ref) => ref.watch(priceSnapshotsRepoProvider).watchHistory(limit: 300));
-
 /// Its page in the settings: the look, this device, and the TV's link.
 class PriceBoardPage extends ConsumerWidget {
   const PriceBoardPage({super.key});
@@ -381,7 +319,6 @@ class PriceBoardPage extends ConsumerWidget {
     final link = saved ?? ShowLink(id: newId(), kind: ShowKind.prices, token: ShowLink.newToken(ShowKind.prices));
     final ps = ref.watch(pricesStateProvider).value;
     final prefs = ref.watch(shopSettingsProvider).value;
-    final history = ref.watch(_historyProvider).value ?? const <PriceSnapshot>[];
     // The market the app works in: lira in the Syrian one (the authority's
     // gram where the server stored it, else the dollar gram × the dollar,
     // as «أسعار اليوم»), the shown currency otherwise.
@@ -396,13 +333,6 @@ class PriceBoardPage extends ConsumerWidget {
           else if ((syp(p.usdBuy, p.sypBuy), syp(p.usdSell, p.sypSell)) case (final b?, final s?))
             k: (b, s),
     };
-    final from = DateTime.now().subtract(const Duration(hours: 24));
-    final series = <(DateTime, double)>[
-      for (final h in history.reversed)
-        if (h.takenAt.isAfter(from))
-          if (h.gold[21] case final g?)
-            if (lira ? syp(g.usdSell, g.sypSell) : LocalCur.value(g.usdSell) case final v?) (h.takenAt, v),
-    ];
     final usd24 = ps?.gold[24]?.usdSell;
     void save(ShowLink l) {
       ref.read(dataBackendProvider).diamond?.saveLink(l);
@@ -421,7 +351,6 @@ class PriceBoardPage extends ConsumerWidget {
       lira: lira,
       fx: lira && ps?.fx != null ? (ps!.fx!.buy, ps.fx!.sell) : null,
       ounce: usd24 == null ? null : usd24 * WorldGoldParser.gramsPerOunce,
-      history: series,
     ));
     return DiamondPage(
       title: tr('شاشة الأسعار'),

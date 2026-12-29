@@ -10,7 +10,6 @@
 library;
 
 import 'dart:convert';
-import 'dart:math' as math;
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -178,7 +177,6 @@ void main() {
     testWidgets('price screen $tag', (t) async {
       await pump(t, Consumer(builder: (_, ref, _) {
         final shop = ref.watch(shopConfigProvider);
-        final history = [for (var i = 48; i >= 0; i--) (DateTime(2026, 12, 28, 10).subtract(Duration(minutes: 30 * i)), 16650.0 - 3 * i + 60 * math.sin(i / 3.2) + 25 * math.cos(i / 1.3))];
         return PriceBoard(BoardData(
           gold: const {24: (18690, 19030), 22: (10340, 10494), 21: (16350, 16650), 18: (14000, 14270)},
           at: DateTime(2026, 12, 28, 9, 55),
@@ -189,7 +187,6 @@ void main() {
           lira: true,
           fx: (110, 112),
           ounce: 104.1 * 31.1034768,
-          history: history,
         ));
       }), dark: dark, size: const Size(960, 540));
       await save(t, 'polish_price_screen_$tag');
