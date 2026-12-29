@@ -10,6 +10,7 @@ import '../sync/support_access_store.dart';
 import '../sync/whats_new_store.dart';
 import '../storage/storage.dart';
 import '../support_chat/support_chat.dart';
+import '../support_chat/support_session.dart';
 import '../push/push_service.dart';
 import '../sync/write_lock.dart';
 import '../watch.dart';
@@ -60,6 +61,7 @@ class FakeBackend {
     support = FakeSupportAccess(this);
     storage = FakeStorageService(this);
     supportChat = FakeSupportChat(this);
+    supportSessions = FakeSupportSessions(this);
     devices = FakeDevices(enabled: showcase);
     scrap = FakeScrap(this);
     workshops = FakeWorkshops(this);
@@ -124,6 +126,7 @@ class FakeBackend {
   late final FakeSupportAccess support;
   late final FakeStorageService storage;
   late final FakeSupportChat supportChat;
+  late final FakeSupportSessions supportSessions;
   late final FakeDevices devices;
   late final FakeScrap scrap;
   late final FakeWorkshops workshops;
@@ -1372,6 +1375,65 @@ class FakeSupportChat implements SupportChatService {
       ..add(SupportMessage(id: 'm${messages.length}', body: t, fromDeveloper: false, at: now, media: media, replyTo: replyTo))
       ..add(SupportMessage(id: 'm${messages.length + 1}', body: tx('وصلت رسالتك، وسنرد عليك في أقرب وقت.', 'وصلت رسالتك، وسنرد عليك في أقرب وقت.'), fromDeveloper: true, at: now));
   }
+}
+
+/// «الدعم الفني» as a session in the demo. The developer accepts after
+/// [acceptAfter] looks while a request waits (null = only through [accept]).
+class FakeSupportSessions implements SupportSessionService {
+  FakeSupportSessions(this.b);
+  final FakeBackend b;
+  SupportSession _s = const SupportSession();
+  int _looks = 0;
+  int? acceptAfter = 2;
+
+  SupportSession get current => _s;
+
+  void _check() {
+    final u = b.auth.current.user;
+    if (u == null || u.isDeveloper) throw DataException.permission;
+  }
+
+  @override
+  Future<SupportSession> state() async {
+    _check();
+    if (_s.status == SupportSessionStatus.pending && acceptAfter != null && ++_looks >= acceptAfter!) accept();
+    return _s;
+  }
+
+  @override
+  Future<SupportSession> request(String subject) async {
+    _check();
+    if (_s.status case SupportSessionStatus.pending || SupportSessionStatus.active) return _s;
+    final t = subject.trim();
+    _looks = 0;
+    return _s = SupportSession(status: SupportSessionStatus.pending, id: 's${b.clock.now().microsecondsSinceEpoch}', subject: t.isEmpty ? null : t, requestedAt: b.clock.now());
+  }
+
+  @override
+  Future<SupportSession> cancel() async {
+    _check();
+    if (_s.status == SupportSessionStatus.pending) _s = const SupportSession();
+    return _s;
+  }
+
+  @override
+  Future<SupportSession> seen() async {
+    _check();
+    if (_s.status case SupportSessionStatus.ended || SupportSessionStatus.unavailable) _s = const SupportSession();
+    return _s;
+  }
+
+  /// «قاعدة البيانات» pressed «قبول» (or opened one himself).
+  void accept() => _s = SupportSession(status: SupportSessionStatus.active, id: _s.id ?? 'dev', subject: _s.subject, requestedAt: _s.requestedAt, acceptedAt: b.clock.now());
+
+  /// «إنهاء المحادثة»: the conversation goes with it.
+  void end() {
+    _s = SupportSession(status: SupportSessionStatus.ended, id: _s.id);
+    b.supportChat.close();
+  }
+
+  /// Nobody accepted in time.
+  void expire() => _s = SupportSession(status: SupportSessionStatus.unavailable, id: _s.id);
 }
 
 /// Demo / tests: «records» silence for as long as the button was on.
