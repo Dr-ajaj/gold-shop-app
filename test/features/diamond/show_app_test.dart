@@ -69,13 +69,30 @@ void main() {
     await open(t, () async => prices({'24': [524.46, 530.1], '21': [458.9, 463.84]}));
     expect(find.text('524.46'), findsOneWidget);
     expect(find.text('463.84'), findsOneWidget);
-    expect(find.text('شراء'), findsNWidgets(2));
+    expect(find.text('شراء'), findsOneWidget, reason: 'one table: buy and sell columns');
+    expect(find.text('أسعار محل النور اليوم'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     await open(t, () async => prices({'21': [458.9, 458.9]}, design: 'made later'));
     expect(find.text('458.90'), findsOneWidget, reason: 'an unknown design shows the first one');
     await t.pumpWidget(const SizedBox());
     await open(t, () async => prices(const {}));
     expect(find.text('لا يوجد سعر بعد'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a Syrian-market shop (v198): lira, the dollar row, the ounce and the chart', (t) async {
+    await open(t, () async => {
+      'kind': 'prices', 'dark': false, 'design': '', 'shop': 'محل النور', 'at': '2026-12-27T09:00:00Z', 'currency': 'SYP',
+      'gold': {'21': [16350, 16650], '24': [18580.4, 18920.5]}, 'fx': [110, 112], 'ounce': 4512.3,
+      'history': [['2026-12-27T08:00:00Z', 16600], ['2026-12-27T09:00:00Z', 16650]],
+    });
+    expect(find.text('16,650'), findsOneWidget);
+    expect(find.text('18,920.5'), findsOneWidget);
+    expect(find.text('الدولار'), findsOneWidget);
+    expect(find.text('112'), findsOneWidget);
+    expect(find.text('ل.س'), findsNWidgets(6));
+    expect(find.text('4512.30 \$'), findsOneWidget);
+    expect(find.byKey(const ValueKey('boardChart')), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
 

@@ -90,6 +90,9 @@ class AppShell extends ConsumerWidget {
     final saudi = ref.watch(saudiModeProvider);
     NavigatorState? nav() => shell.currentIndex < navKeys.length ? navKeys[shell.currentIndex].currentState : null;
     void goBranch(int b) {
+      // A section picked by the user: a rail page left open no longer leads
+      // back to where it was opened from.
+      railWatch?.returnTo = null;
       // The open tab tapped inside one of its pages goes back one page.
       if (saudi && b == shell.currentIndex && (nav()?.canPop() ?? false)) {
         nav()!.maybePop();
@@ -126,6 +129,9 @@ class AppShell extends ConsumerWidget {
           watch: watch!,
           inSettings: shell.currentIndex == settingsBranch,
           toSettings: () => shell.goBranch(settingsBranch),
+          // Back returns to the section it was opened from (not «الإعدادات»).
+          from: (branch: shell.currentIndex, label: allTabs.firstWhere((x) => x.branch == shell.currentIndex, orElse: () => allTabs.first).label),
+          goTo: shell.goBranch,
         );
       }
 

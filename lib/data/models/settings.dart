@@ -152,6 +152,14 @@ extension ScreenThemeX on ShopSettings {
   ShopSettings withScreenTheme(String id) => copyWith(extra: {...extra, 'screen_theme': id});
 }
 
+/// «إظهار السعر التقريبي بالدولار» (Saudi base, Syrian pound): the small
+/// «≈ 95.00 \$» line under each lira gram price on «أسعار اليوم». Stored as
+/// `usd_hint`; on unless switched off.
+extension UsdHintX on ShopSettings {
+  bool get showUsdHint => extra['usd_hint'] != false;
+  ShopSettings withUsdHint(bool on) => copyWith(extra: {...extra, 'usd_hint': on});
+}
+
 /// Interface currency (display only: amounts are stored and calculated in USD
 /// exactly as before). Stored as `display_currency`; default USD = today's look.
 enum DisplayCurrency {

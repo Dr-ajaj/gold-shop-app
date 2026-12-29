@@ -3,8 +3,9 @@
 /// bottom bar, and both stay in «أدوات المحل» as before.
 ///
 /// They are not sections of their own: the rail opens the same pages on the
-/// «الإعدادات» branch (where «أدوات المحل» opens them), so their back button
-/// («‹ الإعدادات») tells the truth and nothing else in the app changes.
+/// «الإعدادات» branch (where «أدوات المحل» opens them). Opened from another
+/// section, their back goes to that section (his word, 2026-12-28): the back
+/// button names it, and «رجوع» on the phone takes it there too.
 library;
 
 import 'package:flutter/scheduler.dart';
@@ -14,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/pieces/pieces_page.dart';
 import 'package:gold_shop_app/features/settings/pages/stock_page.dart';
+import 'package:gold_shop_app/features/settings/widgets/kit.dart' show SubPageBackLabel;
 
 import 'shell.dart';
 
@@ -47,6 +49,16 @@ class RailPageWatch extends NavigatorObserver {
   final open = ValueNotifier<int?>(null);
   final _stack = <Route<dynamic>>[];
 
+  /// The section a rail page was opened from (null = «الإعدادات» itself):
+  /// its back returns there. Cleared when the user picks a section.
+  ({int branch, String label})? returnTo;
+
+  /// Goes to a section (set by [openRailPage]).
+  void Function(int branch)? _goTo;
+
+  /// True while [openRailPage] swaps one rail page for another.
+  bool _swapping = false;
+
   /// The rail page [id] is open, with [above] pages on top of it.
   int above(int id) => open.value == id ? _stack.length - 2 : 0;
 
@@ -72,6 +84,11 @@ class RailPageWatch extends NavigatorObserver {
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     _stack.remove(route);
     _update();
+    // Back out of a rail page opened from another section: go there.
+    final r = returnTo, go = _goTo;
+    if (_swapping || r == null || go == null || !(route.settings.name?.startsWith('rail:') ?? false)) return;
+    returnTo = null;
+    Future.microtask(() => go(r.branch));
   }
 
   @override
@@ -92,16 +109,35 @@ class RailPageWatch extends NavigatorObserver {
   }
 }
 
-/// Opens rail page [id] on the «الإعدادات» branch: on top of its root, so
-/// back goes to «الإعدادات». Tapped again while open, it goes back one page
-/// (as an open section does).
-void openRailPage({required int id, required NavigatorState? Function() nav, required RailPageWatch watch, required void Function() toSettings, required bool inSettings}) {
+/// Opens rail page [id] on the «الإعدادات» branch, on top of its root.
+/// Tapped again while open, it goes back one page (as an open section does).
+/// [from] is the section the user is in when it is not «الإعدادات»: back
+/// returns there ([goTo]) rather than to «الإعدادات».
+void openRailPage({
+  required int id,
+  required NavigatorState? Function() nav,
+  required RailPageWatch watch,
+  required void Function() toSettings,
+  required bool inSettings,
+  ({int branch, String label})? from,
+  void Function(int branch)? goTo,
+}) {
+  // From «الإعدادات» with another rail page open, that page's way back stays.
+  if (!inSettings) {
+    watch.returnTo = from;
+  } else if (watch.open.value == null) {
+    watch.returnTo = null;
+  }
+  watch._goTo = goTo;
   // From another section the section slides in already showing the page.
   Route<void> route() => PageRouteBuilder<void>(
     settings: RouteSettings(name: _name(id)),
     transitionDuration: inSettings ? const Duration(milliseconds: 300) : Duration.zero,
     reverseTransitionDuration: const Duration(milliseconds: 250),
-    pageBuilder: (_, _, _) => railPage(id),
+    pageBuilder: (_, _, _) {
+      final back = watch.returnTo;
+      return back == null ? railPage(id) : SubPageBackLabel(label: back.label, child: railPage(id));
+    },
     transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: CurvedAnimation(parent: a, curve: Curves.easeOut), child: child),
   );
   void show(NavigatorState n) {
@@ -109,7 +145,9 @@ void openRailPage({required int id, required NavigatorState? Function() nav, req
       if (watch.above(id) > 0) n.maybePop();
       return;
     }
+    watch._swapping = true;
     n.popUntil((r) => r.isFirst);
+    watch._swapping = false;
     n.push(route());
   }
 

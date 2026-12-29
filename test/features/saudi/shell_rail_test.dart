@@ -37,10 +37,22 @@ void main() {
     final rail = t.widget<NavigationRail>(find.byType(NavigationRail));
     expect(rail.selectedIndex, 3);
 
-    // Its back goes to الإعدادات, which lights up again.
-    await t.tap(find.descendant(of: find.byType(PiecesPage), matching: find.text('الإعدادات')));
+    // Opened from الرئيسية: its back names الرئيسية and goes there.
+    await t.tap(find.descendant(of: find.byType(PiecesPage), matching: find.text('الرئيسية')));
     await settle(t);
     expect(find.byType(PiecesPage), findsNothing);
+    expect(t.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex, 0);
+
+    // Opened from الإعدادات: back goes to الإعدادات, which lights up again.
+    await t.tap(find.descendant(of: panel, matching: find.text('الإعدادات')));
+    await settle(t);
+    await t.tap(find.descendant(of: panel, matching: find.text('المخزون')));
+    await settle(t);
+    expect(find.byType(StockPage), findsOneWidget);
+    expect(t.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex, 4);
+    await t.tap(find.descendant(of: find.byType(StockPage), matching: find.text('الإعدادات')));
+    await settle(t);
+    expect(find.byType(StockPage), findsNothing);
     expect(t.widget<NavigationRail>(find.byType(NavigationRail)).selectedIndex, 6);
 
     await t.tap(find.descendant(of: panel, matching: find.text('المخزون')));
@@ -80,6 +92,11 @@ void main() {
     await t.tap(find.descendant(of: rail, matching: find.text('المخزون')));
     await settle(t);
     expect(find.byType(StockPage), findsOneWidget);
+    // The phone's «رجوع» goes back to الرئيسية, where it was opened from.
+    await t.binding.handlePopRoute();
+    await settle(t);
+    expect(find.byType(StockPage), findsNothing);
+    expect(t.widget<SideRail>(rail).index, 0);
 
     await pumpApp(t, port);
     expect(labels(t, find.byType(BottomNav)), isNot(contains('المعروضات')));

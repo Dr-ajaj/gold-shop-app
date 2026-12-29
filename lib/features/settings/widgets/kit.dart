@@ -474,7 +474,7 @@ class SubPage extends StatelessWidget {
           child: TextButton.icon(
             onPressed: () => Navigator.of(context).maybePop(),
             icon: Icon(Icons.chevron_left, color: c.primaryPress),
-            label: Text(backLabel ?? tr('الإعدادات'), style: TextStyle(color: c.primaryPress, fontWeight: FontWeight.w700)),
+            label: Text(backLabel ?? SubPageBackLabel.of(context) ?? tr('الإعدادات'), style: TextStyle(color: c.primaryPress, fontWeight: FontWeight.w700)),
           ),
         ),
         title: Text(title, style: const TextStyle(fontSize: 17)),
@@ -491,6 +491,19 @@ class SubPage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The back label of the [SubPage] below it when the page names none: a
+/// page opened from another section names that section (the rail's
+/// «المعروضات» and «المخزون»).
+class SubPageBackLabel extends InheritedWidget {
+  const SubPageBackLabel({super.key, required this.label, required super.child});
+  final String label;
+
+  static String? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<SubPageBackLabel>()?.label;
+
+  @override
+  bool updateShouldNotify(SubPageBackLabel old) => old.label != label;
 }
 
 /// Opens [builder] in a bottom sheet padded for the keyboard (a centred
