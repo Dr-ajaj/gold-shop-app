@@ -14,6 +14,17 @@ import 'diamond_page.dart';
 import 'piece_choice.dart';
 import 'show_app.dart' show KeepAwake;
 import 'show_view.dart';
+import 'shop_currency.dart';
+
+/// A link page's prices (v200): in the Syrian market of the Saudi base, the
+/// lira at the day's dollar, as the server prices them; else the shop's own.
+bool get _liraLink => HomeShop.saudi && AppMarket.current == Market.syria && DispCur.cur == DisplayCurrency.syp && DispCur.rate > 0;
+String _showMoney(double usd) => !_liraLink || NumMask.on
+    ? wholeMoney(usd)
+    : (usd * DispCur.rate).round().toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+
+/// The currency beside [showItems]' prices.
+String get showSym => _liraLink ? tr('ل.س') : LocalCur.sym;
 
 /// Pieces [ids] still on display, as a customer sees them.
 List<ShowItem> showItems(WidgetRef ref, List<String> ids) {
@@ -21,7 +32,7 @@ List<ShowItem> showItems(WidgetRef ref, List<String> ids) {
   return [
     for (final id in ids)
       if (all[id] case final p?)
-        ShowItem(name: p.name, karat: p.karat, weight: p.weight, price: switch (ref.watch(piecePriceProvider(p))) { null => null, final usd => wholeMoney(usd) }, picture: PiecePicture(p)),
+        ShowItem(name: p.name, karat: p.karat, weight: p.weight, price: switch (ref.watch(piecePriceProvider(p))) { null => null, final usd => _showMoney(usd) }, picture: PiecePicture(p)),
   ];
 }
 
@@ -37,12 +48,15 @@ class ShowcasePage extends ConsumerWidget {
     final c = context.shop;
     final shop = ref.watch(shopConfigProvider);
     final link = (ref.watch(showLinksProvider).value ?? const <ShowLink>[]).where((l) => l.kind == ShowKind.tv).firstOrNull ?? ShowLink(id: newId(), kind: ShowKind.tv, token: ShowLink.newToken(ShowKind.tv));
-    void save(ShowLink l) => ref.read(dataBackendProvider).diamond?.saveLink(l);
+    void save(ShowLink l) {
+      ref.read(dataBackendProvider).diamond?.saveLink(l);
+      keepShopCurrency(ref);
+    }
     final items = showItems(ref, link.pieces);
     Widget screen() => ShowScreen(
       items: items,
       seconds: link.seconds,
-      currency: LocalCur.sym,
+      currency: showSym,
       logo: GoldLogo(width: 150, maskAsset: shop.logoMaskAsset, semanticLabel: shop.nameAr),
     );
     return DiamondPage(

@@ -90,6 +90,12 @@ String get shieldName => tr('ذهب التعويض');
 String get occasionsName => tr('مناسباتك');
 String get seasonsName => tr('مبيعات المواسم');
 
+/// A text with grams in the market's words: «جم» / «جرام» in the Saudi
+/// market (the Arabic key, its English kept), «غ» / «غرام» in the Syrian one
+/// (Dar Dahab's words, REFERENCE §74).
+String gx(String saudi, [List<Object?> args = const []]) =>
+    Terms.saudi ? tr(saudi, args) : tr(saudi.replaceAll('جرام', 'غرام').replaceAll(RegExp(r'(?<![\u0600-\u06FF])جم(?![\u0600-\u06FF])'), 'غ'), args);
+
 /// The currency of «قيمة ذهبك الآن»: the one the shop chose (the Syrian pound
 /// too, at the app's day rate), dollars when it has no rate.
 DisplayCurrency get wealthCurrency => DispCur.cur != DisplayCurrency.usd && DispCur.rate > 0 ? DispCur.cur : DisplayCurrency.usd;

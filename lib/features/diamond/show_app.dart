@@ -211,10 +211,13 @@ class _ShowAppState extends State<ShowApp> {
                 ),
               );
             }
+            // The server prices the pieces in riyals, or in lira for a shop
+            // in the Syrian market (v200); this page has no currency of its own.
+            final currency = switch (page['currency']) { 'SYP' => tr('ل.س'), 'USD' => r'$', _ => tr('ر.س') };
             return Scaffold(
               body: page['kind'] == 'album'
-                  ? AlbumView(items: items, logo: logo, shopName: name, customer: '${page['customer'] ?? ''}', currency: LocalCur.sym)
-                  : KeepAwake(child: ShowScreen(items: items, logo: logo, currency: LocalCur.sym, seconds: (page['seconds'] as num?)?.toInt() ?? 10)),
+                  ? AlbumView(items: items, logo: logo, shopName: name, customer: '${page['customer'] ?? ''}', currency: currency)
+                  : KeepAwake(child: ShowScreen(items: items, logo: logo, currency: currency, seconds: (page['seconds'] as num?)?.toInt() ?? 10)),
             );
           },
         ),

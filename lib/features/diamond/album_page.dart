@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
-import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/widgets/gold_logo.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/customers/customers_logic.dart' show waPhone;
@@ -15,7 +14,8 @@ import 'customer_field.dart';
 import 'diamond_page.dart';
 import 'piece_choice.dart';
 import 'show_view.dart';
-import 'showcase_page.dart' show LinkRow, showItems, showUrl;
+import 'showcase_page.dart' show LinkRow, showItems, showSym, showUrl;
+import 'shop_currency.dart';
 
 /// «الألبوم الخاص»: links with pieces chosen for one customer.
 class AlbumPage extends ConsumerWidget {
@@ -105,6 +105,7 @@ class _AlbumEditPageState extends ConsumerState<AlbumEditPage> {
     if (_pieces.isEmpty) return showToast(context, tr('اختر قطعة واحدة على الأقل'));
     final old = widget.link;
     try {
+      keepShopCurrency(ref);
       await ref.read(dataBackendProvider).diamond?.saveLink(ShowLink(id: old?.id ?? newId(), kind: ShowKind.album, token: old?.token ?? ShowLink.newToken(ShowKind.album), customerId: _who, pieces: _pieces, createdAt: old?.createdAt));
       if (mounted) Navigator.of(context).pop();
     } on DataException catch (e) {
@@ -140,7 +141,7 @@ class _AlbumEditPageState extends ConsumerState<AlbumEditPage> {
                           logo: GoldLogo(width: 150, maskAsset: shop.logoMaskAsset, semanticLabel: shop.nameAr),
                           shopName: shop.nameAr,
                           customer: who?.name ?? '',
-                          currency: LocalCur.sym,
+                          currency: showSym,
                         ),
                       ),
                     ),

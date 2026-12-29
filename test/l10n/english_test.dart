@@ -56,7 +56,8 @@ class _Texts extends RecursiveAstVisitor<void> {
   @override
   void visitMethodInvocation(MethodInvocation node) {
     final args = node.argumentList.arguments;
-    if (node.target == null && node.methodName.name == 'tr') {
+    // `gx` (diamond_page.dart) is `tr` with the Syrian market's gram words.
+    if (node.target == null && const {'tr', 'gx'}.contains(node.methodName.name)) {
       final a = args.first;
       if (a is StringLiteral) _key(a);
       if (args.length > 1 || a is! StringLiteral) (args.last as AstNode).accept(this);

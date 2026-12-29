@@ -57,7 +57,7 @@ class _ExpertPageState extends ConsumerState<ExpertPage> {
               StatGrid(
                 children: [
                   StatCard(label: tr('عدد القطع'), value: fCount(stale.length)),
-                  StatCard(label: tr('وزنها'), value: f2(stale.fold<double>(0, (a, x) => a + x.piece.weight)), unit: tr('جم')),
+                  StatCard(label: tr('وزنها'), value: f2(stale.fold<double>(0, (a, x) => a + x.piece.weight)), unit: gx('جم')),
                 ],
               ),
             ],
@@ -86,7 +86,7 @@ class _ExpertPageState extends ConsumerState<ExpertPage> {
                   key: ValueKey('stale_${x.piece.id}'),
                   leading: ClipRRect(borderRadius: BorderRadius.circular(10), child: SizedBox(width: 52, height: 52, child: PiecePicture(x.piece))),
                   title: x.piece.name,
-                  subtitle: tr('عيار {0} · {1} جم · رقم {2}', [x.piece.karat, f2(x.piece.weight), x.piece.number]),
+                  subtitle: gx('عيار {0} · {1} جم · رقم {2}', [x.piece.karat, f2(x.piece.weight), x.piece.number]),
                   trailing: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.end,

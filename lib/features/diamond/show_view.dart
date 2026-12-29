@@ -8,6 +8,8 @@ import 'package:gold_core/gold_core.dart' show f2, tr;
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'diamond_page.dart' show gx;
+
 class ShowItem {
   const ShowItem({required this.name, required this.karat, required this.weight, required this.price, required this.picture});
   final String name;
@@ -96,7 +98,7 @@ class _ShowScreenState extends State<ShowScreen> {
           Text(tr('عيار {0}', [p.karat]), style: st(38, color: _gold, w: FontWeight.w500)),
         ],
       );
-      final weight = fact(tr('الوزن'), f2(p.weight), tr('جرام'));
+      final weight = fact(tr('الوزن'), f2(p.weight), gx('جرام'));
       final price = fact(tr('السعر الآن'), p.price ?? '—', widget.currency);
       final logo = SizedBox(
         width: 210 * u,
@@ -175,7 +177,7 @@ class AlbumView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: wide ? 20 : 16, fontWeight: FontWeight.w700, color: c.value)),
-                Text(tr('عيار {0} · {1} جم', [p.karat, f2(p.weight)]), maxLines: 1, style: TextStyle(fontSize: 13, color: c.label)),
+                Text(gx('عيار {0} · {1} جم', [p.karat, f2(p.weight)]), maxLines: 1, style: TextStyle(fontSize: 13, color: c.label)),
                 const SizedBox(height: 6),
                 FittedBox(
                   child: Text(p.price == null ? tr('اسألنا عن السعر') : '${p.price} $currency', style: TextStyle(fontSize: wide ? 22 : 17, fontWeight: FontWeight.w700, color: c.primary)),

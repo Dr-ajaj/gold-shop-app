@@ -92,6 +92,7 @@ class _ZakatPageState extends ConsumerState<ZakatPage> {
                 CardTitle(tr('النتيجة')),
                 DropdownButtonFormField<ZakatCurrency>(
                   key: const ValueKey('zakat_currency'),
+                  isExpanded: true, // a long currency name never runs off a phone (412 wide)
                   initialValue: zakatCurrencies.firstWhere((z) => z.code == _cur.code),
                   decoration: InputDecoration(labelText: tr('عملة النتيجة'), floatingLabelBehavior: FloatingLabelBehavior.always),
                   items: [for (final z in zakatCurrencies) DropdownMenuItem(value: z, child: Text('${z.name} (${z.code})'))],
