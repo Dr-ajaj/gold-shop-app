@@ -2,7 +2,7 @@
 // stock numbers, the cash drawer, the customer's debt and no double count.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_shop_app/data/data.dart';
-import 'package:gold_shop_app/features/sales/widgets/period_chips.dart' show monthMoney;
+import 'package:gold_shop_app/features/sales/widgets/period_chips.dart' show MonthMoney, monthMoney;
 import 'package:gold_shop_app/features/settings/domain/cash_logic.dart';
 import 'package:gold_shop_app/features/settings/domain/stock_logic.dart';
 import 'package:gold_shop_app/features/workshop/workshop_books.dart';
@@ -51,6 +51,8 @@ void main() {
       await d.workshops.addMove(WorkshopMove.create(workshopId: w.id, date: today, kind: MoveKind.workIn, karat: 21, weight: 9, loss: calc.loss, wage: calc.wage, amount: 10, lossRate: .085, wageRate: 2, wageBasis: WageBasis.received));
       expect(stock(21), -1);
       expect(s().tools(21, null), (out: 10.0, back: 9.0, repair: 0.0));
+      // Same sums without a branch store (a shop with one branch in previews).
+      expect(toolGramsOf(21, moves: b.workshopMovesT.values, orders: b.ordersT.values), s().tools(21, null));
       // 10 − (9 + 0.765) still held by the workshop.
       expect(WorkshopBalance.of(b.workshopMovesT.values).gold, closeTo(.235, 1e-9));
       final line = stockLine(21, opening: 0, purchases: const [], sales: const [], tools: s().tools(21, null));
@@ -75,10 +77,11 @@ void main() {
 
     test('the upfront money is held, the delivery sells, nothing is counted twice', () async {
       final o = await take();
-      // Order day: the money is in the drawer, but it is the customer's.
+      // Order day: the money is in the drawer, held for the customer; the
+      // month counts it under «الورشة» until delivery.
       expect(drawer(d1), 100);
       var m = monthMoney(sales: b.salesT.values, purchases: const [], orders: b.ordersT.values, ym: '2026-11');
-      expect((m.sales, m.workshop, m.advancesHeld, m.net), (0.0, 0.0, 100.0, 0.0));
+      expect((m.sales, m.workshop, m.advancesHeld, m.net), (0.0, 100.0, 100.0, 100.0));
 
       final x = await deliver(o, DeliveryPay.now, weight: 5.2, karat: 21, price: 520, base: 80);
       final sale = b.salesT[x.saleId]!;
@@ -92,6 +95,15 @@ void main() {
       // The month: the sale holds all of it; the deposit is not added again.
       m = monthMoney(sales: b.salesT.values, purchases: const [], orders: b.ordersT.values, ym: '2026-11');
       expect((m.sales, m.workshop, m.advancesHeld, m.net), (520.0, 0.0, 0.0, 520.0));
+    });
+
+    test('paid upfront in one month, delivered the next: counted once, in the sale', () async {
+      final o = await d.orders.save(ShopOrder.create(kind: OrderKind.custom, date: '2026-10-20', title: 'خاتم', customerId: cust.id, karat: 21, weight: 5, deposit: 100, price: 500));
+      MonthMoney month(String ym) => monthMoney(sales: b.salesT.values.where((x) => x.date.startsWith(ym)), purchases: const [], orders: b.ordersT.values, ym: ym);
+      expect((month('2026-10').workshop, month('2026-11').workshop), (100.0, 0.0));
+      await deliver(o, DeliveryPay.now);
+      expect((month('2026-10').workshop, month('2026-10').net), (0.0, 0.0));
+      expect((month('2026-11').sales, month('2026-11').workshop, month('2026-11').net), (500.0, 0.0, 500.0));
     });
 
     test('the rest on account is the customer\'s debt', () async {

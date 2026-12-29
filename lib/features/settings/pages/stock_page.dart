@@ -10,6 +10,7 @@ import '../domain/stock_logic.dart';
 import '../settings_providers.dart';
 import '../widgets/kit.dart';
 import 'stock_log_page.dart';
+import 'package:gold_shop_app/features/workshop/workshop_providers.dart' show toolGramsProvider;
 
 /// المخزون: grams per karat = opening + purchases − sales (opening is editable).
 class StockPage extends ConsumerStatefulWidget {
@@ -63,7 +64,7 @@ class _StockPageState extends ConsumerState<StockPage> {
           if (branches == null)
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-            child: Text(tx('المخزون = الرصيد الافتتاحي + المشتريات − المبيعات (بالغرام)', 'المخزون = الرصيد الافتتاحي + المشتريات − المبيعات (بالجرام)'), style: TextStyle(fontSize: 13, color: c.label)),
+            child: Text(HomeShop.saudi ? tx('المخزون = الرصيد الافتتاحي + المشتريات − المبيعات − المسلَّم للورشة + المستلَم منها (بالغرام)', 'المخزون = الرصيد الافتتاحي + المشتريات − المبيعات − المسلَّم للورشة + المستلَم منها (بالجرام)') : tx('المخزون = الرصيد الافتتاحي + المشتريات − المبيعات (بالغرام)', 'المخزون = الرصيد الافتتاحي + المشتريات − المبيعات (بالجرام)'), style: TextStyle(fontSize: 13, color: c.label)),
           ),
           if (branches != null) ...[
             Row(
@@ -123,7 +124,7 @@ class _StockPageState extends ConsumerState<StockPage> {
               mode: mode,
               pieceCount: branches == null ? null : pieces.where((p) => p.karat == k).length,
               moved: branches?.moved(k, branches.view) ?? 0,
-              tools: branches?.tools(k, branches.view) ?? noToolGrams,
+              tools: ref.watch(toolGramsProvider)(k),
               sample: branches != null,
               today: branches?.netOn(ref.watch(todayProvider), k, branches.view) ?? 0,
               difference: branches?.view == null ? null : branches!.weighed[(branches.view!, k)],

@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diamond_page.dart';
 import 'seasons.dart';
+import 'package:gold_shop_app/features/workshop/workshop_providers.dart' show toolGramsProvider;
 
 /// One season of the list: a built-in one ([season]) or the shop's own ([own]).
 class _Pick {
@@ -86,7 +87,7 @@ class _SeasonsPageState extends ConsumerState<SeasonsPage> {
     bool mine(String id) => branches?.visible(id) ?? true;
     final sales = [for (final s in ref.watch(allSalesProvider).value ?? const <Sale>[]) if (mine(s.id)) s];
     final purchases = [for (final p in ref.watch(allPurchasesProvider).value ?? const <Purchase>[]) if (mine(p.id)) p];
-    final stock = stockLines(opening: ref.watch(stockOpeningProvider).value ?? const {}, purchases: purchases, sales: sales, moved: (k) => branches?.moved(k, branches.view) ?? 0, tools: (k) => branches?.tools(k, branches.view) ?? noToolGrams);
+    final stock = stockLines(opening: ref.watch(stockOpeningProvider).value ?? const {}, purchases: purchases, sales: sales, moved: (k) => branches?.moved(k, branches.view) ?? 0, tools: ref.watch(toolGramsProvider));
     final (:next, last: _) = pick.turns(today);
     final counted = pick.counted(today);
     final r = counted == null ? null : SeasonReport.of(sales, counted);

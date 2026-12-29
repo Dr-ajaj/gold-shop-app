@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diamond_logic.dart';
 import 'diamond_page.dart';
+import 'package:gold_shop_app/features/workshop/workshop_providers.dart' show toolGramsProvider;
 
 /// The last gold price stored before today; null = none kept, or offline.
 final goldBeforeTodayProvider = FutureProvider.autoDispose<PriceSnapshot?>((ref) async {
@@ -41,7 +42,7 @@ class _WealthPageState extends ConsumerState<WealthPage> {
       purchases: ref.watch(allPurchasesProvider).value ?? const [],
       sales: ref.watch(allSalesProvider).value ?? const [],
       moved: (k) => branches?.moved(k, branches.view) ?? 0,
-      tools: (k) => branches?.tools(k, branches.view) ?? noToolGrams,
+      tools: ref.watch(toolGramsProvider),
     );
     final prices = ref.watch(pricesStateProvider).value;
     final w = Wealth.of(stock, (k) => prices?.usdPerGram(k, _side));

@@ -135,13 +135,14 @@ class MonthMoney {
   final double exchange;
 
   /// Repair fees and order deposits taken this month. The Saudi base
-  /// ([monthMoney] with `ym`): repair fees of repairs delivered this month
-  /// only; a custom order counts through its sale when delivered.
+  /// ([monthMoney] with `ym`): paid upfront this month on orders not yet
+  /// delivered, plus the whole fee of repairs delivered this month; a
+  /// delivered custom order counts through its sale only.
   final double workshop;
   final int salesN, purchasesN, exchangeN, workshopN;
 
-  /// The Saudi base: paid upfront this month on orders not delivered yet.
-  /// Held for the customer, not income: left out of [net].
+  /// The Saudi base: the part of [workshop] paid upfront this month on
+  /// orders not delivered yet (it leaves [workshop] at delivery).
   final double advancesHeld;
 
   double get net => sales - purchases + exchange + workshop;
@@ -184,19 +185,26 @@ MonthMoney monthMoney({
   }
   for (final o in orders) {
     if (o.deletedAt != null) continue;
-    if (ym != null) {
-      // The Saudi base: an upfront payment is the customer's until delivery;
-      // a delivered custom order is in its sale, a repair's fee counts in
-      // the month it was delivered. Nothing is counted twice.
-      final delivered = o.status == OrderStatus.delivered;
-      if (!delivered) {
-        if (o.date.startsWith(ym)) held += o.deposit;
-      } else if (o.kind == OrderKind.repair && (o.deliveredOn ?? o.date).startsWith(ym) && o.total > 0) {
+    if (ym != null && (o.status != OrderStatus.delivered || o.settled)) {
+      // The Saudi base: what is paid upfront counts under «الورشة» in the
+      // month it was paid, only until delivery. Once delivered, a custom
+      // order counts only through its sale (the upfront money is inside that
+      // sale) and a repair counts its whole fee in the month it was
+      // delivered. Nothing is counted twice.
+      if (o.status != OrderStatus.delivered) {
+        if (o.date.startsWith(ym) && o.deposit > 0) {
+          w += o.deposit;
+          held += o.deposit;
+          wn++;
+        }
+      } else if (o.kind == OrderKind.repair && o.deliveredOn!.startsWith(ym) && o.total > 0) {
         w += o.total;
         wn++;
       }
       continue;
     }
+    // Delivered before v197 on the Saudi base: counted as before, in its month.
+    if (ym != null && !o.date.startsWith(ym)) continue;
     final v = o.kind == OrderKind.repair && o.price > 0 ? o.price : o.deposit;
     if (v <= 0) continue;
     w += v;
@@ -274,7 +282,7 @@ class MonthSummary extends ConsumerWidget {
               if (workshopOpen) ...[
                 line(),
                 books
-                    ? row(tr('الورشة'), tx('أجور التصليحات المسلّمة · ${fCount(m.workshopN)}', tr('أجور الإصلاحات المسلّمة · {0}', [fCount(m.workshopN)])), m.workshop)
+                    ? row(tr('الورشة'), tx('مدفوع مقدماً قبل التسليم وأجور التصليحات المسلّمة · ${fCount(m.workshopN)}', tr('مدفوع مقدماً قبل التسليم وأجور الإصلاحات المسلّمة · {0}', [fCount(m.workshopN)])), m.workshop)
                     : row(tr('الورشة'), tr('أجور التصليح وعربون الطلبات · {0}', [fCount(m.workshopN)]), m.workshop),
               ],
             ],
@@ -295,7 +303,7 @@ class MonthSummary extends ConsumerWidget {
         if (books && workshopOpen && m.advancesHeld > 0) ...[
           const SizedBox(height: 10),
           Text(
-            tr('مدفوع مقدماً على طلبات لم تُسلَّم: {0} (للزبون حتى التسليم، خارج الصافي)', [_money(m.advancesHeld)]),
+            tr('منها مدفوع مقدماً على طلبات لم تُسلَّم: {0} · ينتقل إلى المبيعات عند التسليم', [_money(m.advancesHeld)]),
             key: const ValueKey('monthAdvancesHeld'),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: c.label),

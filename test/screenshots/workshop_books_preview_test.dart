@@ -160,17 +160,17 @@ void main() {
   });
 
   testWidgets('repair form with the shop gold', (t) async {
-    late ShopOrder r;
-    await pump(t, Scaffold(body: Consumer(builder: (ctx, ref, _) {
-      final b = (ref.watch(dataBackendProvider).orders as FakeOrders).b;
-      r = b.ordersT['r1']!;
-      return SingleChildScrollView(padding: const EdgeInsets.all(16), child: OrderFormCard(kind: OrderKind.repair, editing: r, workshops: b.workshopsT.values.toList(), onClose: () {}));
+    final sample = data();
+    final r = sample.ordersT['r1']!;
+    await pump(t, Scaffold(body: Builder(builder: (ctx) {
+      return SingleChildScrollView(padding: const EdgeInsets.all(16), child: OrderFormCard(kind: OrderKind.repair, editing: r, workshops: sample.workshopsT.values.toList(), onClose: () {}));
     })), size: const Size(390, 1000));
     await save(t, 'workshop_repair_form');
   });
 
   testWidgets('stock page with the workshop lines', (t) async {
     await pump(t, const StockPage(), size: const Size(390, 1250));
+    await t.tap(find.byKey(const ValueKey('karat21')));
     await save(t, 'workshop_stock_page');
   });
 }

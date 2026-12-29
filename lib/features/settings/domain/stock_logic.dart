@@ -42,3 +42,20 @@ List<StockLine> stockLines({
   double Function(int karat)? moved,
   ToolGrams Function(int karat)? tools,
 }) => [for (final k in karats) stockLine(k, opening: opening[k] ?? 0, purchases: purchases, sales: sales, moved: moved?.call(k) ?? 0, tools: tools?.call(k) ?? noToolGrams)];
+
+/// Workshop and repair grams of [karat] from the records themselves (the
+/// Saudi base): gold handed to workshops, finished work received, and shop
+/// gold put into repairs. Same sums as `BranchStore.tools`.
+ToolGrams toolGramsOf(int karat, {Iterable<WorkshopMove> moves = const [], Iterable<ShopOrder> orders = const []}) {
+  var out = 0, back = 0, repair = 0;
+  for (final m in moves) {
+    if (m.deletedAt != null || m.karat != karat) continue;
+    if (m.kind == MoveKind.goldOut) out += _cg(m.weight);
+    if (m.kind == MoveKind.workIn) back += _cg(m.weight);
+  }
+  for (final o in orders) {
+    if (o.deletedAt != null || o.kind != OrderKind.repair || o.addedKarat != karat || !(o.addedWeight > 0)) continue;
+    repair += _cg(o.addedWeight);
+  }
+  return (out: out / 100, back: back / 100, repair: repair / 100);
+}
