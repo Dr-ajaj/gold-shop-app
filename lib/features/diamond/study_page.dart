@@ -43,7 +43,7 @@ class _StudyPageState extends ConsumerState<StudyPage> {
     final now = Study(expensesUsd: pace.expensesUsd, profitPerGram: pace.profitPerGram, grams: pace.grams);
     final typed = parseNum(_grams.text.trim());
     final plan = Study(expensesUsd: _usd(_rent) + _usd(_pay) + _usd(_other), profitPerGram: pace.profitPerGram, grams: typed.isFinite && typed > 0 ? typed : pace.grams, setupUsd: _usd(_setup));
-    String g(double v) => tr('{0} جم', [NumMask.on ? NumMask.text : f2(v)]);
+    String g(double v) => gx('{0} جم', [NumMask.on ? NumMask.text : f2(v)]);
     Widget small(String t) => Text(t, style: TextStyle(fontSize: 13, color: c.label, height: 1.6));
     Widget field(String label, TextEditingController x, {String? hint, String? key}) =>
         LabeledField(label: label, controller: x, numeric: true, hint: hint ?? '0', fieldKey: key == null ? null : ValueKey(key), onChanged: (_) => setState(() {}));
@@ -73,7 +73,7 @@ class _StudyPageState extends ConsumerState<StudyPage> {
                 StatGrid(
                   children: [
                     StatCard(label: tr('المصروفات شهرياً {0}', [LocalCur.sym]), value: wholeMoney(pace.expensesUsd)),
-                    StatCard(label: tr('ربح الجرام {0}', [LocalCur.sym]), value: LocalCur.n2(pace.profitPerGram)),
+                    StatCard(label: gx('ربح الجرام {0}', [LocalCur.sym]), value: LocalCur.n2(pace.profitPerGram)),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -103,7 +103,7 @@ class _StudyPageState extends ConsumerState<StudyPage> {
                   Expanded(child: field(tr('تكلفة التجهيز {0}', [LocalCur.sym]), _setup, key: 'studySetup')),
                 ],
               ),
-              field(tr('المبيعات المتوقعة شهرياً (جم)'), _grams, hint: f2(pace.grams), key: 'studyGrams'),
+              field(gx('المبيعات المتوقعة شهرياً (جم)'), _grams, hint: f2(pace.grams), key: 'studyGrams'),
               if (plan.expensesUsd > 0 && planNeed != null) ...[
                 const Divider(height: 24),
                 KvRow(tr('يغطي مصروفاته ببيع'), g(planNeed), bold: true),

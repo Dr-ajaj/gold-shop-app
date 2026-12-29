@@ -7,6 +7,7 @@ import 'package:gold_shop_app/features/settings/widgets/kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'diamond_page.dart';
+import 'shop_currency.dart';
 
 const _targetKarats = [24, 22, 21, 18];
 
@@ -47,7 +48,7 @@ class OpportunityPage extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              CardTitle(tr('سعر الجرام الآن')),
+              CardTitle(gx('سعر الجرام الآن')),
               Row(
                 children: [
                   for (final k in _targetKarats) ...[
@@ -116,6 +117,7 @@ class _TargetFormState extends ConsumerState<_TargetForm> {
     final now = ref.read(pricesStateProvider).value?.usdPerGram(_karat, Side.sell);
     if (now != null && t.reachedBy(now)) return showToast(context, tr('السعر الآن {0}، وقد وصل إليه', [LocalCur.money(now)]));
     try {
+      keepShopCurrency(ref);
       await ref.read(dataBackendProvider).diamond?.saveTarget(t);
       if (mounted) Navigator.of(context).pop();
     } on DataException catch (e) {
@@ -132,7 +134,7 @@ class _TargetFormState extends ConsumerState<_TargetForm> {
       const SizedBox(height: 12),
       Seg<bool>(options: [(true, tr('عندما ينخفض إلى')), (false, tr('عندما يرتفع إلى'))], value: _down, onChanged: (v) => setState(() => _down = v)),
       const SizedBox(height: 16),
-      LabeledField(label: tr('سعر الجرام {0}', [LocalCur.sym]), controller: _price, numeric: true, fieldKey: const ValueKey('targetPrice')),
+      LabeledField(label: gx('سعر الجرام {0}', [LocalCur.sym]), controller: _price, numeric: true, fieldKey: const ValueKey('targetPrice')),
       PillButton(tr('حفظ'), block: true, onPressed: _save),
     ],
   );

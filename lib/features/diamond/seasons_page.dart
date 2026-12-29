@@ -99,7 +99,7 @@ class _SeasonsPageState extends ConsumerState<SeasonsPage> {
       final d = p.counted(today);
       if (d == null) return '—';
       final g = SeasonReport.of(sales, d).grams;
-      return tr('{0} جم', [f2(g)]);
+      return gx('{0} جم', [f2(g)]);
     }
 
     return DiamondPage(
@@ -161,7 +161,7 @@ class _SeasonsPageState extends ConsumerState<SeasonsPage> {
                 CardTitle(pick.own == null ? tr('{0} الماضي', [pick.label]) : pick.label),
                 StatGrid(
                   children: [
-                    StatCard(label: tr('الوزن المباع'), value: f2(r.grams), unit: tr('جم')),
+                    StatCard(label: tr('الوزن المباع'), value: f2(r.grams), unit: gx('جم')),
                     StatCard(label: tr('عدد العمليات'), value: fCount(r.count)),
                   ],
                 ),
@@ -181,8 +181,8 @@ class _SeasonsPageState extends ConsumerState<SeasonsPage> {
                   for (final n in needs)
                     KaratBar(
                       karat: n.karat,
-                      sub: tr('بيع {0} جم · لديك {1} جم', [f2(n.sold), f2(n.have)]),
-                      value: n.need > 0 ? tr('{0} جم', [f2(n.need)]) : tr('يكفي'),
+                      sub: gx('بيع {0} جم · لديك {1} جم', [f2(n.sold), f2(n.have)]),
+                      value: n.need > 0 ? gx('{0} جم', [f2(n.need)]) : tr('يكفي'),
                       valueSub: n.need > 0 ? tr('ناقص') : null,
                       fraction: NumMask.on ? 0 : n.have / n.sold,
                       color: n.need > 0 ? c.value : c.ok,
@@ -196,7 +196,7 @@ class _SeasonsPageState extends ConsumerState<SeasonsPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   CardTitle(tr('الأكثر مبيعاً في الموسم')),
-                  for (final (name, g) in r.names) NameBar(name: name, value: tr('{0} جم', [f2(g)]), fraction: NumMask.on ? 0 : g / r.names.first.$2),
+                  for (final (name, g) in r.names) NameBar(name: name, value: gx('{0} جم', [f2(g)]), fraction: NumMask.on ? 0 : g / r.names.first.$2),
                 ],
               ),
             ),

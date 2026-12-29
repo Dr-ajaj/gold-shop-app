@@ -93,7 +93,7 @@ class _WealthPageState extends ConsumerState<WealthPage> {
                 ),
               ],
               const SizedBox(height: 12),
-              KvRow(tr('الوزن محوّلاً إلى عيار 24'), tr('{0} جم', [f2(w.pure)])),
+              KvRow(tr('الوزن محوّلاً إلى عيار 24'), gx('{0} جم', [f2(w.pure)])),
             ],
           ),
         ),
@@ -107,9 +107,9 @@ class _WealthPageState extends ConsumerState<WealthPage> {
               for (final l in w.lines)
                 KaratBar(
                   karat: l.karat,
-                  sub: tr('{0} جم', [f2(l.grams)]),
+                  sub: gx('{0} جم', [f2(l.grams)]),
                   value: l.usdPerGram == null ? '—' : wealthMoneySym(l.usd),
-                  valueSub: l.usdPerGram == null ? null : tr('الجرام {0}', [DispCur.amt(l.usdPerGram)]),
+                  valueSub: l.usdPerGram == null ? null : gx('الجرام {0}', [DispCur.amt(l.usdPerGram)]),
                   fraction: NumMask.on || top == 0 ? 0 : l.usd / top,
                 ),
               if (w.lines.isEmpty) Text(tr('أدخل الرصيد الافتتاحي في المخزون'), style: TextStyle(color: c.label)),

@@ -61,7 +61,7 @@ class _ShieldPageState extends ConsumerState<ShieldPage> {
               const SizedBox(height: 4),
               Text.rich(
                 TextSpan(
-                  text: tr('{0} جم', [f2(s.needPure)]),
+                  text: gx('{0} جم', [f2(s.needPure)]),
                   children: [TextSpan(text: '  ${tr('عيار 24')}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: c.label))],
                 ),
                 key: const ValueKey('shieldNeed'),
@@ -97,8 +97,8 @@ class _ShieldPageState extends ConsumerState<ShieldPage> {
                 KaratBar(
                   karat: l.karat,
                   sub: tr('المباع {0} · المشترى {1}', [f2(l.sold), f2(l.bought)]),
-                  value: l.need > .005 ? tr('{0} جم', [f2(l.need)]) : tr('معوّض'),
-                  valueSub: l.need > .005 ? tr('المتبقي') : (l.need < -.005 ? tr('زيادة {0} جم', [f2(-l.need)]) : null),
+                  value: l.need > .005 ? gx('{0} جم', [f2(l.need)]) : tr('معوّض'),
+                  valueSub: l.need > .005 ? tr('المتبقي') : (l.need < -.005 ? gx('زيادة {0} جم', [f2(-l.need)]) : null),
                   color: l.need > .005 ? null : c.primaryPress,
                   fraction: NumMask.on ? 0 : (l.sold <= 0 ? 1 : l.bought / l.sold),
                 ),

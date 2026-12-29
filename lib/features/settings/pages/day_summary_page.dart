@@ -4,6 +4,7 @@ import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/showcase.dart' show saudiModeProvider;
 import 'package:material_ui/material_ui.dart';
 
+import '../../diamond/shop_currency.dart';
 import '../widgets/kit.dart';
 
 /// Null unless the server opened the switch for this shop.
@@ -37,6 +38,7 @@ class _DaySummaryPageState extends ConsumerState<DaySummaryPage> {
     setState(() => _busy = true);
     try {
       await svc.save(enabled, hour);
+      keepShopCurrency(ref);
       ref.invalidate(daySummaryPrefsProvider);
       await ref.read(daySummaryPrefsProvider.future);
     } on DataException catch (e) {
@@ -128,7 +130,13 @@ class _DaySummaryPageState extends ConsumerState<DaySummaryPage> {
                   const SizedBox(height: 10),
                   Text(tr('ملخص اليوم'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                   const SizedBox(height: 6),
-                  Text(tr('المبيعات: 6 · الوزن: 48.20 جم · المستلم: 21430.00 ر.س\nالصندوق: ناقص 150.00 ر.س'), style: const TextStyle(fontSize: 14, height: 1.8)),
+                  Text(
+                    // The Syrian market of the Saudi base: its own words and the lira (v200).
+                    tx(
+                      HomeShop.saudi ? 'المبيعات: 6 · الوزن: 48.20 غ · المستلم: 642,700 ل.س\nالصندوق: ناقص 4,500 ل.س' : 'المبيعات: 6 · الوزن: 48.20 جم · المستلم: 21430.00 ر.س\nالصندوق: ناقص 150.00 ر.س',
+                      'المبيعات: 6 · الوزن: 48.20 جم · المستلم: 21430.00 ر.س\nالصندوق: ناقص 150.00 ر.س',
+                    ),
+                    style: const TextStyle(fontSize: 14, height: 1.8)),
                 ],
               ),
             ),

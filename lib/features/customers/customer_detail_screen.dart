@@ -247,13 +247,13 @@ class _SaleTile extends StatelessWidget {
           const SizedBox(height: 6),
           HeroValue(label: tx('صافي الربح (غرام)', 'صافي الربح (جرام)'), value: tx('${f4(e.net)} غ', tr('{0} جم', [f4(e.net)])), negative: e.net < 0, size: 22),
           const SizedBox(height: 10),
-          Row(
+          // A row while it fits; on a narrow card the second button goes under.
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
               SendLock(child: PillButton(tr('إرسال الفاتورة'), key: ValueKey('inv_${sale.id}'), kind: BtnKind.wa, size: BtnSize.sm, onPressed: NumMask.on ? null : onInvoice)),
-              if (onEdit != null) ...[
-                const SizedBox(width: 8),
-                PillButton(tr('تعديل'), key: ValueKey('recEdit_${sale.id}'), kind: BtnKind.ghost, size: BtnSize.sm, onPressed: onEdit),
-              ],
+              if (onEdit != null) PillButton(tr('تعديل'), key: ValueKey('recEdit_${sale.id}'), kind: BtnKind.ghost, size: BtnSize.sm, onPressed: onEdit),
             ],
           ),
         ],
