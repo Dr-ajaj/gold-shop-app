@@ -159,6 +159,30 @@ void main() {
     });
   });
 
+  testWidgets('Saudi base: «تصفير كامل» is the developer\'s alone; Dar Dahab keeps it for the owner', (t) async {
+    final owner = FakeBackend(signedInAs: Role.owner);
+    await pump(t, owner, const StoragePage());
+    expect(find.text('تصفير كامل'), findsOneWidget, reason: 'Dar Dahab: unchanged');
+    expect(find.byKey(const ValueKey('stReset')), findsOneWidget);
+
+    HomeShop.saudi = true;
+    addTearDown(() => HomeShop.saudi = false);
+    final saudiOwner = FakeBackend(signedInAs: Role.owner);
+    await pump(t, saudiOwner, const StoragePage());
+    expect(find.text('تصفير كامل'), findsNothing);
+    expect(find.byKey(const ValueKey('stResetCard')), findsNothing);
+    expect(find.byKey(const ValueKey('stPrune')), findsOneWidget, reason: 'the cleanup stays for the owner');
+    await expectLater(saudiOwner.storage.reset(), throwsA(isA<DataException>()));
+    expect(saudiOwner.salesT, isNotEmpty);
+
+    final dev = FakeBackend()..auth.signInAsDeveloper();
+    await pump(t, dev, const StoragePage());
+    expect(find.text('تصفير كامل'), findsOneWidget);
+    expect(find.textContaining('للمطوّر فقط'), findsOneWidget);
+    expect(await dev.storage.reset(), greaterThan(0));
+    expect(dev.salesT, isEmpty);
+  });
+
   testWidgets('staff never see the strip', (t) async {
     final f = FakeBackend(signedInAs: Role.sales)..storage.usedBytes = 460 * _mb;
     await pump(t, f, const SizedBox());

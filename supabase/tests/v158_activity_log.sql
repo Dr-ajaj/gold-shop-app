@@ -63,10 +63,10 @@ update public.activity_log set at = now() - interval '400 days' where entity = '
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1','10000000-0000-0000-0000-0000000000a1');
 select public.storage_prune(:'shop', 30) \g /dev/null
 select pg_temp.check((select count(*) = 1 from public.activity_log where entity = 'cash_closes' and action = 'add'), 'owner prune keeps the log');
+-- v202: «تصفير كامل» is the developer's alone; the owner is refused and nothing goes.
 select count(*) as before from public.activity_log \gset
-select public.storage_reset(:'shop', 'RESET') \g /dev/null
-select pg_temp.check((select count(*) > :before from public.activity_log), 'owner reset keeps the log');
-select pg_temp.check((select count(*) = 0 from public.sales), 'reset still clears sales');
+select pg_temp.expect_err(format('select public.storage_reset(%L, ''RESET'')', :'shop'), '42501');
+select pg_temp.check((select count(*) = :before from public.activity_log), 'owner reset refused, the log stays');
 -- the developer still can
 select pg_temp.reset();
 insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000d1','dev@example.com', now());
@@ -75,4 +75,5 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000d1','10000000-0000-000
 select public.storage_reset(:'shop', 'RESET') \g /dev/null
 select pg_temp.reset();
 select pg_temp.check((select count(*) <= 1 from public.activity_log where shop_id = :'shop'), 'developer reset clears the log');
+select pg_temp.check((select count(*) = 0 from public.sales), 'reset still clears sales');
 select 'ALL OK v158';

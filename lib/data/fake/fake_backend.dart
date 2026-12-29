@@ -1314,6 +1314,8 @@ class FakeStorageService implements StorageService {
   @override
   Future<int> reset() async {
     _check();
+    // v202: on the Saudi base only the developer resets (Dar Dahab: the owner too).
+    if (HomeShop.saudi && !(b.auth.current.user?.isDeveloper ?? false)) throw DataException.permission;
     final n = b.salesT.length + b.purchasesT.length + b.customersT.length + b.debtPaymentsT.length +
         b.customerDebtsT.length + b.expensesT.length + b.closesT.length + b.snapshotsT.length + b.activityT.length;
     b.salesT.clear();

@@ -1,6 +1,7 @@
 /// «مساحة السيرفر» (REFERENCE §21): how full the shop's server is, a full
 /// backup (PDF + Excel + Word in one ZIP), the rolling cleanup of secondary
-/// records and the full reset. Owner or developer.
+/// records and the full reset. Owner or developer; on the Saudi base the
+/// full reset is the developer's alone (v202), Dar Dahab keeps it for the owner.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -137,6 +138,8 @@ class _StoragePageState extends ConsumerState<StoragePage> {
     final st = ref.watch(storageStatusProvider);
     final user = ref.watch(currentUserProvider);
     final isOwner = user != null && (user.isDeveloper || user.role == Role.owner);
+    // Saudi base: «تصفير كامل» is hidden from the shop's people, the owner too.
+    final showReset = !HomeShop.saudi || (user?.isDeveloper ?? false);
     return SubPage(
       title: tx('مساحة السيرفر', 'مساحة الخادم'),
       child: Column(
@@ -179,18 +182,24 @@ class _StoragePageState extends ConsumerState<StoragePage> {
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          ShopCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                CardTitle(tr('تصفير كامل')),
-                Text(tx('يعيد التطبيق فارغاً. للمالك فقط، وبعد تأكيدين.', 'يعيد التطبيق فارغاً. للمالك فقط، وبعد تأكيدين.'), style: TextStyle(color: c.label, fontSize: 13)),
-                const SizedBox(height: 10),
-                PillButton(tx('صفّر البرنامج', 'تصفير التطبيق'), key: const ValueKey('stReset'), kind: BtnKind.danger, block: true, onPressed: _busy || !isOwner ? null : _reset),
-              ],
+          if (showReset) ...[
+            const SizedBox(height: 12),
+            ShopCard(
+              key: const ValueKey('stResetCard'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CardTitle(tr('تصفير كامل')),
+                  Text(
+                    HomeShop.saudi ? tr('يعيد التطبيق فارغاً. للمطوّر فقط، وبعد تأكيدين.') : tx('يعيد التطبيق فارغاً. للمالك فقط، وبعد تأكيدين.', 'يعيد التطبيق فارغاً. للمالك فقط، وبعد تأكيدين.'),
+                    style: TextStyle(color: c.label, fontSize: 13),
+                  ),
+                  const SizedBox(height: 10),
+                  PillButton(tx('صفّر البرنامج', 'تصفير التطبيق'), key: const ValueKey('stReset'), kind: BtnKind.danger, block: true, onPressed: _busy || !isOwner ? null : _reset),
+                ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

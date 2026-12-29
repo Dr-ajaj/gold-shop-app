@@ -1069,6 +1069,7 @@ const Map<String, String> english = {
   'الاحتفاظ بآخر:': 'Keep the last:',
   'تنظيف السجلات الأقدم': 'Clean older records',
   'يعيد التطبيق فارغاً. للمالك فقط، وبعد تأكيدين.': 'Makes the app empty again. Owner only, after two confirmations.',
+  'يعيد التطبيق فارغاً. للمطوّر فقط، وبعد تأكيدين.': 'Makes the app empty again. Developer only, after two confirmations.',
   'المساحة المستخدمة': 'Storage used',
   'المساحة شبه ممتلئة. نزّل نسخة احتياطية ثم نظّف السجلات القديمة.': 'Storage is nearly full. Download a backup, then clean old records.',
   'أوشكت المساحة على الامتلاء. ننصح بتنظيف السجلات القديمة.': 'Storage is almost full. We suggest cleaning old records.',
