@@ -25,6 +25,7 @@ import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/prices/live_prices_service.dart';
 import 'package:gold_shop_app/features/sales/sales_screen.dart';
+import 'package:gold_shop_app/features/sales/widgets/ui.dart' show SegControl;
 import 'package:gold_shop_app/features/settings/data/lock_store.dart';
 import 'package:gold_shop_app/features/settings/pages/prices_page.dart';
 import 'package:gold_shop_app/features/settings/settings_screen.dart';
@@ -109,7 +110,7 @@ void main() {
     final b = FakeBackend(signedInAs: role, seed: seed, openTools: seed);
     // The shop's tools as the server opens them for مجوهرات الجود (all on).
     b.branches = BranchStore(b);
-    b.features.openForDemo({...Features.defaultOpen, Features.branches, Features.branchTransfer, Features.ownerPanel, Features.displayPieces, Features.priceScreen, ...Features.diamond});
+    b.features.openForDemo({...Features.defaultOpen, Features.workshop, Features.customOrders, Features.repairs, Features.branches, Features.branchTransfer, Features.ownerPanel, Features.displayPieces, Features.priceScreen, ...Features.diamond});
     final until = b.clock.now().add(const Duration(days: 5));
     final ymd = '${until.year}-${until.month.toString().padLeft(2, '0')}-${until.day.toString().padLeft(2, '0')}';
     b.license.set(LicenseState(info: LicenseInfo(type: LicenseType.until, until: ymd, plan: 'trial'), checkedAt: b.clock.now()));
@@ -190,7 +191,7 @@ void main() {
   testWidgets('home top bar: the date pill on «شراء» too', (t) async {
     await pump(t, const Scaffold(body: SalesScreen()), dark: false, seed: true, scale: saudiTextScale, size: const Size(390, 600));
     await save(t, 'home_pill_sale');
-    await t.tap(find.text('شراء').first);
+    await t.tap(find.descendant(of: find.byWidgetPredicate((w) => w is SegControl), matching: find.text('شراء')).first);
     await _settle(t);
     await save(t, 'home_pill_buy');
   });
