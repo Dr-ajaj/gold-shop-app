@@ -1,6 +1,7 @@
 /// «التفصيل» (custom orders) and «التصليح» (repairs) segments: one list each,
 /// open orders first (by due date), delivered ones at the bottom, faded.
-/// Delivering does NOT record a sale.
+/// Dar Dahab: delivering does NOT record a sale. The Saudi base: delivering
+/// opens the delivery sheet (`order_delivery_sheet.dart`).
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,7 +17,17 @@ import 'package:gold_shop_app/features/sales/widgets/sale_form.dart' show formKa
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'order_delivery_sheet.dart';
 import 'workshop_providers.dart';
+
+/// «المدفوع مقدماً» on the Saudi base for both kinds (the owner, 2026-12-28:
+/// a customer may pay everything upfront, so not «العربون»); Dar Dahab keeps
+/// its words.
+String upfrontLabel(bool repair, String sym) => HomeShop.saudi
+    ? tr('المدفوع مقدماً {0}', [sym])
+    : repair
+    ? tx('مدفوع سلف $sym', tr('مدفوع مقدماً {0}', [sym]))
+    : tr('العربون {0}', [sym]);
 
 /// Button that moves an order to its next status.
 String nextStepLabel(OrderStatus s) => switch (s) {
@@ -54,6 +65,11 @@ class _OrdersViewState extends ConsumerState<OrdersView> {
   Future<void> _advance(ShopOrder o) async {
     final next = o.status.next;
     if (next == null) return;
+    if (next == OrderStatus.delivered && HomeShop.saudi) {
+      if (refuseHiddenWrite(context)) return;
+      await showDeliverySheet(context, o);
+      return;
+    }
     if (next == OrderStatus.delivered) {
       final ok = await askConfirm(
         context,
@@ -140,7 +156,9 @@ class _OrdersViewState extends ConsumerState<OrdersView> {
             workshop: o.workshopId == null ? null : wsNames[o.workshopId],
             today: today,
             onNext: () => _advance(o),
-            onEdit: () => _open(o),
+            // Delivered on the Saudi base: its sale or debt is recorded, so
+            // the order is not edited any more.
+            onEdit: HomeShop.saudi && o.settled ? null : () => _open(o),
             onDelete: () => _delete(o),
           )),
     ];
@@ -165,12 +183,16 @@ class OrderCard extends StatelessWidget {
   final ShopOrder order;
   final String? customer, workshop;
   final String today;
-  final VoidCallback onNext, onEdit, onDelete;
+  final VoidCallback onNext, onDelete;
+
+  /// Null: no «تعديل» (a delivered order on the Saudi base).
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
     final o = order;
+    final books = HomeShop.saudi;
     final repair = o.kind == OrderKind.repair;
     final late = o.overdue(today);
     final delivered = o.status == OrderStatus.delivered;
@@ -206,12 +228,24 @@ class OrderCard extends StatelessWidget {
           if (repair && o.problem.isNotEmpty) Kv(tr('المشكلة'), o.problem, numeric: false),
           if (repair) ...[
             if (o.price > 0) Kv(tr('الأجرة {0}', [DispCur.sym]), DispCur.amt(o.price)),
-            if (o.deposit > 0) Kv(tx('مدفوع سلف ${DispCur.sym}', tr('مدفوع مقدماً {0}', [DispCur.sym])), DispCur.amt(o.deposit)),
+            if (o.addedWeight > 0) ...[
+              Kv(tx('ذهب مضاف من المحل (غ)', 'ذهب مضاف من المحل (جم)'), tr('{0} · عيار {1}', [f2(o.addedWeight), o.addedKarat])),
+              if (o.addedCharge > 0) Kv(tr('سعر الذهب المضاف {0}', [DispCur.sym]), DispCur.amt(o.addedCharge)),
+            ],
+            if (o.deposit > 0) Kv(upfrontLabel(true, DispCur.sym), DispCur.amt(o.deposit)),
           ] else ...[
-            Kv(tr('العربون {0}', [DispCur.sym]), DispCur.amt(o.deposit)),
+            Kv(upfrontLabel(false, DispCur.sym), DispCur.amt(o.deposit)),
             if (o.price > 0) Kv(tr('السعر {0}', [DispCur.sym]), DispCur.amt(o.price)),
           ],
-          if (o.price > 0) Kv(tx('باقي ${DispCur.sym}', tr('المتبقي {0}', [DispCur.sym])), DispCur.amt(o.remaining)),
+          if (books && o.paidInFull)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Text(tr('مدفوع بالكامل'), key: ValueKey('paidInFull-${o.id}'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.ok)),
+            )
+          else if (books && o.settled)
+            Kv(tr('عند التسليم'), o.debtId != null || (o.saleId != null && o.paidOnDelivery == 0 && o.remaining > 0) ? tr('على الحساب') : tr('مدفوع'), numeric: false)
+          else if (o.total > 0)
+            Kv(tx('باقي ${DispCur.sym}', tr('المتبقي {0}', [DispCur.sym])), DispCur.amt(o.remaining)),
           if (o.dueDate != null)
             MergeSemantics(
               child: Row(children: [
@@ -232,8 +266,10 @@ class OrderCard extends StatelessWidget {
                 Expanded(flex: 2, child: PillButton(label: nextStepLabel(o.status), small: true, onPressed: onNext)),
                 const SizedBox(width: 8),
               ],
-              Expanded(child: PillButton(label: tr('تعديل'), kind: BtnKind.ghost, small: true, onPressed: onEdit)),
-              const SizedBox(width: 8),
+              if (onEdit != null) ...[
+                Expanded(child: PillButton(label: tr('تعديل'), kind: BtnKind.ghost, small: true, onPressed: onEdit)),
+                const SizedBox(width: 8),
+              ],
               Expanded(child: PillButton(label: tr('حذف'), kind: BtnKind.danger, small: true, onPressed: onDelete)),
             ]),
           ),
@@ -265,6 +301,11 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
   final _deposit = TextEditingController();
   final _price = TextEditingController();
   final _note = TextEditingController();
+
+  /// The Saudi base: shop gold added to a repair, and what it is charged.
+  final _addedWeight = TextEditingController();
+  final _addedCharge = TextEditingController();
+  late int _addedKarat;
   String _err = '';
   bool _busy = false;
 
@@ -274,7 +315,10 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
     final o = widget.editing;
     final int? k = o?.karat ?? ref.read(selKaratProvider);
     _karat = k != null && formKarats.contains(k) ? k : 21;
+    _addedKarat = o?.addedKarat != null && formKarats.contains(o!.addedKarat) ? o.addedKarat! : _karat;
     if (o != null) {
+      if (o.addedWeight > 0) _addedWeight.text = jsNum(o.addedWeight);
+      if (o.addedCharge > 0) _addedCharge.text = LocalCur.input(o.addedCharge);
       _customerId = o.customerId;
       _workshopId = widget.workshops.any((w) => w.id == o.workshopId) ? o.workshopId : null;
       _due = o.dueDate;
@@ -289,7 +333,7 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
 
   @override
   void dispose() {
-    for (final t in [_title, _weight, _problem, _deposit, _price, _note]) {
+    for (final t in [_title, _weight, _problem, _deposit, _price, _note, _addedWeight, _addedCharge]) {
       t.dispose();
     }
     super.dispose();
@@ -300,14 +344,19 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
   Future<void> _save() async {
     if (_busy || refuseHiddenWrite(context)) return;
     final weight = _opt(_weight), deposit = _opt(_deposit) / LocalCur.value(1), price = _opt(_price) / LocalCur.value(1);
+    final books = _repair && HomeShop.saudi;
+    final addedWeight = books ? _opt(_addedWeight) : 0.0, addedCharge = books ? _opt(_addedCharge) / LocalCur.value(1) : 0.0;
+    final total = price + addedCharge;
     String? e;
     if (_title.text.trim().isEmpty) {
       e = _repair ? tx('اكتب اسم القطعة', 'أدخل اسم القطعة') : tx('اكتب طلب الزبون', 'أدخل تفاصيل الطلب');
     } else if (!(weight >= 0)) {
       e = tx('يجب أن يكون الوزن رقماً', 'يجب أن يكون الوزن رقماً');
-    } else if (!(deposit >= 0) || !(price >= 0)) {
+    } else if (!(deposit >= 0) || !(price >= 0) || !(addedWeight >= 0) || !(addedCharge >= 0)) {
       e = tx('يجب أن تكون المبالغ أرقاماً', 'يجب أن تكون المبالغ أرقاماً');
-    } else if (price > 0 && deposit > price) {
+    } else if (books && total > 0 && deposit > total + 0.005) {
+      e = tr('المدفوع مقدماً أكبر من الأجرة');
+    } else if (!books && price > 0 && deposit > price) {
       e = _repair ? tx('المدفوع سلف أكبر من الأجرة', 'المدفوع مقدماً أكبر من الأجرة') : tr('العربون أكبر من السعر');
     }
     if (e != null) {
@@ -329,6 +378,9 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
             dueDate: _due,
             workshopId: _workshopId,
             note: _note.text.trim(),
+            addedKarat: _addedKarat,
+            addedWeight: addedWeight,
+            addedCharge: addedCharge,
           )
         : old.copyWith(
             title: _title.text.trim(),
@@ -341,6 +393,9 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
             dueDate: () => _due,
             workshopId: () => _workshopId,
             note: _note.text.trim(),
+            addedKarat: () => addedWeight > 0 ? _addedKarat : null,
+            addedWeight: addedWeight,
+            addedCharge: addedCharge,
           );
     setState(() => _busy = true);
     try {
@@ -359,6 +414,29 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
     widget.onClose();
   }
 
+  /// «دفع كامل» (the Saudi base): the customer pays everything upfront.
+  Widget? _fullChip() {
+    if (!HomeShop.saudi) return null;
+    final price = _opt(_price), added = _repair ? _opt(_addedCharge) : 0.0;
+    final total = price + added;
+    final full = total > 0 && (_opt(_deposit) - total).abs() < 0.005;
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: ChoiceChip(
+          key: const ValueKey('payFull'),
+          label: Text(tr('دفع كامل'), style: const TextStyle(fontSize: 12)),
+          selected: full,
+          showCheckmark: false,
+          visualDensity: VisualDensity.compact,
+          shape: const StadiumBorder(),
+          onSelected: total.isFinite && total > 0 ? (_) => setState(() => _deposit.text = jsNum((total * 100).round() / 100)) : null,
+        ),
+      ),
+    );
+  }
+
   Future<void> _pickDue() async {
     final today = ref.read(clockProvider).today();
     final last = '${int.parse(today.substring(0, 4)) + 3}${today.substring(4)}';
@@ -374,6 +452,7 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
     });
     final c = context.shop;
     final r = _repair;
+    final books = HomeShop.saudi;
     final editing = widget.editing != null;
     return GCard(
       semanticsLabel: r ? tx('نموذج التصليح', 'نموذج الإصلاح') : tr('نموذج طلب التفصيل'),
@@ -406,17 +485,42 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
             ),
           ),
           if (r) Field(label: tr('المشكلة'), child: AppInput(controller: _problem, semanticsLabel: tr('المشكلة'))),
+          if (r && books) ...[
+            // Shop gold put into the repair: it leaves the stock and is
+            // charged on top of the fee.
+            TwoCols(
+              Field(
+                label: tx('ذهب مضاف من المحل (غ)', 'ذهب مضاف من المحل (جم)'),
+                child: AppInput(key: const ValueKey('addedWeight'), controller: _addedWeight, numeric: true, hint: tr('اختياري'), onChanged: (_) => setState(() {}), semanticsLabel: tx('ذهب مضاف من المحل بالغرام', 'ذهب مضاف من المحل بالجرام')),
+              ),
+              Field(
+                label: tr('عيار الذهب المضاف'),
+                child: SelectBox<int>(
+                  value: _addedKarat,
+                  numeric: true,
+                  semanticsLabel: tr('عيار الذهب المضاف'),
+                  items: [for (final k in formKarats) (k, '$k')],
+                  onChanged: (k) => setState(() => _addedKarat = k),
+                ),
+              ),
+            ),
+            if (_opt(_addedWeight) > 0)
+              Field(
+                label: tr('سعر الذهب المضاف {0}', [LocalCur.sym]),
+                child: AppInput(key: const ValueKey('addedCharge'), controller: _addedCharge, numeric: true, onChanged: (_) => setState(() {}), semanticsLabel: tr('سعر الذهب المضاف {0}', [LocalCur.nameAr])),
+              ),
+          ],
           if (r)
             TwoCols(
-              Field(label: tr('الأجرة {0}', [LocalCur.sym]), child: AppInput(controller: _price, numeric: true, semanticsLabel: tr('الأجرة {0}', [LocalCur.nameAr]))),
-              Field(label: tx('مدفوع سلف ${LocalCur.sym}', tr('مدفوع مقدماً {0}', [LocalCur.sym])), child: AppInput(controller: _deposit, numeric: true, semanticsLabel: tx('المدفوع سلف ${LocalCur.nameAr}', tr('المدفوع مقدماً {0}', [LocalCur.nameAr])))),
+              Field(label: tr('الأجرة {0}', [LocalCur.sym]), child: AppInput(controller: _price, numeric: true, onChanged: books ? (_) => setState(() {}) : null, semanticsLabel: tr('الأجرة {0}', [LocalCur.nameAr]))),
+              Field(label: upfrontLabel(true, LocalCur.sym), below: _fullChip(), child: AppInput(key: const ValueKey('orderDeposit'), controller: _deposit, numeric: true, semanticsLabel: upfrontLabel(true, LocalCur.nameAr))),
             )
           else
             TwoCols(
-              Field(label: tr('العربون {0}', [LocalCur.sym]), child: AppInput(controller: _deposit, numeric: true, semanticsLabel: tr('العربون {0}', [LocalCur.nameAr]))),
+              Field(label: upfrontLabel(false, LocalCur.sym), below: _fullChip(), child: AppInput(key: const ValueKey('orderDeposit'), controller: _deposit, numeric: true, semanticsLabel: upfrontLabel(false, LocalCur.nameAr))),
               Field(
                 label: tx('السعر المتفق ${LocalCur.sym} (اختياري)', tr('السعر المتفق عليه {0} (اختياري)', [LocalCur.sym])),
-                child: AppInput(controller: _price, numeric: true, semanticsLabel: tx('السعر المتفق ${LocalCur.nameAr}', tr('السعر المتفق عليه {0}', [LocalCur.nameAr]))),
+                child: AppInput(controller: _price, numeric: true, onChanged: books ? (_) => setState(() {}) : null, semanticsLabel: tx('السعر المتفق ${LocalCur.nameAr}', tr('السعر المتفق عليه {0}', [LocalCur.nameAr]))),
               ),
             ),
           TwoCols(

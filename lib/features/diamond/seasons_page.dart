@@ -86,7 +86,7 @@ class _SeasonsPageState extends ConsumerState<SeasonsPage> {
     bool mine(String id) => branches?.visible(id) ?? true;
     final sales = [for (final s in ref.watch(allSalesProvider).value ?? const <Sale>[]) if (mine(s.id)) s];
     final purchases = [for (final p in ref.watch(allPurchasesProvider).value ?? const <Purchase>[]) if (mine(p.id)) p];
-    final stock = stockLines(opening: ref.watch(stockOpeningProvider).value ?? const {}, purchases: purchases, sales: sales, moved: (k) => branches?.moved(k, branches.view) ?? 0);
+    final stock = stockLines(opening: ref.watch(stockOpeningProvider).value ?? const {}, purchases: purchases, sales: sales, moved: (k) => branches?.moved(k, branches.view) ?? 0, tools: (k) => branches?.tools(k, branches.view) ?? noToolGrams);
     final (:next, last: _) = pick.turns(today);
     final counted = pick.counted(today);
     final r = counted == null ? null : SeasonReport.of(sales, counted);

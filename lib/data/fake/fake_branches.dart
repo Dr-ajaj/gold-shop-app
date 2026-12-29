@@ -225,6 +225,10 @@ class BranchStore {
     names.addAll(const {olaya: 'فرع العليا', malaz: 'فرع الملز'});
     device = olaya;
     openings[malaz] = {18: 150, 21: 400, 24: 100};
+    // The sample workshops of the first branch still hold 41.5 g of its 21
+    // (they count in the stock since 2026-12-28): its opening is that much
+    // higher, so the sample stock does not go below zero.
+    b.openingT[21] = (b.openingT[21] ?? 0) + 50;
     var i = 0;
     for (final ids in [b.salesT.keys, b.purchasesT.keys, b.pieces.piecesT.keys]) {
       for (final id in ids) {
@@ -321,9 +325,11 @@ class BranchStore {
   List<Movement> movements(String? branch) {
     final out = <Movement>[];
     DateTime day(String date, DateTime? at) => at?.toLocal() ?? DateTime.parse(date);
+    final ordered = {for (final o in b.ordersT.values) if (o.saleId != null && o.deletedAt == null) o.saleId!: o.title};
     for (final s in b.salesT.values) {
       final at = day(s.date, s.createdAt), by = who(s.createdBy, s.createdByEmail), br = of(s.id);
-      out.add(Movement(MovementKind.sale, s.karat, -s.weight, at, by, br, timed: s.createdAt != null, day: s.date));
+      final title = ordered[s.id];
+      out.add(Movement(title == null ? MovementKind.sale : MovementKind.orderSale, s.karat, -s.weight, at, by, br, otherName: title ?? '', timed: s.createdAt != null, day: s.date));
       if (s.returnedAt case final r?) {
         out.add(Movement(MovementKind.saleReturn, s.karat, s.weight, r.toLocal(), '', br));
       } else if (s.deletedAt case final d?) {
@@ -340,6 +346,19 @@ class BranchStore {
         out.add(Movement(MovementKind.sent, k, -g, t.at, t.by, t.from, other: t.to, otherName: names[t.to] ?? ''));
         if (t.receivedAt case final at?) out.add(Movement(MovementKind.received, k, g, at, t.receivedBy, t.to, other: t.from, otherName: names[t.from] ?? ''));
       }
+    }
+    final shops = {for (final w in b.workshopsT.values) w.id: w.name};
+    for (final m in b.workshopMovesT.values) {
+      final k = m.karat;
+      if (m.deletedAt != null || k == null || m.kind == MoveKind.wagePaid || !(m.weight > 0)) continue;
+      final at = day(m.date, m.createdAt), give = m.kind == MoveKind.goldOut;
+      out.add(Movement(give ? MovementKind.workshopOut : MovementKind.workshopIn, k, give ? -m.weight : m.weight, at, who(m.createdBy), of(m.workshopId),
+          otherName: shops[m.workshopId] ?? '', timed: m.createdAt != null, day: m.date));
+    }
+    for (final o in b.ordersT.values) {
+      final k = o.addedKarat;
+      if (o.deletedAt != null || o.kind != OrderKind.repair || k == null || !(o.addedWeight > 0)) continue;
+      out.add(Movement(MovementKind.repairGold, k, -o.addedWeight, day(o.date, o.createdAt), who(o.createdBy), of(o.id), otherName: o.title, timed: o.createdAt != null, day: o.date));
     }
     out.addAll(openingEdits);
     return [for (final m in out) if (branch == null || m.branch == branch) m]..sort((a, b) => b.at.compareTo(a.at));
@@ -381,7 +400,27 @@ class BranchStore {
     for (final s in b.salesT.values) {
       if (s.karat == karat && s.counts && of(s.id) == branch) cg -= _cg(s.weight);
     }
+    final t = tools(karat, branch);
+    cg += _cg(t.back) - _cg(t.out) - _cg(t.repair);
     return cg / 100;
+  }
+
+  /// Workshop and repair gold of [karat] in [branch] (null = the whole shop):
+  /// grams handed to workshops ([out]), finished work received back ([back]),
+  /// and shop gold put into repairs ([repair]). The Saudi base only: Dar
+  /// Dahab has no branch store, so its stock never counts them.
+  ({double out, double back, double repair}) tools(int karat, String? branch) {
+    var out = 0, back = 0, repair = 0;
+    for (final m in b.workshopMovesT.values) {
+      if (m.deletedAt != null || m.karat != karat || (branch != null && of(m.workshopId) != branch)) continue;
+      if (m.kind == MoveKind.goldOut) out += _cg(m.weight);
+      if (m.kind == MoveKind.workIn) back += _cg(m.weight);
+    }
+    for (final o in b.ordersT.values) {
+      if (o.deletedAt != null || o.kind != OrderKind.repair || o.addedKarat != karat || !(o.addedWeight > 0)) continue;
+      if (branch == null || of(o.id) == branch) repair += _cg(o.addedWeight);
+    }
+    return (out: out / 100, back: back / 100, repair: repair / 100);
   }
 
   /// Sends chosen pieces, or [grams] of one [karat], from [from] to [to].
@@ -457,7 +496,7 @@ class Transfer {
   double get total => grams.fold<int>(0, (a, x) => a + (x.$2 * 100).round()) / 100;
 }
 
-enum MovementKind { sale, saleReturn, saleDeleted, purchase, purchaseDeleted, sent, received, opening }
+enum MovementKind { sale, saleReturn, saleDeleted, purchase, purchaseDeleted, sent, received, opening, workshopOut, workshopIn, repairGold, orderSale }
 
 /// One line of «سجل الحركة»: [grams] in (+) or out (−).
 class Movement {
@@ -488,5 +527,9 @@ class Movement {
     MovementKind.sent => 'نقل إلى $otherName',
     MovementKind.received => 'استلام من $otherName',
     MovementKind.opening => 'تعديل الرصيد الافتتاحي',
+    MovementKind.workshopOut => 'تسليم ذهب لـ$otherName',
+    MovementKind.workshopIn => 'استلام مشغولات من $otherName',
+    MovementKind.repairGold => tx('ذهب مضاف لتصليح: $otherName', 'ذهب مضاف لإصلاح: $otherName'),
+    MovementKind.orderSale => 'تسليم طلب تفصيل: $otherName',
   };
 }

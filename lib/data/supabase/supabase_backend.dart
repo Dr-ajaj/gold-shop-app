@@ -769,6 +769,10 @@ class SyncEngine implements SyncService {
           // otherwise the op is parked (PGRST204 is a rejection below).
           final old = e.code == 'PGRST204' && (op.table == 'workshops' || op.table == 'workshop_moves')
               ? workshopRowForOldServer(row)
+              // v197 order columns (the Saudi base's delivery and repair gold):
+              // dropped when empty, otherwise the op is parked.
+              : e.code == 'PGRST204' && op.table == 'shop_orders'
+              ? ShopOrder.rowForOldServer(row)
               // Same for the drawer a purchase or expense was paid from (v167).
               : e.code == 'PGRST204' ? PaidBy.rowForOldServer(row) : null;
           if (old == null) rethrow;

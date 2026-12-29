@@ -169,7 +169,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         listenable: lock,
         builder: (context, _) {
           String stockSub() {
-            final lines = stockLines(opening: opening, purchases: purchases, sales: sales, moved: (k) => branches?.moved(k, branches.view) ?? 0);
+            final lines = stockLines(opening: opening, purchases: purchases, sales: sales, moved: (k) => branches?.moved(k, branches.view) ?? 0, tools: (k) => branches?.tools(k, branches.view) ?? noToolGrams);
             String g(int k) => f2(lines.firstWhere((l) => l.karat == k).current);
             return tx('21: ${g(21)} غ · 24: ${g(24)} غ', tr('21: {0} جم · 24: {1} جم', [g(21), g(24)]));
           }

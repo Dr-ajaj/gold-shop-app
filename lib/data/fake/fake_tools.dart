@@ -184,8 +184,13 @@ class FakeOrders implements OrdersRepository {
       });
   });
 
-  String _sum(ShopOrder o) =>
-      '${o.kind == OrderKind.repair ? tx('تصليح', 'إصلاح') : 'تفصيل'}: ${o.title} · ${o.status.label}';
+  String _sum(ShopOrder o) => [
+    '${o.kind == OrderKind.repair ? tx('تصليح', 'إصلاح') : 'تفصيل'}: ${o.title} · ${o.status.label}',
+    // The Saudi base: what the delivery did to the books.
+    if (o.settled && o.saleId != null) tx('بيع ${f2(o.weight)} غ عيار ${o.karat}', 'بيع ${f2(o.weight)} جم عيار ${o.karat}'),
+    if (o.settled && o.debtId != null) tx('الباقي على الحساب', 'المتبقي على الحساب'),
+    if (o.addedWeight > 0) tx('ذهب من المحل ${f2(o.addedWeight)} غ عيار ${o.addedKarat}', 'ذهب من المحل ${f2(o.addedWeight)} جم عيار ${o.addedKarat}'),
+  ].join(' · ');
 
   @override
   Future<ShopOrder> save(ShopOrder o) async {
@@ -207,6 +212,10 @@ class FakeOrders implements OrdersRepository {
     final o = b.ordersT[id];
     if (o == null) throw DataException.notFound;
     _requireTool(b, _key(o.kind));
+    // A delivered order's sale stays in the books: it goes first.
+    if (o.saleId case final sale? when b.salesT[sale]?.counts ?? false) {
+      throw DataException('has_sale', tx('سُجّل بيع عند تسليم هذا الطلب. احذف البيع من المبيعات أولاً', 'سُجّلت عملية بيع عند تسليم هذا الطلب. احذف عملية البيع أولاً'));
+    }
     final x = o.copyWith(deletedAt: () => b.clock.now());
     b.ordersT[id] = x;
     b.wrote('shop_orders', 'upsert', x.toRow(''));

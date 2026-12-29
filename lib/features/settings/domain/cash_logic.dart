@@ -61,6 +61,22 @@ String bucketKeyOf(PayMethod method, Currency currency) {
 /// Records of one day that took money out.
 typedef MoneyOut = ({Iterable<Purchase> purchases, Iterable<ScrapPurchase> scrap, Iterable<Expense> expenses});
 
+/// Workshop money of one day (the Saudi base; all USD, all through the cash
+/// drawer): paid upfront on orders taken that day ([advancesIn]), the part of
+/// a delivered order's sale that was paid upfront on an earlier day and is
+/// already counted there ([advancesApplied]), the rest of repairs collected
+/// at delivery ([repairsPaid]) and cash wages paid to workshops ([wagesOut]).
+class ToolsCash {
+  const ToolsCash({this.advancesIn = 0, this.advancesApplied = 0, this.repairsPaid = 0, this.wagesOut = 0});
+  final double advancesIn, advancesApplied, repairsPaid, wagesOut;
+
+  static const none = ToolsCash();
+
+  /// Into the drawer (+) or out of it (−).
+  double get net => advancesIn - advancesApplied + repairsPaid - wagesOut;
+  bool get isEmpty => advancesIn == 0 && advancesApplied == 0 && repairsPaid == 0 && wagesOut == 0;
+}
+
 /// Cash in the shop's own currency: the default way of paying.
 PaidBy get cashDrawer => LocalCur.saudi ? PaidBy(PayMethod.cash, Currency.sar, LocalCur.sarPerUsd) : const PaidBy(PayMethod.cash, Currency.usd);
 
@@ -78,11 +94,13 @@ List<CashBucket> get payOutBuckets => LocalCur.saudi
 /// currency. What the shop paid that day comes out of the drawer it was paid
 /// from: [purchases], [scrap] and [expenses]. The old gold of an exchange is
 /// not money out: only the difference passed through the drawer, and it is
-/// already in the sale's own lines.
+/// already in the sale's own lines. [tools]: the workshop money of the day
+/// (Saudi base), through the cash drawer.
 Map<String, double> expectedByBucket(
   Iterable<Sale> daySales, [
   Iterable<DebtPayment> dayDebtPayments = const [],
   MoneyOut out = const (purchases: [], scrap: [], expenses: []),
+  ToolsCash tools = ToolsCash.none,
 ]) {
   final exp = {for (final b in cashBuckets) b.key: 0.0};
   for (final s in daySales.where((s) => s.counts)) {
@@ -112,6 +130,7 @@ Map<String, double> expectedByBucket(
   for (final e in out.expenses) {
     paid(e.paidBy, e.amountUsd);
   }
+  if (!tools.isEmpty) paid(null, -tools.net);
   return exp;
 }
 

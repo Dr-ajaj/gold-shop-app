@@ -122,7 +122,7 @@ Future<void> pickPeriod(BuildContext context, WidgetRef ref) async {
 /// exchange id) count on their own line, not in sales or purchases.
 @immutable
 class MonthMoney {
-  const MonthMoney({this.sales = 0, this.purchases = 0, this.exchange = 0, this.workshop = 0, this.salesN = 0, this.purchasesN = 0, this.exchangeN = 0, this.workshopN = 0});
+  const MonthMoney({this.sales = 0, this.purchases = 0, this.exchange = 0, this.workshop = 0, this.salesN = 0, this.purchasesN = 0, this.exchangeN = 0, this.workshopN = 0, this.advancesHeld = 0});
 
   /// Money received for sales.
   final double sales;
@@ -134,9 +134,15 @@ class MonthMoney {
   /// the shop paid back.
   final double exchange;
 
-  /// Repair fees and order deposits taken this month.
+  /// Repair fees and order deposits taken this month. The Saudi base
+  /// ([monthMoney] with `ym`): repair fees of repairs delivered this month
+  /// only; a custom order counts through its sale when delivered.
   final double workshop;
   final int salesN, purchasesN, exchangeN, workshopN;
+
+  /// The Saudi base: paid upfront this month on orders not delivered yet.
+  /// Held for the customer, not income: left out of [net].
+  final double advancesHeld;
 
   double get net => sales - purchases + exchange + workshop;
 }
@@ -146,8 +152,9 @@ MonthMoney monthMoney({
   required Iterable<Purchase> purchases,
   Iterable<ScrapPurchase> scrap = const [],
   Iterable<ShopOrder> orders = const [],
+  String? ym,
 }) {
-  var s = 0.0, b = 0.0, x = 0.0, w = 0.0;
+  var s = 0.0, b = 0.0, x = 0.0, w = 0.0, held = 0.0;
   var sn = 0, bn = 0, wn = 0;
   final exchanges = <String>{};
   for (final v in sales) {
@@ -177,12 +184,25 @@ MonthMoney monthMoney({
   }
   for (final o in orders) {
     if (o.deletedAt != null) continue;
+    if (ym != null) {
+      // The Saudi base: an upfront payment is the customer's until delivery;
+      // a delivered custom order is in its sale, a repair's fee counts in
+      // the month it was delivered. Nothing is counted twice.
+      final delivered = o.status == OrderStatus.delivered;
+      if (!delivered) {
+        if (o.date.startsWith(ym)) held += o.deposit;
+      } else if (o.kind == OrderKind.repair && (o.deliveredOn ?? o.date).startsWith(ym) && o.total > 0) {
+        w += o.total;
+        wn++;
+      }
+      continue;
+    }
     final v = o.kind == OrderKind.repair && o.price > 0 ? o.price : o.deposit;
     if (v <= 0) continue;
     w += v;
     wn++;
   }
-  return MonthMoney(sales: s, purchases: b, exchange: x, workshop: w, salesN: sn, purchasesN: bn, exchangeN: exchanges.length, workshopN: wn);
+  return MonthMoney(sales: s, purchases: b, exchange: x, workshop: w, salesN: sn, purchasesN: bn, exchangeN: exchanges.length, workshopN: wn, advancesHeld: held);
 }
 
 /// The month of the open date, in money: sales, purchases, exchange,
@@ -201,7 +221,9 @@ class MonthSummary extends ConsumerWidget {
     final ym = ref.watch(selDateProvider.select((d) => d.substring(0, 7)));
     final current = ym == ref.watch(todayProvider).substring(0, 7);
     final workshopOpen = ref.watch(featureOpenProvider(Features.workshop));
-    bool inMonth(ShopOrder o) => o.date.startsWith(ym);
+    // The Saudi base sorts the orders by month itself (delivery month).
+    final books = HomeShop.saudi;
+    bool inMonth(ShopOrder o) => books || o.date.startsWith(ym);
     final m = monthMoney(
       sales: ref.watch(monthSalesProvider(ym)).value ?? const [],
       purchases: ref.watch(monthPurchasesProvider(ym)).value ?? const [],
@@ -212,6 +234,7 @@ class MonthSummary extends ConsumerWidget {
               ...?ref.watch(shopOrdersProvider(OrderKind.custom)).value?.where(inMonth),
             ]
           : const [],
+      ym: books ? ym : null,
     );
     Widget row(String label, String sub, double usd, {String sign = ''}) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -250,7 +273,9 @@ class MonthSummary extends ConsumerWidget {
               row(tx('التبديل', 'الاستبدال'), ops(m.exchangeN), m.exchange),
               if (workshopOpen) ...[
                 line(),
-                row(tr('الورشة'), tr('أجور التصليح وعربون الطلبات · {0}', [fCount(m.workshopN)]), m.workshop),
+                books
+                    ? row(tr('الورشة'), tx('أجور التصليحات المسلّمة · ${fCount(m.workshopN)}', tr('أجور الإصلاحات المسلّمة · {0}', [fCount(m.workshopN)])), m.workshop)
+                    : row(tr('الورشة'), tr('أجور التصليح وعربون الطلبات · {0}', [fCount(m.workshopN)]), m.workshop),
               ],
             ],
           ),
@@ -267,6 +292,15 @@ class MonthSummary extends ConsumerWidget {
             ],
           ),
         ),
+        if (books && workshopOpen && m.advancesHeld > 0) ...[
+          const SizedBox(height: 10),
+          Text(
+            tr('مدفوع مقدماً على طلبات لم تُسلَّم: {0} (للزبون حتى التسليم، خارج الصافي)', [_money(m.advancesHeld)]),
+            key: const ValueKey('monthAdvancesHeld'),
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: c.label),
+          ),
+        ],
         const SizedBox(height: 10),
         Text(
           workshopOpen

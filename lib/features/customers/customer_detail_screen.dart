@@ -12,6 +12,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../sales/sales_providers.dart' show MainSegment, SaleFormRequest, mainSegmentProvider, saleFormProvider;
 import '../settings/widgets/kit.dart';
+import '../workshop/workshop_books.dart' show openOrdersOf;
+import '../workshop/workshop_providers.dart' show shopOrdersProvider;
 import 'customer_form.dart';
 import 'customer_records.dart';
 import 'debt_forms.dart';
@@ -49,6 +51,11 @@ class CustomerDetailScreen extends ConsumerWidget {
     final owed = debts.fold<double>(0, (a, d) => a + d.remainingUsd);
     final totalRecv = sales.where((s) => s.counts).fold<double>(0, (a, s) => a + s.receivedUsd);
     final sortedDebts = [...debts]..sort((a, b) => (a.isPaid ? 1 : 0) - (b.isPaid ? 1 : 0));
+    // The Saudi base: what this customer paid upfront on orders not delivered
+    // yet, and what is left on them.
+    final open = HomeShop.saudi
+        ? openOrdersOf(customerId, [...?ref.watch(shopOrdersProvider(OrderKind.custom)).value, ...?ref.watch(shopOrdersProvider(OrderKind.repair)).value])
+        : const <ShopOrder>[];
     return SubPage(
       title: cust.name,
       backLabel: tx('الزبائن', 'العملاء'),
@@ -80,6 +87,26 @@ class CustomerDetailScreen extends ConsumerWidget {
               Expanded(child: StatTile(label: tx('الباقي عليه ${DispCur.sym}', tr('المتبقي عليه {0}', [DispCur.sym])), value: DispCur.amt(owed), negative: owed > 0.005)),
             ],
           ),
+          if (open.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            ShopCard(
+              key: const ValueKey('cuOrders'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CardTitle(tr('طلبات الورشة المفتوحة')),
+                  KvRow(tr('المدفوع مقدماً {0}', [DispCur.sym]), DispCur.amt(open.fold<double>(0, (a, o) => a + o.deposit)), bold: true),
+                  for (final o in open)
+                    KvRow(
+                      '${o.kind == OrderKind.repair ? tx('تصليح', 'إصلاح') : tr('تفصيل')}: ${o.title}',
+                      o.paidInFull
+                          ? tr('مدفوع بالكامل')
+                          : [tr('مقدماً {0}', [DispCur.amt(o.deposit)]), if (o.total > 0) tr('المتبقي {0}', [DispCur.amt(o.remaining)])].join(' · '),
+                    ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           Row(
             children: [

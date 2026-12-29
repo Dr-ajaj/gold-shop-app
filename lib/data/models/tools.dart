@@ -1,11 +1,14 @@
 /// Records of the shop tools (REFERENCE §26): الكسر (scrap purchases) and
-/// الورشة (workshops and their moves). Kept apart from sales and purchases:
-/// nothing here takes part in the base calculation, the month comparison,
-/// the stock or the cash close.
+/// الورشة (workshops and their moves). Kept apart from sales and purchases.
+/// Dar Dahab: nothing here takes part in the base calculation, the month
+/// comparison, the stock or the cash close. The Saudi base (2026-12-28):
+/// workshop gold, repair gold, order money and cash wages do (see
+/// `workshop_books.dart`).
 library;
 
 import 'package:gold_core/gold_core.dart' show tx, tr;
 import 'common.dart';
+import 'home_shop.dart';
 import 'paid_by.dart';
 
 // ---------------------------------------------------------------- الكسر
@@ -641,10 +644,16 @@ enum OrderStatus {
 
 /// One custom order or repair. Money in USD, weights in grams.
 /// * custom: [title] = what the customer wants, [weight] = approximate,
-///   [deposit] = عربون, [price] = agreed price (optional).
+///   [deposit] = paid upfront (العربون / المدفوع مقدماً), [price] = agreed
+///   price (optional).
 /// * repair: [title] = the piece, [weight] = weight received, [problem],
-///   [price] = the fee, [deposit] = paid upfront.
-/// Delivering does not record a sale: the sale is entered as usual.
+///   [price] = the fee, [deposit] = paid upfront. The customer's piece is
+///   never stock; gold the shop adds ([addedKarat], [addedWeight]) leaves
+///   the stock and [addedCharge] is charged on top of the fee.
+///
+/// Dar Dahab: delivering records nothing. The Saudi base (v197): delivering a
+/// custom order records its sale ([saleId]); delivering a repair collects
+/// [paidOnDelivery] or leaves the rest as the customer's debt ([debtId]).
 class ShopOrder {
   const ShopOrder({
     required this.id,
@@ -661,6 +670,13 @@ class ShopOrder {
     this.status = OrderStatus.fresh,
     this.workshopId,
     this.note = '',
+    this.saleId,
+    this.deliveredOn,
+    this.paidOnDelivery = 0,
+    this.debtId,
+    this.addedKarat,
+    this.addedWeight = 0,
+    this.addedCharge = 0,
     this.createdBy,
     this.createdAt,
     this.updatedAt,
@@ -680,6 +696,9 @@ class ShopOrder {
     String? dueDate,
     String? workshopId,
     String note = '',
+    int? addedKarat,
+    double addedWeight = 0,
+    double addedCharge = 0,
   }) => ShopOrder(
     id: newId(),
     kind: kind,
@@ -694,6 +713,9 @@ class ShopOrder {
     dueDate: _blank(dueDate),
     workshopId: workshopId,
     note: note,
+    addedKarat: addedWeight > 0 ? addedKarat : null,
+    addedWeight: addedWeight,
+    addedCharge: addedCharge,
   );
 
   final String id;
@@ -712,13 +734,43 @@ class ShopOrder {
   final OrderStatus status;
   final String? workshopId;
   final String note;
+
+  /// The sale recorded when a custom order was delivered (Saudi base).
+  final String? saleId;
+
+  /// Day it was delivered (Saudi base); null before v197.
+  final String? deliveredOn;
+
+  /// Money taken at delivery (USD): a repair's rest paid then (a custom
+  /// order's is in its sale).
+  final double paidOnDelivery;
+
+  /// The customer's debt left by a repair delivered on account.
+  final String? debtId;
+
+  /// Shop gold put into a repair: it leaves the stock.
+  final int? addedKarat;
+  final double addedWeight;
+
+  /// What that gold costs the customer (USD), on top of the fee.
+  final double addedCharge;
   final String? createdBy;
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final DateTime? deletedAt;
 
-  /// Still to collect (price − deposit), never below zero; 0 without a price.
-  double get remaining => price > deposit ? price - deposit : 0;
+  /// What the customer pays in all: the price, and for a repair the shop
+  /// gold added to it.
+  double get total => kind == OrderKind.repair ? price + addedCharge : price;
+
+  /// Still to collect (total − paid upfront), never below zero; 0 without a price.
+  double get remaining => total > deposit ? total - deposit : 0;
+
+  /// Paid upfront in full (a price is set and nothing is left).
+  bool get paidInFull => total > 0 && deposit >= total;
+
+  /// Delivered and settled through the Saudi base flow (sale or collection).
+  bool get settled => status == OrderStatus.delivered && deliveredOn != null;
 
   /// Due date passed and not ready yet.
   bool overdue(String today) =>
@@ -737,6 +789,13 @@ class ShopOrder {
     OrderStatus? status,
     String? Function()? workshopId,
     String? note,
+    String? Function()? saleId,
+    String? Function()? deliveredOn,
+    double? paidOnDelivery,
+    String? Function()? debtId,
+    int? Function()? addedKarat,
+    double? addedWeight,
+    double? addedCharge,
     String? createdBy,
     DateTime? createdAt,
     DateTime? Function()? deletedAt,
@@ -755,6 +814,13 @@ class ShopOrder {
     status: status ?? this.status,
     workshopId: workshopId != null ? workshopId() : this.workshopId,
     note: note ?? this.note,
+    saleId: saleId != null ? saleId() : this.saleId,
+    deliveredOn: deliveredOn != null ? deliveredOn() : this.deliveredOn,
+    paidOnDelivery: paidOnDelivery ?? this.paidOnDelivery,
+    debtId: debtId != null ? debtId() : this.debtId,
+    addedKarat: addedKarat != null ? addedKarat() : this.addedKarat,
+    addedWeight: addedWeight ?? this.addedWeight,
+    addedCharge: addedCharge ?? this.addedCharge,
     createdBy: createdBy ?? this.createdBy,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt,
@@ -777,8 +843,20 @@ class ShopOrder {
     'status': status.code,
     'workshop_id': workshopId,
     'note': note,
+    // v197 (Saudi base only): Dar Dahab's rows stay as they were.
+    if (HomeShop.saudi || _v197Set) ...{
+      'sale_id': saleId,
+      'delivered_on': deliveredOn,
+      'paid_on_delivery': paidOnDelivery,
+      'debt_id': debtId,
+      'added_karat': addedKarat,
+      'added_weight': addedWeight,
+      'added_charge': addedCharge,
+    },
     if (deletedAt != null) 'deleted_at': deletedAt!.toUtc().toIso8601String(),
   };
+
+  bool get _v197Set => saleId != null || deliveredOn != null || paidOnDelivery != 0 || debtId != null || addedWeight != 0 || addedCharge != 0;
 
   Map<String, Object?> toJson() => {
     ...toRow(''),
@@ -787,6 +865,18 @@ class ShopOrder {
     'updated_at': updatedAt?.toUtc().toIso8601String(),
     'deleted_at': deletedAt?.toUtc().toIso8601String(),
   }..remove('shop_id');
+
+  /// Columns added by v197.
+  static const v197Columns = {'sale_id', 'delivered_on', 'paid_on_delivery', 'debt_id', 'added_karat', 'added_weight', 'added_charge'};
+
+  /// [row] without the v197 columns for a server that lacks them, or null
+  /// when that would lose something (a delivery, added gold): the write is
+  /// then parked until the SQL is pasted.
+  static Map<String, Object?>? rowForOldServer(Map<String, Object?> row) {
+    bool empty(Object? v) => v == null || (v is num && v == 0);
+    if (v197Columns.any((k) => !empty(row[k]))) return null;
+    return {for (final e in row.entries) if (!v197Columns.contains(e.key)) e.key: e.value};
+  }
 
   factory ShopOrder.fromRow(Map<String, Object?> r) => ShopOrder(
     id: r['id'] as String,
@@ -803,6 +893,13 @@ class ShopOrder {
     status: OrderStatus.from(r['status']),
     workshopId: r['workshop_id'] as String?,
     note: (r['note'] as String?) ?? '',
+    saleId: r['sale_id'] as String?,
+    deliveredOn: (r['delivered_on'] as String?)?.substring(0, 10),
+    paidOnDelivery: numOr0(r['paid_on_delivery']),
+    debtId: r['debt_id'] as String?,
+    addedKarat: (r['added_karat'] as num?)?.toInt(),
+    addedWeight: numOr0(r['added_weight']),
+    addedCharge: numOr0(r['added_charge']),
     createdBy: r['created_by'] as String?,
     createdAt: dtOrNull(r['created_at']),
     updatedAt: dtOrNull(r['updated_at']),

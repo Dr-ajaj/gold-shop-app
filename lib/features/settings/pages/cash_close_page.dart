@@ -5,6 +5,8 @@ import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
+import 'package:gold_shop_app/features/workshop/workshop_books.dart';
+import 'package:gold_shop_app/features/workshop/workshop_providers.dart';
 
 import '../domain/cash_logic.dart';
 import '../settings_providers.dart';
@@ -90,11 +92,16 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
     final all = branches != null && branches.view == null;
     final prev = all ? null : closes.firstOrNull;
     final hidden = ref.watch(numbersMaskedProvider);
+    // The Saudi base: order money and cash wages go through the drawer too.
+    final books = HomeShop.saudi;
+    final orders = books ? [...?ref.watch(shopOrdersProvider(OrderKind.custom)).value, ...?ref.watch(shopOrdersProvider(OrderKind.repair)).value] : const <ShopOrder>[];
+    final moves = books ? ref.watch(workshopMovesProvider).value ?? const <WorkshopMove>[] : const <WorkshopMove>[];
+    final tools = toolsCashOfDay(_date, orders: orders, daySales: day, moves: moves);
     return SubPage(
       title: tr('إغلاق الصندوق اليومي'),
       child: Builder(
         builder: (context) {
-          final expected = expectedByBucket(day, dayDebts, out);
+          final expected = expectedByBucket(day, dayDebts, out, tools);
           final shown = visibleBuckets(expected, saudi: LocalCur.saudi);
           final total = day.where((s) => s.counts).fold<double>(0, (a, s) => a + s.receivedUsd);
           return Column(
@@ -112,6 +119,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
                   ],
                 ),
               ),
+              if (!hidden && !tools.isEmpty) _ToolsCard(tools),
               if (hidden)
                 const HiddenDataCard()
               else if (all)
@@ -121,7 +129,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
                     purchases: out.purchases.where((x) => mine(x.id)),
                     scrap: out.scrap.where((x) => mine(x.id)),
                     expenses: out.expenses.where((x) => mine(x.id)),
-                  ));
+                  ), toolsCashOfDay(_date, orders: orders.where((o) => mine(o.id)), daySales: day.where((s) => mine(s.id)), moves: moves.where((m) => mine(m.workshopId))));
                 })
               else
               ShopCard(
@@ -228,6 +236,30 @@ List<Widget> _together(
       ),
     ),
   ];
+}
+
+/// The day's workshop money (the Saudi base), all in the cash drawer.
+class _ToolsCard extends StatelessWidget {
+  const _ToolsCard(this.t);
+  final ToolsCash t;
+
+  @override
+  Widget build(BuildContext context) {
+    String m(double usd, String sign) => ltr('$sign${LocalCur.money(usd)}');
+    return ShopCard(
+      key: const ValueKey('cashTools'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CardTitle(tr('الورشة والطلبات (كاش)')),
+          if (t.advancesIn != 0) KvRow(tr('مدفوع مقدماً على طلبات اليوم'), m(t.advancesIn, '+ ')),
+          if (t.repairsPaid != 0) KvRow(tx('تحصيل تصليحات عند التسليم', 'تحصيل إصلاحات عند التسليم'), m(t.repairsPaid, '+ ')),
+          if (t.advancesApplied != 0) KvRow(tr('مدفوع مقدماً من قبل (داخل بيع تسليم اليوم)'), m(t.advancesApplied, '− ')),
+          if (t.wagesOut != 0) KvRow(tr('أجور الورشة المدفوعة'), m(t.wagesOut, '− ')),
+        ],
+      ),
+    );
+  }
 }
 
 class _BucketRow extends StatefulWidget {

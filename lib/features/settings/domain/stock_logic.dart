@@ -2,9 +2,14 @@ import 'package:gold_shop_app/data/data.dart';
 
 int _cg(double g) => jsRound(g * 100).toInt();
 
-/// Grams of one karat, split into the three parts of the formula.
+/// Workshop and repair grams of one karat (the Saudi base; zero elsewhere).
+typedef ToolGrams = ({double out, double back, double repair});
+
+const ToolGrams noToolGrams = (out: 0, back: 0, repair: 0);
+
+/// Grams of one karat, split into the parts of the formula.
 class StockLine {
-  const StockLine({required this.karat, required this.opening, required this.purchased, required this.sold, this.moved = 0});
+  const StockLine({required this.karat, required this.opening, required this.purchased, required this.sold, this.moved = 0, this.toWorkshop = 0, this.fromWorkshop = 0, this.repairGold = 0});
   final int karat;
   final double opening;
   final double purchased;
@@ -13,15 +18,21 @@ class StockLine {
   /// Grams moved between branches: in (+), out (−).
   final double moved;
 
-  /// opening + purchases − sales, summed in integer centigrams like the prototype.
-  double get current => (_cg(opening) + _cg(purchased) - _cg(sold) + _cg(moved)) / 100;
+  /// Gold handed to workshops (−), finished work received back (+), shop gold
+  /// put into repairs (−). The Saudi base only.
+  final double toWorkshop, fromWorkshop, repairGold;
+
+  /// opening + purchases − sales (± moved, − to workshops + from workshops −
+  /// repair gold), summed in integer centigrams like the prototype.
+  double get current =>
+      (_cg(opening) + _cg(purchased) - _cg(sold) + _cg(moved) - _cg(toWorkshop) + _cg(fromWorkshop) - _cg(repairGold)) / 100;
 }
 
 /// Per-karat stock: opening + purchases − sales (grams); returned sales are back in stock.
-StockLine stockLine(int karat, {required double opening, required Iterable<Purchase> purchases, required Iterable<Sale> sales, double moved = 0}) {
+StockLine stockLine(int karat, {required double opening, required Iterable<Purchase> purchases, required Iterable<Sale> sales, double moved = 0, ToolGrams tools = noToolGrams}) {
   final pin = purchases.where((p) => p.karat == karat && p.deletedAt == null).fold<int>(0, (a, p) => a + _cg(p.weight));
   final out = sales.where((s) => s.karat == karat && s.counts).fold<int>(0, (a, s) => a + _cg(s.weight));
-  return StockLine(karat: karat, opening: opening, purchased: pin / 100, sold: out / 100, moved: moved);
+  return StockLine(karat: karat, opening: opening, purchased: pin / 100, sold: out / 100, moved: moved, toWorkshop: tools.out, fromWorkshop: tools.back, repairGold: tools.repair);
 }
 
 List<StockLine> stockLines({
@@ -29,4 +40,5 @@ List<StockLine> stockLines({
   required Iterable<Purchase> purchases,
   required Iterable<Sale> sales,
   double Function(int karat)? moved,
-}) => [for (final k in karats) stockLine(k, opening: opening[k] ?? 0, purchases: purchases, sales: sales, moved: moved?.call(k) ?? 0)];
+  ToolGrams Function(int karat)? tools,
+}) => [for (final k in karats) stockLine(k, opening: opening[k] ?? 0, purchases: purchases, sales: sales, moved: moved?.call(k) ?? 0, tools: tools?.call(k) ?? noToolGrams)];

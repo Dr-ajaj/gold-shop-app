@@ -123,6 +123,7 @@ class _StockPageState extends ConsumerState<StockPage> {
               mode: mode,
               pieceCount: branches == null ? null : pieces.where((p) => p.karat == k).length,
               moved: branches?.moved(k, branches.view) ?? 0,
+              tools: branches?.tools(k, branches.view) ?? noToolGrams,
               sample: branches != null,
               today: branches?.netOn(ref.watch(todayProvider), k, branches.view) ?? 0,
               difference: branches?.view == null ? null : branches!.weighed[(branches.view!, k)],
@@ -146,7 +147,7 @@ class _StockPageState extends ConsumerState<StockPage> {
 }
 
 class _KaratCard extends StatefulWidget {
-  const _KaratCard({super.key, required this.karat, required this.saved, required this.purchases, required this.sales, required this.canEdit, required this.onSave, this.confirmSave = false, this.mode = StockMode.grams, this.pieceCount, this.moved = 0, this.sample = false, this.today = 0, this.difference, this.onWeigh, this.collapsible = false});
+  const _KaratCard({super.key, required this.karat, required this.saved, required this.purchases, required this.sales, required this.canEdit, required this.onSave, this.confirmSave = false, this.mode = StockMode.grams, this.pieceCount, this.moved = 0, this.tools = noToolGrams, this.sample = false, this.today = 0, this.difference, this.onWeigh, this.collapsible = false});
   final int karat;
 
   /// The Saudi base app: a folded card with the karat and its stock big; a tap
@@ -165,6 +166,9 @@ class _KaratCard extends StatefulWidget {
   final StockMode mode;
   final int? pieceCount;
   final double moved;
+
+  /// Workshop and repair grams (the Saudi base).
+  final ToolGrams tools;
 
   /// Sample shop: the opening grams are typed once, then changed from a pencil.
   final bool sample;
@@ -216,6 +220,8 @@ class _KaratCardState extends State<_KaratCard> {
     super.dispose();
   }
 
+  static String _grams(double g) => tx('${f2(g)} غ', tr('{0} جم', [f2(g)]));
+
   static String _fmt(double v) => v == 0 ? '' : (v == v.roundToDouble() ? v.toInt().toString() : v.toString());
 
   void _commit() {
@@ -243,7 +249,7 @@ class _KaratCardState extends State<_KaratCard> {
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
-    final line = stockLine(widget.karat, opening: _draft ?? widget.saved, purchases: widget.purchases, sales: widget.sales, moved: widget.moved);
+    final line = stockLine(widget.karat, opening: _draft ?? widget.saved, purchases: widget.purchases, sales: widget.sales, moved: widget.moved, tools: widget.tools);
     if (widget.mode == StockMode.pieces) {
       return ShopCard(child: KvRow(tr('عيار {0}', [widget.karat]), tr('{0} قطعة', [widget.pieceCount ?? 0])));
     }
@@ -286,6 +292,9 @@ class _KaratCardState extends State<_KaratCard> {
       if (widget.moved != 0) KvRow(tr('± المنقول'), tr('{0} جم', [f2(widget.moved)])),
       KvRow(tr('+ المشتريات'), tx('${f2(line.purchased)} غ', tr('{0} جم', [f2(line.purchased)]))),
       KvRow(tr('− المبيعات'), tx('${f2(line.sold)} غ', tr('{0} جم', [f2(line.sold)]))),
+      if (line.toWorkshop != 0) KvRow(tr('− تسليم للورشة'), _grams(line.toWorkshop), key: ValueKey('toWorkshop${widget.karat}')),
+      if (line.fromWorkshop != 0) KvRow(tr('+ استلام من الورشة'), _grams(line.fromWorkshop), key: ValueKey('fromWorkshop${widget.karat}')),
+      if (line.repairGold != 0) KvRow(tx('− ذهب مضاف للتصليح', '− ذهب مضاف للإصلاح'), _grams(line.repairGold), key: ValueKey('repairGold${widget.karat}')),
     ];
     final caption = [weightWords(line.current.abs()), if (notes.isNotEmpty) '(${notes.join(tr('، '))})'].join('\n');
     if (widget.collapsible) return _folded(c, line, details, caption);

@@ -41,6 +41,7 @@ class _WealthPageState extends ConsumerState<WealthPage> {
       purchases: ref.watch(allPurchasesProvider).value ?? const [],
       sales: ref.watch(allSalesProvider).value ?? const [],
       moved: (k) => branches?.moved(k, branches.view) ?? 0,
+      tools: (k) => branches?.tools(k, branches.view) ?? noToolGrams,
     );
     final prices = ref.watch(pricesStateProvider).value;
     final w = Wealth.of(stock, (k) => prices?.usdPerGram(k, _side));
