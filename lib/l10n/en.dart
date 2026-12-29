@@ -180,6 +180,8 @@ const Map<String, String> english = {
   'إنشاء حساب': 'Create account',
   'الإيميل': 'E-mail',
   'تذكّرني': 'Remember me',
+  'هذا الإيميل غير مقبول، اكتب إيميلاً حقيقياً (مثل gmail.com)': 'This e-mail is not accepted; use a real address (e.g. gmail.com)',
+  'هذا الإيميل عنده حساب، اضغط «عندي حساب» وادخل': 'This e-mail already has an account; tap «I have an account» and sign in',
   'كلمة السر': 'Password',
   'دخول': 'Sign in',
   'عندي حساب': 'I have an account',

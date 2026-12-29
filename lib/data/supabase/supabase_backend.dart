@@ -1382,7 +1382,13 @@ class SupabaseAuthService implements AuthService {
       // Confirmation disabled: a session exists. _resolve() runs on signedIn.
       return false;
     } on sb.AuthException catch (e) {
-      throw AuthException(AuthErrorKind.other, e.code == 'weak_password' ? tr('كلمة السر ضعيفة (6 أحرف على الأقل)') : e.message);
+      throw AuthException(AuthErrorKind.other, switch (e.code) {
+        'weak_password' => tr('كلمة السر ضعيفة (6 أحرف على الأقل)'),
+        // The auth server refuses test domains (.demo, .test, example.com…).
+        'email_address_invalid' => tr('هذا الإيميل غير مقبول، اكتب إيميلاً حقيقياً (مثل gmail.com)'),
+        'user_already_exists' || 'email_exists' => tr('هذا الإيميل عنده حساب، اضغط «عندي حساب» وادخل'),
+        _ => e.message,
+      });
     } catch (_) {
       throw const AuthException(AuthErrorKind.network);
     }
