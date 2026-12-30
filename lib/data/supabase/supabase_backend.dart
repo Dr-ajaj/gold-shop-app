@@ -26,7 +26,9 @@ import '../sync/whats_new_store.dart';
 import '../sync/sync_errors.dart';
 import '../sync/sync_queue.dart';
 import '../storage/storage.dart';
+import '../support_chat/mic_recorder.dart';
 import '../support_chat/support_chat.dart';
+import '../support_chat/support_session.dart';
 import '../sync/write_lock.dart';
 import '../watch.dart';
 import 'admin_backend.dart';
@@ -63,6 +65,7 @@ class SupabaseBackend {
 
   /// «الدعم الفني» of the shop (from `access_status`, kept offline).
   late final SupportAccessStore support;
+  late final supportChat = SupabaseSupportChat(this);
 
   /// Daily encrypted copy on this device (null = no place to keep it).
   DeviceBackup? deviceBackup;
@@ -172,7 +175,8 @@ class SupabaseBackend {
     features: local.features,
     whatsNew: local.whatsNew,
     storage: SupabaseStorageService(this),
-    supportChat: SupabaseSupportChat(this),
+    supportChat: supportChat,
+    supportSessions: SupabaseSupportSessions(this),
     devices: SupabaseDevices(this),
     push: webPushSupported() ? SupabasePush(this) : null,
     deviceBackup: deviceBackup,
@@ -1381,7 +1385,8 @@ class SupabasePush implements PushService {
   Future<bool> enable() => b.registerPush(ask: true);
 }
 
-/// «راسل الدعم» through `support_thread` / `support_send` (v142).
+/// «راسل الدعم» through `support_thread` / `support_write`, or `support_send`
+/// (v142) on a server without the sessions.
 class SupabaseSupportChat implements SupportChatService {
   SupabaseSupportChat(this.b);
   final SupabaseBackend b;
@@ -1409,19 +1414,109 @@ class SupabaseSupportChat implements SupportChatService {
     }
   }
 
+  /// The server has the new «الدعم الفني» (pictures, voice, replies); found out
+  /// by [SupabaseSupportSessions]. Before that: text through `support_send`.
+  bool full = false;
+  final _mic = MicRecorder();
+  final _files = <String, SupportMedia>{};
+
+  @override
+  VoiceRecorder? get recorder => full ? _mic : null;
+
+  @override
+  bool get replies => full;
+
+  Future<SupportMedia> _file(Map<String, Object?> j) async {
+    final id = '${j['id']}';
+    final known = _files[id];
+    if (known != null) return known;
+    final bytes = base64Decode(await b.client.rpc('support_media', params: {'p_id': id}) as String);
+    return _files[id] = j['media_kind'] == 'voice'
+        ? SupportMedia.voice(bytes, Duration(seconds: (j['media_seconds'] as num? ?? 0).toInt()), wave: '${j['media_wave'] ?? ''}')
+        : SupportMedia.image(bytes);
+  }
+
   @override
   Future<List<SupportMessage>> thread() => _call(() async {
         final r = await b.client.rpc('support_thread', params: {'p_shop': _shop()});
-        return [for (final x in (r as List? ?? const [])) SupportMessage.fromJson((x as Map).cast<String, Object?>())];
+        final rows = [for (final x in (r as List? ?? const [])) (x as Map).cast<String, Object?>()];
+        // A closed conversation leaves nothing on the device either.
+        _files.removeWhere((id, _) => rows.every((j) => j['id'] != id));
+        return [for (final j in rows) SupportMessage.fromJson(j, media: j['media_kind'] == null ? null : await _file(j))];
       });
 
   @override
-  Future<void> send(String body) => _call(() async {
+  Future<void> send(String body, {SupportMedia? media, String? replyTo}) => _call(() async {
         final t = body.trim();
-        if (t.isEmpty || t.length > supportMaxLength) throw const DataException('invalid', 'الرسالة فارغة أو طويلة جداً');
+        if ((t.isEmpty && media == null) || t.length > supportMaxLength) throw const DataException('invalid', 'الرسالة فارغة أو طويلة جداً');
         unawaited(b.registerPush(ask: true)); // so the developer's reply can notify
+        if (full) {
+          await b.client.rpc('support_write', params: {
+            'p_shop': _shop(),
+            'p_body': t,
+            if (media != null) ...{
+              'p_kind': media.kind.name,
+              'p_data': base64Encode(media.bytes),
+              'p_seconds': media.length.inSeconds,
+              'p_wave': media.wave,
+            },
+            'p_reply': replyTo,
+          });
+          return;
+        }
+        if (media != null) throw const DataException('server', 'الخدمة لم تُفعَّل على الخادم بعد');
         await b.client.rpc('support_send', params: {'p_shop': _shop(), 'p_body': t});
       });
+}
+
+/// «الدعم الفني» as a session: `support_chat_state` / `_request` / `_cancel` /
+/// `_seen`. A server without them answers [SupportSession.off].
+class SupabaseSupportSessions implements SupportSessionService {
+  SupabaseSupportSessions(this.b);
+  final SupabaseBackend b;
+
+  String _shop() {
+    final u = b.local.auth.current.user;
+    final shop = b.shopId;
+    if (u == null || shop == null || u.isDeveloper || u.role != Role.owner) throw DataException.permission;
+    return shop;
+  }
+
+  Future<SupportSession> _rpc(String fn, [Map<String, Object?> more = const {}]) async {
+    try {
+      final r = await b.client.rpc(fn, params: {'p_shop': _shop(), ...more});
+      b.supportChat.full = r is Map;
+      return r is Map ? SupportSession.fromJson(r.cast<String, Object?>()) : SupportSession.off;
+    } on sb.PostgrestException catch (e) {
+      if (e.code == 'PGRST202' || e.code == '42883') {
+        b.supportChat.full = false;
+        return SupportSession.off;
+      }
+      throw switch (e.code) {
+        '42501' => DataException.permission,
+        '54000' => const DataException('rate', 'طلبات كثيرة خلال ساعة، جرّب بعد قليل'),
+        _ => DataException('server', e.message),
+      };
+    } catch (e) {
+      if (e is DataException) rethrow;
+      throw const DataException('network', 'لا يوجد اتصال — حاول بعد قليل');
+    }
+  }
+
+  @override
+  Future<SupportSession> state() => _rpc('support_chat_state');
+
+  @override
+  Future<SupportSession> request(String subject) {
+    unawaited(b.registerPush(ask: true)); // so «accepted» can ring
+    return _rpc('support_chat_request', {'p_subject': subject.trim()});
+  }
+
+  @override
+  Future<SupportSession> cancel() => _rpc('support_chat_cancel');
+
+  @override
+  Future<SupportSession> seen() => _rpc('support_chat_seen');
 }
 
 /// Activity log read from the server (written by DB triggers).
