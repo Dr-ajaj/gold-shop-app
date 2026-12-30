@@ -40,6 +40,34 @@ class PublishWebTest(unittest.TestCase):
             self.assertEqual(new.count("web_channel.js"), 1)
             self.assertIn('"https://x.supabase.co", key = "k", latest = 2', (site / "ab/app/web_channel.js").read_text(encoding="utf-8"))
 
+    def test_saudi_base_shop_gets_its_price_screen(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            site, shop = root / "site", root / "shop"
+            (site / "ab").mkdir(parents=True)
+            shop.mkdir()
+            (shop / "logo.png").write_bytes(b"png")
+            config = dict(CONFIG, base="saudi", name_ar="محل", colors={"bg": "#010203"})
+            publish_web.publish("a_b", build(root, "v1", "1.0.0"), site, config, shop)
+            page = (site / "ab/screen/index.html").read_text(encoding="utf-8")
+            self.assertIn("<title>محل</title>", page)
+            self.assertIn("const SB_URL='https://x.supabase.co', SB_KEY='k'", page)
+            self.assertIn("--bg:#010203", page)
+            self.assertNotIn("__", page.replace("__widget", ""))
+            self.assertEqual((site / "ab/screen/logo.png").read_bytes(), b"png")
+            channel = (site / "ab/app/web_channel.js").read_text(encoding="utf-8")
+            self.assertIn("'/screen/') + '#/prices/'", channel)
+            self.assertIn("latest = 1,", channel)
+
+    def test_other_shops_get_no_screen(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            site = root / "site"
+            (site / "ab").mkdir(parents=True)
+            publish_web.publish("a_b", build(root, "v1", "1.0.0"), site, CONFIG)
+            self.assertFalse((site / "ab/screen").exists())
+            self.assertNotIn("/screen/", (site / "ab/app/web_channel.js").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

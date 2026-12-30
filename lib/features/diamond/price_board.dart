@@ -306,10 +306,11 @@ class _PriceBoardState extends State<PriceBoard> {
       child: child,
     );
 
-    // 1920 × 1080: logo · title · clock over the prices and the chart.
-    Widget wide() => Container(
-      width: 1920,
-      height: 1080,
+    // 1920 wide (or 1080 tall) and of the screen's own shape: logo · title ·
+    // clock over the prices and the chart, which take what is left.
+    Widget wide(double width, double height) => Container(
+      width: width,
+      height: height,
       color: p.bg,
       padding: const EdgeInsets.all(18),
       child: frame(
@@ -348,9 +349,9 @@ class _PriceBoardState extends State<PriceBoard> {
     // 1080 wide and as tall as the screen's own shape (1920 for 9:16, more
     // for a long phone): logo and clock, the title under them, the prices
     // with the ounce at their top, and the chart filling the rest.
-    Widget tall(double height) => Container(
+    Widget tall(double width, double height) => Container(
       key: const ValueKey('boardTall'),
-      width: 1080,
+      width: width,
       height: height,
       color: p.bg,
       padding: const EdgeInsets.all(18),
@@ -399,12 +400,29 @@ class _PriceBoardState extends State<PriceBoard> {
       color: p.bg,
       child: LayoutBuilder(
         builder: (context, box) {
-          final upright = box.hasBoundedWidth && box.hasBoundedHeight && box.maxHeight > box.maxWidth;
-          return Center(child: FittedBox(child: upright ? tall((1080 * box.maxHeight / box.maxWidth).clamp(1600.0, 2600.0)) : wide()));
+          // The stage takes the screen's own shape, so it fills it with no
+          // empty bands, lying or upright (owner, 2026-12-30), as the TV page.
+          final screen = MediaQuery.sizeOf(context);
+          final w = box.hasBoundedWidth ? box.maxWidth : screen.width, h = box.hasBoundedHeight ? box.maxHeight : screen.height;
+          if (w <= 0 || h <= 0) return const SizedBox.shrink();
+          final (sw, sh) = boardStage(w, h);
+          return Center(child: FittedBox(child: h > w ? tall(sw, sh) : wide(sw, sh)));
         },
       ),
     );
   }
+}
+
+/// The stage of a [w] × [h] screen, of the same shape: 1920 wide lying
+/// (taller than 1080 when the screen is less wide than 16:9, else wider than
+/// 1920), 1080 wide upright (at least 1600 tall, wider when it would not be).
+(double, double) boardStage(double w, double h) {
+  if (h > w) {
+    final tall = 1080 * h / w;
+    return tall >= 1600 ? (1080.0, tall) : (1600 * w / h, 1600.0);
+  }
+  final high = 1920 * h / w;
+  return high >= 1080 ? (1920.0, high) : (1080 * w / h, 1080.0);
 }
 
 /// The screen's colours.

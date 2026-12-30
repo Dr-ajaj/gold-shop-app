@@ -1191,8 +1191,7 @@ class PayLineRow extends StatelessWidget {
                   ),
           ),
           const SizedBox(width: 6),
-          Expanded(
-            flex: 8,
+          _currencyBox(
             child: SelectBox<Currency>(
               value: line.currency,
               dense: true,
@@ -1249,9 +1248,19 @@ class PayLineRow extends StatelessWidget {
     );
   }
 
+  /// The currency's box. The Saudi base in the lira (Syrian market): wide
+  /// enough for «ل.س» and «\$» whole on a phone (owner, 2026-12-30: «ل....»
+  /// at 360 dp). Elsewhere a share of the row as before.
+  static Widget _currencyBox({required Widget child}) =>
+      HomeShop.saudi && !LocalCur.saudi ? SizedBox(width: payCurrencyWidth, child: child) : Expanded(flex: 8, child: child);
+
   /// [m] when it belongs to «أخرى», else null.
   static PayMethod? _group(PayMethod m) => otherPayMethods.contains(m) ? m : null;
 }
+
+/// Width of the lira market's currency box: its padding (8 + 8), «ل.س» at
+/// 16 px, the gap and the arrow, with room to spare.
+const payCurrencyWidth = 72.0;
 
 /// Payment methods of the Saudi showcase; [otherPayMethods] sit under «أخرى».
 const saudiPayMethods = [PayMethod.cash, PayMethod.mada, PayMethod.visa, PayMethod.mastercard];

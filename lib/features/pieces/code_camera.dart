@@ -7,6 +7,7 @@ import 'package:gold_shop_app/data/models/home_shop.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show DeviceOrientation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,10 +41,32 @@ class _CodeCameraState extends State<CodeCamera> {
   ModalRoute<Object?>? _route;
   bool _asked = false;
 
+  /// The size of the box the picture fills (web, Saudi base).
+  Size _box = Size.zero;
+
   @override
   void initState() {
     super.initState();
-    if (_webFix) _keep = Timer.periodic(const Duration(milliseconds: 600), (_) => resumeCameraVideos());
+    if (_webFix) {
+      _keep = Timer.periodic(const Duration(milliseconds: 600), (_) => resumeCameraVideos());
+      _camera.addListener(_fitPicture);
+    }
+  }
+
+  /// The browser's picture was invisible (2026-12-30: white box, while the
+  /// camera ran and codes were read). mobile_scanner sizes its picture once,
+  /// from the video's own width and height read just after it starts to play;
+  /// Chrome on Android can still report 0 × 0 then, and the picture stays a
+  /// box of no size for good. Here the picture always takes the size of its
+  /// box: the video itself fills it (`object-fit: cover`), so nothing else
+  /// changes, and there is no scaling of the browser element either.
+  void _fitPicture() {
+    final v = _camera.value;
+    if (!v.isRunning || _box.isEmpty) return;
+    final landscape = v.deviceOrientation == DeviceOrientation.landscapeLeft || v.deviceOrientation == DeviceOrientation.landscapeRight;
+    final want = landscape ? _box.flipped : _box;
+    if (v.size == want) return;
+    _camera.value = v.copyWith(size: want, error: v.error);
   }
 
   @override
@@ -92,13 +115,30 @@ class _CodeCameraState extends State<CodeCamera> {
   @override
   void dispose() {
     _keep?.cancel();
+    if (_webFix) _camera.removeListener(_fitPicture);
     _route?.animation?.removeStatusListener(_settled);
     unawaited(_camera.dispose());
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => MobileScanner(
+  Widget build(BuildContext context) {
+    if (!_webFix) return _scanner(context);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final size = box.biggest;
+        if (size.isFinite && size != _box) {
+          _box = size;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _fitPicture();
+          });
+        }
+        return _scanner(context);
+      },
+    );
+  }
+
+  Widget _scanner(BuildContext context) => MobileScanner(
     controller: _camera,
     onDetect: _read,
     placeholderBuilder: (_) => const ColoredBox(color: Color(0xFF1C1A17)),

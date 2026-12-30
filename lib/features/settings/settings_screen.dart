@@ -218,7 +218,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _Row(Icons.payments_outlined, tr('إغلاق الصندوق اليومي'), () => tr('مبيعات اليوم: {0}', [LocalCur.money(sales.where((s) => s.date == today && s.counts).fold<double>(0, (a, s) => a + s.receivedUsd))]), tool(const CashClosePage(), open: cashOpen), locked: !cashOpen),
               if (!saudi && ownerTools && daySummary)
                 _Row(Icons.nightlight_outlined, tr('رسالة نهاية اليوم'), () => summaryPrefs == null ? '—' : (summaryPrefs.enabled ? tr('كل يوم {0}', [dayHour(summaryPrefs.hour)]) : tr('متوقفة')), () => _push(const DaySummaryPage())),
-              _Row(Icons.calculate_outlined, tr('حاسبة زكاة الذهب'), () => tx('النصاب والحول وموعد الزكاة', 'الحد الأدنى والحول وموعد الزكاة'), tool(const ZakatPage(), open: zakatOpen), locked: !zakatOpen),
+              // Turned off by the developer (the hub): gone from the list in
+              // the Saudi base app, no lock (owner, 2026-12-30). «حاسبة الزكاة»
+              // is open in every plan (features.always_open, v172), so closed
+              // here means the hub's switch alone. Dar Dahab: as before.
+              if (!saudi || zakatOpen)
+                _Row(Icons.calculate_outlined, tr('حاسبة زكاة الذهب'), () => tx('النصاب والحول وموعد الزكاة', 'الحد الأدنى والحول وموعد الزكاة'), tool(const ZakatPage(), open: zakatOpen), locked: !zakatOpen),
             ]),
             // The rest of the tools, apart from the daily ones (his word, 2026-12-27).
             if (ownerTools && saudi)

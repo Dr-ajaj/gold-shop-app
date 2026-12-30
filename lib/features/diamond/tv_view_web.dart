@@ -19,6 +19,10 @@ Widget? tvView(TvEmbed w) => HtmlElementView.fromTagName(
           ..width = '100%'
           ..height = '100%'
           ..overflow = 'hidden'
+          // Left to right as Dar Dahab's `.oz`: in the page's right-to-left
+          // the ounce's box sat at the right and grew out past the frame
+          // (owner, 2026-12-30).
+          ..direction = 'ltr'
           ..background = 'transparent';
         final box = web.document.createElement('div') as web.HTMLDivElement
           ..className = 'tradingview-widget-container'

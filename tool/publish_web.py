@@ -9,6 +9,11 @@ web_channel.js, a few lines that run before the app (a build that cannot even
 start can still be left behind). The shop server names the build to skip, so a
 newer publish brings everyone forward again. Commit and push the site
 afterwards.
+
+A Saudi-base shop also gets <slug>/screen/: its «شاشة الأسعار» for a TV,
+Dar Dahab's own HTML screen (saudi/saudi_base/screen/index.html with the
+shop's name, colours, logo and server filled in). web_channel.js sends the
+app's TV link (app/#/prices/<token>) there before the app even loads.
 """
 import json
 import pathlib
@@ -42,12 +47,51 @@ CHANNEL = """// Written by tool/publish_web.py. Which of the two builds to open:
 """
 
 
-def shop_config(shop_id):
+# Sends the app's TV link of the prices to the HTML screen (Saudi base).
+TO_SCREEN = """// The prices' TV link opens the shop's HTML screen (../screen/).
+(function () {
+  var m = location.hash.match(/^#\\/?prices\\/([0-9A-Za-z]{6,16})\\/?$/);
+  if (m) location.replace(location.pathname.replace(/\\/app(-prev)?\\/.*$/, '/screen/') + '#/prices/' + m[1]);
+})();
+"""
+
+SCREEN = ROOT / "saudi" / "saudi_base" / "screen" / "index.html"
+
+
+def shop_dir(shop_id):
     for folder in ("saudi", "shops"):
-        path = ROOT / folder / shop_id / "shop.json"
-        if path.is_file():
-            return json.loads(path.read_text(encoding="utf-8"))
+        path = ROOT / folder / shop_id
+        if (path / "shop.json").is_file():
+            return path
     raise SystemExit(f"no shop.json for {shop_id}")
+
+
+def shop_config(shop_id):
+    return json.loads((shop_dir(shop_id) / "shop.json").read_text(encoding="utf-8"))
+
+
+def write_screen(shop_id, config, out, source=None):
+    """The shop's HTML price screen in [out] (name, colours, logo, server)."""
+    source = pathlib.Path(source) if source else shop_dir(shop_id)
+    colors = config.get("colors") or {}
+    fill = {
+        "__NAME__": config.get("display_name") or config.get("name_ar") or "",
+        "__SB_URL__": config["supabase_url"].rstrip("/"),
+        "__SB_KEY__": config["supabase_anon_key"],
+    }
+    for key, fallback in (("bg", "#F7F3ED"), ("card", "#FCFAF7"), ("value", "#2B1F1A"), ("primary", "#B38F3C"),
+                          ("label", "#6F5E54"), ("line", "#D6CBBE"), ("soft", "#EAE2D7"), ("text", "#4A332C")):
+        fill[f"__{key.upper()}__"] = colors.get(key, fallback)
+    html = SCREEN.read_text(encoding="utf-8")
+    for k, v in fill.items():
+        html = html.replace(k, v.replace("<", "").replace("'", "").replace('"', ""))
+    out = pathlib.Path(out)
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    (out / "index.html").write_text(html, encoding="utf-8")
+    for name in ("logo.png", "logo_mask.png"):
+        if (source / name).is_file():
+            shutil.copyfile(source / name, out / name)
 
 
 def version_of(folder):
@@ -58,7 +102,7 @@ def version_of(folder):
     return data.get("version"), data.get("build_number")
 
 
-def add_channel(folder, base, config, latest):
+def add_channel(folder, base, config, latest, screen=False):
     """Points <base href> at [base] and loads web_channel.js right after it."""
     page = folder / "index.html"
     html = page.read_text(encoding="utf-8")
@@ -69,10 +113,11 @@ def add_channel(folder, base, config, latest):
     page.write_text(f'{html[:start]}<base href="{base}">\n  {tag}{rest}', encoding="utf-8")
     server = config["supabase_url"].rstrip("/")
     (folder / "web_channel.js").write_text(
-        CHANNEL % (json.dumps(server), json.dumps(config["supabase_anon_key"]), latest), encoding="utf-8")
+        (TO_SCREEN if screen else "") + CHANNEL % (json.dumps(server), json.dumps(config["supabase_anon_key"]), latest),
+        encoding="utf-8")
 
 
-def publish(shop_id, build, site, config=None):
+def publish(shop_id, build, site, config=None, source=None):
     config = config or shop_config(shop_id)
     build, slug = pathlib.Path(build), shop_id.replace("_", "").lower()
     if not (build / "index.html").is_file():
@@ -85,9 +130,12 @@ def publish(shop_id, build, site, config=None):
     shutil.rmtree(app, ignore_errors=True)
     shutil.copytree(build, app)
     latest = int(version_of(app)[1])
-    add_channel(app, f"/{slug}/app/", config, latest)
+    screen = config.get("base") == "saudi" or shop_id == "saudi_base"
+    if screen:
+        write_screen(shop_id, config, pathlib.Path(site) / slug / "screen", source)
+    add_channel(app, f"/{slug}/app/", config, latest, screen)
     if prev.is_dir():
-        add_channel(prev, f"/{slug}/app-prev/", config, latest)
+        add_channel(prev, f"/{slug}/app-prev/", config, latest, screen)
 
 
 if __name__ == "__main__":
