@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_core/gold_core.dart' show tr;
 import 'package:material_ui/material_ui.dart';
@@ -41,9 +39,6 @@ enum InstallWay {
 
   /// No way to install from here (Firefox on a computer, an old Safari…).
   none;
-
-  /// Where the browser's button sits: the guide's arrow points there.
-  bool get pointsDown => this == iphoneShare || this == iphoneMore || this == iosMenu;
 
   bool get computer => this == desktopBar || this == macDock;
 }
@@ -99,7 +94,7 @@ abstract final class InstallButtons {
   };
 
   /// The tap: the browser's own install where it offers one, otherwise the
-  /// animated steps for this device.
+  /// short steps for this device.
   static Future<void> start(BuildContext context) async {
     final w = way;
     if (w == InstallWay.prompt) {
@@ -168,154 +163,73 @@ class InstallPill extends StatelessWidget {
   );
 }
 
-/// One step of the guide: what to tap (drawn) and its words.
-typedef InstallGuideStep = (IconData icon, String text);
+/// One step of the guide: its words, and the small mark of the browser's
+/// button drawn inline after them (not a button itself).
+typedef InstallGuideStep = (String text, IconData? glyph);
 
 List<InstallGuideStep> installGuideSteps(InstallWay w) {
-  final add = (Icons.add_box_outlined, tr('اختر «إضافة إلى الشاشة الرئيسية»'));
+  final add = (tr('اختر «إضافة إلى الشاشة الرئيسية»'), Icons.add_box_outlined);
   return switch (w) {
-    InstallWay.iphoneShare => [(Icons.ios_share_rounded, tr('اضغط زر المشاركة في أسفل الشاشة')), add],
-    InstallWay.iphoneMore => [(Icons.more_horiz_rounded, tr('اضغط ⋯ في أسفل الشاشة، ثم «مشاركة»')), add],
-    InstallWay.ipadShare => [(Icons.ios_share_rounded, tr('اضغط زر المشاركة في أعلى الشاشة')), add],
-    InstallWay.iosChrome => [(Icons.ios_share_rounded, tr('اضغط زر المشاركة في شريط العنوان أعلى الشاشة')), add],
-    InstallWay.iosMenu => [(Icons.menu_rounded, tr('افتح قائمة المتصفح في الأسفل، ثم «مشاركة»')), add],
+    InstallWay.iphoneShare => [(tr('اضغط زر المشاركة (أعلى الشاشة أو أسفلها)'), Icons.ios_share_rounded), add],
+    InstallWay.iphoneMore => [(tr('اضغط زر المشاركة (أعلى الشاشة أو أسفلها)، أو ⋯ ثم «مشاركة»'), Icons.ios_share_rounded), add],
+    InstallWay.ipadShare => [(tr('اضغط زر المشاركة أعلى الشاشة'), Icons.ios_share_rounded), add],
+    InstallWay.iosChrome => [(tr('اضغط زر المشاركة في شريط العنوان'), Icons.ios_share_rounded), add],
+    InstallWay.iosMenu => [(tr('افتح قائمة المتصفح، ثم «مشاركة»'), Icons.ios_share_rounded), add],
     InstallWay.androidMenu || InstallWay.prompt => [
-      (Icons.more_vert_rounded, tr('اضغط على قائمة المتصفح ⋮ في الأعلى')),
-      (Icons.add_to_home_screen_rounded, tr('اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»')),
+      (tr('افتح قائمة المتصفح ⋮'), null),
+      (tr('اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»'), null),
     ],
     InstallWay.desktopBar => [
-      (Icons.install_desktop_rounded, tr('اضغط أيقونة التثبيت في شريط العنوان')),
-      (Icons.check_circle_outline_rounded, tr('اضغط «تثبيت»، وسيفتح التطبيق في نافذته الخاصة')),
+      (tr('اضغط أيقونة التثبيت في شريط العنوان'), Icons.install_desktop_rounded),
+      (tr('اضغط «تثبيت»، وسيفتح التطبيق في نافذته الخاصة'), null),
     ],
     InstallWay.macDock => [
-      (Icons.web_asset_rounded, tr('من شريط القوائم في الأعلى اختر «ملف»')),
-      (Icons.add_to_queue_rounded, tr('اختر «إضافة إلى Dock»، ثم «إضافة»')),
+      (tr('من شريط القوائم اختر «ملف»'), null),
+      (tr('ثم «إضافة إلى Dock»'), null),
     ],
     InstallWay.none => const [],
   };
 }
 
-/// The guide over the page: dimmed screen, the card, and a gold arrow that
-/// moves toward the browser's own button (Share at the bottom of an iPhone,
-/// at the top of an iPad, the menu bar of a Mac).
-Future<void> showInstallGuide(BuildContext context, InstallWay w) => showGeneralDialog<void>(
-  context: context,
-  barrierDismissible: true,
-  barrierLabel: tr('إغلاق'),
-  barrierColor: Colors.black.withValues(alpha: .55),
-  transitionDuration: const Duration(milliseconds: 320),
-  pageBuilder: (_, _, _) => InstallGuide(way: w),
-  transitionBuilder: (_, a, _, child) {
-    final curved = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
-    return FadeTransition(
-      opacity: curved,
-      child: SlideTransition(position: Tween(begin: Offset(0, w.pointsDown ? .08 : -.08), end: Offset.zero).animate(curved), child: child),
-    );
-  },
-);
-
-class InstallGuide extends StatefulWidget {
-  const InstallGuide({super.key, required this.way, this.phase});
-  final InstallWay way;
-
-  /// A still of the moving arrow (0…1), for pictures; null = it moves.
-  final double? phase;
-
-  @override
-  State<InstallGuide> createState() => _InstallGuideState();
-}
-
-class _InstallGuideState extends State<InstallGuide> with SingleTickerProviderStateMixin {
-  late final AnimationController _move = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final still = widget.phase != null || MediaQuery.disableAnimationsOf(context);
-    if (still) {
-      _move.stop();
-      _move.value = widget.phase ?? .5;
-    } else if (!_move.isAnimating) {
-      _move.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _move.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final down = widget.way.pointsDown;
-    final pad = MediaQuery.paddingOf(context);
-    final arrow = AnimatedBuilder(animation: _move, builder: (_, _) => _GuideArrow(t: _move.value, down: down));
-    final card = ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 420),
-      child: AnimatedBuilder(animation: _move, builder: (_, _) => _GuideCard(way: widget.way, t: _move.value)),
-    );
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(14, down ? 14 : 4, 14, down ? math.max(4, 10 - pad.bottom) : 14),
-        child: Column(
-          mainAxisAlignment: down ? MainAxisAlignment.end : MainAxisAlignment.start,
-          children: down ? [card, const SizedBox(height: 10), arrow] : [arrow, const SizedBox(height: 10), card],
-        ),
+/// The steps for this device in a calm sheet: no arrows, nothing moving
+/// (Safari's Share can sit at the top or at the bottom). A dialog on a
+/// computer, a sheet from the bottom on a phone or tablet.
+Future<void> showInstallGuide(BuildContext context, InstallWay w) {
+  if (w.computer) {
+    return showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: .45),
+      builder: (_) => Dialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        insetPadding: const EdgeInsets.all(24),
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: InstallGuide(way: w, inSheet: false)),
       ),
     );
   }
+  return showModalBottomSheet<void>(
+    context: context,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    elevation: 0,
+    barrierColor: Colors.black.withValues(alpha: .45),
+    constraints: const BoxConstraints(maxWidth: 460),
+    builder: (_) => InstallGuide(way: w),
+  );
 }
 
-/// Three gold chevrons lighting up one after the other toward the button,
-/// the whole group drifting a few pixels the same way.
-class _GuideArrow extends StatelessWidget {
-  const _GuideArrow({required this.t, required this.down});
-  final double t;
-  final bool down;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.shop;
-    final drift = math.sin(t * 2 * math.pi) * 5;
-    final chevrons = [
-      for (var i = 0; i < 3; i++)
-        Builder(builder: (_) {
-          // Each chevron peaks a third of a cycle after the one before it.
-          final k = ((t - i / 3) % 1 + 1) % 1;
-          final glow = math.max(0.0, 1 - (k * 3 - 1).abs()); // 0…1…0 over the first two thirds
-          return Transform.translate(
-            offset: Offset(0, (down ? 1 : -1) * 17.0 * i),
-            child: Icon(down ? Icons.keyboard_arrow_down_rounded : Icons.keyboard_arrow_up_rounded, size: 42, color: c.primary.withValues(alpha: .25 + .75 * glow)),
-          );
-        }),
-    ];
-    return Transform.translate(
-      offset: Offset(0, down ? drift : -drift),
-      child: SizedBox(
-        height: 80,
-        width: 56,
-        child: Stack(
-          alignment: down ? Alignment.topCenter : Alignment.bottomCenter,
-          children: chevrons,
-        ),
-      ),
-    );
-  }
-}
-
-class _GuideCard extends ConsumerWidget {
-  const _GuideCard({required this.way, required this.t});
+class InstallGuide extends ConsumerWidget {
+  const InstallGuide({super.key, required this.way, this.inSheet = true});
   final InstallWay way;
-  final double t;
+
+  /// Rounded at the top only (a sheet from the bottom), else all round.
+  final bool inSheet;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.shop;
     final shop = ref.watch(shopConfigProvider);
     final steps = installGuideSteps(way);
-    // The ring round the first step's button breathes with the arrow.
-    final pulse = (math.sin(t * 2 * math.pi - math.pi / 2) + 1) / 2;
     final device = switch (way) {
       InstallWay.iphoneShare || InstallWay.iphoneMore => tr('على الآيفون'),
       InstallWay.ipadShare => tr('على الآيباد'),
@@ -323,23 +237,34 @@ class _GuideCard extends ConsumerWidget {
       InstallWay.desktopBar => tr('على الكمبيوتر'),
       _ => tr('على جهازك'),
     };
+    final text = TextStyle(fontSize: 14.5, height: 1.55, color: c.text);
     return Material(
       color: c.card,
-      elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26), side: BorderSide(color: c.line, width: .5)),
+      shape: RoundedRectangleBorder(
+        borderRadius: inSheet ? const BorderRadius.vertical(top: Radius.circular(24)) : BorderRadius.circular(22),
+      ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+        padding: EdgeInsets.fromLTRB(20, inSheet ? 10 : 20, 20, 16 + (inSheet ? MediaQuery.paddingOf(context).bottom : 0)),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (inSheet)
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(color: c.line, borderRadius: BorderRadius.circular(2)),
+                ),
+              ),
             Row(
               children: [
                 Container(
-                  width: 52,
-                  height: 52,
+                  width: 46,
+                  height: 46,
                   padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(color: c.dark ? c.bg : c.value, borderRadius: BorderRadius.circular(15)),
+                  decoration: BoxDecoration(color: c.dark ? c.bg : c.value, borderRadius: BorderRadius.circular(13)),
                   child: Image.asset(shop.logoAsset, fit: BoxFit.contain, errorBuilder: (_, _, _) => Icon(Icons.diamond_outlined, color: c.primary)),
                 ),
                 const SizedBox(width: 12),
@@ -349,46 +274,42 @@ class _GuideCard extends ConsumerWidget {
                     children: [
                       Text(tr('ثبّت التطبيق {0}', [device]), style: TextStyle(fontFamily: AppFonts.heading, fontSize: 17, fontWeight: FontWeight.w700, color: c.value)),
                       const SizedBox(height: 2),
-                      Text(tr('خطوتان فقط، ويفتح بعدها بشاشة كاملة مثل أي تطبيق'), style: TextStyle(fontSize: 12, height: 1.4, color: c.label)),
+                      Text(tr('يفتح بعدها بشاشة كاملة مثل أي تطبيق'), style: TextStyle(fontSize: 12, height: 1.4, color: c.label)),
                     ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            for (final (i, (icon, text)) in steps.indexed) ...[
-              if (i > 0)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 11),
-                  child: Align(alignment: AlignmentDirectional.centerStart, child: Container(width: 1, height: 12, color: c.line)),
-                ),
-              Row(
-                children: [
-                  Container(
-                    width: 24,
-                    height: 24,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: i == 0 ? c.primary : c.soft, shape: BoxShape.circle),
-                    child: Text('${i + 1}', style: numberStyle(c, size: 12).copyWith(color: i == 0 ? c.onPrimary : c.value)),
-                  ),
-                  const SizedBox(width: 10),
-                  Container(
-                    width: 42,
-                    height: 42,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: c.bg,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: i == 0 ? Color.lerp(c.line, c.primary, pulse)! : c.line, width: i == 0 ? 1 + pulse : .5),
-                    ),
-                    child: Icon(icon, size: 22, color: c.primaryPress),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(text, style: TextStyle(fontSize: 14, height: 1.45, color: c.text, fontWeight: i == 0 ? FontWeight.w600 : FontWeight.w400))),
-                ],
-              ),
-            ],
             const SizedBox(height: 18),
+            for (final (i, (words, glyph)) in steps.indexed)
+              Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 22,
+                      child: Text('${i + 1}.', style: numberStyle(c, size: 14.5, weight: FontWeight.w600).copyWith(color: c.label, height: 1.55)),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          style: text,
+                          children: [
+                            TextSpan(text: words),
+                            if (glyph != null) ...[
+                              const TextSpan(text: '  '),
+                              WidgetSpan(alignment: PlaceholderAlignment.middle, child: Icon(glyph, size: 17, color: c.label)),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 22),
             FilledButton(key: const ValueKey('installGuideOk'), onPressed: () => Navigator.of(context).maybePop(), child: Text(tr('حسناً'))),
           ],
         ),

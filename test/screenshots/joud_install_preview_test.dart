@@ -1,11 +1,10 @@
 /// Preview pictures of «ثبّت التطبيق» for مجوهرات الجود: the pill on the
-/// sign-in screen, the row in Settings, and the guide of each device (iPhone,
-/// iPad, Mac Safari) with the browser's own bar drawn round the page, and the
-/// arrow's movement as frames.
+/// sign-in screen, the row in Settings, and the calm steps sheet of each
+/// device (iPhone, iPad, Mac Safari). Nothing moves, nothing points.
 /// Skipped in the normal run; generate with:
 ///
 ///   dart tool/shop_identity.dart al_joud   (the shop's pictures in the app; undo with git checkout)
-///   PREVIEW_DIR=/mnt/project-files/aljoud/previews/install-1230 flutter test --run-skipped --tags screenshots test/screenshots/joud_install_preview_test.dart
+///   PREVIEW_DIR=/mnt/project-files/aljoud/previews/pub-1230 flutter test --run-skipped --tags screenshots test/screenshots/joud_install_preview_test.dart
 @Tags(['screenshots'])
 library;
 
@@ -60,107 +59,6 @@ Future<void> _settle(WidgetTester t) async {
   }
 }
 
-/// The browser's own bar round the page, drawn for the picture only: where
-/// the arrow points.
-enum _Frame { iphone, ipad, mac, none }
-
-class _BrowserBar extends StatelessWidget {
-  const _BrowserBar(this.frame);
-  final _Frame frame;
-
-  @override
-  Widget build(BuildContext context) {
-    const bar = Color(0xFFEDEDED), icon = Color(0xFF0A84FF);
-    Widget address(double w) => Container(
-      width: w,
-      height: 34,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
-      child: Text(
-        'aljoud.app',
-        textDirection: TextDirection.ltr,
-        style: TextStyle(fontSize: 13, color: Color(0xFF333333)),
-      ),
-    );
-    return DefaultTextStyle(
-      style: TextStyle(fontFamily: AppFonts.body, color: Colors.black87),
-      child: Directionality(
-        textDirection: TextDirection.ltr,
-        child: switch (frame) {
-          _Frame.iphone => Container(
-            height: 86,
-            color: bar,
-            padding: const EdgeInsets.fromLTRB(14, 6, 14, 30),
-            child: Column(
-              children: [
-                address(360),
-                const SizedBox(height: 6),
-                const Expanded(
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      Icon(Icons.chevron_left_rounded, color: icon),
-                      Icon(Icons.chevron_right_rounded, color: Color(0xFFB0B0B0)),
-                      Icon(Icons.ios_share_rounded, color: icon),
-                      Icon(Icons.menu_book_outlined, color: icon),
-                      Icon(Icons.copy_all_rounded, color: icon),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          _Frame.ipad => Container(
-            height: 50,
-            color: bar,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              children: [
-                const Icon(Icons.view_sidebar_outlined, color: icon),
-                const SizedBox(width: 18),
-                const Icon(Icons.chevron_left_rounded, color: icon),
-                const Icon(Icons.chevron_right_rounded, color: Color(0xFFB0B0B0)),
-                const Spacer(),
-                address(380),
-                const Spacer(),
-                const Icon(Icons.ios_share_rounded, color: icon),
-                const SizedBox(width: 18),
-                const Icon(Icons.add_rounded, color: icon),
-                const SizedBox(width: 18),
-                const Icon(Icons.copy_all_rounded, color: icon),
-              ],
-            ),
-          ),
-          _Frame.mac => Container(
-            height: 28,
-            color: const Color(0xFFE4E4E4),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: const Row(
-              children: [
-                Icon(Icons.apple, size: 16, color: Colors.black87),
-                SizedBox(width: 16),
-                Text(
-                  'Safari',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.black87),
-                ),
-                SizedBox(width: 16),
-                Text('ملف', style: TextStyle(fontSize: 13, color: Colors.black87)),
-                SizedBox(width: 16),
-                Text('تعديل', style: TextStyle(fontSize: 13, color: Colors.black87)),
-                SizedBox(width: 16),
-                Text('عرض', style: TextStyle(fontSize: 13, color: Colors.black87)),
-                SizedBox(width: 16),
-                Text('السجل', style: TextStyle(fontSize: 13, color: Colors.black87)),
-              ],
-            ),
-          ),
-          _Frame.none => const SizedBox.shrink(),
-        },
-      ),
-    );
-  }
-}
-
 void main() {
   final out = Platform.environment['PREVIEW_DIR'] ?? '/home/claude/previews/install-1230';
   final json = (jsonDecode(File('shops/al_joud/shop.json').readAsStringSync()) as Map).cast<String, Object?>();
@@ -201,8 +99,8 @@ void main() {
     return b;
   }
 
-  /// The app as a page, with the browser's bar drawn where the browser puts it.
-  Future<void> pump(WidgetTester t, Widget home, {bool dark = false, Size size = const Size(390, 844), _Frame frame = _Frame.none, Role? role = Role.owner, Widget? over}) async {
+  /// The app as a page, with the install steps over it when [over] is set.
+  Future<void> pump(WidgetTester t, Widget home, {bool dark = false, Size size = const Size(390, 844), Role? role = Role.owner, Widget? over}) async {
     HomeShop.saudi = shop.saudiBase;
     HomeShop.country = shop.country;
     Terms.saudi = HomeShop.saudiByDefault;
@@ -223,7 +121,7 @@ void main() {
         dataBackendProvider.overrideWithValue(DataBackend.fake(b)),
         pricesServiceProvider.overrideWithValue(LivePricesService(settings: b.settings, snapshots: b.priceSnapshots, clock: b.clock, fetch: (_) async => '')),
         lockStoreProvider.overrideWithValue(InMemoryLockStore()),
-        appVersionProvider.overrideWithValue('1.3.42'),
+        appVersionProvider.overrideWithValue('1.3.43'),
         darkThemeProvider.overrideWithValue(dark),
       ],
       child: MaterialApp(
@@ -249,22 +147,7 @@ void main() {
         home: home,
       ),
     );
-    final down = frame == _Frame.iphone;
-    await t.pumpWidget(
-      RepaintBoundary(
-        key: shot,
-        child: Directionality(
-          textDirection: TextDirection.ltr,
-          child: Column(
-            children: [
-              if (!down) _BrowserBar(frame),
-              Expanded(child: app),
-              if (down) _BrowserBar(frame),
-            ],
-          ),
-        ),
-      ),
-    );
+    await t.pumpWidget(RepaintBoundary(key: shot, child: app));
     await _settle(t);
   }
 
@@ -289,70 +172,27 @@ void main() {
     await _settle(t);
     await save(t, '03_settings_row');
   });
-  // The arrow's cycle, as frames (made into a short GIF afterwards).
-  for (final (i, phase) in [0.0, .17, .33, .5, .67, .83].indexed) {
-    testWidgets('iphone guide frame $i', (t) async {
-      InstallButtons.debugWay = InstallWay.iphoneShare;
-      await pump(
-        t,
-        const LoginScreen(),
-        role: null,
-        frame: _Frame.iphone,
-        over: InstallGuide(way: InstallWay.iphoneShare, phase: phase),
-      );
-      await save(t, i == 0 ? '04_iphone_guide' : 'frames/iphone_$i');
-      if (i == 0) {
-        File('$out/frames/iphone_0.png')
-          ..createSync(recursive: true)
-          ..writeAsBytesSync(File('$out/04_iphone_guide.png').readAsBytesSync());
-      }
-    });
-  }
-  testWidgets('iphone 26 guide', (t) async {
-    await pump(
-      t,
-      const LoginScreen(),
-      role: null,
-      frame: _Frame.iphone,
-      over: const InstallGuide(way: InstallWay.iphoneMore, phase: .5),
-    );
-    await save(t, '05_iphone_safari26_guide');
+  Widget sheet(InstallWay w) => Align(alignment: Alignment.bottomCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 460), child: InstallGuide(way: w)));
+  Widget dialog(InstallWay w) => Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: InstallGuide(way: w, inSheet: false)));
+
+  testWidgets('iphone sheet', (t) async {
+    await pump(t, const LoginScreen(), role: null, over: sheet(InstallWay.iphoneShare));
+    await save(t, '04_iphone_sheet');
   });
-  testWidgets('ipad guide', (t) async {
-    await pump(
-      t,
-      const LoginScreen(),
-      role: null,
-      size: const Size(820, 1180),
-      frame: _Frame.ipad,
-      over: const InstallGuide(way: InstallWay.ipadShare, phase: .5),
-    );
-    await save(t, '06_ipad_guide');
+  testWidgets('iphone sheet dark', (t) async {
+    await pump(t, const LoginScreen(), role: null, dark: true, over: sheet(InstallWay.iphoneShare));
+    await save(t, '05_iphone_sheet_dark');
   });
-  testWidgets('mac safari guide', (t) async {
-    await pump(
-      t,
-      const LoginScreen(),
-      role: null,
-      size: const Size(1280, 800),
-      frame: _Frame.mac,
-      over: const InstallGuide(way: InstallWay.macDock, phase: .5),
-    );
-    await save(t, '07_mac_safari_guide');
+  testWidgets('iphone safari 26 sheet', (t) async {
+    await pump(t, const LoginScreen(), role: null, over: sheet(InstallWay.iphoneMore));
+    await save(t, '06_iphone_safari26_sheet');
   });
-  testWidgets('iphone guide dark', (t) async {
-    await pump(
-      t,
-      const LoginScreen(),
-      role: null,
-      dark: true,
-      frame: _Frame.iphone,
-      over: const InstallGuide(way: InstallWay.iphoneShare, phase: .5),
-    );
-    await save(t, '08_iphone_guide_dark');
+  testWidgets('ipad sheet', (t) async {
+    await pump(t, const LoginScreen(), role: null, size: const Size(820, 1180), over: sheet(InstallWay.ipadShare));
+    await save(t, '07_ipad_sheet');
   });
-  testWidgets('android guide (no offer yet)', (t) async {
-    await pump(t, const LoginScreen(), role: null, over: const InstallGuide(way: InstallWay.androidMenu, phase: .5));
-    await save(t, '09_android_steps_fallback');
+  testWidgets('mac safari dialog', (t) async {
+    await pump(t, const LoginScreen(), role: null, size: const Size(1280, 800), over: dialog(InstallWay.macDock));
+    await save(t, '08_mac_safari_dialog');
   });
 }
