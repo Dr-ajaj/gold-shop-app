@@ -10,6 +10,12 @@ import 'package:flutter/painting.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/theme/app_theme.dart' show AppFonts;
+import 'doc_image_styles.dart';
+
+/// Look of a document image: [current] is the ivory look (Dar Dahab's, and
+/// every shop's until it picks another); [classic] and [modern] are the two
+/// Saudi-base looks of `doc_image_styles.dart`.
+enum DocStyle { current, classic, modern }
 
 /// One boxed block of text lines under a bold heading («القراءة», «الدفع»…).
 class DocSection {
@@ -114,7 +120,12 @@ Future<Uint8List> renderDocPng(
   required String shopName,
   required String footerBrand,
   ui.Image? logo,
+  DocStyle style = DocStyle.current,
+  DocPalette palette = DocPalette.aljoud,
 }) async {
+  if (style != DocStyle.current) {
+    return renderStyledDocPng(spec, style: style, shopName: shopName, footerBrand: footerBrand, logo: logo, palette: palette);
+  }
   // ---- measure ----
   final secs = [
     for (final s in spec.sections)

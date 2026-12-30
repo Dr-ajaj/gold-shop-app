@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/export/doc_image.dart';
 import 'package:gold_shop_app/features/export/file_delivery.dart';
 import 'package:gold_shop_app/features/export/invoice_image.dart';
 
@@ -114,6 +115,25 @@ void main() {
     final png = await renderBasketInvoicePng(sales: sales, shop: testShop(), customerName: 'أبو خالد', options: testOptions, bundle: _DiskBundle());
     File('/tmp/out_basket_invoice.png').writeAsBytesSync(png);
     expect(_pngSize(png).w, 1080);
+  });
+
+  test('Saudi base: two new invoice looks, formal bilingual thanks; Dar Dahab unchanged', () async {
+    final shop = aljoudShop();
+    expect(invoiceStyleOf(testShop()), DocStyle.current);
+    expect(invoiceStyleOf(shop), saudiBaseInvoiceStyle);
+    expect(invoiceThanks(testShop()), 'شكراً لثقتكم بـ دار دهب\nThanks For Your Trust In ${testShop().nameEn}');
+    final thanks = invoiceThanks(shop).split('\n');
+    expect(thanks, hasLength(2));
+    expect(thanks.last, startsWith('Thank you'));
+    final sale = longNotesSale(extraLines: true);
+    expect(buildInvoiceSpec(sale: sale, shop: shop).footer, invoiceThanks(shop));
+    for (final style in DocStyle.values) {
+      final png = await renderInvoicePng(sale: sale, shop: shop, customerName: 'أبو خالد', customerPhone: '0944 123 456', remainingUsd: 50, options: testOptions, bundle: _DiskBundle(), style: style);
+      expect(_pngSize(png).w, 1080);
+      expect(_pngSize(png).h, greaterThanOrEqualTo(1380));
+      final basket = await renderBasketInvoicePng(sales: [sale, longNotesSale()], shop: shop, options: testOptions, bundle: _DiskBundle(), style: style);
+      expect(_pngSize(basket).w, 1080);
+    }
   });
 }
 

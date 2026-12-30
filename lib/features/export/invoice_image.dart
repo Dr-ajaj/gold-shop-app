@@ -22,11 +22,26 @@ import '../../data/data.dart';
 import '../../data/showcase.dart';
 import '../customers/customers_logic.dart';
 import 'doc_image.dart';
+import 'doc_image_styles.dart';
 import 'export_models.dart';
 import 'file_delivery.dart';
 import 'zatca_qr.dart';
 
 String _brandLine(ShopConfig shop) => '${shop.nameAr} · ${shop.nameEn.toUpperCase()}';
+
+/// Invoice look of the Saudi base (مجوهرات الجود): the owner picks one of
+/// [DocStyle.classic] / [DocStyle.modern]; until then the current look.
+/// Dar Dahab always keeps [DocStyle.current].
+const DocStyle saudiBaseInvoiceStyle = DocStyle.current;
+
+/// The invoice look of [shop].
+DocStyle invoiceStyleOf(ShopConfig shop) => shop.saudiBase ? saudiBaseInvoiceStyle : DocStyle.current;
+
+/// The golden thank-you under the invoice. The Saudi base says it in formal
+/// Arabic and in English (two lines); Dar Dahab keeps its own words.
+String invoiceThanks(ShopConfig shop) => shop.saudiBase
+    ? 'نشكركم على ثقتكم الغالية، ويسعدنا خدمتكم دائماً\nThank you for your valued trust — always a pleasure to serve you'
+    : 'شكراً لثقتكم بـ ${shop.nameAr}\nThanks For Your Trust In ${shop.nameEn}';
 
 /// File-name stem of the shop: `dar_dahab` → `dardahab`.
 String _stem(ShopConfig shop) => shop.shopId.replaceAll('_', '');
@@ -77,7 +92,7 @@ DocImageSpec buildInvoiceSpec({
     ],
     totalLabel: zatca != null ? 'المجموع شامل الضريبة · Total' : 'المجموع',
     totalValue: LocalCur.money(sale.receivedUsd),
-    footer: 'شكراً لثقتكم بـ ${shop.nameAr}\nThanks For Your Trust In ${shop.nameEn}',
+    footer: invoiceThanks(shop),
     qrData: zatca != null ? zatcaQr(seller: zatca, at: sale.createdAt ?? DateTime.parse(sale.date), total: LocalCur.value(sale.receivedUsd)) : invoiceQrText(sale: sale, shop: shop, customerName: customerName),
   );
 }
@@ -128,7 +143,7 @@ DocImageSpec buildBasketInvoiceSpec({
     ],
     totalLabel: 'المجموع',
     totalValue: LocalCur.money(total),
-    footer: 'شكراً لثقتكم بـ ${shop.nameAr}\nThanks For Your Trust In ${shop.nameEn}',
+    footer: invoiceThanks(shop),
       qrData: [
       tx('فاتورة مبيع · ${shop.nameAr}', 'فاتورة بيع · ${shop.nameAr}'),
       if ((customerName ?? '').trim().isNotEmpty) 'الاسم: ${customerName!.trim()}',
@@ -189,14 +204,14 @@ DocImageSpec buildStatementSpec({
   );
 }
 
-Future<Uint8List> _render(DocImageSpec spec, ShopConfig shop, {AssetBundle? bundle}) async {
+Future<Uint8List> _render(DocImageSpec spec, ShopConfig shop, {AssetBundle? bundle, DocStyle style = DocStyle.current}) async {
   Uint8List? logoBytes;
   try {
     if (!shop.logoName) logoBytes = (await (bundle ?? rootBundle).load(shop.logoAsset)).buffer.asUint8List();
   } catch (_) {}
   final logo = await decodeLogo(logoBytes);
   try {
-    return await renderDocPng(spec, shopName: shop.nameAr, footerBrand: _brandLine(shop), logo: logo);
+    return await renderDocPng(spec, shopName: shop.nameAr, footerBrand: _brandLine(shop), logo: logo, style: style, palette: DocPalette.of(shop.colors));
   } finally {
     logo?.dispose();
   }
@@ -212,10 +227,12 @@ Future<Uint8List> renderInvoicePng({
   ExportOptions options = const ExportOptions(),
   AssetBundle? bundle,
   ZatcaSeller? zatca,
+  DocStyle? style,
 }) => _render(
   buildInvoiceSpec(sale: sale, shop: shop, customerName: customerName, customerPhone: customerPhone, remainingUsd: remainingUsd, options: options, zatca: zatca),
   shop,
   bundle: bundle,
+  style: style ?? invoiceStyleOf(shop),
 );
 
 /// PNG of one invoice for several pieces.
@@ -227,10 +244,12 @@ Future<Uint8List> renderBasketInvoicePng({
   double remainingUsd = 0,
   ExportOptions options = const ExportOptions(),
   AssetBundle? bundle,
+  DocStyle? style,
 }) => _render(
   buildBasketInvoiceSpec(sales: sales, shop: shop, customerName: customerName, customerPhone: customerPhone, remainingUsd: remainingUsd, options: options),
   shop,
   bundle: bundle,
+  style: style ?? invoiceStyleOf(shop),
 );
 
 /// PNG of a customer's statement.

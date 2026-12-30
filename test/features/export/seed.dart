@@ -37,3 +37,27 @@ ExportAssets testAssets() {
 }
 
 const testOptions = ExportOptions(liraMode: LiraMode.both, defaultRate: 154.75);
+
+/// مجوهرات الجود: a Syrian shop on the Saudi base.
+ShopConfig aljoudShop() => ShopConfig.fromJson(
+  'al_joud',
+  (jsonDecode(File('shops/al_joud/shop.json').readAsStringSync()) as Map).cast<String, Object?>(),
+);
+
+/// A sale with long notes: 15.29 g (long reading), fee 0.085 g/g and a lira
+/// cash payment plus more lines ([extraLines]) for a payment text that wraps.
+Sale longNotesSale({bool extraLines = false}) {
+  final pays = [
+    const PaymentLine(method: PayMethod.cash, currency: Currency.syp, amount: 255827),
+    if (extraLines) ...const [
+      PaymentLine(method: PayMethod.shamcash, currency: Currency.syp, amount: 143000),
+      PaymentLine(method: PayMethod.card, currency: Currency.usd, amount: 300),
+      PaymentLine(method: PayMethod.cash, currency: Currency.usd, amount: 250),
+      PaymentLine(method: PayMethod.change, currency: Currency.usd, amount: 20),
+    ],
+  ];
+  return Sale(
+    id: extraLines ? 'long02' : 'long01', date: '2026-12-21', karat: 21, price: 103.5, weight: 15.29, fee: 0.085,
+    note: 'خاتم ألماس محيّر', receivedUsd: receivedUSD(pays, 143), payments: pays, rate: 143,
+  );
+}

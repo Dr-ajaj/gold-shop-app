@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:excel/excel.dart' as xl;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/export/export_models.dart';
 import 'package:gold_shop_app/features/export/pdf_report.dart';
 import 'package:gold_shop_app/features/export/xlsx_report.dart';
 
@@ -51,5 +52,26 @@ void main() {
     final total = ledger.row(8);
     expect(f4(double.parse('${total[12]!.value}')), '2.2517');
     expect(f2(double.parse('${total[7]!.value}')), '2370.00');
+  });
+
+  test('PDF (Saudi base): the small lines of a sale get rows of their own', () async {
+    final data = await seedData();
+    final pdf = await buildSalesPdf(
+      data: ExportData(sales: [...data.sales, longNotesSale(), longNotesSale(extraLines: true)]),
+      from: '2026-11-01',
+      to: '2026-12-30',
+      shop: aljoudShop(),
+      assets: testAssets(),
+      options: testOptions,
+    );
+    expect(pdf.bytes.sublist(0, 5), '%PDF-'.codeUnits);
+    expect(pdf.texts, contains('القراءة: خمسة عشر غراماً وتسعة وعشرون سانتي'));
+    expect(pdf.texts.where((t) => t.startsWith('أجرة الورشة 0.085')), hasLength(2));
+    // The long payment wraps onto more lines instead of being cut short.
+    final pays = pdf.texts.where((t) => t.startsWith('الدفع: ')).toList();
+    expect(pays, hasLength(6));
+    expect(pays.any((t) => t.endsWith('…')), isFalse);
+    expect(pdf.texts.where((t) => !t.startsWith('الدفع: ') && t.contains('الباقي للزبون')), hasLength(1));
+    File('/tmp/out_sales_aljoud.pdf').writeAsBytesSync(pdf.bytes);
   });
 }
