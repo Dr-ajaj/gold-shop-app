@@ -22,6 +22,28 @@ jobs:
       - run: flutter test
       - run: PREVIEW_DIR="$PWD/previews" flutter test --run-skipped --tags screenshots test/screenshots/look_preview_test.dart
         if: always()
+      # Screenshot contact sheet into the log (artifact storage is not reachable from the session).
+      - if: always()
+        run: |
+          python3 -m pip install -q pillow
+          python3 - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          files = sorted(glob.glob('previews/*.png'))
+          W, H, N = 300, 650, 7
+          rows = max(1, (len(files) + N - 1) // N)
+          sheet = Image.new('RGB', (W * N + 6 * N, H * rows + 6 * rows), (0, 160, 0))
+          for i, f in enumerate(files):
+              im = Image.open(f).convert('RGB')
+              im = im.resize((W, round(im.height * W / im.width)))
+              sheet.paste(im.crop((0, 0, W, min(H, im.height))), ((i % N) * (W + 6), (i // N) * (H + 6)))
+          b = io.BytesIO()
+          sheet.save(b, 'JPEG', quality=72)
+          s = base64.b64encode(b.getvalue()).decode()
+          print('FILES ' + ' '.join(f.split('/')[-1] for f in files))
+          for i in range(0, len(s), 4000):
+              print('SHEET:' + s[i:i + 4000])
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
