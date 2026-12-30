@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import '../contracts.dart';
 import '../sync/feature_store.dart';
@@ -7,6 +9,7 @@ import '../sync/support_access_store.dart';
 import '../sync/whats_new_store.dart';
 import '../storage/storage.dart';
 import '../support_chat/support_chat.dart';
+import '../support_chat/support_session.dart';
 import '../push/push_service.dart';
 import '../sync/write_lock.dart';
 import '../watch.dart';
@@ -51,6 +54,7 @@ class FakeBackend {
     support = FakeSupportAccess(this);
     storage = FakeStorageService(this);
     supportChat = FakeSupportChat(this);
+    supportSessions = FakeSupportSessions(this);
     devices = FakeDevices(enabled: showcase);
     scrap = FakeScrap(this);
     workshops = FakeWorkshops(this);
@@ -105,6 +109,7 @@ class FakeBackend {
   late final FakeSupportAccess support;
   late final FakeStorageService storage;
   late final FakeSupportChat supportChat;
+  late final FakeSupportSessions supportSessions;
   late final FakeDevices devices;
   late final FakeScrap scrap;
   late final FakeWorkshops workshops;
@@ -1294,15 +1299,110 @@ class FakeSupportChat implements SupportChatService {
   }
 
   @override
-  Future<void> send(String body) async {
+  VoiceRecorder? get recorder => _recorder;
+  late final _recorder = FakeVoiceRecorder(b);
+
+  /// «قاعدة البيانات» closed the conversation: everything is removed.
+  void close() => messages.clear();
+
+  @override
+  bool get replies => true;
+
+  @override
+  Future<void> send(String body, {SupportMedia? media, String? replyTo}) async {
     _check();
     final t = body.trim();
-    if (t.isEmpty || t.length > supportMaxLength) throw DataException('invalid', tx('الرسالة فارغة أو طويلة جداً', 'الرسالة فارغة أو طويلة جداً'));
+    if ((t.isEmpty && media == null) || t.length > supportMaxLength) throw DataException('invalid', tx('الرسالة فارغة أو طويلة جداً', 'الرسالة فارغة أو طويلة جداً'));
     final now = b.clock.now();
     messages
-      ..add(SupportMessage(id: 'm${messages.length}', body: t, fromDeveloper: false, at: now))
+      ..add(SupportMessage(id: 'm${messages.length}', body: t, fromDeveloper: false, at: now, media: media, replyTo: replyTo))
       ..add(SupportMessage(id: 'm${messages.length + 1}', body: tx('وصلت رسالتك، وسنرد عليك في أقرب وقت.', 'وصلت رسالتك، وسنرد عليك في أقرب وقت.'), fromDeveloper: true, at: now));
   }
+}
+
+/// «الدعم الفني» as a session in the demo. The developer accepts after
+/// [acceptAfter] looks while a request waits (null = only through [accept]).
+class FakeSupportSessions implements SupportSessionService {
+  FakeSupportSessions(this.b);
+  final FakeBackend b;
+  SupportSession _s = const SupportSession();
+  int _looks = 0;
+  int? acceptAfter = 2;
+
+  SupportSession get current => _s;
+
+  void _check() {
+    final u = b.auth.current.user;
+    if (u == null || u.isDeveloper || u.role != Role.owner) throw DataException.permission;
+  }
+
+  @override
+  Future<SupportSession> state() async {
+    _check();
+    if (_s.status == SupportSessionStatus.pending && acceptAfter != null && ++_looks >= acceptAfter!) accept();
+    return _s;
+  }
+
+  @override
+  Future<SupportSession> request(String subject) async {
+    _check();
+    if (_s.status case SupportSessionStatus.pending || SupportSessionStatus.active) return _s;
+    final t = subject.trim();
+    _looks = 0;
+    return _s = SupportSession(status: SupportSessionStatus.pending, id: 's${b.clock.now().microsecondsSinceEpoch}', subject: t.isEmpty ? null : t, requestedAt: b.clock.now());
+  }
+
+  @override
+  Future<SupportSession> cancel() async {
+    _check();
+    if (_s.status == SupportSessionStatus.pending) _s = const SupportSession();
+    return _s;
+  }
+
+  @override
+  Future<SupportSession> seen() async {
+    _check();
+    if (_s.status case SupportSessionStatus.ended || SupportSessionStatus.unavailable) _s = const SupportSession();
+    return _s;
+  }
+
+  /// «قاعدة البيانات» pressed «قبول» (or opened one himself).
+  void accept() => _s = SupportSession(status: SupportSessionStatus.active, id: _s.id ?? 'dev', subject: _s.subject, requestedAt: _s.requestedAt, acceptedAt: b.clock.now());
+
+  /// «إنهاء المحادثة»: the conversation goes with it.
+  void end() {
+    _s = SupportSession(status: SupportSessionStatus.ended, id: _s.id);
+    b.supportChat.close();
+  }
+
+  /// Nobody accepted in time.
+  void expire() => _s = SupportSession(status: SupportSessionStatus.unavailable, id: _s.id);
+}
+
+/// Demo / tests: «records» silence for as long as the button was on.
+class FakeVoiceRecorder implements VoiceRecorder {
+  FakeVoiceRecorder(this.b);
+  final FakeBackend b;
+  DateTime? _from;
+
+  @override
+  Future<void> start() async => _from = b.clock.now();
+
+  /// A made-up voice.
+  static double _sound(int i) => (.35 + .3 * math.sin(i * .9) + .3 * math.sin(i * .37)).clamp(.05, 1);
+
+  @override
+  Stream<double> get levels => Stream.periodic(const Duration(milliseconds: 90), _sound);
+
+  @override
+  Future<SupportMedia> stop() async {
+    final d = b.clock.now().difference(_from ?? b.clock.now());
+    _from = null;
+    return SupportMedia.voice(Uint8List(0), d < const Duration(seconds: 1) ? const Duration(seconds: 1) : d, wave: waveOf([for (var i = 0; i < waveBars; i++) _sound(i)]));
+  }
+
+  @override
+  Future<void> cancel() async => _from = null;
 }
 
 /// Demo / tests: notifications are «not asked yet» until [enable].

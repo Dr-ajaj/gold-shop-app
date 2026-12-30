@@ -770,6 +770,7 @@ void main() {
     await _settle(tester);
     final row = await grab(tester);
     final fake = FakeBackend(signedInAs: Role.owner);
+    fake.supportSessions.accept();
     await fake.supportChat.send('مرحبا، سعر الأونصة ما عم يتحدث من الصبح');
     await pumpScreen(tester, fake, const SupportChatPage());
     final page = await grab(tester);

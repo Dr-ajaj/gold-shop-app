@@ -13,6 +13,7 @@ import 'package:gold_shop_app/features/sales/widgets/ui.dart' show showAppSheet;
 import 'package:gold_shop_app/features/storage/storage_page.dart';
 import 'package:gold_shop_app/features/storage/storage_providers.dart';
 import 'package:gold_shop_app/features/support_chat/support_chat_page.dart';
+import 'package:gold_shop_app/features/support_chat/support_notice.dart';
 import 'package:gold_shop_app/features/tools/locked_tool.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -110,6 +111,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // Plan switches (v148): the four settings tools and automatic prices.
     final toolsOpen = ref.watch(featureOpenProvider(Features.settingsTools));
     final autoPrices = ref.watch(featureOpenProvider(Features.autoPrices));
+    final accepted = ref.watch(supportAcceptedProvider);
     VoidCallback tool(Widget page) => toolsOpen ? () => _push(page) : _locked;
 
     return SafeArea(
@@ -150,7 +152,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               if (role?.canSeeActivity ?? false)
                 _Row(Icons.format_list_bulleted, 'سجل النشاط', () => lastLog == null ? '—' : 'آخر نشاط: ${hmOf(lastLog.at)} · ${lastLog.who}', tool(const ActivityPage()), locked: !toolsOpen),
               if (isOwner && ref.watch(supportChatProvider) != null)
-                _Row(Icons.chat_bubble_outline, tx('راسل الدعم', 'مراسلة الدعم'), () => tx('رسالة مباشرة للمطوّر', 'رسالة مباشرة إلى المطوّر'), () => _push(const SupportChatPage())),
+                _Row(Icons.chat_bubble_outline, tx('راسل الدعم', 'مراسلة الدعم'), () => accepted ? supportAcceptedText : tx('رسالة مباشرة للمطوّر', 'رسالة مباشرة إلى المطوّر'), () => _push(const SupportChatPage()), badge: accepted ? 'مقبول' : null),
             ]),
             _Group('app', 'التطبيق', [
               if (LocalCur.showcase) _Row(Icons.payments_outlined, 'العملة', () => DispCur.cur.labelAr, _pickCurrency),
