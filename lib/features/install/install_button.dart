@@ -171,12 +171,12 @@ List<InstallGuideStep> installGuideSteps(InstallWay w) {
   final add = (tr('اختر «إضافة إلى الشاشة الرئيسية»'), Icons.add_box_outlined);
   return switch (w) {
     InstallWay.iphoneShare => [(tr('اضغط زر المشاركة (أعلى الشاشة أو أسفلها)'), Icons.ios_share_rounded), add],
-    InstallWay.iphoneMore => [(tr('اضغط زر المشاركة (أعلى الشاشة أو أسفلها)، أو ⋯ ثم «مشاركة»'), Icons.ios_share_rounded), add],
+    InstallWay.iphoneMore => [(tr('اضغط زر المشاركة (أعلى الشاشة أو أسفلها)، أو زر «المزيد» ثم «مشاركة»'), Icons.ios_share_rounded), add],
     InstallWay.ipadShare => [(tr('اضغط زر المشاركة أعلى الشاشة'), Icons.ios_share_rounded), add],
     InstallWay.iosChrome => [(tr('اضغط زر المشاركة في شريط العنوان'), Icons.ios_share_rounded), add],
     InstallWay.iosMenu => [(tr('افتح قائمة المتصفح، ثم «مشاركة»'), Icons.ios_share_rounded), add],
     InstallWay.androidMenu || InstallWay.prompt => [
-      (tr('افتح قائمة المتصفح ⋮'), null),
+      (tr('افتح قائمة المتصفح'), Icons.more_vert_rounded),
       (tr('اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»'), null),
     ],
     InstallWay.desktopBar => [
@@ -289,7 +289,7 @@ class InstallGuide extends ConsumerWidget {
                   children: [
                     SizedBox(
                       width: 22,
-                      child: Text('${i + 1}.', style: numberStyle(c, size: 14.5, weight: FontWeight.w600).copyWith(color: c.label, height: 1.55)),
+                      child: Text('${i + 1}', style: numberStyle(c, size: 14.5, weight: FontWeight.w600).copyWith(color: c.label, height: 1.55)),
                     ),
                     const SizedBox(width: 6),
                     Expanded(
