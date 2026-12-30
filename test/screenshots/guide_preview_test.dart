@@ -12,7 +12,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart' show ByteData, FontLoader;
+import 'package:flutter/services.dart' show ByteData, FontLoader, Uint8List;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gold_shop_app/app/app.dart';
@@ -21,6 +21,7 @@ import 'package:gold_shop_app/core/config/shop_config.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/widgets/gold_logo.dart';
+import 'package:gold_shop_app/data/avatar/avatar_shrink.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/prices/live_prices_service.dart';
 import 'package:gold_shop_app/features/install/install_hint.dart';
@@ -52,14 +53,47 @@ class _NoFreeBuild implements FreeVersionService {
   Future<bool> renew() async => false;
 }
 
+/// The prices as a Syrian shop on the authority sees them: the official lira
+/// grams of 24, 21 and 18 in, so no backup notice shows.
+class _OfficialLira implements PricesService {
+  _OfficialLira(this.inner);
+  final PricesService inner;
+  PricesState _patch(PricesState s) {
+    final fx = s.fx;
+    if (fx == null) return s;
+    double r(double v) => (v / 5).roundToDouble() * 5;
+    return s.copyWith(
+      gold: {
+        for (final MapEntry(key: k, value: p) in s.gold.entries)
+          k: const {24, 21, 18}.contains(k) ? KaratPrice(usdBuy: p.usdBuy, usdSell: p.usdSell, sypBuy: r(p.usdBuy * fx.buy), sypSell: r(p.usdSell * fx.sell)) : p,
+      },
+    );
+  }
+
+  @override
+  PricesState get current => _patch(inner.current);
+  @override
+  Stream<PricesState> watch() => inner.watch().map(_patch);
+  @override
+  Future<void> refresh() async {}
+  @override
+  Future<void> setManual({Map<int, KaratPrice>? gold, FxRate? fx}) => inner.setManual(gold: gold, fx: fx);
+  @override
+  Future<void> clearManual() => inner.clearManual();
+  @override
+  void marketChanged() => inner.marketChanged();
+}
+
 void main() {
   final out = Platform.environment['PREVIEW_DIR'] ?? '/home/claude/guide-dark';
   final only = Platform.environment['GUIDE_ONLY'];
   final json = (jsonDecode(File('shops/al_joud/shop.json').readAsStringSync()) as Map).cast<String, Object?>();
   final shop = ShopConfig.fromJson('al_joud', json, dir: 'shops/al_joud');
 
+  Uint8List? avatar;
   setUpAll(() async {
     Directory(out).createSync(recursive: true);
+    avatar = await shrinkAvatar(File('shops/al_joud/app_icon.png').readAsBytesSync());
     await loadFonts();
     const plex = ['assets/fonts/IBMPlexSansArabic-Regular.ttf', 'assets/fonts/IBMPlexSansArabic-Medium.ttf', 'assets/fonts/IBMPlexSansArabic-Bold.ttf'];
     for (final f in ['sans-serif', 'system-ui', 'Segoe UI', 'Arial', 'Noto Sans', 'Noto Sans Arabic', '.SF UI Text', 'Helvetica']) {
@@ -123,10 +157,11 @@ void main() {
         checkedAt: f.clock.now(),
       ),
     );
+    f.whatsNew.seedForDemo([const WhatsNewItem(version: '1.3.42', build: 56, titleAr: 'فاتورة بتصميم كلاسيكي وشكر بالعربية والإنجليزية، وصورة للحساب، وطلب الموافقة على جهاز جديد من الدعم')]);
     return f;
   }
 
-  Future<FakeBackend> pump(WidgetTester t, {Size size = _phone, FakeBackend? b, Role? role = Role.owner, SupportConsentService? consent}) async {
+  Future<FakeBackend> pump(WidgetTester t, {Size size = _phone, FakeBackend? b, Role? role = Role.owner, SupportConsentService? consent, bool official = false}) async {
     HomeShop.saudi = shop.saudiBase;
     HomeShop.country = shop.country;
     Terms.saudi = HomeShop.saudiByDefault;
@@ -148,7 +183,11 @@ void main() {
     }
     addTearDown(t.view.reset);
     final f = b ?? backend(role: role);
-    final prices = LivePricesService(settings: f.settings, snapshots: f.priceSnapshots, clock: f.clock, fetch: (_) async => '');
+    final live = LivePricesService(settings: f.settings, snapshots: f.priceSnapshots, clock: f.clock, fetch: (_) async => '');
+    final PricesService prices = official ? _OfficialLira(live) : live;
+    // The account picture (the shop's logo) on every screen.
+    final uid = f.auth.current.user?.id;
+    if (uid != null && avatar != null) await t.runAsync(() => f.avatars.save(uid, avatar!));
     await t.pumpWidget(
       RepaintBoundary(
         key: _shot,
@@ -157,7 +196,7 @@ void main() {
             shopConfigProvider.overrideWithValue(shop),
             priceAlertHitsProvider.overrideWithValue(const []),
             lockStoreProvider.overrideWithValue(InMemoryLockStore()),
-            appVersionProvider.overrideWithValue('1.3.41'),
+            appVersionProvider.overrideWithValue('1.3.42'),
             updateCheckerProvider.overrideWithValue(UpdateChecker(fetch: (_) async => throw const SocketException('offline'))),
             dataBackendProvider.overrideWithValue(DataBackend.fake(f, prices: prices)),
             freeVersionServiceProvider.overrideWithValue(_NoFreeBuild()),
@@ -528,17 +567,22 @@ void main() {
   });
   shotTest('x price board', (t) async {
     await t.pumpWidget(const SizedBox());
+    // The sample shop's own prices (as the home screen shows them).
+    const g = FakeBackend.demoGold, fx = FakeBackend.demoFx;
+    double r(double v) => (v / 5).roundToDouble() * 5;
     final board = PriceBoard(
       BoardData(
-        gold: const {24: (18690, 19030), 22: (10340, 10494), 21: (16350, 16650), 18: (14000, 14270)},
-        at: DateTime(2026, 12, 29, 9, 55),
+        gold: {
+          for (final k in [24, 22, 21, 18]) k: (r(g[k]!.usdBuy * fx.buy), r(g[k]!.usdSell * fx.sell)),
+        },
+        at: DateTime(2026, 12, 30, 9, 55),
         logo: GoldLogo(width: 300, maskAsset: shop.logoMaskAsset),
         currency: 'ل.س',
         dark: Platform.environment['GUIDE_LIGHT'] != '1',
         shopName: shop.nameAr,
         lira: true,
-        fx: (110, 112),
-        ounce: 104.1 * 31.1034768,
+        fx: (fx.buy, fx.sell),
+        ounce: g[24]!.usdSell * 31.1034768,
       ),
     );
     t.view.physicalSize = const Size(960, 540) * 2;
@@ -559,5 +603,69 @@ void main() {
     );
     await _settle(t);
     await save(t, 'price_board');
+    // Where the live chart sits (TradingView cannot run in a test): the guide draws a sample chart there.
+    final chart = find.byKey(const ValueKey('boardChart'));
+    if (chart.evaluate().isNotEmpty) {
+      final r = t.getRect(chart.first);
+      File('$out/price_board_chart.json').writeAsStringSync(jsonEncode({'l': r.left * 2, 't': r.top * 2, 'r': r.right * 2, 'b': r.bottom * 2}));
+    }
+  });
+
+  // ---------------------------------------------------------------- 1.3.42 scenes
+  shotTest('x prices page', (t) async {
+    await pump(t, size: tall, official: true);
+    await tab(t, 'الإعدادات');
+    await openGroup(t, 'app');
+    await row(t, 'الأسعار ومصدرها');
+    await save(t, 'prices_page_tall');
+    final how = find.byKey(const ValueKey('prHowH'));
+    if (how.evaluate().isNotEmpty) {
+      await t.ensureVisible(how.first);
+      await t.tap(how.first);
+      await _settle(t);
+      await save(t, 'prices_how_tall');
+    }
+  });
+  shotTest('x device pending', (t) async {
+    final f = await pump(t, role: Role.sales);
+    f.auth.publish(const AuthState(AuthStatus.blocked, email: 'employee@example.com', deviceState: 'pending'));
+    await _settle(t);
+    await save(t, 'device_pending');
+    final note = find.byKey(const ValueKey('deviceHelpNote'));
+    if (note.evaluate().isNotEmpty) {
+      await t.enterText(note, 'موظف جديد، جهاز الكاشير');
+      await t.tap(find.byKey(const ValueKey('deviceHelpAsk')));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      await save(t, 'device_pending_sent');
+    }
+    // The blocked session's support watcher disposes twice on teardown (test only).
+    final onError = FlutterError.onError;
+    FlutterError.onError = (d) {
+      if (!d.toString().contains('AppLifecycleListener')) onError?.call(d);
+    };
+    await t.pumpWidget(const SizedBox());
+    FlutterError.onError = onError;
+  });
+  shotTest('x workshop search', (t) async {
+    await pump(t, size: tall);
+    await tab(t, 'الورشة');
+    final s = find.byKey(const ValueKey('wsSearchOpen'));
+    if (s.evaluate().isEmpty) return;
+    await t.tap(s.first);
+    await _settle(t);
+    await t.enterText(find.byKey(const ValueKey('wsSearch')), 'الصاغة');
+    await _settle(t);
+    await save(t, 'workshop_search_tall');
+  });
+  shotTest('x account picture', (t) async {
+    await pump(t);
+    await t.tap(find.text('المالك').first, warnIfMissed: false);
+    await _settle(t);
+    final edit = find.byKey(const ValueKey('avatarEdit'));
+    if (edit.evaluate().isEmpty) return;
+    await t.tap(edit.first);
+    await _settle(t);
+    await save(t, 'account_picture');
   });
 }
