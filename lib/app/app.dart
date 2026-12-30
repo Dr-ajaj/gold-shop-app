@@ -63,6 +63,12 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
     super.dispose();
   }
 
+  /// A change of «الشكل» blends as long as the button moves; a change of the
+  /// seasonal theme keeps its own time.
+  AppLook? _lastLook;
+  Duration _themeTime = seasonalTransition;
+  SeasonalTheme? _lastSeasonal;
+
   /// «مزامنة مع نظام الجهاز»: the device went light / dark.
   @override
   void didChangePlatformBrightness() {
@@ -94,6 +100,14 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
     // «الشكل» of this phone: فاتح is the shop theme as is.
     final look = ref.watch(appLookProvider);
     final dark = look != AppLook.light;
+    if (look != _lastLook) {
+      _themeTime = _lastLook == null ? seasonalTransition : lookStepDuration;
+      _lastLook = look;
+      _lastSeasonal = seasonal;
+    } else if (seasonal != _lastSeasonal) {
+      _themeTime = seasonalTransition;
+      _lastSeasonal = seasonal;
+    }
     return MaterialApp.router(
       title: shop.nameAr,
       debugShowCheckedModeBanner: false,
@@ -104,7 +118,7 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
         AppLook.dusk => _darkTheme(ShopColors.dusk, seasonal),
         AppLook.night => _darkTheme(ShopColors.night, seasonal),
       },
-      themeAnimationDuration: lookStepDuration,
+      themeAnimationDuration: _themeTime,
       themeAnimationCurve: Curves.easeInOutCubic,
       themeMode: ThemeMode.light,
       locale: const Locale('ar'),

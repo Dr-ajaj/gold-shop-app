@@ -134,8 +134,10 @@ void main() {
       await save(tester, '${look.name}_1_home');
       final tabs = find.byType(BottomNav);
       expect(tabs, findsOneWidget);
-      await goTab(tester, 'المشتريات');
-      await save(tester, '${look.name}_2_purchases');
+      await goTab(tester, 'الزبائن');
+      await save(tester, '${look.name}_2_customers');
+      await goTab(tester, 'الورشة');
+      await save(tester, '${look.name}_2b_workshop');
       await goTab(tester, 'التقارير');
       await save(tester, '${look.name}_3_reports');
       await goTab(tester, 'الإعدادات');
