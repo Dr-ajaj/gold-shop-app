@@ -1,4 +1,5 @@
 import 'package:gold_shop_app/core/layout/direction.dart';
+import 'package:gold_shop_app/features/install/install_button.dart' show InstallButtons;
 import 'package:gold_shop_app/features/branches/owner_panel.dart';
 import 'package:gold_shop_app/features/settings/widgets/trial_chip.dart';
 import 'package:gold_shop_app/features/branches/transfer_page.dart';
@@ -272,6 +273,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   trailing: ThemeSwitch(key: _themeSwitch, dark: dark, onChanged: (_) => _flipTheme()),
                   chevron: false,
                 ),
+              // Opened in a browser tab (never the installed app nor the APK / EXE).
+              if (saudi && InstallButtons.visible)
+                _Row(Icons.install_mobile_rounded, tr('ثبّت التطبيق'), () => InstallButtons.subtitle(InstallButtons.way), () => InstallButtons.start(context)),
               _Row(Icons.sell_outlined, tx('الأسعار ومصدرها', 'الأسعار'), () => autoPrices ? pmaLine ?? tx('الذهب: الليرة اليوم · الصرف: الليرة الآن', 'تحديث تلقائي') : tr('إدخال يدوي'), () => _push(const PricesPage())),
               if (canStorage)
                 _Row(

@@ -23,6 +23,7 @@ import 'data/providers.dart';
 import 'data/supabase/supabase_backend.dart';
 import 'features/diamond/show_app.dart';
 import 'features/export/home_export_slot.dart';
+import 'features/install/install_env.dart' show InstallEnv;
 import 'features/sales/widgets/sales_view.dart' show homeExportSlotProvider;
 import 'app/rail_prefs.dart' show RailPrefs;
 import 'data/sync/app_language.dart' show AppLanguage;
@@ -44,6 +45,8 @@ Future<void> main() async {
   AppMarket.current = HomeShop.saudiByDefault ? Market.saudi : Market.syria;
   Terms.dictionary = english;
   if (shop.saudiBase) ownBrowserHistory();
+  // The browser's install offer, kept for «ثبّت التطبيق» (web only).
+  if (shop.saudiBase) InstallEnv.listen();
   // A link of the shop's screen or of a private album: no account, no app.
   final shown = shop.saudiBase && shop.hasBackend ? showTokenOf(Uri.base) : null;
   if (shown != null) {
