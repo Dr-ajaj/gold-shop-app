@@ -138,7 +138,10 @@ class _Pen {
   }
 
   /// Grid of stats as `statGrid` of the original: first cell on the right.
-  void statGrid(List<_Stat> cells, int cols, double cellH, double top) {
+  ///
+  /// [fit] (Saudi base): a label or value wider than its cell is drawn
+  /// smaller instead of running into the next cell.
+  void statGrid(List<_Stat> cells, int cols, double cellH, double top, {bool fit = false}) {
     final cw = _iw / cols;
     for (var i = 0; i < cells.length; i++) {
       final c = cells[i];
@@ -146,9 +149,34 @@ class _Pen {
       final cx = _r - col * cw - cw / 2;
       final cy = top + row * cellH;
       if (c.highlight) rrect(_r - (col + 1) * cw + 8, cy + 4, cw - 16, cellH - 8, 12, fill: _colors.soft);
-      text(c.label, cx, cy + cellH * .38, 21, _colors.label, align: _Align.center);
-      text(c.value, cx, cy + cellH * .8, 34, c.negative ? _colors.neg : _colors.value, align: _Align.center, weight: _W.bold);
+      final ls = fit ? fitSize(c.label, 21, _W.regular, cw - 28) : 21.0;
+      final vs = fit ? fitSize(c.value, 34, _W.bold, cw - 28) : 34.0;
+      text(c.label, cx, cy + cellH * .38, ls, _colors.label, align: _Align.center);
+      text(c.value, cx, cy + cellH * .8, vs, c.negative ? _colors.neg : _colors.value, align: _Align.center, weight: _W.bold);
     }
+  }
+
+  /// [size], or the size at which [t] is [maxW] px wide when it is wider.
+  double fitSize(String t, double size, _W w, double maxW) {
+    final tw = width(t, size, w: w);
+    return tw <= maxW ? size : size * maxW / tw;
+  }
+
+  /// [t] broken on spaces into lines no wider than [maxW] px.
+  List<String> wrap(String t, double size, _W w, double maxW) {
+    final out = <String>[];
+    var cur = '';
+    for (final word in t.split(' ')) {
+      final next = cur.isEmpty ? word : '$cur $word';
+      if (cur.isNotEmpty && width(next, size, w: w) > maxW) {
+        out.add(cur);
+        cur = word;
+      } else {
+        cur = next;
+      }
+    }
+    if (cur.isNotEmpty) out.add(cur);
+    return [for (final l in out) width(l, size, w: w) > maxW ? fit(l, size, w, maxW) : l];
   }
 }
 
@@ -259,13 +287,58 @@ Future<SalesPdf> buildSalesPdf({
     _Stat(tx('قيمة الدهب', 'قيمة الذهب'), LocalCur.n2(ledger.base)),
     _Stat('الربح الإجمالي ${LocalCur.sym}', LocalCur.n2(ledger.profit)),
     _Stat(tx('صافي الربح (غرام)', 'صافي الربح (جرام)'), f4(ledger.net), highlight: true, negative: ledger.net < 0),
-  ], 3, 100, y + 20);
+  ], 3, 100, y + 20, fit: shop.saudiBase);
   y += sumH + 30;
+
+  // Saudi base: the small lines of a card get rows of their own under the
+  // grid (they ran into the grid's values before); Dar Dahab keeps its card.
+  final roomy = shop.saudiBase;
 
   // Sale cards.
   for (var i = 0; i < ledger.rows.length; i++) {
     final row = ledger.rows[i];
     final s = row.sale, c = row.c;
+    if (roomy) {
+      // Notes, each on its own full-width row (long ones wrap).
+      const noteW = _iw - 48, lineH = 32.0;
+      final notes = <(String, double, _W, PdfColor)>[
+        if (c.fee > 0) (tx('أجرة الورشة ${_num(c.fee)} غ/غ = ${f4(c.feeGrams)} غ', 'أجرة الورشة ${_num(c.fee)} جم/جم = ${f4(c.feeGrams)} جم'), 21, _W.medium, _colors.value),
+        for (final l in pen.wrap('القراءة: ${row.reading}', 21, _W.regular, noteW)) (l, 21, _W.regular, _colors.label),
+        for (final l in pen.wrap('الدفع: ${row.payText}', 21, _W.regular, noteW)) (l, 21, _W.regular, _colors.label),
+      ];
+      const gridTop = 66.0, gridH = 200.0, notesTop = gridTop + gridH + 14;
+      final h = notesTop + 14 + notes.length * lineH + 10;
+      if (y + h > _ph - 100) {
+        finishPage();
+        startPage();
+      }
+      pen.rrect(_l, y, _iw, h, 16, fill: _colors.card);
+      pen.rrect(_l, y, _iw, 60, 16, fill: _colors.soft);
+      pen.rrect(_l, y + 30, _iw, 30, 0, fill: _colors.soft);
+      pen.rrect(_l, y, _iw, h, 16, stroke: _colors.line);
+      pen.text('${i + 1}.  ${row.day}  ${s.date}', _r - 24, y + 40, 28, _colors.dark, weight: _W.bold);
+      if (s.note.isNotEmpty) {
+        pen.text(pen.fit(s.note, 26, _W.medium, 340), _pw / 2, y + 40, 26, _colors.value, align: _Align.center, weight: _W.medium);
+      }
+      pen.text('عيار ${s.karat}', _l + 24, y + 40, 28, _colors.value, align: _Align.left, weight: _W.bold);
+      pen.statGrid([
+        _Stat(tx('سعر الغرام', 'سعر الجرام'), LocalCur.n2(s.price)),
+        _Stat(tx('الوزن (غ)', 'الوزن (جم)'), f2(row.weight2)),
+        _Stat('المبلغ المستلم', LocalCur.n2(s.receivedUsd)),
+        _Stat(tx('قيمة الدهب', 'قيمة الذهب'), LocalCur.n2(c.base)),
+        _Stat('الربح الإجمالي ${LocalCur.sym}', LocalCur.n2(c.grossUSD)),
+        _Stat(tx('سعر بيع الغرام', 'سعر بيع الجرام'), LocalCur.n4(c.sellPerGram)),
+        _Stat(tx('أجور الغرام ${LocalCur.sym}', 'أجور الجرام ${LocalCur.sym}'), LocalCur.n4(c.markupPerGram)),
+        _Stat(tx('صافي الربح (غرام)', 'صافي الربح (جرام)'), f4(c.net), highlight: true, negative: c.net < 0),
+      ], 4, 100, y + gridTop, fit: true);
+      pen.line(_l + 24, y + notesTop, _r - 24, y + notesTop, _colors.soft, 1.5);
+      for (var k = 0; k < notes.length; k++) {
+        final n = notes[k];
+        pen.text(n.$1, _r - 24, y + notesTop + 14 + (k + 1) * lineH - 8, n.$2, n.$4, weight: n.$3);
+      }
+      y += h + 18;
+      continue;
+    }
     if (y + _cardH > _ph - 100) {
       finishPage();
       startPage();
@@ -318,7 +391,7 @@ Future<SalesPdf> buildSalesPdf({
     _Stat(tx('قيمة الدهب', 'قيمة الذهب'), LocalCur.n2(ledger.base)),
     _Stat('الربح الإجمالي ${LocalCur.sym}', LocalCur.n2(ledger.profit)),
     _Stat(tx('صافي الربح (غرام)', 'صافي الربح (جرام)'), f4(ledger.net), negative: ledger.net < 0),
-  ], 5, 100, y + 55);
+  ], 5, 100, y + 55, fit: shop.saudiBase);
   if (stock != null) {
     y += 200;
     // One table: heading, column names, then rows; a new page when full.
