@@ -116,7 +116,8 @@ void main() {
     t.view.physicalSize = size * 2;
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
-    final b = FakeBackend(signedInAs: role, seed: seed, openTools: seed);
+    // The day the video is made (2026-12-30), shown on the home and the invoice.
+    final b = FakeBackend(clock: FixedDayClock(DateTime(2026, 12, 30, 10, 30)), signedInAs: role, seed: seed, openTools: seed);
     // The shop's tools as the server opens them for مجوهرات الجود (all on).
     b.branches = BranchStore(b);
     b.features.openForDemo({...Features.defaultOpen, Features.workshop, Features.customOrders, Features.repairs, Features.branches, Features.branchTransfer, Features.ownerPanel, Features.displayPieces, Features.priceScreen, ...Features.diamond});

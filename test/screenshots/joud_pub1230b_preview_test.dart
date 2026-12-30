@@ -2,7 +2,7 @@
 /// lying and upright on a phone (TradingView's parts as on Android: the ounce
 /// from the prices, the chart's card says where it is live), the settings
 /// with «حاسبة زكاة الذهب» turned on and off, and the payment row of a sale
-/// in «ل.س» on 360 and 412 dp phones.
+/// in «ل.س» on 360, 390 and 412 dp phones.
 /// Skipped in the normal run; generate with:
 ///
 ///   dart tool/shop_identity.dart al_joud   (the shop's pictures in the app; undo with git checkout)
@@ -208,7 +208,7 @@ void main() {
       await save(t, name);
     });
   }
-  for (final w in [360.0, 412.0]) {
+  for (final w in [360.0, 390.0, 412.0]) {
     testWidgets('sale form payment row in «ل.س» at ${w.toInt()} dp', (t) async {
       await pump(t, const Scaffold(body: SalesScreen()), dark: false, seed: true, scale: saudiTextScale, size: Size(w, 800));
       final sell = find.text('+ بيع جديد');
@@ -232,7 +232,7 @@ void main() {
       debugPrint('currency room ${para.constraints.maxWidth} need ${para.getMaxIntrinsicWidth(double.infinity)}');
       expect(para.didExceedMaxLines, isFalse);
       expect(para.size.width, greaterThanOrEqualTo(para.getMaxIntrinsicWidth(double.infinity) - .5));
-      // The method's box still holds «شام كاش» whole; from 412 dp the amount
+      // The method's box still holds «شام كاش» whole; from 390 dp the amount
       // 140000 too (at 360 it scrolls inside its box while typed, as before).
       final method = t.renderObject<RenderParagraph>(find.descendant(of: row, matching: find.text('كاش')));
       final sham = TextPainter(text: TextSpan(text: 'شام كاش', style: (method.text as TextSpan).style), textDirection: TextDirection.rtl, textScaler: method.textScaler)..layout();
@@ -241,7 +241,7 @@ void main() {
       final amount = t.getSize(find.descendant(of: row, matching: find.byType(TextField)));
       final digits = t.state<EditableTextState>(find.descendant(of: row, matching: find.byType(EditableText))).renderEditable;
       debugPrint('amount box ${amount.width} text room ${digits.size.width} need ${digits.getMaxIntrinsicWidth(double.infinity)}');
-      if (w >= 400) expect(digits.size.width, greaterThanOrEqualTo(digits.getMaxIntrinsicWidth(double.infinity) - 2.5));
+      if (w >= 390) expect(digits.size.width, greaterThanOrEqualTo(digits.getMaxIntrinsicWidth(double.infinity) - 2.5));
       await save(t, 'sale_payments_${w.toInt()}');
     });
   }

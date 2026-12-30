@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
@@ -1162,14 +1163,16 @@ class PayLineRow extends StatelessWidget {
   final VoidCallback onRemove;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => HomeShop.saudi && !LocalCur.saudi
+      ? LayoutBuilder(builder: (context, box) => _build(context, box.maxWidth))
+      : _build(context, null);
+
+  Widget _build(BuildContext context, double? room) {
     final c = context.shop;
     final row = Row(
         children: [
-          Expanded(
-            // A step more for the method beside the lira market's fixed
-            // currency box, so «شام كاش» stays whole on a 360 dp phone.
-            flex: HomeShop.saudi && !LocalCur.saudi ? 14 : 13,
+          _methodBox(
+            room,
             child: line.isChange
                 ? Padding(
                     padding: const EdgeInsetsDirectional.only(start: 4),
@@ -1250,6 +1253,14 @@ class PayLineRow extends StatelessWidget {
     );
   }
 
+  /// The method's box. The Saudi base in the lira ([room] = the row's
+  /// width): half of what the fixed currency box leaves, never under
+  /// [payMethodMinWidth] («شام كاش» whole), the amount takes the rest.
+  /// Elsewhere a share of the row as before.
+  static Widget _methodBox(double? room, {required Widget child}) => room == null || !room.isFinite
+      ? Expanded(flex: 13, child: child)
+      : SizedBox(width: math.max(payMethodMinWidth, (room - payCurrencyWidth - 18 - 40) / 2), child: child);
+
   /// The currency's box. The Saudi base in the lira (Syrian market): wide
   /// enough for «ل.س» and «\$» whole on a phone (owner, 2026-12-30: «ل....»
   /// at 360 dp). Elsewhere a share of the row as before.
@@ -1263,6 +1274,10 @@ class PayLineRow extends StatelessWidget {
 /// Width of the lira market's currency box: its padding (8 + 8), «ل.س» at
 /// 16 px, the gap and the arrow, with room to spare.
 const payCurrencyWidth = 72.0;
+
+/// The least width of the lira market's method box: «شام كاش» at 16 px (57) with
+/// the box's padding, gap and arrow.
+const payMethodMinWidth = 98.0;
 
 /// Payment methods of the Saudi showcase; [otherPayMethods] sit under «أخرى».
 const saudiPayMethods = [PayMethod.cash, PayMethod.mada, PayMethod.visa, PayMethod.mastercard];
