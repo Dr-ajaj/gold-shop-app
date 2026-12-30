@@ -248,8 +248,8 @@ class _KaratCardState extends State<_KaratCard> {
             'عيار ${widget.karat}',
             trailing: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-              decoration: BoxDecoration(color: c.value, borderRadius: BorderRadius.circular(999)),
-              child: Text('${f2(line.current)} g', textDirection: TextDirection.ltr, style: numberStyle(c, size: 13).copyWith(color: const Color(0xFFF7F3ED))),
+              decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(999)),
+              child: Text('${f2(line.current)} g', textDirection: TextDirection.ltr, style: numberStyle(c, size: 13).copyWith(color: c.onInk)),
             ),
           ),
           if (asksOpening) LabeledField(

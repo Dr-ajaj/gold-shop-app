@@ -10,9 +10,6 @@ import 'package:gold_shop_app/core/theme/app_theme.dart';
 String ltr(String s) => '\u202A$s\u202C';
 
 const _waGreen = Color(0xFF2F6B4F);
-const _debtBg = Color(0xFFF3E3D6);
-const _debtFg = Color(0xFF6B2E1F);
-const _paidBg = Color(0xFFE5EAD9);
 
 /// Rounded ivory card (prototype `.card`).
 class ShopCard extends StatelessWidget {
@@ -186,8 +183,8 @@ class TagPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.shop;
     final (bg, fg) = switch (kind) {
-      TagKind.debt => (_debtBg, _debtFg),
-      TagKind.paid => (_paidBg, c.ok),
+      TagKind.debt => (c.debtBg, c.debtFg),
+      TagKind.paid => (c.paidBg, c.ok),
       TagKind.neutral => (c.soft, c.value),
     };
     return Container(
@@ -331,8 +328,8 @@ class IconBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
-    final bg = gold ? c.primary : (soft ? c.soft : c.value);
-    final fg = gold ? c.onPrimary : (soft ? c.value : const Color(0xFFF7F3ED));
+    final bg = gold ? c.primary : (soft ? c.soft : c.ink);
+    final fg = gold ? c.onPrimary : (soft ? c.value : c.onInk);
     return Container(
       width: 34,
       height: 34,
@@ -352,7 +349,7 @@ class IconBox extends StatelessWidget {
 
 /// Tappable list row (`.lrow`).
 class ListRow extends StatelessWidget {
-  const ListRow({super.key, this.leading, required this.title, this.subtitle, this.trailing, this.onTap, this.chevron = true, this.subtitleLtr = false});
+  const ListRow({super.key, this.leading, required this.title, this.subtitle, this.trailing, this.onTap, this.chevron = true, this.subtitleLtr = false, this.subtitleLines = 1});
   final Widget? leading;
   final String title;
   final String? subtitle;
@@ -360,6 +357,7 @@ class ListRow extends StatelessWidget {
   final VoidCallback? onTap;
   final bool chevron;
   final bool subtitleLtr;
+  final int subtitleLines;
 
   @override
   Widget build(BuildContext context) {
@@ -381,7 +379,7 @@ class ListRow extends StatelessWidget {
                     if (subtitle != null)
                       Text(
                         subtitle!,
-                        maxLines: 1,
+                        maxLines: subtitleLines,
                         overflow: TextOverflow.ellipsis,
                         textDirection: subtitleLtr ? TextDirection.ltr : null,
                         textAlign: subtitleLtr ? TextAlign.right : null,

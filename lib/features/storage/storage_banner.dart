@@ -49,7 +49,7 @@ class _StorageBannerState extends ConsumerState<StorageBanner> with WidgetsBindi
       children: [
         Material(
           key: const ValueKey('storageBanner'),
-          color: c.value,
+          color: c.dark ? c.soft : c.value,
           child: SafeArea(
             bottom: false,
             child: Padding(
@@ -63,7 +63,7 @@ class _StorageBannerState extends ConsumerState<StorageBanner> with WidgetsBindi
                       tx('${crit ? 'مساحة السيرفر شبه ممتلئة' : 'مساحة السيرفر قربت تمتلي'} (\u2066${s.pct.toStringAsFixed(0)}%\u2069). '
                       'الإعدادات ← مساحة السيرفر.', '${crit ? 'مساحة الخادم شبه ممتلئة' : 'أوشكت مساحة الخادم على الامتلاء'} (\u2066${s.pct.toStringAsFixed(0)}%\u2069). '
                       'الإعدادات ← مساحة الخادم.'),
-                      style: TextStyle(color: c.bg, fontSize: 13, height: 1.4),
+                      style: TextStyle(color: c.dark ? c.text : c.bg, fontSize: 13, height: 1.4),
                     ),
                   ),
                 ],

@@ -16,6 +16,7 @@ import 'data/providers.dart';
 import 'data/supabase/supabase_backend.dart';
 import 'features/export/home_export_slot.dart';
 import 'features/sales/widgets/sales_view.dart' show homeExportSlotProvider;
+import 'data/sync/app_look.dart';
 import 'data/sync/device_store.dart';
 import 'features/settings/settings_providers.dart' show appBuildProvider, appVersionProvider;
 
@@ -37,6 +38,7 @@ Future<void> main() async {
       authOptions: const FlutterAuthClientOptions(authFlowType: AuthFlowType.implicit),
     );
     final store = await openDeviceStore(shop.shopId);
+    await AppLookChoice.load(store);
     BackupVault? vault;
     try {
       vault = await openDeviceVault(shop.shopId);

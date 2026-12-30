@@ -75,8 +75,8 @@ class AccountChip extends ConsumerWidget {
                 smallSize: 9,
                 child: CircleAvatar(
                   radius: 11,
-                  backgroundColor: c.value,
-                  child: Text(u.initial, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFF7F3ED))),
+                  backgroundColor: c.ink,
+                  child: Text(u.initial, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.onInk)),
                 ),
               ),
               const SizedBox(width: 6),
@@ -135,8 +135,8 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
               children: [
                 CircleAvatar(
                   radius: 26,
-                  backgroundColor: c.value,
-                  child: Text(u.initial, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFFF7F3ED))),
+                  backgroundColor: c.ink,
+                  child: Text(u.initial, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: c.onInk)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

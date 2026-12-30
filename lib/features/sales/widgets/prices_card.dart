@@ -13,7 +13,6 @@ import 'package:material_ui/material_ui.dart';
 import '../sales_providers.dart';
 import 'ui.dart';
 
-const _cream = Color(0xFFF7F3ED);
 
 class PricesCard extends ConsumerWidget {
   const PricesCard({super.key});
@@ -100,7 +99,8 @@ class _SiteWarnBannerState extends ConsumerState<SiteWarnBanner> {
       if (ps.goldStatus == SourceStatus.formatChanged) tx('الذهب (الليرة اليوم)', 'أسعار الذهب'),
       if (ps.fxStatus == SourceStatus.formatChanged) tx('الصرف', 'سعر الصرف'),
     ];
-    const fg = Color(0xFF6B2E1F);
+    final c = context.shop;
+    final fg = c.debtFg;
     return Semantics(
       liveRegion: true,
       container: true,
@@ -108,9 +108,9 @@ class _SiteWarnBannerState extends ConsumerState<SiteWarnBanner> {
         margin: const EdgeInsets.only(bottom: 16),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: const Color(0xFFF3E3D6),
+          color: c.debtBg,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFD9B9A2), width: .5),
+          border: Border.all(color: c.dark ? c.line : const Color(0xFFD9B9A2), width: .5),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,7 +129,7 @@ class _SiteWarnBannerState extends ConsumerState<SiteWarnBanner> {
                     ),
                   ],
                 ),
-                style: const TextStyle(fontSize: 14, color: fg),
+                style: TextStyle(fontSize: 14, color: fg),
               ),
             ),
             const SizedBox(width: 10),
@@ -144,7 +144,7 @@ class _SiteWarnBannerState extends ConsumerState<SiteWarnBanner> {
                   height: 30,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(color: fg.withValues(alpha: .1), shape: BoxShape.circle),
-                  child: const Text('×', style: TextStyle(fontSize: 18, color: fg, height: 1)),
+                  child: Text('×', style: TextStyle(fontSize: 18, color: fg, height: 1)),
                 ),
               ),
             ),
@@ -271,12 +271,12 @@ class _KPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
-    final fg = usd ? c.value : _cream;
+    final fg = usd ? c.value : c.onInk;
     return Container(
       height: 32,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        color: usd ? c.soft : c.value,
+        color: usd ? c.soft : c.ink,
         borderRadius: BorderRadius.circular(999),
         border: usd ? Border.all(color: c.line, width: .5) : null,
       ),

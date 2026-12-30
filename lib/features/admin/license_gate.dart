@@ -134,7 +134,7 @@ class _LicenseGateState extends ConsumerState<LicenseGate> with WidgetsBindingOb
           if (showExpiry)
           Material(
             key: const ValueKey('licenseBanner'),
-            color: c.value,
+            color: c.dark ? c.soft : c.value,
             child: SafeArea(
               bottom: false,
               top: !showMsg,
@@ -145,7 +145,7 @@ class _LicenseGateState extends ConsumerState<LicenseGate> with WidgetsBindingOb
                     Icon(Icons.schedule, size: 18, color: c.primary),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(expiryBannerAr(chk, lic.info ?? LicenseInfo.permanent), style: TextStyle(color: c.bg, fontSize: 13, height: 1.4)),
+                      child: Text(expiryBannerAr(chk, lic.info ?? LicenseInfo.permanent), style: TextStyle(color: c.dark ? c.text : c.bg, fontSize: 13, height: 1.4)),
                     ),
                   ],
                 ),
