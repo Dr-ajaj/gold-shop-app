@@ -3,6 +3,7 @@
 library;
 
 import 'package:gold_core/gold_core.dart' show tr;
+import 'package:gold_shop_app/data/models/home_shop.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -59,10 +60,30 @@ class _CodeCameraState extends State<CodeCamera> {
       child: Center(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Text(
-            e.errorCode == MobileScannerErrorCode.permissionDenied ? tr('اسمح للتطبيق باستخدام الكاميرا من إعدادات الجهاز') : tr('الكاميرا غير متاحة'),
-            textAlign: TextAlign.center,
-            style: TextStyle(color: context.shop.label),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                e.errorCode == MobileScannerErrorCode.permissionDenied ? tr('اسمح للتطبيق باستخدام الكاميرا من إعدادات الجهاز') : tr('الكاميرا غير متاحة'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: context.shop.label),
+              ),
+              // The browser's own reason, small (Saudi base on the web): what
+              // to send the developer when the camera does not open there.
+              if (kIsWeb && HomeShop.saudi)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    '${e.errorCode.name}${e.errorDetails?.message == null ? '' : ' · ${e.errorDetails!.message}'}',
+                    key: const ValueKey('cameraWhy'),
+                    textAlign: TextAlign.center,
+                    textDirection: TextDirection.ltr,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: context.shop.label, fontSize: 11),
+                  ),
+                ),
+            ],
           ),
         ),
       ),

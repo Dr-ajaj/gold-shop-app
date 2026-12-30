@@ -16,6 +16,7 @@ import '../../features/settings/data/update_service.dart';
 import '../contracts.dart';
 import '../fake/fake_backend.dart';
 import '../fake/fake_branches.dart';
+import '../avatar/avatar_store.dart';
 import '../pieces/piece_photos.dart';
 import '../prices/live_prices_service.dart';
 import '../providers.dart';
@@ -154,6 +155,20 @@ class SupabaseBackend {
         keepDownloads: !kIsWeb,
         download: (path) async => b.shopId == null ? null : await client.storage.from(PiecePhotos.bucket).download('${b.shopId}/$path'),
       );
+      // «صورة الحساب»: in the photo bucket, beside the pieces' folder. Until
+      // the server takes it (proposed rules of 2026-12-30), it stays here.
+      String avatar(String user) {
+        final shop = b.shopId;
+        if (shop == null) throw StateError('no shop yet');
+        return '$shop/${AvatarStore.pathOf(user)}';
+      }
+
+      local.avatars = AvatarStore(
+        store: store,
+        upload: (user, bytes) => client.storage.from(PiecePhotos.bucket).uploadBinary(avatar(user), bytes, fileOptions: const sb.FileOptions(contentType: 'image/webp', upsert: true)),
+        download: (user) => client.storage.from(PiecePhotos.bucket).download(avatar(user)),
+        remove: (user) => client.storage.from(PiecePhotos.bucket).remove([avatar(user)]),
+      );
     }
     b.engine = SyncEngine(b);
     b.auth = SupabaseAuthService(b);
@@ -208,6 +223,7 @@ class SupabaseBackend {
     orders: local.orders,
     pieces: HomeShop.saudi ? local.pieces : null,
     piecePhotos: local.pieces.photos,
+    avatars: HomeShop.saudi ? local.avatars : null,
     drafts: HomeShop.saudi ? local.drafts : null,
     diamond: HomeShop.saudi ? local.diamond : null,
     // «الأفرع» and «لوحة المالك» read this store; without it the two rows of

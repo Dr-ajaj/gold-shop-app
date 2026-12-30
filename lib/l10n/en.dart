@@ -1733,4 +1733,13 @@ const Map<String, String> english = {
   'ألغى طلب الدخول': 'cancelled the request',
   'انتهت جلسة الدعم بلا استخدام': 'the support session ended without use',
   'انتهت جلسة الدعم وعاد التطبيق للعمل': 'the support session ended; the app is back',
+  // «صورة الحساب» (2026-12-30).
+  'صورة الحساب': 'Account picture',
+  'إزالة الصورة': 'Remove picture',
+  'هل تريد إزالة صورة الحساب؟': 'Remove the account picture?',
+  'تعذّر قراءة الصورة': 'Could not read the picture',
+  'تم حفظ الصورة ✓': 'Picture saved ✓',
+  'تم حفظ الصورة على هذا الجهاز ✓': 'Picture saved on this device ✓',
+  'تغيير صورة الحساب': 'Change account picture',
+  'إضافة صورة للحساب': 'Add an account picture',
 };

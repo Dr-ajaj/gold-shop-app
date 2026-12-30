@@ -1,6 +1,7 @@
 /// One import for features: contracts, models, providers and the fake backend.
 library;
 
+export 'avatar/avatar_store.dart';
 export 'backup/device_backup.dart';
 export 'backup/shop_restore.dart' show ShopRestore;
 export 'contracts.dart';

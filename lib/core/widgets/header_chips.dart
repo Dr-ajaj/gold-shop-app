@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/theme/seasonal/seasonal_providers.dart';
+import 'package:gold_shop_app/core/widgets/account_avatar.dart';
 import 'package:gold_shop_app/core/widgets/pill_button.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/settings/pages/account_sheets.dart';
@@ -73,11 +74,7 @@ class AccountChip extends ConsumerWidget {
                 isLabelVisible: ref.watch(chatUnreadProvider) > 0,
                 backgroundColor: c.danger,
                 smallSize: 9,
-                child: CircleAvatar(
-                  radius: 11,
-                  backgroundColor: c.ink,
-                  child: Text(u.initial, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.onInk)),
-                ),
+                child: AccountAvatar(user: u, radius: 11, fontSize: 11),
               ),
               const SizedBox(width: 6),
               Flexible(child: Text(u.displayName, overflow: TextOverflow.ellipsis, maxLines: 1)),
@@ -128,11 +125,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  radius: 26,
-                  backgroundColor: c.ink,
-                  child: Text(u.initial, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: c.onInk)),
-                ),
+                EditableAccountAvatar(user: u),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

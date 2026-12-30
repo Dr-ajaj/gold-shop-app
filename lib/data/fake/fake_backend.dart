@@ -8,6 +8,7 @@ import '../sync/feature_store.dart';
 import '../sync/seasonal_theme_store.dart';
 import '../sync/support_access_store.dart';
 import '../sync/whats_new_store.dart';
+import '../avatar/avatar_store.dart';
 import '../storage/storage.dart';
 import '../support_chat/support_chat.dart';
 import '../support_chat/support_session.dart';
@@ -193,6 +194,9 @@ class FakeBackend {
 
   /// «شو الجديد»: release videos offered to the shop (in memory; default none).
   WhatsNewStore whatsNew = WhatsNewStore.memory();
+
+  /// «صورة الحساب» (Saudi base): on the device only here.
+  AvatarStore avatars = AvatarStore();
 
   /// Every local write starts here: role check, then the [writeLock]. Throws
   /// before the cache or the sync queue is touched.

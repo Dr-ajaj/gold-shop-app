@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
+import 'avatar/avatar_store.dart';
 import 'backup/device_backup.dart';
 import 'backup/shop_restore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,6 +49,7 @@ class DataBackend {
     required this.orders,
     this.pieces,
     this.piecePhotos,
+    this.avatars,
     this.drafts,
     this.diamond,
     this.branches,
@@ -95,6 +97,7 @@ class DataBackend {
     orders: f.orders,
     pieces: f.showcase || HomeShop.saudi ? f.pieces : null,
     piecePhotos: f.pieces.photos,
+    avatars: f.avatars,
     drafts: f.showcase ? null : f.drafts,
     diamond: f.diamond,
     branches: f.branches,
@@ -147,6 +150,9 @@ class DataBackend {
 
   /// Saved photos of [pieces]; null = they are inside the piece (showcase).
   final PiecePhotos? piecePhotos;
+
+  /// «صورة الحساب» (Saudi base); null = the letter only (Dar Dahab).
+  final AvatarStore? avatars;
 
   /// Saved «المسودات»; null = only in memory (showcase).
   final SaleDraftsRepository? drafts;
@@ -229,6 +235,20 @@ final ordersRepoProvider = Provider<OrdersRepository>((ref) => ref.watch(dataBac
 final piecesRepoProvider = Provider<PiecesRepository?>(
   (ref) => ref.watch(featureOpenProvider(Features.displayPieces)) ? ref.watch(dataBackendProvider).pieces : null,
 );
+
+/// The store of account pictures: the Saudi base app only.
+final avatarStoreProvider = Provider<AvatarStore?>((ref) => HomeShop.saudi ? ref.watch(dataBackendProvider).avatars : null);
+
+/// The signed-in account's picture (null = the letter).
+final myAvatarProvider = FutureProvider<Uint8List?>((ref) async {
+  final s = ref.watch(avatarStoreProvider);
+  final u = ref.watch(currentUserProvider.select((u) => u?.id));
+  if (s == null || u == null) return null;
+  void changed() => ref.invalidateSelf();
+  s.addListener(changed);
+  ref.onDispose(() => s.removeListener(changed));
+  return s.read(u);
+});
 
 /// Bytes of a saved piece photo (null = not on this device and not reachable).
 final piecePhotoProvider = FutureProvider.autoDispose.family<Uint8List?, String>(

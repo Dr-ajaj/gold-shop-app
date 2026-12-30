@@ -262,7 +262,7 @@ class MonthSummary extends ConsumerWidget {
               ],
             ),
           ),
-          Text('$sign${_money(usd)}', textDirection: TextDirection.ltr, style: numberStyle(c, size: 16, weight: FontWeight.w600).copyWith(color: usd < 0 && !NumMask.on ? negColor : c.value)),
+          Text(_money(usd, sign: sign), textDirection: TextDirection.ltr, style: numberStyle(c, size: 16, weight: FontWeight.w600).copyWith(color: usd < 0 && !NumMask.on ? negColor : c.value)),
         ],
       ),
     );
@@ -329,4 +329,12 @@ class MonthSummary extends ConsumerWidget {
 
 
 /// The lira market on the Saudi base shows the month in lira (owner, 2026-12-28).
-String _money(double usd) => HomeShop.saudi && !AppMarket.saudi ? DispCur.money(usd) : LocalCur.money(usd);
+String _money(double usd, {String sign = ''}) {
+  if (!(HomeShop.saudi && !AppMarket.saudi)) return '$sign${LocalCur.money(usd)}';
+  final s = DispCur.money(usd);
+  // «ل.س» on the left of the number, «ل.س 255,827» (owner, 2026-12-30);
+  // the sign stays with the number.
+  final sym = DispCur.sym;
+  if (DispCur.cur != DisplayCurrency.syp || Terms.english || !s.endsWith(' $sym')) return '$sign$s';
+  return '$sym $sign${s.substring(0, s.length - sym.length - 1)}';
+}
