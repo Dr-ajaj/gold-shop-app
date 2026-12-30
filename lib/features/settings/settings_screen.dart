@@ -213,7 +213,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   width: 64,
                   height: 64,
                   padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(color: c.dark ? c.soft : c.value, borderRadius: BorderRadius.circular(16)),
+                  decoration: BoxDecoration(color: c.dark ? Colors.white : c.value, borderRadius: BorderRadius.circular(16)),
                   child: Image.asset(shop.logoAsset, fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox()),
                 ),
                 const SizedBox(width: 14),
