@@ -1,5 +1,5 @@
 /// Preview pictures of «ثبّت التطبيق» for مجوهرات الجود: the pill on the
-/// sign-in screen, the row in Settings, and the calm steps sheet of each
+/// sign-in screen (no row in Settings), and the calm steps sheet of each
 /// device (iPhone, iPad, Mac Safari). Nothing moves, nothing points.
 /// Skipped in the normal run; generate with:
 ///
@@ -161,16 +161,14 @@ void main() {
     await pump(t, const LoginScreen(), role: null, dark: true);
     await save(t, '02_signin_pill_dark');
   });
-  testWidgets('settings row', (t) async {
+  testWidgets('settings has no install row', (t) async {
     InstallButtons.debugWay = InstallWay.iphoneShare;
     await pump(t, const Scaffold(body: SettingsScreen()), size: const Size(390, 1500));
     for (final e in find.byKey(const ValueKey('groupHeader_app')).evaluate().toList()) {
       (e.widget as GestureDetector).onTap!();
     }
     await _settle(t);
-    await t.scrollUntilVisible(find.text('ثبّت التطبيق'), 200, scrollable: find.byType(Scrollable).first);
-    await _settle(t);
-    await save(t, '03_settings_row');
+    expect(find.text('ثبّت التطبيق'), findsNothing);
   });
   Widget sheet(InstallWay w) => Align(alignment: Alignment.bottomCenter, child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 460), child: InstallGuide(way: w)));
   Widget dialog(InstallWay w) => Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: InstallGuide(way: w, inSheet: false)));
