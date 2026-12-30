@@ -1167,7 +1167,9 @@ class PayLineRow extends StatelessWidget {
     final row = Row(
         children: [
           Expanded(
-            flex: 13,
+            // A step more for the method beside the lira market's fixed
+            // currency box, so «شام كاش» stays whole on a 360 dp phone.
+            flex: HomeShop.saudi && !LocalCur.saudi ? 14 : 13,
             child: line.isChange
                 ? Padding(
                     padding: const EdgeInsetsDirectional.only(start: 4),
