@@ -19,13 +19,19 @@ bool get liraLeftOn => HomeShop.saudi;
 /// number; «جديدة» / «قديمة» go with the symbol.
 final _liraRe = RegExp('((?:[\u2212+-] ?)?(?:[0-9][0-9,.]*|${RegExp.escape(NumMask.text)}))[ \u00A0](ل\\.س(?: جديدة| قديمة)?)');
 
+/// [sym] in its own right-to-left isolate: an Arabic letter before the
+/// digits would make them Arabic numbers and swap the two. The number that
+/// follows starts with a full-size space.
+String liraSymIsolated(String sym) => '\u2067$sym\u2069';
+
 /// True when [text] holds a lira amount [liraLeftSpans] would turn.
 bool hasLira(String text) => liraLeftOn && _liraRe.hasMatch(text);
 
 /// [text] with every «N ل.س» drawn as «ل.س N», the symbol small
 /// ([liraSymFactor] of [size]) in [symColor], or null when off or when there
-/// is no lira amount. Each amount sits in a left-to-right isolate, so the
-/// symbol is on the left in any paragraph direction.
+/// is no lira amount. Each amount sits in a left-to-right isolate (the
+/// symbol in a right-to-left one), so the symbol is on the left in any
+/// paragraph direction.
 /// [always] skips the [liraLeftOn] check (the invoice looks of the Saudi
 /// base, drawn without the app around them).
 List<InlineSpan>? liraLeftSpans(String text, {required double size, required Color symColor, bool always = false}) {
@@ -39,8 +45,8 @@ List<InlineSpan>? liraLeftSpans(String text, {required double size, required Col
     if (m.start > at) out.add(TextSpan(text: text.substring(at, m.start)));
     out
       ..add(const TextSpan(text: '\u2066'))
-      ..add(TextSpan(text: '${m.group(2)} ', style: sym))
-      ..add(TextSpan(text: m.group(1)))
+      ..add(TextSpan(text: liraSymIsolated(m.group(2)!), style: sym))
+      ..add(TextSpan(text: ' ${m.group(1)}'))
       ..add(const TextSpan(text: '\u2069'));
     at = m.end;
   }

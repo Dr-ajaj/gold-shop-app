@@ -44,8 +44,8 @@ class NumText extends StatelessWidget {
         liraUnit
             ? TextSpan(
                 children: [
-                  TextSpan(text: '$unit ', style: TextStyle(fontSize: size * liraSymFactor, fontWeight: FontWeight.w500, color: c.label, fontFamily: AppFonts.body)),
-                  TextSpan(text: text),
+                  TextSpan(text: liraSymIsolated(unit!), style: TextStyle(fontSize: size * liraSymFactor, fontWeight: FontWeight.w500, color: c.label, fontFamily: AppFonts.body)),
+                  TextSpan(text: ' $text'),
                 ],
               )
             : liraSpans != null

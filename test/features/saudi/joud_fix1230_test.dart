@@ -112,10 +112,10 @@ void main() {
       for (final w in texts) {
         // Drawn as «ل.س N» in a left-to-right isolate (2026-12-30, the
         // symbol small as on the home prices card).
-        final plain = w.textSpan!.toPlainText().replaceAll(RegExp('[\u2066\u2069]'), '');
+        final plain = w.textSpan!.toPlainText().replaceAll(RegExp('[\u2066\u2067\u2069]'), '');
         expect(RegExp(r'ل\.س (?:[−+-] ?)?[0-9★]').hasMatch(plain), isTrue, reason: plain);
         final spans = (w.textSpan! as TextSpan).children!.whereType<TextSpan>();
-        final sym = spans.firstWhere((s) => s.text?.startsWith('ل.س') ?? false);
+        final sym = spans.firstWhere((s) => s.text?.contains('ل.س') ?? false);
         expect(sym.style!.fontSize, lessThan(w.style!.fontSize! * .6));
       }
     });
