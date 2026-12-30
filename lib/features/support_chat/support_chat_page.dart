@@ -21,6 +21,7 @@ import '../chat/chat_kit.dart';
 import '../chat/chat_providers.dart';
 import '../settings/domain/dates.dart';
 import '../settings/widgets/kit.dart';
+import 'support_notice.dart';
 
 class SupportChatPage extends ConsumerStatefulWidget {
   const SupportChatPage({super.key, this.pane = false});
@@ -84,6 +85,7 @@ class _SupportGateState extends ConsumerState<SupportChatPage> {
     try {
       final s = await ref.read(supportSessionsProvider)!.state();
       if (mounted) setState(() => (_s = s, _error = null));
+      _tell(s);
     } on DataException catch (e) {
       if (mounted && (!quiet || _s == null)) setState(() => _error = e.messageAr);
     } finally {
@@ -97,11 +99,20 @@ class _SupportGateState extends ConsumerState<SupportChatPage> {
     try {
       final s = await f(ref.read(supportSessionsProvider)!);
       if (mounted) setState(() => (_s = s, _error = null));
+      _tell(s);
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// The notice of «قبول» elsewhere in the app follows this page; an open chat
+  /// on the screen counts as seen.
+  void _tell(SupportSession s) {
+    if (!mounted) return;
+    ref.read(supportWatchProvider.notifier).put(s);
+    if (s.status == SupportSessionStatus.active) ref.read(supportOpenedProvider.notifier).seen(s.id);
   }
 
   Future<void> _request() async {

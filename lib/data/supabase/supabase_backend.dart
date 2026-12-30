@@ -34,6 +34,7 @@ import '../support_chat/mic_recorder.dart';
 import '../support_consent/support_consent.dart';
 import '../support_chat/support_chat.dart';
 import '../support_chat/support_session.dart';
+import '../devices/device_help.dart';
 import '../sync/write_lock.dart';
 import '../watch.dart';
 import 'admin_backend.dart';
@@ -237,6 +238,7 @@ class SupabaseBackend {
     storage: SupabaseStorageService(this),
     supportChat: SupabaseSupportChat(this),
     supportSessions: HomeShop.saudi ? SupabaseSupportSessions(this) : null,
+    deviceHelp: HomeShop.saudi ? SupabaseDeviceHelp(this) : null,
     translator: SupabaseTranslator(this),
     chat: HomeShop.saudi ? SupabaseChat(this) : null,
     daySummary: HomeShop.saudi ? SupabaseDaySummary(this) : null,
@@ -1805,6 +1807,35 @@ class SupabaseSupportSessions implements SupportSessionService {
 
   @override
   Future<SupportSession> seen() => _rpc('support_chat_seen');
+}
+
+/// «اطلب الموافقة من الدعم» (v202): `device_help_state` / `device_help_request`
+/// for this session's device, which is still waiting (so no shop id).
+class SupabaseDeviceHelp implements DeviceHelpService {
+  SupabaseDeviceHelp(this.b);
+  final SupabaseBackend b;
+
+  Future<DeviceHelp> _rpc(String fn, [Map<String, Object?>? params]) async {
+    try {
+      final r = await b.client.rpc(fn, params: params);
+      return DeviceHelp.fromJson((r as Map).cast<String, Object?>());
+    } on sb.PostgrestException catch (e) {
+      throw switch (e.code) {
+        'PGRST202' || '42883' => const DataException('server', 'الخدمة لم تُفعَّل على الخادم بعد'),
+        '42501' => DataException.permission,
+        _ => deviceHelpError(e.hint),
+      };
+    } catch (e) {
+      if (e is DataException) rethrow;
+      throw const DataException('network', 'لا يوجد اتصال — حاول بعد قليل');
+    }
+  }
+
+  @override
+  Future<DeviceHelp> state() => _rpc('device_help_state');
+
+  @override
+  Future<DeviceHelp> request(String note) => _rpc('device_help_request', {'p_note': note.trim()});
 }
 
 /// The words of a chat in another language, through the shop's own `translate`

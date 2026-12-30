@@ -29,6 +29,7 @@ import 'package:gold_shop_app/features/sales/widgets/ui.dart' show showAppSheet;
 import 'package:gold_shop_app/features/storage/storage_page.dart';
 import 'package:gold_shop_app/features/storage/storage_providers.dart';
 import 'package:gold_shop_app/features/support_chat/support_chat_page.dart';
+import 'package:gold_shop_app/features/support_chat/support_notice.dart';
 import 'package:gold_shop_app/features/tools/locked_tool.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -149,6 +150,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final saudi = ref.watch(saudiModeProvider);
     // Devices are kept from the hub alone in the Saudi app (his word, 2026-12-27).
     final devices = isOwner && !saudi ? ref.watch(shopDevicesProvider).value : null;
+    final accepted = ref.watch(supportAcceptedProvider);
     final supportVisible = isOwner && (ref.watch(supportNumbersVisibleProvider).value ?? false);
     final canStorage = canSee && ref.watch(canManageStorageProvider);
     final storage = canStorage ? ref.watch(storageStatusProvider).value : null;
@@ -249,7 +251,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   chevron: false,
                 ),
               if (isOwner && ref.watch(supportChatProvider) != null)
-                _Row(Icons.chat_bubble_outline, tx('راسل الدعم', 'مراسلة الدعم'), () => tx('رسالة مباشرة للمطوّر', 'رسالة مباشرة إلى المطوّر'), () => _push(const SupportChatPage())),
+                _Row(
+                  Icons.chat_bubble_outline,
+                  tx('راسل الدعم', 'مراسلة الدعم'),
+                  () => accepted ? supportAcceptedText : tx('رسالة مباشرة للمطوّر', 'رسالة مباشرة إلى المطوّر'),
+                  () => _push(const SupportChatPage()),
+                  badge: accepted ? tr('مقبول') : null,
+                ),
             ]),
             _Group('app', tr('التطبيق'), [
               // The Saudi base app: the currency also picks the market (§74).
