@@ -169,7 +169,7 @@ class OrderCard extends StatelessWidget {
     final (bg, fg) = switch (o.status) {
       OrderStatus.fresh => (c.soft, c.value),
       OrderStatus.atWorkshop => (c.soft, c.primaryPress),
-      OrderStatus.ready => (const Color(0xFFE5EAD9), c.ok),
+      OrderStatus.ready => (c.paidBg, c.ok),
       OrderStatus.delivered => (c.soft, c.label),
     };
     final card = Container(
@@ -187,7 +187,7 @@ class OrderCard extends StatelessWidget {
           Row(children: [
             Expanded(child: Text(o.title, style: TextStyle(fontWeight: FontWeight.w700, color: c.text))),
             if (late) ...[
-              Badge2('متأخر', bg: const Color(0xFFF3E3D6), fg: c.danger),
+              Badge2('متأخر', bg: c.debtBg, fg: c.danger),
               const SizedBox(width: 6),
             ],
             Badge2(o.status.label, bg: bg, fg: fg),

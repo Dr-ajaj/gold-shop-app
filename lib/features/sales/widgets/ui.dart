@@ -64,7 +64,7 @@ class NetText extends StatelessWidget {
           c,
           size: size,
           weight: FontWeight.w500,
-        ).copyWith(color: value < 0 && !NumMask.on ? negColor : c.value, height: 1.25), // no sign hint while hidden
+        ).copyWith(color: value < 0 && !NumMask.on ? (c.dark ? c.danger : negColor) : c.value, height: 1.25), // no sign hint while hidden
       ),
     );
   }
@@ -1168,15 +1168,15 @@ class _MonthPickerState extends State<_MonthPicker> {
                         child: Container(
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: sel ? c.value : c.bg,
+                            color: sel ? c.ink : c.bg,
                             borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: sel ? c.value : c.line, width: .5),
+                            border: Border.all(color: sel ? c.ink : c.line, width: .5),
                           ),
                           child: Text(
                             monthsAr[m - 1],
                             style: TextStyle(
                               fontSize: 13,
-                              color: sel ? const Color(0xFFF7F3ED) : c.value,
+                              color: sel ? c.onInk : c.value,
                               fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
                             ),
                           ),

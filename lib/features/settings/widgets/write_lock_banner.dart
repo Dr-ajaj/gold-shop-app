@@ -61,7 +61,7 @@ class _WriteLockBannerState extends ConsumerState<WriteLockBanner> with WidgetsB
       children: [
         Material(
           key: const ValueKey('writeLockBanner'),
-          color: c.value,
+          color: c.dark ? c.soft : c.value,
           child: SafeArea(
             bottom: false,
             child: Padding(
@@ -70,7 +70,7 @@ class _WriteLockBannerState extends ConsumerState<WriteLockBanner> with WidgetsB
                 children: [
                   Icon(switch (reason) { WriteLockReason.outdated => Icons.system_update_alt_rounded, WriteLockReason.devAccess => Icons.lock_outline_rounded, _ => Icons.wifi_off_rounded }, size: 18, color: c.primary),
                   const SizedBox(width: 8),
-                  Expanded(child: Text(reason.messageAr, style: TextStyle(color: c.bg, fontSize: 13, height: 1.4))),
+                  Expanded(child: Text(reason.messageAr, style: TextStyle(color: c.dark ? c.text : c.bg, fontSize: 13, height: 1.4))),
                 ],
               ),
             ),

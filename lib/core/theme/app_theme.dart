@@ -51,7 +51,7 @@ TextStyle numberStyle(ShopColors c, {double size = 18, FontWeight weight = FontW
 
 ThemeData buildTheme(ShopColors c) {
   final scheme = ColorScheme(
-    brightness: Brightness.light,
+    brightness: c.dark ? Brightness.dark : Brightness.light,
     primary: c.primary,
     onPrimary: c.onPrimary,
     secondary: c.primaryPress,
@@ -65,14 +65,14 @@ ThemeData buildTheme(ShopColors c) {
   );
   final base = ThemeData(
     useMaterial3: true,
-    colorScheme: scheme,
+    colorScheme: c.dark ? _darkScheme(scheme, c) : scheme,
     fontFamily: AppFonts.body,
     scaffoldBackgroundColor: c.bg,
     splashFactory: NoSplash.splashFactory,
     pageTransitionsTheme: slidePageTransitionsTheme,
   );
   final heading = TextStyle(fontFamily: AppFonts.heading, color: c.value, fontWeight: FontWeight.w700);
-  return base.copyWith(
+  final theme = base.copyWith(
     extensions: [ShopTokens(c)],
     textTheme: base.textTheme
         .apply(bodyColor: c.text, displayColor: c.value)
@@ -139,9 +139,44 @@ ThemeData buildTheme(ShopColors c) {
     dividerTheme: DividerThemeData(color: c.line, thickness: .5, space: 1),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: c.text,
-      contentTextStyle: const TextStyle(fontFamily: AppFonts.body, color: Colors.white),
+      // Dark words on the light bar in the dark looks.
+      contentTextStyle: TextStyle(fontFamily: AppFonts.body, color: c.dark ? c.bg : Colors.white),
       behavior: SnackBarBehavior.floating,
       shape: const StadiumBorder(),
     ),
   );
+  if (!c.dark) return theme;
+  // «غروب» / «ليلي»: the parts Material draws by itself get the dark cards
+  // and readable words. The light look above stays as it was.
+  return theme.copyWith(
+    dialogTheme: DialogThemeData(
+      backgroundColor: c.card,
+      surfaceTintColor: Colors.transparent,
+      titleTextStyle: heading.copyWith(fontSize: 18),
+      contentTextStyle: TextStyle(fontFamily: AppFonts.body, fontSize: 15, height: 1.5, color: c.text),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(backgroundColor: c.card, surfaceTintColor: Colors.transparent, modalBackgroundColor: c.card),
+    popupMenuTheme: PopupMenuThemeData(color: c.card, surfaceTintColor: Colors.transparent, textStyle: TextStyle(fontFamily: AppFonts.body, fontSize: 14, color: c.text)),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: c.primary)),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: c.primary, linearTrackColor: c.soft, circularTrackColor: c.soft),
+    iconTheme: IconThemeData(color: c.value),
+    listTileTheme: ListTileThemeData(textColor: c.text, iconColor: c.value),
+    datePickerTheme: DatePickerThemeData(backgroundColor: c.card, surfaceTintColor: Colors.transparent, headerBackgroundColor: c.ink, headerForegroundColor: c.onInk),
+    textSelectionTheme: TextSelectionThemeData(cursorColor: c.primary, selectionColor: c.primary.withValues(alpha: .35), selectionHandleColor: c.primary),
+  );
 }
+
+ColorScheme _darkScheme(ColorScheme s, ShopColors c) => s.copyWith(
+  // Menus, pickers and the date dialog draw on these.
+  surfaceContainerLowest: c.card,
+  surfaceContainerLow: c.card,
+  surfaceContainer: c.card,
+  surfaceContainerHigh: c.card,
+  onSurfaceVariant: c.label,
+  primaryContainer: c.soft,
+  onPrimaryContainer: c.value,
+  secondaryContainer: c.soft,
+  onSecondaryContainer: c.value,
+  surfaceTint: Colors.transparent,
+);

@@ -6,6 +6,7 @@ import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/providers.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/data/sync/app_look.dart';
 import 'package:gold_shop_app/features/devices/devices_page.dart';
 import 'package:gold_shop_app/features/admin/admin_screen.dart';
 import 'package:gold_shop_app/features/pieces/pieces_page.dart';
@@ -31,6 +32,7 @@ import 'pages/stock_page.dart';
 import 'pages/zakat_page.dart';
 import 'settings_providers.dart';
 import 'widgets/kit.dart';
+import 'widgets/look_button.dart';
 
 /// الإعدادات tab: three collapsed groups (أدوات المحل / الأمان والفريق / التطبيق).
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -105,6 +107,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final branches = watchBranches(ref);
     final today = ref.watch(todayProvider);
     final lock = ref.watch(appLockProvider);
+    final look = ref.watch(appLookProvider);
 
     // Only subscribe to the data the groups need once the user may see them.
     final opening = canSee ? ref.watch(stockOpeningProvider).value ?? const <int, double>{} : const <int, double>{};
@@ -176,6 +179,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 _Row(Icons.chat_bubble_outline, tx('راسل الدعم', 'مراسلة الدعم'), () => accepted ? supportAcceptedText : tx('رسالة مباشرة للمطوّر', 'رسالة مباشرة إلى المطوّر'), () => _push(const SupportChatPage()), badge: accepted ? 'مقبول' : null),
             ]),
             _Group('app', 'التطبيق', [
+              // «الشكل»: the button steps through the looks; the row itself
+              // asks about following the device.
+              _Row(
+                Icons.light_mode_outlined,
+                'الشكل',
+                () => 'اضغط هنا للمزامنة مع نظام الجهاز',
+                () => showLookSyncSheet(context),
+                trailing: LookButton(look: look, onTap: () => AppLookChoice.step(look)),
+                chevron: false,
+                subLines: 2,
+              ),
               if (LocalCur.showcase) _Row(Icons.payments_outlined, 'العملة', () => DispCur.cur.labelAr, _pickCurrency),
               _Row(Icons.sell_outlined, tx('الأسعار ومصدرها', 'الأسعار'), () => autoPrices ? tx('الذهب: الليرة اليوم · الصرف: الليرة الآن', 'تحديث تلقائي') : 'إدخال يدوي', () => _push(const PricesPage())),
               if (canStorage)
@@ -199,7 +213,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   width: 64,
                   height: 64,
                   padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(color: c.value, borderRadius: BorderRadius.circular(16)),
+                  decoration: BoxDecoration(color: c.dark ? c.soft : c.value, borderRadius: BorderRadius.circular(16)),
                   child: Image.asset(shop.logoAsset, fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox()),
                 ),
                 const SizedBox(width: 14),
@@ -283,7 +297,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 }
 
 class _Row {
-  const _Row(this.icon, this.title, this.sub, this.onTap, {this.badge, this.trailing, this.chevron = true, this.locked = false});
+  const _Row(this.icon, this.title, this.sub, this.onTap, {this.badge, this.trailing, this.chevron = true, this.locked = false, this.subLines = 1});
   final IconData icon;
   final String title;
   final String Function() sub;
@@ -291,6 +305,7 @@ class _Row {
   final String? badge;
   final Widget? trailing;
   final bool chevron;
+  final int subLines;
 
   /// Closed by the shop's plan: small tilted lock on the icon (as the shop
   /// tools), a tap only says so.
@@ -385,6 +400,7 @@ class _GroupTile extends StatelessWidget {
                           leading: LockBadge(locked: r.locked, child: IconBox(r.icon)),
                           title: r.title,
                           subtitle: r.sub(),
+                          subtitleLines: r.subLines,
                           trailing: r.trailing ?? (r.badge == null ? null : TagPill(r.badge!, kind: TagKind.paid)),
                           chevron: r.chevron,
                           onTap: r.onTap,

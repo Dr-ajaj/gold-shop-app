@@ -69,10 +69,10 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
         selected: on,
         onSelected: (_) => tap(),
         showCheckmark: false,
-        selectedColor: c.value,
+        selectedColor: c.ink,
         backgroundColor: c.card,
         side: BorderSide(color: c.line, width: .5),
-        labelStyle: TextStyle(fontSize: 13, color: on ? const Color(0xFFF7F3ED) : c.value),
+        labelStyle: TextStyle(fontSize: 13, color: on ? c.onInk : c.value),
         shape: const StadiumBorder(),
       ),
     );
@@ -127,9 +127,9 @@ class _LogLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.shop;
     final (bg, fg) = switch (entry.action) {
-      ActivityAction.add => (const Color(0xFFE5EAD9), c.ok),
+      ActivityAction.add => (c.paidBg, c.ok),
       ActivityAction.edit => (c.soft, c.value),
-      ActivityAction.delete => (const Color(0xFFF3E3D6), c.danger),
+      ActivityAction.delete => (c.debtBg, c.danger),
       _ => (c.soft, c.label),
     };
     final glyph = switch (entry.action) {

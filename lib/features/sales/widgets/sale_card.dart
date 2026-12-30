@@ -62,7 +62,7 @@ class SaleCard extends ConsumerWidget {
                 ),
                 const SizedBox(width: 8),
                 if (s.isReturned) ...[
-                  Badge2('مرتجع', key: const ValueKey('returnedTag'), bg: const Color(0xFFF3E3D6), fg: const Color(0xFF6B2E1F)),
+                  Badge2('مرتجع', key: const ValueKey('returnedTag'), bg: context.shop.debtBg, fg: context.shop.debtFg),
                   const SizedBox(width: 6),
                 ],
                 if (s.exchangeId != null) ...[Badge2(tx('تبديل', 'استبدال')), const SizedBox(width: 6)],
@@ -203,8 +203,8 @@ class _CustomerLine extends ConsumerWidget {
           ),
           if (debt != null)
             debt.isPaid
-                ? Badge2('تم السداد', bg: const Color(0xFFE5EAD9), fg: c.ok)
-                : Badge2(tx('باقي ${DispCur.money(debt.remainingUsd)}', 'المتبقي ${DispCur.money(debt.remainingUsd)}'), bg: const Color(0xFFF3E3D6), fg: const Color(0xFF6B2E1F)),
+                ? Badge2('تم السداد', bg: c.paidBg, fg: c.ok)
+                : Badge2(tx('باقي ${DispCur.money(debt.remainingUsd)}', 'المتبقي ${DispCur.money(debt.remainingUsd)}'), bg: context.shop.debtBg, fg: context.shop.debtFg),
         ],
       ),
     );

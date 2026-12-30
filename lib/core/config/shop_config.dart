@@ -21,17 +21,33 @@ class ShopColors {
     required this.danger,
     required this.ok,
     Color? onPrimary,
+    this.dark = false,
     // ignore: prefer_initializing_formals
   }) : _onPrimary = onPrimary;
 
   final Color bg, card, line, text, label, value, primary, primaryPress, soft, danger, ok;
   final Color? _onPrimary;
 
+  /// «غروب» and «ليلي»: light words on dark cards.
+  final bool dark;
+
+  /// Fill of the dark pills and boxes (karat pill, icon boxes): the dark brown
+  /// [value] by day, the gold [primary] in the dark looks.
+  Color get ink => dark ? primary : value;
+
+  /// Words and icons on [ink].
+  Color get onInk => dark ? onPrimary : const Color(0xFFF7F3ED);
+
+  /// «دين» / «مرتجع» and «مدفوع» tags, and the warning boxes.
+  Color get debtBg => dark ? const Color(0xFF52271F) : const Color(0xFFF3E3D6);
+  Color get debtFg => dark ? const Color(0xFFF6CBB8) : const Color(0xFF6B2E1F);
+  Color get paidBg => dark ? const Color(0xFF2F3D26) : const Color(0xFFE5EAD9);
+
   /// Text / icons on [primary] (the shop palette uses [text]; a seasonal
   /// palette with a dark primary sets white).
   Color get onPrimary => _onPrimary ?? text;
 
-  ShopColors copyWith({Color? bg, Color? card, Color? line, Color? text, Color? label, Color? value, Color? primary, Color? primaryPress, Color? soft, Color? danger, Color? ok, Color? onPrimary}) => ShopColors(
+  ShopColors copyWith({Color? bg, Color? card, Color? line, Color? text, Color? label, Color? value, Color? primary, Color? primaryPress, Color? soft, Color? danger, Color? ok, Color? onPrimary, bool? dark}) => ShopColors(
     bg: bg ?? this.bg,
     card: card ?? this.card,
     line: line ?? this.line,
@@ -44,6 +60,7 @@ class ShopColors {
     danger: danger ?? this.danger,
     ok: ok ?? this.ok,
     onPrimary: onPrimary ?? _onPrimary,
+    dark: dark ?? this.dark,
   );
 
   /// Colour-by-colour blend (theme switch animation).
@@ -62,6 +79,7 @@ class ShopColors {
       danger: l(a.danger, b.danger),
       ok: l(a.ok, b.ok),
       onPrimary: (a._onPrimary == null && b._onPrimary == null) ? null : l(a.onPrimary, b.onPrimary),
+      dark: t < .5 ? a.dark : b.dark,
     );
   }
 
@@ -86,6 +104,40 @@ class ShopColors {
 
   /// Ivory palette of customer #1 (fallback).
   static final ivory = ShopColors.fromJson(const {});
+
+  /// «غروب»: dark burnt burgundy (solid, no gradients).
+  static const dusk = ShopColors(
+    dark: true,
+    bg: Color(0xFF2A0F16),
+    card: Color(0xFF36151E),
+    line: Color(0xFF592A34),
+    soft: Color(0xFF431C26),
+    text: Color(0xFFF4E7E2),
+    label: Color(0xFFC9A8A6),
+    value: Color(0xFFEFD3AE),
+    primary: Color(0xFFD4AF5A),
+    primaryPress: Color(0xFFC29C48),
+    danger: Color(0xFFF0907A),
+    ok: Color(0xFFA9C77C),
+    onPrimary: Color(0xFF2A0F16),
+  );
+
+  /// «ليلي»: charcoal.
+  static const night = ShopColors(
+    dark: true,
+    bg: Color(0xFF1E1D1B),
+    card: Color(0xFF282624),
+    line: Color(0xFF3D3A36),
+    soft: Color(0xFF33302D),
+    text: Color(0xFFF3EEE6),
+    label: Color(0xFFB8AFA3),
+    value: Color(0xFFE9E2D6),
+    primary: Color(0xFFD4AF5A),
+    primaryPress: Color(0xFFB8963F),
+    danger: Color(0xFFE58A75),
+    ok: Color(0xFF9DBF6E),
+    onPrimary: Color(0xFF1E1D1B),
+  );
 }
 
 /// White-label config loaded from `shops/<SHOP>/shop.json`.
