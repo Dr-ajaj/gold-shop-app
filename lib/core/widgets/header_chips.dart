@@ -1,3 +1,5 @@
+import 'package:gold_shop_app/features/support_chat/support_chat_page.dart';
+import 'package:gold_shop_app/features/support_chat/support_notice.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -66,10 +68,16 @@ class AccountChip extends ConsumerWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircleAvatar(
-                radius: 11,
-                backgroundColor: c.value,
-                child: Text(u.initial, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFF7F3ED))),
+              Badge(
+                key: const ValueKey('supportDot'),
+                isLabelVisible: ref.watch(supportAcceptedProvider),
+                backgroundColor: c.danger,
+                smallSize: 9,
+                child: CircleAvatar(
+                  radius: 11,
+                  backgroundColor: c.value,
+                  child: Text(u.initial, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFF7F3ED))),
+                ),
               ),
               const SizedBox(width: 6),
               Flexible(child: Text(u.displayName, overflow: TextOverflow.ellipsis, maxLines: 1)),
@@ -81,22 +89,27 @@ class AccountChip extends ConsumerWidget {
   }
 }
 
-Future<void> showAccountSheet(BuildContext context) => isDesktopLayout(context)
+Future<void> showAccountSheet(BuildContext context) {
+  // Pages of the sheet open in the tab, beside the panel or above the bar.
+  final tab = Navigator.of(context);
+  return isDesktopLayout(context)
     ? showDesktopDialog<void>(
         context,
         background: context.shop.card,
         closeButton: false,
-        builder: (_) => const Padding(padding: EdgeInsets.only(top: 24), child: _AccountSheet()),
+        builder: (_) => Padding(padding: const EdgeInsets.only(top: 24), child: _AccountSheet(tab)),
       )
     : showModalBottomSheet<void>(
         context: context,
         showDragHandle: true,
         backgroundColor: context.shop.card,
-        builder: (_) => const _AccountSheet(),
+        builder: (_) => _AccountSheet(tab),
       );
+}
 
 class _AccountSheet extends ConsumerStatefulWidget {
-  const _AccountSheet();
+  const _AccountSheet(this.tab);
+  final NavigatorState tab;
   @override
   ConsumerState<_AccountSheet> createState() => _AccountSheetState();
 }
@@ -111,7 +124,8 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
     final c = context.shop;
     if (u == null) return const SizedBox(height: 80);
     return SafeArea(
-      child: Padding(
+      // With the row of «الدعم الفني» a short screen scrolls it.
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -144,6 +158,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
             ),
             if (sync != null) ...[const SizedBox(height: 16), const SyncChip(expand: true)],
             const SizedBox(height: 16),
+            _SupportAcceptedRow(widget.tab),
             AccountCard(email: u.email),
             const SizedBox(height: 4),
             PillButton(
@@ -164,6 +179,32 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// «تم قبول طلبك، تفضل إلى المحادثة» while an accepted chat is not opened yet.
+class _SupportAcceptedRow extends ConsumerWidget {
+  const _SupportAcceptedRow(this.tab);
+  final NavigatorState tab;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(supportAcceptedProvider)) return const SizedBox.shrink();
+    final c = context.shop;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: ListTile(
+        key: const ValueKey('supportAccepted'),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+        shape: StadiumBorder(side: BorderSide(color: c.primary, width: .8)),
+        leading: Badge(smallSize: 9, backgroundColor: c.danger, child: Icon(Icons.support_agent_rounded, color: c.primary)),
+        title: Text(supportAcceptedText, style: TextStyle(color: c.value, fontWeight: FontWeight.w700, fontSize: 14)),
+        onTap: () {
+          Navigator.of(context).pop();
+          tab.push(MaterialPageRoute<void>(builder: (_) => const SupportChatPage()));
+        },
       ),
     );
   }
