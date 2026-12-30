@@ -2,23 +2,23 @@
   "shop": "dar_dahab",
   "name_ar": "دار دهب",
   "name_en": "Dar Dahab",
-  "version": "1.3.31",
-  "build": 45,
+  "version": "1.3.32",
+  "build": 46,
   "min_build": 14,
   "required": false,
-  "date": "2026-12-30T11:59:45Z",
+  "date": "2026-12-30T22:26:49Z",
   "release_page": "https://dr-ajaj.github.io/dardahab/",
   "page_url": "https://dr-ajaj.github.io/dardahab/",
   "sidestore_source": "https://dr-ajaj.github.io/dardahab/sidestore-source.json",
   "platforms": {
     "android": {
-      "version": "1.3.31",
-      "display_version": "1.3.31",
-      "build": 45,
+      "version": "1.3.32",
+      "display_version": "1.3.32",
+      "build": 46,
       "min_build": 38,
-      "url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.31.apk",
-      "size": 82408767,
-      "sha256": "c90cb27c686f4e2612bfd43ccf607f679d08a2b53b45492c85c70311d826a09e"
+      "url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.32.apk",
+      "size": 82458063,
+      "sha256": "227eeefaa47e3bad55aa13f5a3f739e3fa3298923a133e813b7f8ab2add3c699"
     },
     "ios": {
       "version": "1.3.12",
@@ -29,20 +29,20 @@
       "size": 11959922
     },
     "windows": {
-      "version": "1.3.31",
-      "display_version": "1.3.31",
-      "build": 45,
+      "version": "1.3.32",
+      "display_version": "1.3.32",
+      "build": 46,
       "min_build": 38,
-      "url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.31-setup.exe",
-      "installer_url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.31-setup.exe",
-      "zip_url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.31-windows.zip",
-      "size": 16476494,
-      "sha256": "a75b88abaff81bf90ed0a418e00b2111016a49a3dacfc7584522c10557ac5b33"
+      "url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.32-setup.exe",
+      "installer_url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.32-setup.exe",
+      "zip_url": "https://dr-ajaj.github.io/dardahab/dl/dar_dahab-1.3.32-windows.zip",
+      "size": 16490779,
+      "sha256": "081c170c4318e36f5dc8b751d336218e77897ca6c49703f881484226415aa74f"
     },
     "web": {
-      "version": "1.3.31",
-      "display_version": "1.3.31",
-      "build": 45,
+      "version": "1.3.32",
+      "display_version": "1.3.32",
+      "build": 46,
       "min_build": 38,
       "url": "https://dr-ajaj.github.io/dardahab/app/"
     }
