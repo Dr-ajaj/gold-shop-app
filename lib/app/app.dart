@@ -16,6 +16,7 @@ import 'package:gold_shop_app/core/theme/seasonal/liberation_ribbon.dart';
 import 'package:gold_shop_app/core/theme/seasonal/snow_overlay.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart' show buildTheme;
 import 'package:gold_shop_app/core/theme/theme_reveal.dart';
+import 'package:gold_shop_app/features/install/install_hint.dart';
 import 'package:gold_shop_app/data/sync/app_theme_choice.dart' show darkThemeProvider;
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 import 'package:gold_shop_app/data/contracts.dart' show HomeShop, Terms;
@@ -131,7 +132,7 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
       builder: (context, child) => Directionality(
         textDirection: appDirection,
         // The Saudi base's text a step smaller (Dar Dahab: unchanged).
-        child: AppTextScale(child: ThemeReveal(child: SnowOverlay(
+        child: AppTextScale(child: ThemeReveal(child: InstallHint(child: SnowOverlay(
           enabled: seasonal == SeasonalTheme.winter,
           light: HomeShop.saudi,
           // «وضع الخصوصية»: ★★★ instead of business numbers for the
@@ -141,7 +142,7 @@ class _GoldShopAppState extends ConsumerState<GoldShopApp> with WidgetsBindingOb
               child: ForceUpdateGate(child: AppLockGate(child: SupportGate(child: LicenseGate(child: WriteLockBanner(child: StorageBanner(child: child!)))))),
             )),
           ),
-        ))),
+        )))),
       ),
     );
   }
