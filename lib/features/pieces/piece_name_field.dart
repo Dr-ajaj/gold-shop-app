@@ -8,6 +8,7 @@ import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:gold_shop_app/core/widgets/lira_text.dart';
 
 import 'piece_code.dart';
 import 'piece_form.dart';
@@ -157,7 +158,7 @@ class _PieceLines extends StatelessWidget {
       children: [
         Text(piece.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, height: 1.35, fontWeight: FontWeight.w700, color: c.text)),
         Text(tr('عيار {0} · {1} جم', [piece.karat, f2(piece.weight)]), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, height: 1.35, color: c.label)),
-        Text(price == null ? '—' : DispCur.money(price), maxLines: 1, overflow: TextOverflow.ellipsis, style: numberStyle(c, size: 13).copyWith(height: 1.35)),
+        LiraText(price == null ? '—' : DispCur.money(price), maxLines: 1, overflow: TextOverflow.ellipsis, style: numberStyle(c, size: 13).copyWith(height: 1.35)),
       ],
     );
   }

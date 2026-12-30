@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/layout/close_x.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/widgets/lira_text.dart';
 import 'package:gold_shop_app/data/providers.dart' show todayProvider;
 import 'package:gold_shop_app/features/sales/widgets/day_picker_dialog.dart';
 import 'package:gold_shop_app/features/tools/locked_tool.dart' show LockBadge, PressBounce;
@@ -265,7 +266,7 @@ class Kv extends StatelessWidget {
             Expanded(child: Text(label, style: TextStyle(fontSize: 14, color: c.label))),
             const SizedBox(width: 8),
             Flexible(
-              child: Text(
+              child: LiraText(
                 value,
                 textDirection: numeric ? TextDirection.ltr : null,
                 textAlign: endSide,
@@ -292,7 +293,7 @@ class Badge2 extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(color: bg ?? c.soft, borderRadius: BorderRadius.circular(20)),
-      child: Text(text, style: TextStyle(fontSize: 13, color: fg ?? c.value, height: 1.6)),
+      child: LiraText(text, style: TextStyle(fontSize: 13, color: fg ?? c.value, height: 1.6), symColor: fg),
     );
   }
 }
@@ -305,7 +306,7 @@ class SmallText extends StatelessWidget {
   final Color? color;
   final bool bold;
   @override
-  Widget build(BuildContext context) => Text(
+  Widget build(BuildContext context) => LiraText(
     text,
     style: TextStyle(
       fontSize: size,

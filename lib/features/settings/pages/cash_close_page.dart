@@ -4,6 +4,7 @@ import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:gold_shop_app/core/widgets/lira_text.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 import 'package:gold_shop_app/features/workshop/workshop_books.dart';
 import 'package:gold_shop_app/features/workshop/workshop_providers.dart';
@@ -113,7 +114,7 @@ class _CashClosePageState extends ConsumerState<CashClosePage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     DateField(label: tr('اليوم'), value: _date, onChanged: _setDate, last: DateTime.parse(ref.watch(todayProvider))),
-                    Text(tr('{0} · {1} عملية · المجموع {2}', [dayNameAr(_date), fCount(day.length), LocalCur.money(total)]), style: TextStyle(fontSize: 13, color: c.primaryPress, fontWeight: FontWeight.w700)),
+                    LiraText(tr('{0} · {1} عملية · المجموع {2}', [dayNameAr(_date), fCount(day.length), LocalCur.money(total)]), style: TextStyle(fontSize: 13, color: c.primaryPress, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
                     Text(tx('المفروض لكل طريقة دفع وعملة (من دفعات مبيعات اليوم ودفعات السداد، بعد خصم الباقي للزبون والمشتريات والمصاريف)', 'المتوقع لكل طريقة دفع وعملة (من دفعات مبيعات اليوم ودفعات السداد، بعد خصم المبلغ المُعاد للعميل والمشتريات والمصروفات)'), style: TextStyle(fontSize: 13, color: c.label)),
                   ],
@@ -289,7 +290,7 @@ class _BucketRowState extends State<_BucketRow> {
           children: [
             Flexible(child: Text(b.label, style: TextStyle(fontWeight: FontWeight.w700, color: c.value))),
             const SizedBox(width: 8),
-            Text(expText, textDirection: TextDirection.ltr, style: TextStyle(fontWeight: FontWeight.w700, color: c.value)),
+            LiraText(expText, textDirection: TextDirection.ltr, style: TextStyle(fontWeight: FontWeight.w700, color: c.value)),
           ],
         ),
         const SizedBox(height: 8),

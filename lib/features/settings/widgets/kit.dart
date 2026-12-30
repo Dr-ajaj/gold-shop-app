@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/layout/close_x.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/widgets/lira_text.dart';
 
 /// Wraps latin digits/symbols (LRE ... PDF) so they keep left-to-right order inside RTL text.
 String ltr(String s) => '\u202A$s\u202C';
@@ -223,7 +224,7 @@ class KvRow extends StatelessWidget {
         children: [
           Text(label, style: TextStyle(color: c.label, fontSize: 14)),
           Flexible(
-            child: Text(
+            child: LiraText(
               value,
               textAlign: TextAlign.end,
               style: TextStyle(color: valueColor ?? c.value, fontWeight: bold ? FontWeight.w700 : FontWeight.w500),
@@ -256,7 +257,7 @@ class HeroValue extends StatelessWidget {
         children: [
           Text(label, style: TextStyle(fontSize: 13, color: c.label)),
           const SizedBox(height: 2),
-          Text(value, textDirection: TextDirection.ltr, style: numberStyle(c, size: size).copyWith(color: negative && !NumMask.on ? c.danger : c.value)),
+          LiraText(value, textDirection: TextDirection.ltr, style: numberStyle(c, size: size).copyWith(color: negative && !NumMask.on ? c.danger : c.value)),
           if (caption != null) Text(caption!, style: TextStyle(fontSize: 12, color: c.label)),
         ],
       ),
@@ -282,7 +283,7 @@ class StatTile extends StatelessWidget {
         children: [
           Text(label, style: TextStyle(fontSize: 12, color: c.label)),
           const SizedBox(height: 2),
-          Text(value, style: numberStyle(c, size: 15).copyWith(color: negative && !NumMask.on ? c.danger : c.value)),
+          LiraText(value, style: numberStyle(c, size: 15).copyWith(color: negative && !NumMask.on ? c.danger : c.value)),
         ],
       ),
     );
@@ -382,9 +383,9 @@ class ListRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16)),
+                    LiraText(title, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 16)),
                     if (subtitle != null)
-                      Text(
+                      LiraText(
                         subtitle!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

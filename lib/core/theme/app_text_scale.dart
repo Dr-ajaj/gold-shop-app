@@ -2,11 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/data/models/home_shop.dart' show HomeShop;
 
-/// The Saudi base app's text, a step smaller and calmer, as Dar Dahab reads
-/// (owner, 2026-12-30). Every text keeps its own size times this one factor,
-/// so the sizes keep their ratios; the phone's own text size still applies
-/// on top. Dar Dahab (and every Syrian base app) stays at 1.
-const saudiTextScale = 0.92;
+/// The Saudi base app's text factor. The 0.92 step of 2026-12-30 was taken
+/// back by the owner the same day («الغي فكرة تصغير الخط»): every app reads
+/// at its own size (1). Kept as one place in case a size is picked later;
+/// the phone's own text size still applies.
+const saudiTextScale = 1.0;
 
 /// The factor of this app: [saudiTextScale] on the Saudi base, else 1.
 double get appTextScale => HomeShop.saudi ? saudiTextScale : 1;

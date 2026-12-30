@@ -9,6 +9,7 @@ import 'package:gold_shop_app/core/widgets/number_mask.dart' show HiddenDataCard
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/export/invoice_image.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:gold_shop_app/core/widgets/lira_text.dart';
 
 import '../sales/sales_providers.dart' show MainSegment, SaleFormRequest, mainSegmentProvider, saleFormProvider;
 import '../settings/widgets/kit.dart';
@@ -152,7 +153,7 @@ class CustomerDetailScreen extends ConsumerWidget {
                           if (d.isPaid)
                             TagPill(tr('مدفوع'), kind: TagKind.paid)
                           else ...[
-                            Text(DispCur.money(d.remainingUsd), style: const TextStyle(fontWeight: FontWeight.w700)),
+                            LiraText(DispCur.money(d.remainingUsd), style: const TextStyle(fontWeight: FontWeight.w700)),
                             if (role?.canRecordDebtPayments ?? false) ...[
                               const SizedBox(width: 8),
                               PillButton(tr('تم الدفع'), key: ValueKey('pay_${d.key}'), size: BtnSize.xs, onPressed: () => showDebtPaymentSheet(context, cust, d)),

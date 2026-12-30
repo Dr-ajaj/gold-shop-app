@@ -29,10 +29,10 @@ import 'zatca_qr.dart';
 
 String _brandLine(ShopConfig shop) => '${shop.nameAr} · ${shop.nameEn.toUpperCase()}';
 
-/// Invoice look of the Saudi base (مجوهرات الجود): the owner picks one of
-/// [DocStyle.classic] / [DocStyle.modern]; until then the current look.
+/// Invoice look of the Saudi base (مجوهرات الجود): the owner picked look A,
+/// [DocStyle.classic] (2026-12-30), for the single invoice and the basket.
 /// Dar Dahab always keeps [DocStyle.current].
-const DocStyle saudiBaseInvoiceStyle = DocStyle.current;
+const DocStyle saudiBaseInvoiceStyle = DocStyle.classic;
 
 /// The invoice look of [shop].
 DocStyle invoiceStyleOf(ShopConfig shop) => shop.saudiBase ? saudiBaseInvoiceStyle : DocStyle.current;

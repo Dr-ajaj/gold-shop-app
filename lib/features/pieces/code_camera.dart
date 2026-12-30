@@ -12,6 +12,8 @@ import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import 'camera_video_io.dart' if (dart.library.js_interop) 'camera_video_web.dart';
+
 typedef CodeCameraBuilder = Widget Function(ValueChanged<String> onCode);
 
 /// Null = no camera on this system (tests and previews override it).
@@ -28,8 +30,51 @@ class CodeCamera extends StatefulWidget {
   State<CodeCamera> createState() => _CodeCameraState();
 }
 
+/// The browser fix of the Saudi base (2026-12-30): the camera opens once the
+/// sheet stands still, and a video the page paused plays again. Dar Dahab
+/// keeps the scanner as it was.
+bool get _webFix => kIsWeb && HomeShop.saudi;
+
 class _CodeCameraState extends State<CodeCamera> {
+  Timer? _keep;
+  ModalRoute<Object?>? _route;
+  bool _asked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_webFix) _keep = Timer.periodic(const Duration(milliseconds: 600), (_) => resumeCameraVideos());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_webFix || _asked) return;
+    final r = ModalRoute.of(context);
+    final a = r?.animation;
+    if (a == null || a.status == AnimationStatus.completed) return _startSoon();
+    if (_route == null) {
+      _route = r;
+      a.addStatusListener(_settled);
+    }
+  }
+
+  void _settled(AnimationStatus s) {
+    if (s != AnimationStatus.completed) return;
+    _route?.animation?.removeStatusListener(_settled);
+    _startSoon();
+  }
+
+  void _startSoon() {
+    if (_asked) return;
+    _asked = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_camera.start().catchError((Object _) {}));
+    });
+  }
+
   late final _camera = MobileScannerController(
+    autoStart: !_webFix,
     // The kinds printed on tags, so the reader never settles for a stray one.
     formats: const [BarcodeFormat.qrCode, BarcodeFormat.dataMatrix, BarcodeFormat.code128, BarcodeFormat.code39, BarcodeFormat.code93, BarcodeFormat.ean13, BarcodeFormat.ean8, BarcodeFormat.upcA, BarcodeFormat.itf14],
   );
@@ -46,6 +91,8 @@ class _CodeCameraState extends State<CodeCamera> {
 
   @override
   void dispose() {
+    _keep?.cancel();
+    _route?.animation?.removeStatusListener(_settled);
     unawaited(_camera.dispose());
     super.dispose();
   }

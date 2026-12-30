@@ -3,6 +3,7 @@ import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:gold_shop_app/core/widgets/lira_text.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
 import '../sales/sale_form_logic.dart';
@@ -230,7 +231,7 @@ class _DebtPaymentFormState extends ConsumerState<_DebtPaymentForm> {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: Text(tx('الباقي: ${LocalCur.money(_remaining)}', tr('المتبقي: {0}', [LocalCur.money(_remaining)])), style: TextStyle(fontWeight: FontWeight.w700, color: c.value)),
+          child: LiraText(tx('الباقي: ${LocalCur.money(_remaining)}', tr('المتبقي: {0}', [LocalCur.money(_remaining)])), style: TextStyle(fontWeight: FontWeight.w700, color: c.value)),
         ),
         Field(
           label: tr('الدفعات'),

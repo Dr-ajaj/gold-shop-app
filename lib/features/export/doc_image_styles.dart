@@ -20,6 +20,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/config/shop_config.dart' show ShopColors;
 import '../../core/theme/app_theme.dart' show AppFonts;
 import 'doc_image.dart';
+import '../../core/widgets/lira_text.dart';
 
 /// Colours of a styled document, from the shop's light palette.
 class DocPalette {
@@ -55,9 +56,13 @@ class DocPalette {
 const double _w = 1080;
 
 TextPainter _tp(String text, double size, FontWeight weight, Color color, {double? maxWidth, int? maxLines, double? lineHeight, double spacing = 0}) {
+  // «ل.س» small on the left of its number (owner, 2026-12-30); these looks
+  // are the Saudi base's only.
+  final lira = liraLeftSpans(text, size: size, symColor: color, always: true);
   final p = TextPainter(
     text: TextSpan(
-      text: text,
+      text: lira == null ? text : null,
+      children: lira,
       style: TextStyle(
         fontFamily: AppFonts.body,
         fontFamilyFallback: const [AppFonts.heading, AppFonts.numbers],

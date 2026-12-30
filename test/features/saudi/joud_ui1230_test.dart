@@ -132,10 +132,11 @@ void main() {
       return MediaQuery.textScalerOf(t.element(find.text('نص'))).scale(20);
     }
 
-    testWidgets('Saudi base: every text times the one factor', (t) async {
+    testWidgets('Saudi base: the shrink is taken back (own size)', (t) async {
       HomeShop.saudi = true;
       addTearDown(() => HomeShop.saudi = false);
-      expect(await size(t), closeTo(20 * saudiTextScale, 1e-9));
+      expect(saudiTextScale, 1.0);
+      expect(await size(t), 20);
     });
 
     testWidgets('Dar Dahab: unchanged', (t) async {

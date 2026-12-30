@@ -6,6 +6,7 @@ import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:gold_shop_app/core/widgets/lira_text.dart';
 
 import 'piece_art.dart';
 import 'piece_logic.dart';
@@ -65,7 +66,7 @@ class PieceCard extends ConsumerWidget {
                   Text(piece.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.text)),
                   Text(tr('عيار {0} · {1} جم', [piece.karat, f2(piece.weight)]), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.label)),
                   const SizedBox(height: 2),
-                  Text(price == null ? '—' : DispCur.money(price), maxLines: 1, overflow: TextOverflow.ellipsis, style: numberStyle(c, size: 14)),
+                  LiraText(price == null ? '—' : DispCur.money(price), maxLines: 1, overflow: TextOverflow.ellipsis, style: numberStyle(c, size: 14)),
                   Text(tr('رقم {0}', [piece.number]), style: TextStyle(fontSize: 11, color: c.label)),
                 ],
               ),

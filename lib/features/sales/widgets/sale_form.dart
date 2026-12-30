@@ -15,6 +15,7 @@ import 'package:gold_shop_app/features/pieces/piece_code.dart' show TagData;
 import 'package:gold_shop_app/features/pieces/piece_name_field.dart';
 import 'package:gold_shop_app/features/pieces/piece_widgets.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:gold_shop_app/core/widgets/lira_text.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
 import '../entry_guard.dart';
@@ -1280,7 +1281,7 @@ class _SettleBox extends StatelessWidget {
         child: Row(
           children: [
             Expanded(child: Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.value))),
-            Text(
+            LiraText(
               LocalCur.money(back ? s.change : s.remaining),
               textDirection: TextDirection.ltr,
               style: numberStyle(c, size: 18).copyWith(color: due ? c.danger : c.value),
@@ -1308,7 +1309,7 @@ class _PieceRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(
+            child: LiraText(
               tx('القطعة $index${piece.note.isEmpty ? '' : ' · ${piece.note}'} · عيار ${piece.karat} · ${fw(piece.weight)} غ · ${LocalCur.money(piece.price)}', tr('القطعة {0}{1} · عيار {2} · {3} جم · {4}', [index, piece.note.isEmpty ? '' : ' · ${piece.note}', piece.karat, fw(piece.weight), LocalCur.money(piece.price)])),
               style: const TextStyle(fontSize: 13),
             ),

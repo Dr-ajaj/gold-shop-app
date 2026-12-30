@@ -5,6 +5,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
+import 'package:gold_shop_app/core/widgets/lira_text.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/showcase.dart' show saudiModeProvider;
 import 'package:gold_shop_app/features/purchases/purchases_providers.dart';
@@ -262,7 +263,7 @@ class MonthSummary extends ConsumerWidget {
               ],
             ),
           ),
-          Text(_money(usd, sign: sign), textDirection: TextDirection.ltr, style: numberStyle(c, size: 16, weight: FontWeight.w600).copyWith(color: usd < 0 && !NumMask.on ? negColor : c.value)),
+          LiraText(_money(usd, sign: sign), textDirection: TextDirection.ltr, style: numberStyle(c, size: 16, weight: FontWeight.w600).copyWith(color: usd < 0 && !NumMask.on ? negColor : c.value)),
         ],
       ),
     );
@@ -301,13 +302,13 @@ class MonthSummary extends ConsumerWidget {
           child: Row(
             children: [
               Expanded(child: Text(tr('الصافي'), style: TextStyle(fontSize: 17, color: c.value, fontWeight: FontWeight.w700))),
-              Text(_money(m.net), textDirection: TextDirection.ltr, style: numberStyle(c, size: 22, weight: FontWeight.w600).copyWith(color: m.net < 0 && !NumMask.on ? negColor : c.value)),
+              LiraText(_money(m.net), textDirection: TextDirection.ltr, style: numberStyle(c, size: 22, weight: FontWeight.w600).copyWith(color: m.net < 0 && !NumMask.on ? negColor : c.value)),
             ],
           ),
         ),
         if (books && workshopOpen && m.advancesHeld > 0) ...[
           const SizedBox(height: 10),
-          Text(
+          LiraText(
             tr('منها مدفوع مقدماً على طلبات لم تُسلَّم: {0} · ينتقل إلى المبيعات عند التسليم', [_money(m.advancesHeld)]),
             key: const ValueKey('monthAdvancesHeld'),
             textAlign: TextAlign.center,
@@ -329,12 +330,7 @@ class MonthSummary extends ConsumerWidget {
 
 
 /// The lira market on the Saudi base shows the month in lira (owner, 2026-12-28).
-String _money(double usd, {String sign = ''}) {
-  if (!(HomeShop.saudi && !AppMarket.saudi)) return '$sign${LocalCur.money(usd)}';
-  final s = DispCur.money(usd);
-  // «ل.س» on the left of the number, «ل.س 255,827» (owner, 2026-12-30);
-  // the sign stays with the number.
-  final sym = DispCur.sym;
-  if (DispCur.cur != DisplayCurrency.syp || Terms.english || !s.endsWith(' $sym')) return '$sign$s';
-  return '$sym $sign${s.substring(0, s.length - sym.length - 1)}';
-}
+String _money(double usd, {String sign = ''}) =>
+    // The lira amounts show «ل.س» small on the left ([LiraText], owner
+    // 2026-12-30); the sign stays with the number.
+    '$sign${HomeShop.saudi && !AppMarket.saudi ? DispCur.money(usd) : LocalCur.money(usd)}';

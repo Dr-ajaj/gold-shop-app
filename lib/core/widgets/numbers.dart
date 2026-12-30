@@ -4,6 +4,7 @@ import 'package:gold_core/gold_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/core/widgets/lira_text.dart';
 import 'package:gold_shop_app/data/providers.dart';
 
 /// Numbers are always laid out left-to-right in Montserrat (`.num`), even
@@ -34,10 +35,22 @@ class NumText extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.shop;
     final style = numberStyle(c, size: size, weight: weight).copyWith(color: color ?? c.value);
+    // Saudi base: «ل.س» small on the left of the number (owner, 2026-12-30).
+    final liraUnit = liraLeftOn && unit != null && unit!.startsWith(tr('ل.س'));
+    final liraSpans = liraLeftOn && unit == null ? liraLeftSpans(text, size: size, symColor: c.label) : null;
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Text.rich(
-        TextSpan(
+        liraUnit
+            ? TextSpan(
+                children: [
+                  TextSpan(text: '$unit ', style: TextStyle(fontSize: size * liraSymFactor, fontWeight: FontWeight.w500, color: c.label, fontFamily: AppFonts.body)),
+                  TextSpan(text: text),
+                ],
+              )
+            : liraSpans != null
+            ? TextSpan(children: liraSpans)
+            : TextSpan(
           text: text,
           children: [
             if (unit != null)

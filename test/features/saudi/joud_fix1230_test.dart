@@ -105,12 +105,18 @@ void main() {
       DispCur.rate = 1;
     });
 
-    testWidgets('Saudi base in the lira: every amount reads «ل.س 1,234»', (t) async {
+    testWidgets('Saudi base in the lira: every amount reads «ل.س 1,234», the symbol small', (t) async {
       await _pump(t, _syrian, const SingleChildScrollView(child: MonthSummary()));
-      final amounts = [for (final e in find.textContaining('ل.س').evaluate()) (e.widget as Text).data!];
-      expect(amounts, isNotEmpty);
-      for (final a in amounts) {
-        expect(a, startsWith('ل.س '), reason: a);
+      final texts = [for (final e in find.textContaining('ل.س').evaluate()) e.widget as Text];
+      expect(texts, isNotEmpty);
+      for (final w in texts) {
+        // Drawn as «ل.س N» in a left-to-right isolate (2026-12-30, the
+        // symbol small as on the home prices card).
+        final plain = w.textSpan!.toPlainText().replaceAll(RegExp('[\u2066\u2069]'), '');
+        expect(RegExp(r'ل\.س (?:[−+-] ?)?[0-9★]').hasMatch(plain), isTrue, reason: plain);
+        final spans = (w.textSpan! as TextSpan).children!.whereType<TextSpan>();
+        final sym = spans.firstWhere((s) => s.text?.startsWith('ل.س') ?? false);
+        expect(sym.style!.fontSize, lessThan(w.style!.fontSize! * .6));
       }
     });
 
