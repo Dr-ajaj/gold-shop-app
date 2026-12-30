@@ -11,7 +11,6 @@ import 'package:gold_shop_app/core/widgets/widgets.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/showcase.dart';
 import 'package:gold_shop_app/features/auth/device_help_box.dart';
-import 'package:gold_shop_app/features/install/install_button.dart' show InstallPill;
 
 /// Login gate (prototype `#login`): shimmering logo, Google button, e-mail
 /// form, muted Apple note. Nothing else of the app is reachable before this.
@@ -310,8 +309,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       child: Text(tr('الدخول بحساب Apple متاح بالنسخة المدفوعة'), textAlign: TextAlign.center, style: TextStyle(color: c.label, fontSize: 12)),
                     ),
                     ],
-                    // A browser tab of the Saudi base: put the app on the device.
-                    if (shop.saudiBase) const InstallPill(),
                   ] else ...[
                     Text(_signUp ? tr('إنشاء حساب') : tr('الدخول بالإيميل'), textAlign: TextAlign.center, style: h2),
                     const SizedBox(height: 14),

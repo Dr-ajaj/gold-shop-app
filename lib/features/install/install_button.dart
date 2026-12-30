@@ -112,57 +112,6 @@ abstract final class InstallButtons {
   }
 }
 
-/// The small pill under the sign-in buttons.
-class InstallPill extends StatelessWidget {
-  const InstallPill({super.key});
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([InstallEnv.promptReady, InstallEnv.installed]),
-    builder: (context, _) {
-      if (!InstallButtons.visible) return const SizedBox.shrink();
-      final c = context.shop;
-      final w = InstallButtons.way;
-      return Padding(
-        padding: const EdgeInsets.only(top: 18),
-        child: Center(
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              key: const ValueKey('installPill'),
-              borderRadius: BorderRadius.circular(999),
-              onTap: () => InstallButtons.start(context),
-              child: Ink(
-                height: 40,
-                padding: const EdgeInsetsDirectional.fromSTEB(8, 0, 18, 0),
-                decoration: BoxDecoration(
-                  color: c.card,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: c.primary.withValues(alpha: .75), width: 1),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 28,
-                      height: 28,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: c.primary.withValues(alpha: .16), shape: BoxShape.circle),
-                      child: Icon(w.computer ? Icons.install_desktop_rounded : Icons.install_mobile_rounded, size: 16, color: c.primaryPress),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(tr('ثبّت التطبيق على جهازك'), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: c.value)),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    },
-  );
-}
-
 /// One step of the guide: its words, and the small mark of the browser's
 /// button drawn inline after them (not a button itself).
 typedef InstallGuideStep = (String text, IconData? glyph);

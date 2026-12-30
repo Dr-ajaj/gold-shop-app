@@ -1,5 +1,5 @@
-/// Preview pictures of «ثبّت التطبيق» for مجوهرات الجود: the pill on the
-/// sign-in screen, the row in Settings, and the calm steps sheet of each
+/// Preview pictures of «ثبّت التطبيق» for مجوهرات الجود: the row in Settings
+/// (the sign-in pill was removed in 1.3.45), and the calm steps sheet of each
 /// device (iPhone, iPad, Mac Safari). Nothing moves, nothing points.
 /// Skipped in the normal run; generate with:
 ///
@@ -151,16 +151,6 @@ void main() {
     await _settle(t);
   }
 
-  testWidgets('sign-in pill light', (t) async {
-    InstallButtons.debugWay = InstallWay.iphoneShare;
-    await pump(t, const LoginScreen(), role: null);
-    await save(t, '01_signin_pill_light');
-  });
-  testWidgets('sign-in pill dark', (t) async {
-    InstallButtons.debugWay = InstallWay.prompt;
-    await pump(t, const LoginScreen(), role: null, dark: true);
-    await save(t, '02_signin_pill_dark');
-  });
   testWidgets('settings row', (t) async {
     InstallButtons.debugWay = InstallWay.iphoneShare;
     await pump(t, const Scaffold(body: SettingsScreen()), size: const Size(390, 1500));
