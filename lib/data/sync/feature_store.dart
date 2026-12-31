@@ -172,6 +172,12 @@ abstract final class Features {
   static const priceToday = 'price_today';
   static const weightSearch = 'weight_search';
 
+  /// «قيمة ذهبك الآن», «ذهب التعويض», «القطع الراكدة», «دراسة الجدوى»
+  /// (default-open in this shop).
+  static const wealth = 'wealth';
+  static const shield = 'shield';
+  static const expertEye = 'expert_eye';
+
   /// Keys open unless the server knows them and keeps them closed.
-  static const defaultOpen = {autoPrices, settingsTools, voiceSale, priceToday, weightSearch};
+  static const defaultOpen = {autoPrices, settingsTools, voiceSale, priceToday, weightSearch, wealth, shield, expertEye};
 }

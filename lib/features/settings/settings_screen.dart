@@ -1,3 +1,8 @@
+import 'package:gold_shop_app/features/diamond/diamond_page.dart';
+import 'package:gold_shop_app/features/diamond/study_page.dart';
+import 'package:gold_shop_app/features/diamond/wealth_page.dart';
+import 'package:gold_shop_app/features/diamond/shield_page.dart';
+import 'package:gold_shop_app/features/diamond/expert_page.dart';
 import 'package:gold_shop_app/features/branches/transfer_page.dart';
 import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -159,6 +164,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _Row(Icons.payments_outlined, 'إغلاق الصندوق اليومي', () => 'مبيعات اليوم: ${LocalCur.money(sales.where((s) => s.date == today && s.counts).fold<double>(0, (a, s) => a + s.receivedUsd))}', tool(const CashClosePage()), locked: !toolsOpen),
               _Row(Icons.calculate_outlined, 'حاسبة زكاة الذهب', () => tx('النصاب والحول وموعد الزكاة', 'الحد الأدنى والحول وموعد الزكاة'), () => _push(const ZakatPage())),
             ]),
+            if (role == Role.owner && !ref.watch(numbersMaskedProvider))
+              _Group('extra', 'أدوات إضافية', [
+                _Row(Icons.query_stats_rounded, 'دراسة الجدوى', () => 'كم تبيع لتغطي مصروفاتك', tool(const StudyPage()), locked: !toolsOpen),
+                if (ref.watch(featureOpenProvider(Features.wealth)))
+                  _Row(Icons.balance_rounded, wealthName, () => wealthSub(), () => _push(const WealthPage())),
+                if (ref.watch(featureOpenProvider(Features.shield)))
+                  _Row(Icons.shield_moon_outlined, shieldName, () => 'الذهب الذي تحتاج شراءه بدل ما بعته', () => _push(const ShieldPage())),
+                if (ref.watch(featureOpenProvider(Features.expertEye)) && ref.watch(piecesRepoProvider) != null)
+                  _Row(Icons.visibility_outlined, expertName, () => 'رأس المال المتوقف في الواجهة', () => _push(const ExpertPage())),
+              ]),
             _Group('team', 'الأمان والفريق', [
               _Row(Icons.shield_outlined, 'الأمان', lockSub, () => _push(const SecurityPage())),
               _Row(Icons.group_outlined, 'الموظفون', () => '${fCount(members.length)} موظفين', () => _push(const EmployeesPage())),
