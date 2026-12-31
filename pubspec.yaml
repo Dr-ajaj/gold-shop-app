@@ -60,6 +60,8 @@ dependencies:
   video_player: ^2.14.1
   http: ^1.2.0
   image_picker: ^1.2.4
+  webp_lossy:
+    path: packages/webp_lossy
   cryptography: ^2.9.0
   ffi: ^2.1.0
   web: ^1.1.2

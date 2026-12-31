@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'avatar/avatar_store.dart';
 import 'backup/device_backup.dart';
 import 'backup/shop_restore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,6 +41,7 @@ class DataBackend {
     required this.scrap,
     required this.workshops,
     required this.orders,
+    this.avatars,
     this.pieces,
     this.branches,
     this.writeLock,
@@ -55,6 +59,9 @@ class DataBackend {
     this.developerEmails = const {},
     this.demo = false,
   });
+
+  /// «صورة الحساب»: kept on the device.
+  final AvatarStore? avatars;
 
   factory DataBackend.fake(FakeBackend f) => DataBackend(
     clock: f.clock,
@@ -78,6 +85,7 @@ class DataBackend {
     scrap: f.scrap,
     workshops: f.workshops,
     orders: f.orders,
+    avatars: AvatarStore(),
     pieces: f.showcase ? f.pieces : null,
     branches: f.branches,
     writeLock: f.writeLock,
@@ -228,6 +236,19 @@ final authStateProvider = StreamProvider<AuthState>((ref) => ref.watch(authServi
 
 /// Signed-in user (null while signed out / loading).
 final currentUserProvider = Provider<AppUser?>((ref) => ref.watch(authStateProvider).value?.user);
+
+final avatarStoreProvider = Provider<AvatarStore?>((ref) => ref.watch(dataBackendProvider).avatars);
+
+/// The signed-in account's picture (null = the letter).
+final myAvatarProvider = FutureProvider<Uint8List?>((ref) async {
+  final s = ref.watch(avatarStoreProvider);
+  final u = ref.watch(currentUserProvider.select((u) => u?.id));
+  if (s == null || u == null) return null;
+  void changed() => ref.invalidateSelf();
+  s.addListener(changed);
+  ref.onDispose(() => s.removeListener(changed));
+  return s.read(u);
+});
 
 /// Role of the signed-in user; use `role?.canEditSales ?? false` etc.
 final currentRoleProvider = Provider<Role?>((ref) => ref.watch(currentUserProvider)?.role);

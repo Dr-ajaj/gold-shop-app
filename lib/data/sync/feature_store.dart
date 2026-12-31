@@ -177,7 +177,8 @@ abstract final class Features {
   static const wealth = 'wealth';
   static const shield = 'shield';
   static const expertEye = 'expert_eye';
+  static const seasons = 'seasons';
 
   /// Keys open unless the server knows them and keeps them closed.
-  static const defaultOpen = {autoPrices, settingsTools, voiceSale, priceToday, weightSearch, wealth, shield, expertEye};
+  static const defaultOpen = {autoPrices, settingsTools, voiceSale, priceToday, weightSearch, wealth, shield, expertEye, seasons};
 }

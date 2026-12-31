@@ -1,5 +1,6 @@
 import '../backup/backup_vault.dart';
 import '../backup/device_backup.dart';
+import '../avatar/avatar_store.dart';
 import '../backup/shop_restore.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -50,6 +51,7 @@ class SupabaseBackend {
 
   final sb.SupabaseClient client;
   final KeyValueStore store;
+  AvatarStore? _avatars;
   final FakeBackend local;
   final SyncQueue queue;
   late final SyncEngine engine;
@@ -149,6 +151,8 @@ class SupabaseBackend {
 
   DataBackend get data => DataBackend(
     clock: local.clock,
+    // The picture stays on this device (no server change).
+    avatars: _avatars ??= AvatarStore(store: store),
     auth: auth,
     sales: local.sales,
     purchases: local.purchases,

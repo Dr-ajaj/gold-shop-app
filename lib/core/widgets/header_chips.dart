@@ -1,3 +1,4 @@
+import 'package:gold_shop_app/core/widgets/account_avatar.dart';
 import 'package:gold_shop_app/features/support_chat/support_chat_page.dart';
 import 'package:gold_shop_app/features/support_chat/support_notice.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -73,11 +74,7 @@ class AccountChip extends ConsumerWidget {
                 isLabelVisible: ref.watch(supportAcceptedProvider),
                 backgroundColor: c.danger,
                 smallSize: 9,
-                child: CircleAvatar(
-                  radius: 11,
-                  backgroundColor: c.ink,
-                  child: Text(u.initial, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: c.onInk)),
-                ),
+                child: AccountAvatar(user: u, radius: 11, fontSize: 11),
               ),
               const SizedBox(width: 6),
               Flexible(child: Text(u.displayName, overflow: TextOverflow.ellipsis, maxLines: 1)),
@@ -133,11 +130,7 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  radius: 26,
-                  backgroundColor: c.ink,
-                  child: Text(u.initial, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: c.onInk)),
-                ),
+                EditableAccountAvatar(user: u),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

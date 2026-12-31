@@ -1,3 +1,4 @@
+import 'package:gold_shop_app/features/diamond/seasons_page.dart';
 import 'package:gold_shop_app/features/diamond/diamond_page.dart';
 import 'package:gold_shop_app/features/diamond/study_page.dart';
 import 'package:gold_shop_app/features/diamond/wealth_page.dart';
@@ -58,7 +59,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       builder: (ctx) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final d in DisplayCurrency.values)
+          for (final d in LocalCur.showcase ? DisplayCurrency.values : const [DisplayCurrency.usd, DisplayCurrency.syp])
             ListTile(
               key: ValueKey('currency_${d.code}'),
               title: Text(d.labelAr, style: TextStyle(fontWeight: d == DispCur.cur ? FontWeight.w700 : FontWeight.w400)),
@@ -173,6 +174,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   _Row(Icons.shield_moon_outlined, shieldName, () => 'الذهب الذي تحتاج شراءه بدل ما بعته', () => _push(const ShieldPage())),
                 if (ref.watch(featureOpenProvider(Features.expertEye)) && ref.watch(piecesRepoProvider) != null)
                   _Row(Icons.visibility_outlined, expertName, () => 'رأس المال المتوقف في الواجهة', () => _push(const ExpertPage())),
+                if (ref.watch(featureOpenProvider(Features.seasons)))
+                  _Row(Icons.explore_outlined, seasonsName, () => 'رمضان والأعياد ومواسمك الخاصة', () => _push(const SeasonsPage())),
               ]),
             _Group('team', 'الأمان والفريق', [
               _Row(Icons.shield_outlined, 'الأمان', lockSub, () => _push(const SecurityPage())),
@@ -205,7 +208,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 chevron: false,
                 subLines: 2,
               ),
-              if (LocalCur.showcase) _Row(Icons.payments_outlined, 'العملة', () => DispCur.cur.labelAr, _pickCurrency),
+              _Row(Icons.payments_outlined, 'العملة', () => DispCur.cur.labelAr, _pickCurrency),
               _Row(Icons.sell_outlined, tx('الأسعار ومصدرها', 'الأسعار'), () => autoPrices ? tx('الذهب: الليرة اليوم · الصرف: الليرة الآن', 'تحديث تلقائي') : 'إدخال يدوي', () => _push(const PricesPage())),
               if (canStorage)
                 _Row(

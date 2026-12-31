@@ -159,6 +159,9 @@ void main() {
       await openStock(t);
       final save = find.byKey(const ValueKey('saveOpening24'));
       if (!showcase) return expect(save, findsNothing);
+      // The cards are folded: a tap opens one.
+      await t.tap(find.byKey(const ValueKey('karatFold24')));
+      await t.settle();
       // Once stored the field is hidden; the pencil brings it back.
       expect(save, findsNothing);
       await t.tap(find.byKey(const ValueKey('editOpening24')));
