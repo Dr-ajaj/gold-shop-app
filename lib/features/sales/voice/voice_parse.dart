@@ -55,6 +55,15 @@ const _misheard = <String, String>{
   'ستلمت': 'استلمت', 'استلمه': 'استلمت', 'دوله': 'دولار', 'دولا': 'دولار', 'تقم': 'طقم', 'وزنون': 'وزنه', 'عيان': 'عيار', 'غرامع': 'غرام', 'سوار': 'سوارة', 'ختم': 'خاتم', //
 };
 
+/// [w] as it was meant, keeping a joined «and» in front of it.
+String _fixed(String w) {
+  final whole = _misheard[w];
+  if (whole != null) return whole;
+  if (!w.startsWith('و')) return w;
+  final rest = _misheard[w.substring(1)];
+  return rest == null ? w : w[0] + rest;
+}
+
 class _Token {
   _Token.word(this.word) : number = null;
   _Token.number(this.number) : word = null;
@@ -83,7 +92,7 @@ String _normalize(String s) {
       .replaceAllMapped(RegExp(r'(\d)([^\d.\s])'), (m) => '${m[1]} ${m[2]}')
       .replaceAllMapped(RegExp(r'([^\d.\s])(\d)'), (m) => '${m[1]} ${m[2]}')
       .split(RegExp(r'\s+'))
-      .map((w) => _misheard[w] ?? (w.startsWith('و') && _misheard.containsKey(w.substring(1)) ? 'و${_misheard[w.substring(1)]}' : w))
+      .map(_fixed)
       .join(' ')
       .trim();
 }
