@@ -10,6 +10,7 @@ import '../domain/stock_logic.dart';
 import '../settings_providers.dart';
 import '../widgets/kit.dart';
 import 'stock_log_page.dart';
+import 'package:gold_shop_app/features/workshop/workshop_providers.dart' show toolGramsProvider;
 
 /// المخزون: grams per karat = opening + purchases − sales (opening is editable).
 class StockPage extends ConsumerStatefulWidget {
@@ -63,7 +64,7 @@ class _StockPageState extends ConsumerState<StockPage> {
           if (branches == null)
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-            child: Text(tx('المخزون = الرصيد الافتتاحي + المشتريات − المبيعات (بالغرام)', 'المخزون = الرصيد الافتتاحي + المشتريات − المبيعات (بالجرام)'), style: TextStyle(fontSize: 13, color: c.label)),
+            child: Text(tx('المخزون = الرصيد الافتتاحي + المشتريات − المبيعات − المسلَّم للورشة + المستلَم منها (بالغرام)', 'المخزون = الرصيد الافتتاحي + المشتريات − المبيعات − المسلَّم للورشة + المستلَم منها (بالجرام)'), style: TextStyle(fontSize: 13, color: c.label)),
           ),
           if (branches != null) ...[
             Row(
@@ -123,6 +124,7 @@ class _StockPageState extends ConsumerState<StockPage> {
               mode: mode,
               pieceCount: branches == null ? null : pieces.where((p) => p.karat == k).length,
               moved: branches?.moved(k, branches.view) ?? 0,
+              tools: branches?.view == null ? ref.watch(toolGramsProvider)(k) : noToolGrams,
               sample: branches != null,
               today: branches?.netOn(ref.watch(todayProvider), k, branches.view) ?? 0,
               difference: branches?.view == null ? null : branches!.weighed[(branches.view!, k)],
@@ -146,7 +148,7 @@ class _StockPageState extends ConsumerState<StockPage> {
 }
 
 class _KaratCard extends StatefulWidget {
-  const _KaratCard({super.key, required this.karat, required this.saved, required this.purchases, required this.sales, required this.canEdit, required this.onSave, this.confirmSave = false, this.mode = StockMode.grams, this.pieceCount, this.moved = 0, this.sample = false, this.today = 0, this.difference, this.onWeigh, this.collapsible = false});
+  const _KaratCard({super.key, required this.karat, required this.saved, required this.purchases, required this.sales, required this.canEdit, required this.onSave, this.confirmSave = false, this.mode = StockMode.grams, this.pieceCount, this.moved = 0, this.tools = noToolGrams, this.sample = false, this.today = 0, this.difference, this.onWeigh, this.collapsible = false});
   final int karat;
 
   /// The Saudi base app: a folded card with the karat and its stock big; a tap
@@ -165,6 +167,7 @@ class _KaratCard extends StatefulWidget {
   final StockMode mode;
   final int? pieceCount;
   final double moved;
+  final ToolGrams tools;
 
   /// Sample shop: the opening grams are typed once, then changed from a pencil.
   final bool sample;
@@ -244,7 +247,7 @@ class _KaratCardState extends State<_KaratCard> {
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
-    final line = stockLine(widget.karat, opening: _draft ?? widget.saved, purchases: widget.purchases, sales: widget.sales, moved: widget.moved);
+    final line = stockLine(widget.karat, opening: _draft ?? widget.saved, purchases: widget.purchases, sales: widget.sales, moved: widget.moved, tools: widget.tools);
     if (widget.mode == StockMode.pieces) {
       return ShopCard(child: KvRow(tr('عيار {0}', [widget.karat]), tr('{0} قطعة', [widget.pieceCount ?? 0])));
     }
@@ -287,6 +290,8 @@ class _KaratCardState extends State<_KaratCard> {
       if (widget.moved != 0) KvRow(tr('± المنقول'), tr('{0} جم', [f2(widget.moved)])),
       KvRow(tr('+ المشتريات'), tx('${f2(line.purchased)} غ', tr('{0} جم', [f2(line.purchased)]))),
       KvRow(tr('− المبيعات'), tx('${f2(line.sold)} غ', tr('{0} جم', [f2(line.sold)]))),
+      if (line.toWorkshop != 0) KvRow(tr('− تسليم للورشة'), tx('${f2(line.toWorkshop)} غ', tr('{0} جم', [f2(line.toWorkshop)])), key: ValueKey('toWorkshop${widget.karat}')),
+      if (line.fromWorkshop != 0) KvRow(tr('+ استلام من الورشة'), tx('${f2(line.fromWorkshop)} غ', tr('{0} جم', [f2(line.fromWorkshop)])), key: ValueKey('fromWorkshop${widget.karat}')),
     ];
     final caption = [weightWords(line.current.abs()), if (notes.isNotEmpty) '(${notes.join(tr('، '))})'].join('\n');
     if (widget.collapsible) return _folded(c, line, details, caption);

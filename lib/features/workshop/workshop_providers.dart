@@ -4,6 +4,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/data/data.dart';
+import 'package:gold_shop_app/features/settings/domain/stock_logic.dart';
 
 final workshopsProvider = StreamProvider<List<Workshop>>((ref) => ref.watch(workshopRepoProvider).watchWorkshops());
 
@@ -13,6 +14,14 @@ final workshopMovesProvider = StreamProvider<List<WorkshopMove>>((ref) => ref.wa
 final shopOrdersProvider = StreamProvider.family<List<ShopOrder>, OrderKind>(
   (ref, kind) => ref.watch(ordersRepoProvider).watchOrders(kind),
 );
+
+/// Workshop grams of each karat: gold handed to a workshop leaves the stock and
+/// finished work comes back in. Zero for whoever can't see the workshop, and when one branch is on
+/// screen (these records carry no branch).
+final toolGramsProvider = Provider<ToolGrams Function(int karat)>((ref) {
+  final moves = ref.watch(workshopMovesProvider).value ?? const <WorkshopMove>[];
+  return (k) => toolGramsOf(k, moves: moves);
+});
 
 /// Balance of each workshop (id → balance) from [workshopMovesProvider].
 Map<String, WorkshopBalance> balancesOf(List<WorkshopMove> moves) {

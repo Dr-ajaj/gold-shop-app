@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diamond_logic.dart';
 import 'diamond_page.dart';
+import 'package:gold_shop_app/features/workshop/workshop_providers.dart' show toolGramsProvider;
 
 /// «ميزان الثروة»: what the shop's gold is worth right now.
 class WealthPage extends ConsumerStatefulWidget {
@@ -30,7 +31,7 @@ class _WealthPageState extends ConsumerState<WealthPage> {
       opening: ref.watch(stockOpeningProvider).value ?? const {},
       purchases: ref.watch(allPurchasesProvider).value ?? const [],
       sales: ref.watch(allSalesProvider).value ?? const [],
-      moved: (k) => branches?.moved(k, branches.view) ?? 0,
+      moved: (k) => branches?.moved(k, branches.view) ?? 0, tools: branches?.view == null ? ref.watch(toolGramsProvider) : null,
     );
     final prices = ref.watch(pricesStateProvider).value;
     final w = Wealth.of(stock, (k) => prices?.usdPerGram(k, _side));

@@ -39,6 +39,7 @@ import 'pages/zakat_page.dart';
 import 'settings_providers.dart';
 import 'widgets/kit.dart';
 import 'widgets/look_button.dart';
+import 'package:gold_shop_app/features/workshop/workshop_providers.dart' show toolGramsProvider;
 
 /// الإعدادات tab: three collapsed groups (أدوات المحل / الأمان والفريق / التطبيق).
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -133,6 +134,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final toolsOpen = ref.watch(featureOpenProvider(Features.settingsTools));
     final autoPrices = ref.watch(featureOpenProvider(Features.autoPrices));
     final accepted = ref.watch(supportAcceptedProvider);
+    final tools = canSee && branches?.view == null ? ref.watch(toolGramsProvider) : null;
     VoidCallback tool(Widget page) => toolsOpen ? () => _push(page) : _locked;
 
     return SafeArea(
@@ -141,7 +143,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         listenable: lock,
         builder: (context, _) {
           String stockSub() {
-            final lines = stockLines(opening: opening, purchases: purchases, sales: sales, moved: (k) => branches?.moved(k, branches.view) ?? 0);
+            final lines = stockLines(opening: opening, purchases: purchases, sales: sales, moved: (k) => branches?.moved(k, branches.view) ?? 0, tools: tools);
             String g(int k) => f2(lines.firstWhere((l) => l.karat == k).current);
             return tx('21: ${g(21)} غ · 24: ${g(24)} غ', '21: ${g(21)} جم · 24: ${g(24)} جم');
           }
