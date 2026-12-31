@@ -2,22 +2,21 @@
 /// what was said opens a new sale with its fields filled, to check and save.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import 'package:gold_shop_app/core/theme/app_theme.dart';
+import 'package:gold_shop_app/features/sales/voice/voice_engine.dart';
+import 'package:gold_shop_app/features/sales/voice/voice_model_sheet.dart';
 import 'package:gold_shop_app/features/sales/voice/voice_parse.dart';
+import 'package:gold_shop_app/features/sales/voice/windows_voice.dart';
+
+export 'package:gold_shop_app/features/sales/voice/voice_engine.dart';
 import 'package:gold_shop_app/features/sales/widgets/ui.dart' show showToast;
 
-/// The device's speech recogniser (a fake one in the tests).
-abstract interface class VoiceEngine {
-  /// Listens once. [onDone] gets what was heard ('' when nothing was), or null
-  /// when this device can't listen.
-  Future<void> listen({required String localeId, required void Function(String? words) onDone});
-  Future<void> stop();
-}
-
+/// The device's speech recogniser (phone and browser).
 class DeviceVoiceEngine implements VoiceEngine {
   final _speech = SpeechToText();
   String _words = '';
@@ -55,7 +54,7 @@ class DeviceVoiceEngine implements VoiceEngine {
           partialResults: true,
           cancelOnError: true,
           listenFor: const Duration(seconds: 30),
-          pauseFor: const Duration(seconds: 3),
+          pauseFor: const Duration(seconds: 4),
         ),
       );
     } catch (_) {
@@ -73,7 +72,7 @@ class DeviceVoiceEngine implements VoiceEngine {
   }
 }
 
-final voiceEngineProvider = Provider<VoiceEngine>((ref) => DeviceVoiceEngine());
+final voiceEngineProvider = Provider<VoiceEngine>((ref) => (kIsWeb ? null : windowsVoiceEngine()) ?? DeviceVoiceEngine());
 
 class VoiceMic extends ConsumerStatefulWidget {
   const VoiceMic({super.key, required this.onSale});
@@ -88,6 +87,10 @@ class _VoiceMicState extends ConsumerState<VoiceMic> {
   Future<void> _tap() async {
     final engine = ref.read(voiceEngineProvider);
     if (_listening) return engine.stop();
+    if (engine is ModelVoiceEngine && !await engine.modelReady) {
+      if (!mounted || !await downloadVoiceModel(context, engine)) return;
+    }
+    if (!mounted) return;
     setState(() => _listening = true);
     await engine.listen(
       localeId: 'ar-SY',
@@ -134,7 +137,13 @@ class _VoiceMicState extends ConsumerState<VoiceMic> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
               decoration: BoxDecoration(color: c.text, borderRadius: BorderRadius.circular(999)),
-              child: Text('جارٍ الاستماع…', softWrap: false, style: TextStyle(fontSize: 12, color: c.card)),
+              child: ValueListenableBuilder<bool>(
+                valueListenable: switch (ref.read(voiceEngineProvider)) {
+                  final ModelVoiceEngine e => e.thinking,
+                  _ => const AlwaysStoppedAnimation(false),
+                },
+                builder: (context, thinking, _) => Text(thinking ? 'جارٍ فهم الكلام…' : 'جارٍ الاستماع…', softWrap: false, style: TextStyle(fontSize: 12, color: c.card)),
+              ),
             ),
           ),
       ],
