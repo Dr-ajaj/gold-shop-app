@@ -92,7 +92,7 @@ class _VoiceMicState extends ConsumerState<VoiceMic> {
     if (_listening) return engine.stop();
     setState(() => _listening = true);
     await engine.listen(
-      localeId: Terms.english ? 'en_US' : (LocalCur.saudi ? 'ar_SA' : 'ar_SY'),
+      localeId: Terms.english ? 'en-US' : (LocalCur.saudi ? 'ar-SA' : 'ar-SY'),
       onDone: (words) {
         if (!mounted) return;
         setState(() => _listening = false);
