@@ -1,5 +1,6 @@
 import 'data/backup/backup_vault.dart';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +19,7 @@ import 'features/export/home_export_slot.dart';
 import 'features/sales/widgets/sales_view.dart' show homeExportSlotProvider;
 import 'data/sync/app_look.dart';
 import 'data/sync/device_store.dart';
+import 'features/diamond/show_app.dart';
 import 'features/settings/settings_providers.dart' show appBuildProvider, appVersionProvider;
 
 Future<void> main() async {
@@ -29,6 +31,10 @@ Future<void> main() async {
   if (Env.demo) {
     // Explicit `--dart-define=DEMO=true` (tests / development only).
     overrides.add(dataBackendProvider.overrideWithValue(DataBackend.fake(FakeBackend(openTools: Env.toolsPreview))));
+  } else if (shop.hasBackend && kIsWeb && showTokenOf(Uri.base) != null) {
+    // A link of the shop's screen or of a private album: no account, no app.
+    final db = SupabaseClient(shop.supabaseUrl, shop.supabaseAnonKey);
+    return runApp(ShowApp(shop: shop, token: showTokenOf(Uri.base)!, source: ShowSource.server(db)));
   } else if (shop.hasBackend) {
     // Session is persisted by supabase_flutter (stays signed in).
     await Supabase.initialize(

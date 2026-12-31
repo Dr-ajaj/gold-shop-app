@@ -252,6 +252,7 @@ final authStateProvider = StreamProvider<AuthState>((ref) => ref.watch(authServi
 final currentUserProvider = Provider<AppUser?>((ref) => ref.watch(authStateProvider).value?.user);
 
 /// Empty where the shop has no such tools.
+final showLinksProvider = StreamProvider<List<ShowLink>>((ref) => ref.watch(dataBackendProvider).diamond?.watchLinks() ?? Stream.value(const []));
 final occasionsProvider = StreamProvider<List<Occasion>>((ref) => ref.watch(dataBackendProvider).diamond?.watchOccasions() ?? Stream.value(const []));
 final priceTargetsProvider = StreamProvider<List<PriceTarget>>((ref) => ref.watch(dataBackendProvider).diamond?.watchTargets() ?? Stream.value(const []));
 

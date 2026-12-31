@@ -368,7 +368,7 @@ class SupabaseBackend {
     for (final t in <Map<Object?, Object?>>[
       local.salesT, local.purchasesT, local.customersT, local.debtPaymentsT, local.customerDebtsT, local.expensesT, local.closesT, //
       local.membersT, local.scrapT, local.workshopsT, local.workshopMovesT, local.ordersT,
-      local.diamond.occasionsT, local.diamond.targetsT, local.pieces.piecesT,
+      local.diamond.occasionsT, local.diamond.targetsT, local.pieces.piecesT, local.diamond.linksT,
     ]) {
       t.clear();
     }
@@ -401,6 +401,7 @@ class SupabaseBackend {
       'customer_occasions': [for (final o in local.diamond.occasionsT.values) o.toRow()],
       'price_targets': [for (final t in local.diamond.targetsT.values) t.toJson()],
       'display_pieces': [for (final p in local.pieces.piecesT.values) p.toJson()],
+      'show_links': [for (final x in local.diamond.linksT.values) x.toRow()],
       'settings': local.settingsV.toKv(),
   };
 
@@ -412,7 +413,7 @@ class SupabaseBackend {
       local.auth.current.user?.role == Role.owner &&
       [
         local.salesT, local.purchasesT, local.customersT, local.expensesT, local.closesT, local.debtPaymentsT, local.customerDebtsT, //
-        local.scrapT, local.workshopsT, local.workshopMovesT, local.ordersT, local.diamond.occasionsT, local.diamond.targetsT, local.pieces.piecesT,
+        local.scrapT, local.workshopsT, local.workshopMovesT, local.ordersT, local.diamond.occasionsT, local.diamond.targetsT, local.pieces.piecesT, local.diamond.linksT,
       ].every((t) => t.isEmpty) &&
       local.openingT.values.every((g) => g == 0);
 
@@ -513,6 +514,10 @@ class SupabaseBackend {
     for (final r in l('price_targets')) {
       final x = PriceTarget.fromRow(r);
       local.diamond.targetsT[x.id] = x;
+    }
+    for (final r in l('show_links')) {
+      final x = ShowLink.fromRow(r);
+      local.diamond.linksT[x.id] = x;
     }
     for (final r in l('display_pieces')) {
       final x = ShopPiece.fromRow(r);
@@ -864,6 +869,7 @@ class SyncEngine implements SyncService {
       bool mine(String key) => l.role == Role.owner && (l.features.known?.contains(key) ?? false) && l.features.isOpen(key);
       if (mine(Features.vip)) await tool(() => table('customer_occasions', l.diamond.occasionsT, Occasion.fromRow, (x) => x.id));
       if (mine(Features.opportunity)) await tool(() => table('price_targets', l.diamond.targetsT, PriceTarget.fromRow, (x) => x.id));
+      if (mine(Features.showcase) || mine(Features.album)) await tool(() => table('show_links', l.diamond.linksT, ShowLink.fromRow, (x) => x.id));
     }
     // «المعروضات», once the server has them and they are open. Every member.
     if ((l.features.known?.contains(Features.displayPieces) ?? false) && l.features.isOpen(Features.displayPieces)) {

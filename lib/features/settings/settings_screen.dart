@@ -43,6 +43,8 @@ import 'settings_providers.dart';
 import 'widgets/kit.dart';
 import 'widgets/look_button.dart';
 import 'package:gold_shop_app/features/workshop/workshop_providers.dart' show toolGramsProvider;
+import 'package:gold_shop_app/features/diamond/album_page.dart';
+import 'package:gold_shop_app/features/diamond/showcase_page.dart';
 
 /// الإعدادات tab: three collapsed groups (أدوات المحل / الأمان والفريق / التطبيق).
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -186,6 +188,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   _Row(Icons.gps_fixed_rounded, opportunityName, () => 'تنبيه عند السعر الذي تنتظره', () => _push(const OpportunityPage())),
                 if (ref.watch(featureOpenProvider(Features.vip)))
                   _Row(Icons.event_outlined, occasionsName, () => 'أعياد عملائك ومناسباتك القادمة', () => _push(const VipPage())),
+                if (ref.watch(featureOpenProvider(Features.showcase)) && ref.watch(piecesRepoProvider) != null)
+                  _Row(Icons.tv_outlined, 'المعرض الحي', () => 'قطعك على شاشة المحل', () => _push(const ShowcasePage())),
+                if (ref.watch(featureOpenProvider(Features.album)) && ref.watch(piecesRepoProvider) != null)
+                  _Row(Icons.photo_album_outlined, 'الألبوم الخاص', () => 'رابط بقطع تختارها لعميلك', () => _push(const AlbumPage())),
                 if (ref.watch(featureOpenProvider(Features.seasons)))
                   _Row(Icons.explore_outlined, seasonsName, () => 'رمضان والأعياد ومواسمك الخاصة', () => _push(const SeasonsPage())),
               ]),

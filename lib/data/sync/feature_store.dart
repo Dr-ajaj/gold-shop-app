@@ -186,6 +186,8 @@ abstract final class Features {
 
   /// «المعروضات» of a real shop (v180): closed until the server knows it.
   static const displayPieces = 'display_pieces';
+  static const showcase = 'showcase';
+  static const album = 'album';
 
   /// Keys open unless the server knows them and keeps them closed.
   static const defaultOpen = {autoPrices, settingsTools, voiceSale, priceToday, weightSearch, wealth, shield, expertEye, seasons};
