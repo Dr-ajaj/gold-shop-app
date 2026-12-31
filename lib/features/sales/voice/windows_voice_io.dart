@@ -17,10 +17,14 @@ import 'voice_engine.dart';
 
 VoiceEngine? windowsVoiceEngine() => Platform.isWindows ? WindowsVoiceEngine() : null;
 
-typedef _ModelFile = ({String name, int bytes, String sha256});
+typedef VoiceFile = ({String name, int bytes, String sha256});
 
-const _source = 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main/';
-const _model = <_ModelFile>[
+/// Our own copy on the public site first; the model's home as a second way.
+const _sources = [
+  'https://github.com/Dr-ajaj/dr-ajaj.github.io/releases/download/voice-ar-v1/',
+  'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main/',
+];
+const _model = <VoiceFile>[
   (name: 'small-encoder.int8.onnx', bytes: 112442483, sha256: '4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9'),
   (name: 'small-decoder.int8.onnx', bytes: 262226114, sha256: 'acad50b5c782696e91b55914cc5ab4f756f1532f76e22aa6fc615f39fb69a8ee'),
   (name: 'small-tokens.txt', bytes: 816730, sha256: 'b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126'),
@@ -85,8 +89,26 @@ class WindowsVoiceEngine implements ModelVoiceEngine {
   Future<bool> get modelReady async => hasVoiceModel(await _dir());
 
   @override
-  Stream<double> download() async* {
-    yield* downloadVoiceModelFiles(await _dir());
+  final ValueNotifier<double?> progress = ValueNotifier(null);
+
+  /// One engine per app run, one download at a time.
+  Future<bool>? _fetching;
+
+  @override
+  Future<bool> fetchModel() => _fetching ??= _fetch().whenComplete(() => _fetching = null);
+
+  Future<bool> _fetch() async {
+    try {
+      progress.value = 0;
+      await for (final p in downloadVoiceModelFiles(await _dir())) {
+        progress.value = p;
+      }
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      progress.value = null;
+    }
   }
 
   @override
@@ -136,7 +158,7 @@ class WindowsVoiceEngine implements ModelVoiceEngine {
   }
 }
 
-Future<bool> _has(Directory dir, _ModelFile f) async {
+Future<bool> _has(Directory dir, VoiceFile f) async {
   final file = File('${dir.path}${Platform.pathSeparator}${f.name}');
   return await file.exists() && await file.length() == f.bytes;
 }
@@ -150,44 +172,71 @@ Future<bool> hasVoiceModel(Directory dir) async {
 }
 
 /// Downloads what is missing into [dir], checking each file's fingerprint
-/// before it counts; yields the fraction done.
-Stream<double> downloadVoiceModelFiles(Directory dir) async* {
+/// before it counts; yields the fraction done. A broken download goes on from
+/// where it stopped.
+Stream<double> downloadVoiceModelFiles(Directory dir, {List<String> sources = _sources, List<VoiceFile> files = _model}) async* {
   final sep = Platform.pathSeparator;
-  final total = _model.fold<int>(0, (a, f) => a + f.bytes);
+  final total = files.fold<int>(0, (a, f) => a + f.bytes);
   var done = 0;
-  final http = HttpClient();
+  final http = HttpClient()..connectionTimeout = const Duration(seconds: 30);
   try {
-    for (final f in _model) {
+    for (final f in files) {
       if (await _has(dir, f)) {
         done += f.bytes;
         continue;
       }
       final part = File('${dir.path}$sep${f.name}.part');
-      final response = await (await http.getUrl(Uri.parse('$_source${f.name}'))).close();
-      if (response.statusCode != 200) throw HttpException('${response.statusCode}');
-      final hash = Sha256().newHashSink();
-      final out = part.openWrite();
-      var shown = done;
-      try {
-        await for (final chunk in response.timeout(const Duration(seconds: 60))) {
-          out.add(chunk);
-          hash.add(chunk);
-          done += chunk.length;
-          if (done - shown > total ~/ 200) {
-            shown = done;
-            yield done / total;
+      final before = done;
+      Object? failure;
+      for (final source in sources) {
+        failure = null;
+        try {
+          var have = await part.exists() ? await part.length() : 0;
+          if (have >= f.bytes) {
+            await part.delete();
+            have = 0;
           }
+          final request = await http.getUrl(Uri.parse('$source${f.name}'));
+          if (have > 0) request.headers.set(HttpHeaders.rangeHeader, 'bytes=$have-');
+          final response = await request.close();
+          if (response.statusCode != 200 && response.statusCode != 206) throw HttpException('${response.statusCode}');
+          final resumed = response.statusCode == 206;
+          final hash = Sha256().newHashSink();
+          if (resumed) {
+            await for (final chunk in part.openRead()) {
+              hash.add(chunk);
+            }
+          }
+          done = before + (resumed ? have : 0);
+          final out = part.openWrite(mode: resumed ? FileMode.append : FileMode.write);
+          var shown = done;
+          try {
+            await for (final chunk in response.timeout(const Duration(seconds: 60))) {
+              out.add(chunk);
+              hash.add(chunk);
+              done += chunk.length;
+              if (done - shown > total ~/ 200) {
+                shown = done;
+                yield done / total;
+              }
+            }
+          } finally {
+            await out.close();
+          }
+          hash.close();
+          final hex = [for (final b in (await hash.hash()).bytes) b.toRadixString(16).padLeft(2, '0')].join();
+          if (hex != f.sha256) {
+            await part.delete();
+            throw const HttpException('the file did not arrive whole');
+          }
+          await part.rename('${dir.path}$sep${f.name}');
+          break;
+        } catch (e) {
+          failure = e;
+          done = before;
         }
-      } finally {
-        await out.close();
       }
-      hash.close();
-      final hex = [for (final b in (await hash.hash()).bytes) b.toRadixString(16).padLeft(2, '0')].join();
-      if (hex != f.sha256) {
-        await part.delete();
-        throw const HttpException('the file did not arrive whole');
-      }
-      await part.rename('${dir.path}$sep${f.name}');
+      if (failure != null) throw failure;
     }
     yield 1;
   } finally {

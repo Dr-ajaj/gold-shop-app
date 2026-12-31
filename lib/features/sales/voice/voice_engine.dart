@@ -16,8 +16,12 @@ abstract interface class ModelVoiceEngine implements VoiceEngine {
   Future<bool> get modelReady;
   int get modelMegabytes;
 
-  /// Fraction downloaded, 0 to 1; ends with an error when the download fails.
-  Stream<double> download();
+  /// Downloads the language file, or joins the download already running;
+  /// false when it fails.
+  Future<bool> fetchModel();
+
+  /// Fraction downloaded while a download runs, else null.
+  ValueListenable<double?> get progress;
 
   /// True while the recording is being turned into text.
   ValueListenable<bool> get thinking;

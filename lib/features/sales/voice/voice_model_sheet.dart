@@ -1,8 +1,6 @@
 /// «تحميل العربية»: asked once on a computer, before the first recording.
 library;
 
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import 'package:gold_shop_app/core/theme/app_theme.dart';
@@ -21,63 +19,53 @@ class _Download extends StatefulWidget {
 }
 
 class _DownloadState extends State<_Download> {
-  StreamSubscription<double>? _sub;
-  double? _progress;
   bool _failed = false;
 
-  void _start() {
-    setState(() {
-      _progress = 0;
-      _failed = false;
-    });
-    _sub = widget.engine.download().listen(
-      (p) => setState(() => _progress = p),
-      onError: (_) {
-        if (mounted) {
-          setState(() {
-            _progress = null;
-            _failed = true;
-          });
-        }
-      },
-      onDone: () {
-        if (mounted && !_failed) Navigator.of(context).pop(true);
-      },
-      cancelOnError: false,
-    );
+  @override
+  void initState() {
+    super.initState();
+    _start();
   }
 
-  @override
-  void dispose() {
-    _sub?.cancel();
-    super.dispose();
+  /// Joins the download the app already started, or starts it again.
+  Future<void> _start() async {
+    if (_failed) setState(() => _failed = false);
+    final ok = await widget.engine.fetchModel();
+    if (!mounted) return;
+    if (ok) return Navigator.of(context).pop(true);
+    setState(() => _failed = true);
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.shop;
-    final p = _progress;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'يحتاج المايك على الكمبيوتر إلى ملف اللغة العربية (حوالي ${widget.engine.modelMegabytes} ميغابايت). يُحمَّل مرة واحدة، ثم يعمل بلا إنترنت، ويبقى صوتك على جهازك.',
+          'يُنزَّل ملف اللغة العربية للمايك (حوالي ${widget.engine.modelMegabytes} ميغابايت) مرة واحدة، ثم يعمل بلا إنترنت، ويبقى صوتك على جهازك.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 14, color: c.label, height: 1.7),
         ),
         const SizedBox(height: 14),
-        if (p != null) ...[
-          LinearProgressIndicator(value: p, color: c.primary, backgroundColor: c.line, minHeight: 6),
-          const SizedBox(height: 8),
-          Text('${(p * 100).floor()}%', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: c.label)),
-        ] else ...[
-          if (_failed)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Text('تعذّر التحميل، تحقّق من الإنترنت وحاول مرة أخرى', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: c.value)),
+        if (_failed) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text('تعذّر التنزيل، تحقّق من الإنترنت وحاول مرة أخرى', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: c.value)),
+          ),
+          PillButton(key: const ValueKey('voiceModelGet'), label: 'إعادة المحاولة', onPressed: _start),
+        ] else
+          ValueListenableBuilder<double?>(
+            valueListenable: widget.engine.progress,
+            builder: (context, p, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                LinearProgressIndicator(value: p, color: c.primary, backgroundColor: c.line, minHeight: 6),
+                const SizedBox(height: 8),
+                Text('${((p ?? 0) * 100).floor()}%', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: c.label)),
+              ],
             ),
-          PillButton(key: const ValueKey('voiceModelGet'), label: _failed ? 'إعادة المحاولة' : 'تحميل', onPressed: _start),
-        ],
+          ),
       ],
     );
   }
