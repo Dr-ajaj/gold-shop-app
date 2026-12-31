@@ -5,7 +5,7 @@ import '../models/common.dart';
 import '../models/sale.dart';
 import 'backup_crypto.dart';
 
-const _tables = ['customers', 'customer_debts', 'debt_payments', 'purchases', 'expenses', 'cash_closes', 'scrap_purchases', 'workshops', 'workshop_moves', 'shop_orders', 'display_pieces', 'sale_drafts'];
+const _tables = ['customers', 'customer_debts', 'debt_payments', 'purchases', 'expenses', 'cash_closes', 'scrap_purchases', 'workshops', 'workshop_moves', 'shop_orders', 'display_pieces', 'sale_drafts', 'customer_occasions', 'price_targets'];
 
 /// The copy's content as the rows `restore_shop` takes. Nothing is worked out
 /// again: every number goes as it was saved.
