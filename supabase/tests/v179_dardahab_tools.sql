@@ -67,5 +67,5 @@ select pg_temp.reset();
 select pg_temp.check(private.day_summary_text(:'shop', current_date) = 'لا توجد مبيعات اليوم' || E'\n' || 'الصندوق: لم يُغلق اليوم', 'empty day');
 insert into public.cash_closes (shop_id, date, expected, counted) values (:'shop', current_date, '{"usd_cash":100,"syp_cash":5000}', '{"usd_cash":90,"syp_cash":5000}');
 select pg_temp.check(private.day_summary_text(:'shop', current_date) like '%ناقص 10.00 $', 'short drawer');
-select pg_temp.check((select public.server_version()) = 179, 'version');
+select pg_temp.check((select public.server_version()) >= 179, 'version');
 \echo ALL OK

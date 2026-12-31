@@ -4,6 +4,7 @@ import '../avatar/avatar_store.dart';
 import '../models/diamond.dart';
 import 'supabase_day_summary.dart';
 import '../backup/shop_restore.dart';
+import '../pieces/piece_photos.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
@@ -147,6 +148,13 @@ class SupabaseBackend {
       autoAllowed: () => local.features.isOpen(Features.autoPrices),
     );
     local.writeHook = (t, k, r) => unawaited(b.engine.enqueue(t, k, r));
+    local.pieces.photos = PiecePhotos(
+      store: store,
+      // A browser keeps little: it downloads a picture again when needed.
+      keepDownloads: !kIsWeb,
+      download: (path) async => b.shopId == null ? null : await client.storage.from(PiecePhotos.bucket).download('${b.shopId}/$path'),
+    );
+    unawaited(local.pieces.loadPhotos());
     await b.auth.restore();
     return b;
   }
@@ -176,6 +184,7 @@ class SupabaseBackend {
     workshops: local.workshops,
     orders: local.orders,
     diamond: local.diamond,
+    pieces: local.pieces,
     daySummary: SupabaseDaySummary(this),
     writeLock: lock,
     seasonalTheme: themes,
@@ -359,7 +368,7 @@ class SupabaseBackend {
     for (final t in <Map<Object?, Object?>>[
       local.salesT, local.purchasesT, local.customersT, local.debtPaymentsT, local.customerDebtsT, local.expensesT, local.closesT, //
       local.membersT, local.scrapT, local.workshopsT, local.workshopMovesT, local.ordersT,
-      local.diamond.occasionsT, local.diamond.targetsT,
+      local.diamond.occasionsT, local.diamond.targetsT, local.pieces.piecesT,
     ]) {
       t.clear();
     }
@@ -391,6 +400,7 @@ class SupabaseBackend {
       'workshop_moves': [for (final m in local.workshopMovesT.values) m.toJson()],
       'customer_occasions': [for (final o in local.diamond.occasionsT.values) o.toRow()],
       'price_targets': [for (final t in local.diamond.targetsT.values) t.toJson()],
+      'display_pieces': [for (final p in local.pieces.piecesT.values) p.toJson()],
       'settings': local.settingsV.toKv(),
   };
 
@@ -402,7 +412,7 @@ class SupabaseBackend {
       local.auth.current.user?.role == Role.owner &&
       [
         local.salesT, local.purchasesT, local.customersT, local.expensesT, local.closesT, local.debtPaymentsT, local.customerDebtsT, //
-        local.scrapT, local.workshopsT, local.workshopMovesT, local.ordersT, local.diamond.occasionsT, local.diamond.targetsT,
+        local.scrapT, local.workshopsT, local.workshopMovesT, local.ordersT, local.diamond.occasionsT, local.diamond.targetsT, local.pieces.piecesT,
       ].every((t) => t.isEmpty) &&
       local.openingT.values.every((g) => g == 0);
 
@@ -427,6 +437,11 @@ class SupabaseBackend {
       rethrow;
     } catch (_) {
       throw const DataException('network', 'لا يوجد اتصال — حاول بعد قليل');
+    }
+    // The pictures still on this device go up again.
+    for (final r in (data['display_pieces'] as List? ?? const [])) {
+      final path = (r as Map)['photo_path'] as String?;
+      if (path != null && await local.pieces.photos?.local(path) != null) await queue.enqueue('display_pieces', 'photo', {'id': r['id'], 'path': path});
     }
     await engine.syncNow();
   }
@@ -499,6 +514,10 @@ class SupabaseBackend {
       final x = PriceTarget.fromRow(r);
       local.diamond.targetsT[x.id] = x;
     }
+    for (final r in l('display_pieces')) {
+      final x = ShopPiece.fromRow(r);
+      local.pieces.piecesT[x.id] = x;
+    }
     if (j['settings'] is Map) local.settingsV = ShopSettings.fromKv((j['settings'] as Map).cast());
   }
 }
@@ -550,6 +569,8 @@ class SyncEngine implements SyncService {
       SyncOp? conflict, refused;
       await b.queue.flush(_send, isRejection: (e, op) {
         if (e is sb.PostgrestException && isStaffLimitMessage(e.message)) return staffLimit = true;
+        // A photo the store refuses must not hold back the rest of the queue.
+        if (e is sb.StorageException) return photoRefused(e.statusCode);
         final fail = syncFailOf(e);
         if (fail == SyncFail.wait || fail == SyncFail.unknown && op.attempts < syncUnknownTries) {
           // Reached the server but it keeps failing (about ten minutes).
@@ -693,6 +714,18 @@ class SyncEngine implements SyncService {
         }
       case 'upsert_pk':
         await db.from(op.table).upsert(row, onConflict: 'shop_id,karat');
+      case 'photo':
+        final path = op.row['path'] as String;
+        final bytes = await b.local.pieces.photos?.local(path);
+        if (bytes == null) return; // nothing left on this device to send
+        await db.storage.from(PiecePhotos.bucket).uploadBinary('$shop/$path', bytes, fileOptions: sb.FileOptions(contentType: PiecePhotos.typeOf(path), upsert: true));
+        await b.local.pieces.photos?.sent(path);
+      case 'photo_delete':
+        final path = op.row['path'] as String;
+        await db.storage.from(PiecePhotos.bucket).remove(['$shop/$path']);
+        await b.local.pieces.photos?.forget(path);
+      case 'piece_sold':
+        await db.rpc('mark_piece_sold', params: {'p_piece': op.row['id'], 'p_sale': op.row['sale']});
       case 'delete':
         await db.from(op.table).delete().eq('id', op.row['id'] as String).eq('shop_id', shop);
       case 'settings':
@@ -832,6 +865,19 @@ class SyncEngine implements SyncService {
       if (mine(Features.vip)) await tool(() => table('customer_occasions', l.diamond.occasionsT, Occasion.fromRow, (x) => x.id));
       if (mine(Features.opportunity)) await tool(() => table('price_targets', l.diamond.targetsT, PriceTarget.fromRow, (x) => x.id));
     }
+    // «المعروضات», once the server has them and they are open. Every member.
+    if ((l.features.known?.contains(Features.displayPieces) ?? false) && l.features.isOpen(Features.displayPieces)) {
+      // The pictures already in memory stay with their rows.
+      final old = {...l.pieces.piecesT};
+      try {
+        await table('display_pieces', l.pieces.piecesT, (r) {
+          final p = ShopPiece.fromRow(r), was = old[p.id];
+          return was?.photoPath == p.photoPath ? p.copyWith(photo: () => was?.photo) : p;
+        }, (x) => x.id);
+      } on sb.PostgrestException catch (_) {
+        missed = true;
+      }
+    }
     await table('customers', l.customersT, Customer.fromRow, (c) => c.id);
     await table('members', l.membersT, Member.fromRow, (m) => m.id);
     if (!quiet('shop_settings')) {
@@ -850,6 +896,7 @@ class SyncEngine implements SyncService {
     if (!touched) return;
     l.changed();
     b.scheduleSave();
+    unawaited(l.pieces.loadPhotos());
   }
 
   /// Latest price snapshots only (after a server-side fetch, see [SupabaseBackend.serverPrices]).

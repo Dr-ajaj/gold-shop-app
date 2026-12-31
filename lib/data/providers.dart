@@ -201,7 +201,12 @@ final purchasesRepoProvider = Provider<PurchasesRepository>((ref) => ref.watch(d
 final customersRepoProvider = Provider<CustomersRepository>((ref) => ref.watch(dataBackendProvider).customers);
 final scrapRepoProvider = Provider<ScrapRepository>((ref) => ref.watch(dataBackendProvider).scrap);
 final ordersRepoProvider = Provider<OrdersRepository>((ref) => ref.watch(dataBackendProvider).orders);
-final piecesRepoProvider = Provider<PiecesRepository?>((ref) => ref.watch(dataBackendProvider).pieces);
+final piecesRepoProvider = Provider<PiecesRepository?>((ref) {
+  final backend = ref.watch(dataBackendProvider);
+  // A server that told us its tools and has no «المعروضات» (or closed it).
+  if (backend.features?.known != null && !ref.watch(featureOpenProvider(Features.displayPieces))) return null;
+  return backend.pieces;
+});
 final workshopRepoProvider = Provider<WorkshopRepository>((ref) => ref.watch(dataBackendProvider).workshops);
 final expensesRepoProvider = Provider<ExpensesRepository>((ref) => ref.watch(dataBackendProvider).expenses);
 final cashClosesRepoProvider = Provider<CashClosesRepository>((ref) => ref.watch(dataBackendProvider).cashCloses);

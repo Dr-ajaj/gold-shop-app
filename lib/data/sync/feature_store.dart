@@ -184,6 +184,9 @@ abstract final class Features {
   static const opportunity = 'opportunity';
   static const daySummary = 'day_summary';
 
+  /// «المعروضات» of a real shop (v180): closed until the server knows it.
+  static const displayPieces = 'display_pieces';
+
   /// Keys open unless the server knows them and keeps them closed.
   static const defaultOpen = {autoPrices, settingsTools, voiceSale, priceToday, weightSearch, wealth, shield, expertEye, seasons};
 }

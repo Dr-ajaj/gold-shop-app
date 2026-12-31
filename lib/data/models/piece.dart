@@ -31,6 +31,7 @@ class ShopPiece {
     required this.weight,
     this.makingUsd = 0,
     this.photo,
+    this.photoPath,
     this.saleId,
     this.createdAt,
   });
@@ -52,6 +53,9 @@ class ShopPiece {
   /// Encoded image (JPEG / PNG); null = the category's drawing.
   final Uint8List? photo;
 
+  /// Where the picture is kept in a real shop (`<piece id>/<file>`).
+  final String? photoPath;
+
   /// Sale that took the piece; it is available again when that sale is
   /// deleted or returned.
   final String? saleId;
@@ -65,6 +69,7 @@ class ShopPiece {
     double? weight,
     double? makingUsd,
     Uint8List? Function()? photo,
+    String? Function()? photoPath,
     String? Function()? saleId,
     DateTime? createdAt,
   }) => ShopPiece(
@@ -76,7 +81,36 @@ class ShopPiece {
     weight: weight ?? this.weight,
     makingUsd: makingUsd ?? this.makingUsd,
     photo: photo != null ? photo() : this.photo,
+    photoPath: photoPath != null ? photoPath() : this.photoPath,
     saleId: saleId != null ? saleId() : this.saleId,
     createdAt: createdAt ?? this.createdAt,
+  );
+
+  /// The server row. `sale_id` is not sent: only `mark_piece_sold` writes it.
+  Map<String, Object?> toRow() => {
+    'id': id,
+    'number': number,
+    'name': name,
+    'category': category.name,
+    'karat': karat,
+    'weight': weight,
+    'making_usd': makingUsd,
+    'photo_path': photoPath,
+  };
+
+  /// Device cache and the shop's copy (never the picture itself).
+  Map<String, Object?> toJson() => {...toRow(), 'sale_id': saleId, 'created_at': createdAt?.toUtc().toIso8601String()};
+
+  factory ShopPiece.fromRow(Map<String, Object?> r) => ShopPiece(
+    id: r['id'] as String,
+    number: (r['number'] as num?)?.toInt() ?? 0,
+    name: (r['name'] as String?) ?? '',
+    category: PieceCategory.values.asNameMap()[r['category']] ?? PieceCategory.rings,
+    karat: (r['karat'] as num).toInt(),
+    weight: (r['weight'] as num).toDouble(),
+    makingUsd: (r['making_usd'] as num?)?.toDouble() ?? 0,
+    photoPath: r['photo_path'] as String?,
+    saleId: r['sale_id'] as String?,
+    createdAt: DateTime.tryParse('${r['created_at']}')?.toLocal(),
   );
 }
