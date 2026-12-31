@@ -1,3 +1,4 @@
+import 'day_summary/day_summary.dart';
 import 'dart:typed_data';
 
 import 'avatar/avatar_store.dart';
@@ -42,6 +43,8 @@ class DataBackend {
     required this.workshops,
     required this.orders,
     this.avatars,
+    this.diamond,
+    this.daySummary,
     this.pieces,
     this.branches,
     this.writeLock,
@@ -59,6 +62,10 @@ class DataBackend {
     this.developerEmails = const {},
     this.demo = false,
   });
+
+  /// «مناسباتك» و«تنبيه السعر».
+  final DiamondRepository? diamond;
+  final DaySummaryService? daySummary;
 
   /// «صورة الحساب»: kept on the device.
   final AvatarStore? avatars;
@@ -86,6 +93,8 @@ class DataBackend {
     workshops: f.workshops,
     orders: f.orders,
     avatars: AvatarStore(),
+    diamond: f.diamond,
+    daySummary: FakeDaySummary(),
     pieces: f.showcase ? f.pieces : null,
     branches: f.branches,
     writeLock: f.writeLock,
@@ -236,6 +245,10 @@ final authStateProvider = StreamProvider<AuthState>((ref) => ref.watch(authServi
 
 /// Signed-in user (null while signed out / loading).
 final currentUserProvider = Provider<AppUser?>((ref) => ref.watch(authStateProvider).value?.user);
+
+/// Empty where the shop has no such tools.
+final occasionsProvider = StreamProvider<List<Occasion>>((ref) => ref.watch(dataBackendProvider).diamond?.watchOccasions() ?? Stream.value(const []));
+final priceTargetsProvider = StreamProvider<List<PriceTarget>>((ref) => ref.watch(dataBackendProvider).diamond?.watchTargets() ?? Stream.value(const []));
 
 final avatarStoreProvider = Provider<AvatarStore?>((ref) => ref.watch(dataBackendProvider).avatars);
 

@@ -1,6 +1,8 @@
 import '../backup/backup_vault.dart';
 import '../backup/device_backup.dart';
 import '../avatar/avatar_store.dart';
+import '../models/diamond.dart';
+import 'supabase_day_summary.dart';
 import '../backup/shop_restore.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -173,6 +175,8 @@ class SupabaseBackend {
     scrap: local.scrap,
     workshops: local.workshops,
     orders: local.orders,
+    diamond: local.diamond,
+    daySummary: SupabaseDaySummary(this),
     writeLock: lock,
     seasonalTheme: themes,
     supportAccess: SupabaseSupportAccess(this),
@@ -355,6 +359,7 @@ class SupabaseBackend {
     for (final t in <Map<Object?, Object?>>[
       local.salesT, local.purchasesT, local.customersT, local.debtPaymentsT, local.customerDebtsT, local.expensesT, local.closesT, //
       local.membersT, local.scrapT, local.workshopsT, local.workshopMovesT, local.ordersT,
+      local.diamond.occasionsT, local.diamond.targetsT,
     ]) {
       t.clear();
     }
@@ -384,6 +389,8 @@ class SupabaseBackend {
       'workshops': [for (final w in local.workshopsT.values) w.toJson()],
       'shop_orders': [for (final o in local.ordersT.values) o.toJson()],
       'workshop_moves': [for (final m in local.workshopMovesT.values) m.toJson()],
+      'customer_occasions': [for (final o in local.diamond.occasionsT.values) o.toRow()],
+      'price_targets': [for (final t in local.diamond.targetsT.values) t.toJson()],
       'settings': local.settingsV.toKv(),
   };
 
@@ -395,7 +402,7 @@ class SupabaseBackend {
       local.auth.current.user?.role == Role.owner &&
       [
         local.salesT, local.purchasesT, local.customersT, local.expensesT, local.closesT, local.debtPaymentsT, local.customerDebtsT, //
-        local.scrapT, local.workshopsT, local.workshopMovesT, local.ordersT,
+        local.scrapT, local.workshopsT, local.workshopMovesT, local.ordersT, local.diamond.occasionsT, local.diamond.targetsT,
       ].every((t) => t.isEmpty) &&
       local.openingT.values.every((g) => g == 0);
 
@@ -483,6 +490,14 @@ class SupabaseBackend {
     for (final r in l('shop_orders')) {
       final x = ShopOrder.fromJson(r);
       local.ordersT[x.id] = x;
+    }
+    for (final r in l('customer_occasions')) {
+      final x = Occasion.fromRow(r);
+      local.diamond.occasionsT[x.id] = x;
+    }
+    for (final r in l('price_targets')) {
+      final x = PriceTarget.fromRow(r);
+      local.diamond.targetsT[x.id] = x;
     }
     if (j['settings'] is Map) local.settingsV = ShopSettings.fromKv((j['settings'] as Map).cast());
   }
@@ -812,6 +827,10 @@ class SyncEngine implements SyncService {
       await tool(() => table('workshops', l.workshopsT, Workshop.fromRow, (x) => x.id));
       await tool(() => table('shop_orders', l.ordersT, ShopOrder.fromRow, (x) => x.id));
       await tool(() => table('workshop_moves', l.workshopMovesT, WorkshopMove.fromRow, (x) => x.id));
+      // The owner's own, once the server has them and they are open.
+      bool mine(String key) => l.role == Role.owner && (l.features.known?.contains(key) ?? false) && l.features.isOpen(key);
+      if (mine(Features.vip)) await tool(() => table('customer_occasions', l.diamond.occasionsT, Occasion.fromRow, (x) => x.id));
+      if (mine(Features.opportunity)) await tool(() => table('price_targets', l.diamond.targetsT, PriceTarget.fromRow, (x) => x.id));
     }
     await table('customers', l.customersT, Customer.fromRow, (c) => c.id);
     await table('members', l.membersT, Member.fromRow, (m) => m.id);

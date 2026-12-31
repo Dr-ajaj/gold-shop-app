@@ -1,3 +1,6 @@
+import 'package:gold_shop_app/features/diamond/opportunity_page.dart';
+import 'package:gold_shop_app/features/diamond/vip_page.dart';
+import 'package:gold_shop_app/features/settings/pages/day_summary_page.dart';
 import 'package:gold_shop_app/features/diamond/seasons_page.dart';
 import 'package:gold_shop_app/features/diamond/diamond_page.dart';
 import 'package:gold_shop_app/features/diamond/study_page.dart';
@@ -135,6 +138,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final autoPrices = ref.watch(featureOpenProvider(Features.autoPrices));
     final accepted = ref.watch(supportAcceptedProvider);
     final tools = canSee && branches?.view == null ? ref.watch(toolGramsProvider) : null;
+    final summaryPrefs = role == Role.owner && ref.watch(featureOpenProvider(Features.daySummary)) ? ref.watch(daySummaryPrefsProvider).value : null;
     VoidCallback tool(Widget page) => toolsOpen ? () => _push(page) : _locked;
 
     return SafeArea(
@@ -176,6 +180,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   _Row(Icons.shield_moon_outlined, shieldName, () => 'الذهب الذي تحتاج شراءه بدل ما بعته', () => _push(const ShieldPage())),
                 if (ref.watch(featureOpenProvider(Features.expertEye)) && ref.watch(piecesRepoProvider) != null)
                   _Row(Icons.visibility_outlined, expertName, () => 'رأس المال المتوقف في الواجهة', () => _push(const ExpertPage())),
+                if (ref.watch(featureOpenProvider(Features.daySummary)))
+                  _Row(Icons.nightlight_outlined, 'ملخص اليوم', () => summaryPrefs == null ? '—' : (summaryPrefs.enabled ? 'كل يوم ${dayHour(summaryPrefs.hour)}' : 'متوقفة'), () => _push(const DaySummaryPage())),
+                if (ref.watch(featureOpenProvider(Features.opportunity)))
+                  _Row(Icons.gps_fixed_rounded, opportunityName, () => 'تنبيه عند السعر الذي تنتظره', () => _push(const OpportunityPage())),
+                if (ref.watch(featureOpenProvider(Features.vip)))
+                  _Row(Icons.event_outlined, occasionsName, () => 'أعياد عملائك ومناسباتك القادمة', () => _push(const VipPage())),
                 if (ref.watch(featureOpenProvider(Features.seasons)))
                   _Row(Icons.explore_outlined, seasonsName, () => 'رمضان والأعياد ومواسمك الخاصة', () => _push(const SeasonsPage())),
               ]),
