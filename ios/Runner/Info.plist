@@ -90,5 +90,7 @@
 	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>يستخدم التطبيق الميكروفون لإرسال رسالة صوتية إلى الدعم.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>يحوّل التطبيق كلامك إلى بيانات البيعة.</string>
 </dict>
 </plist>

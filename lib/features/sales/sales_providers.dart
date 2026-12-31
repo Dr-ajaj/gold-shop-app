@@ -2,6 +2,7 @@
 /// date, picked karat, the open form — plus the data streams it shows.
 library;
 
+import 'package:gold_shop_app/features/sales/voice/voice_parse.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/data/data.dart';
 
@@ -139,11 +140,14 @@ double? defaultRateFor(String date, List<Sale> sameMonthSales, PricesState price
 
 /// What the sale form is doing: closed, new sale, or editing [editing].
 class SaleFormRequest {
-  const SaleFormRequest.create({this.customerId}) : editing = null, draft = null, issue = false;
-  const SaleFormRequest.edit(Sale this.editing) : customerId = null, draft = null, issue = false;
+  const SaleFormRequest.create({this.customerId, this.voice}) : editing = null, draft = null, issue = false;
+  const SaleFormRequest.edit(Sale this.editing) : customerId = null, draft = null, issue = false, voice = null;
 
   /// Reopens a saved draft: to change it, or ([issue]) to turn it into an invoice.
-  const SaleFormRequest.draft(SaleDraft this.draft, {this.issue = false}) : editing = null, customerId = null;
+  const SaleFormRequest.draft(SaleDraft this.draft, {this.issue = false}) : editing = null, customerId = null, voice = null;
+
+  /// What was said to the mic, to fill a new sale with.
+  final VoiceSale? voice;
   final Sale? editing;
 
   /// Pre-selected customer for a new sale.

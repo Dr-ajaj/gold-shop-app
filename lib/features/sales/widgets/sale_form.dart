@@ -1,6 +1,7 @@
 /// «بيع جديد» / «تعديل عملية» form card (openForm / liveForm / saveForm).
 library;
 
+import 'package:gold_shop_app/features/sales/voice/voice_parse.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
 import 'package:gold_shop_app/core/layout/close_x.dart';
@@ -104,7 +105,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     final s = _editing;
     final today = ref.read(clockProvider).today(); // fresh, not a cached day
     _date = s?.date ?? today;
-    _karat = s?.karat ?? ref.read(selKaratProvider);
+    _karat = s?.karat ?? widget.request.voice?.karat ?? ref.read(selKaratProvider);
     _priceAuto = s == null;
     final d = _draft;
     if (d != null) {
@@ -129,6 +130,8 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
       _fee.text = _lastFee();
       _customerId = widget.request.customerId;
       _autoPrice();
+      final v = widget.request.voice;
+      if (v != null) _fillFromVoice(v);
     }
     for (final c in [_price, _weight, _rate, _fee, _owed, _eur]) {
       c.addListener(_bump);
@@ -142,6 +145,18 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
       _autoDrafts = ref.read(saleDraftsProvider.notifier);
       _opened = _typed();
     }
+  }
+
+  /// What was said to the mic. Anything not understood stays empty.
+  void _fillFromVoice(VoiceSale v) {
+    if (v.weight != null) _weight.text = jsNum(v.weight!);
+    if (v.name.isNotEmpty) _note.text = v.name;
+    final amount = v.amount;
+    final currency = v.currency == Currency.syp ? Currency.syp : LocalCur.payCurrency;
+    if (amount != null) _setLines([PayLineDraft(currency: currency, amountText: jsNum(amount))]);
+    _customerId ??= voiceCustomer(v.customer, [
+      for (final c in ref.read(customersProvider).value ?? const <Customer>[]) (c.id, c.name),
+    ]);
   }
 
   void _loadDraft(SaleDraft d, String today) {
@@ -781,6 +796,17 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (widget.request.voice case final VoiceSale v)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(
+                children: [
+                  Icon(Icons.mic_rounded, size: 18, color: context.shop.primary),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('ما سمعته: «${v.heard}»', style: TextStyle(fontSize: 12, color: context.shop.label))),
+                ],
+              ),
+            ),
           TwoCols(
             Field(
               label: 'اليوم',

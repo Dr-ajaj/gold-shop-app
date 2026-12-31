@@ -1,6 +1,7 @@
 /// The بيع segment: summary (يومي / شهري), «+ بيع جديد», the form, the list.
 library;
 
+import 'package:gold_shop_app/features/sales/voice/voice_mic.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/layout/adaptive.dart';
@@ -83,12 +84,25 @@ class SalesListPane extends ConsumerWidget {
             child: SnowCap(
               seed: 'newSale',
               radius: 24,
-              child: PillButton(
+              child: Row(
+                children: [
+                  Expanded(child: PillButton(
                 label: '+ بيع جديد',
                 onPressed: () {
                   ref.read(saleFormProvider.notifier).open(const SaleFormRequest.create());
                   _reveal(formKey);
                 },
+              )),
+                  if (ref.watch(featureOpenProvider(Features.voiceSale))) ...[
+                    const SizedBox(width: 10),
+                    VoiceMic(
+                      onSale: (v) {
+                        ref.read(saleFormProvider.notifier).open(SaleFormRequest.create(voice: v));
+                        _reveal(formKey);
+                      },
+                    ),
+                  ],
+                ],
               ),
             ),
           ),

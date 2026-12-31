@@ -167,6 +167,11 @@ abstract final class Features {
   /// whose e-mail never got confirmed. Closed until the server knows it.
   static const staffConfirm = 'staff_confirm';
 
+  /// «البيع بالصوت», «أسعار اليوم» and «البحث بالوزن» (default-open).
+  static const voiceSale = 'voice_sale';
+  static const priceToday = 'price_today';
+  static const weightSearch = 'weight_search';
+
   /// Keys open unless the server knows them and keeps them closed.
-  static const defaultOpen = {autoPrices, settingsTools};
+  static const defaultOpen = {autoPrices, settingsTools, voiceSale, priceToday, weightSearch};
 }
