@@ -1,3 +1,4 @@
+import 'fake_diamond.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -59,6 +60,7 @@ class FakeBackend {
     scrap = FakeScrap(this);
     workshops = FakeWorkshops(this);
     orders = FakeOrders(this);
+    diamond = FakeDiamond(this);
     pieces = FakePieces(this);
     if (showcase) branches = BranchStore(this);
     if (seed && showcase) pieces.seed();
@@ -114,6 +116,7 @@ class FakeBackend {
   late final FakeScrap scrap;
   late final FakeWorkshops workshops;
   late final FakeOrders orders;
+  late final FakeDiamond diamond;
   late final FakePieces pieces;
 
   /// «الأفرع»; only the showcase account has them.

@@ -13,6 +13,7 @@
 /// seeded with the PDF demo data, so UI runs right away.
 library;
 
+import 'models/diamond.dart';
 import 'package:gold_core/gold_core.dart';
 
 import 'models/admin.dart';
@@ -26,6 +27,7 @@ import 'models/session.dart';
 import 'models/settings.dart';
 import 'models/tools.dart';
 
+export 'models/diamond.dart';
 export 'package:gold_core/gold_core.dart';
 
 export 'models/admin.dart';
@@ -188,6 +190,20 @@ abstract interface class SettingsRepository {
   Stream<ShopSettings> watchSettings();
   ShopSettings get current;
   Future<void> save(ShopSettings s);
+}
+
+/// Records of the diamond package's tools (owner and managers).
+abstract interface class DiamondRepository {
+  Stream<List<Occasion>> watchOccasions();
+  Future<void> saveOccasion(Occasion o);
+  Future<void> deleteOccasion(String id);
+  Stream<List<PriceTarget>> watchTargets();
+  Future<void> saveTarget(PriceTarget t);
+  Future<void> deleteTarget(String id);
+
+  Stream<List<ShowLink>> watchLinks();
+  Future<void> saveLink(ShowLink l);
+  Future<void> deleteLink(String id);
 }
 
 abstract interface class PriceSnapshotsRepository {

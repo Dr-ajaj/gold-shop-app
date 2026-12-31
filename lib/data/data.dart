@@ -2,6 +2,7 @@
 library;
 
 export 'avatar/avatar_store.dart';
+export 'day_summary/day_summary.dart';
 export 'backup/device_backup.dart';
 export 'backup/shop_restore.dart' show ShopRestore;
 export 'contracts.dart';

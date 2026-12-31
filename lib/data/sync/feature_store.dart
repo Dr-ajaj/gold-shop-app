@@ -179,6 +179,11 @@ abstract final class Features {
   static const expertEye = 'expert_eye';
   static const seasons = 'seasons';
 
+  /// Need the server (dardahab tools SQL): closed until it knows them.
+  static const vip = 'vip';
+  static const opportunity = 'opportunity';
+  static const daySummary = 'day_summary';
+
   /// Keys open unless the server knows them and keeps them closed.
   static const defaultOpen = {autoPrices, settingsTools, voiceSale, priceToday, weightSearch, wealth, shield, expertEye, seasons};
 }
