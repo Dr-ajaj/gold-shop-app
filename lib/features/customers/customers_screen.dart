@@ -1,3 +1,5 @@
+import 'package:gold_shop_app/features/customers/price_today.dart';
+import 'package:gold_shop_app/features/customers/weight_search.dart';
 import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
@@ -26,6 +28,20 @@ class CustomersScreen extends ConsumerStatefulWidget {
 
 class _CustomersScreenState extends ConsumerState<CustomersScreen> {
   String _q = '';
+  bool _byWeight = false;
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _switchSearch() => setState(() {
+    _byWeight = !_byWeight;
+    _q = '';
+    _search.clear();
+  });
   bool _searching = false;
 
   Widget _list(List<CustomerBalance> rows) {
@@ -59,12 +75,23 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
     final head = <Widget>[
                 Row(
                   children: [
-                    Expanded(child: Text(tx('الزبائن', 'العملاء'), style: Theme.of(context).textTheme.headlineLarge)),
+                    // One line always, never one letter under another.
+                    Expanded(child: Text(tx('الزبائن', 'العملاء'), maxLines: 1, softWrap: false, overflow: TextOverflow.fade, style: Theme.of(context).textTheme.headlineLarge)),
                     if (branches != null)
                       QuietIcon(Icons.search_rounded, key: const ValueKey('cSearchOpen'), tooltip: tr('بحث'), onPressed: () => setState(() {
                         _searching = !_searching;
-                        if (!_searching) _q = '';
+                        if (!_searching) {
+                          _q = '';
+                          _search.clear();
+                        }
                       })),
+                    if (ref.watch(featureOpenProvider(Features.priceToday))) ...[
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 116),
+                        child: const FittedBox(fit: BoxFit.scaleDown, child: PriceTodayButton()),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
                     if (canAdd) PillButton(tx('+ زبون', '+ عميل'), key: const ValueKey('cAdd'), size: BtnSize.sm, onPressed: () => showCustomerForm(context, ref)),
                   ],
                 ),
@@ -72,11 +99,14 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
                 const BranchPicker(writes: true),
                 if (branches == null || _searching) TextField(
                   key: const ValueKey('cSearch'),
+                  controller: _search,
+                  keyboardType: _byWeight ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
                   autofocus: _searching,
                   onChanged: (v) => setState(() => _q = v),
                   decoration: InputDecoration(
-                    hintText: tr('ابحث بالاسم أو الرقم'),
+                    hintText: _byWeight ? tr('اكتب وزن القطعة') : tr('ابحث بالاسم أو الرقم'),
                     prefixIcon: const Icon(Icons.search),
+                    suffixIcon: ref.watch(featureOpenProvider(Features.weightSearch)) ? SearchModePill(byWeight: _byWeight, onTap: _switchSearch) : null,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide(color: c.line, width: .5)),
                     enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide(color: c.line, width: .5)),
                   ),
@@ -93,9 +123,15 @@ class _CustomersScreenState extends ConsumerState<CustomersScreen> {
     final masked = ref.watch(numbersMaskedProvider);
     final rows = <Widget>[
                 // The owner's ranking (Saudi base app), above the list.
-                if (!masked && ref.watch(saudiModeProvider) && ref.watch(currentRoleProvider) == Role.owner) const TopBuyersCard(),
+                if (!masked && !_byWeight && ref.watch(saudiModeProvider) && ref.watch(currentRoleProvider) == Role.owner) const TopBuyersCard(),
                 if (masked)
                   const HiddenDataCard()
+                else if (_byWeight)
+                  WeightResults(
+                    query: _q,
+                    names: {for (final b in all) b.customer.id: b.customer.name},
+                    onCustomer: (id) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CustomerDetailScreen(customerId: id))),
+                  )
                 else if (list.isEmpty)
                   Padding(padding: const EdgeInsets.all(24), child: Center(child: Text(tx('لا يوجد زبائن', 'لا يوجد عملاء'), style: TextStyle(color: c.label))))
                 else if (grouped)

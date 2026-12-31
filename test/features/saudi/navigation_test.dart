@@ -95,10 +95,12 @@ void main() {
     await t.pump();
     await g.moveBy(const Offset(50, 0));
     await t.pump();
-    final one = t.getTopLeft(find.text('العملاء').hitTestable().first).dx;
+    // The page's title (first in the tree; the tab's label stays put). It may
+    // leave the screen as it slides, so it is not asked to be hittable.
+    final one = t.getTopLeft(find.text('العملاء').first).dx;
     await g.moveBy(const Offset(40, 0));
     await t.pump();
-    expect(t.getTopLeft(find.text('العملاء').hitTestable().first).dx - one, closeTo(40, .1), reason: 'exactly as far as the finger');
+    expect(t.getTopLeft(find.text('العملاء').first).dx - one, closeTo(40, .1), reason: 'exactly as far as the finger');
     expect(_tab(t), 2, reason: 'nothing is chosen while the finger is down');
     // Let go before the middle: it comes back.
     await t.pump(const Duration(milliseconds: 300));

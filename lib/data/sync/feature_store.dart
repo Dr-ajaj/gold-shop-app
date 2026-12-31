@@ -263,6 +263,11 @@ abstract final class Features {
   /// «اللغة» (v181, Saudi shops, default-open): English beside Arabic.
   static const language = 'app_language';
 
+  /// «البيع بالصوت», «أسعار اليوم» and «البحث بالوزن» (v203, default-open).
+  static const voiceSale = 'voice_sale';
+  static const priceToday = 'price_today';
+  static const weightSearch = 'weight_search';
+
   /// Only carries limits (`karats`).
   static const shopLimits = 'shop_limits';
 
@@ -290,7 +295,7 @@ abstract final class Features {
   static const priceScreen = 'price_screen';
 
   /// Keys open unless the server knows them and keeps them closed.
-  static const defaultOpen = {entryGuard, autoPrices, settingsTools, photoWebp, cashbox, expenses, customers, reports, zakat, whatsapp, zatca, landscape, language};
+  static const defaultOpen = {entryGuard, autoPrices, settingsTools, photoWebp, cashbox, expenses, customers, reports, zakat, whatsapp, zatca, landscape, language, voiceSale, priceToday, weightSearch};
 
   /// Follow another key on a server that does not know them.
   static const partOf = {cashbox: settingsTools, expenses: settingsTools};
