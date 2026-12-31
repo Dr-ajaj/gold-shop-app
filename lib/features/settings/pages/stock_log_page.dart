@@ -39,7 +39,7 @@ class _StockLogPageState extends ConsumerState<StockLogPage> {
           Seg<int>(
             key: const ValueKey('logKarat'),
             small: true,
-            options: [(0, tr('الكل')), for (final k in karats) (k, '$k')],
+            options: [(0, tr('الكل')), for (final k in karatsWith([for (final m in s?.movements(s.view) ?? const <Movement>[]) m.karat])) (k, '$k')],
             value: _karat,
             onChanged: (v) => setState(() => _karat = v),
           ),

@@ -26,6 +26,7 @@ class LicenseInfo {
     this.membersUsed,
     this.paused = false,
     this.ownerMessage = '',
+    this.ownerMessageUntil,
     this.shopName = '',
     this.plan = '',
   });
@@ -47,6 +48,9 @@ class LicenseInfo {
 
   /// Message from the developer shown to the owner as a dismissible banner.
   final String ownerMessage;
+
+  /// The message is gone from then on (v204); null = it stays.
+  final DateTime? ownerMessageUntil;
 
   /// The shop's name on its server (the developer renames it from the hub).
   final String shopName;
@@ -80,6 +84,7 @@ class LicenseInfo {
     membersUsed: membersUsed,
     paused: paused ?? this.paused,
     ownerMessage: ownerMessage ?? this.ownerMessage,
+    ownerMessageUntil: ownerMessage == null ? ownerMessageUntil : null,
     plan: plan,
   );
 
@@ -91,6 +96,7 @@ class LicenseInfo {
     membersUsed: (j['members_used'] as num?)?.toInt(),
     paused: (j['paused'] as bool?) ?? false,
     ownerMessage: (j['owner_message'] as String?) ?? '',
+    ownerMessageUntil: DateTime.tryParse('${j['owner_message_until']}'),
     shopName: ((j['name_ar'] as String?) ?? '').trim(),
     plan: ((j['plan'] as String?) ?? '').trim(),
   );
@@ -102,6 +108,7 @@ class LicenseInfo {
     'members_used': membersUsed,
     'paused': paused,
     'owner_message': ownerMessage,
+    if (ownerMessageUntil != null) 'owner_message_until': ownerMessageUntil!.toUtc().toIso8601String(),
     'name_ar': shopName,
     'plan': plan,
   };
@@ -115,10 +122,11 @@ class LicenseInfo {
       other.note == note &&
       other.paused == paused &&
       other.ownerMessage == ownerMessage &&
+      other.ownerMessageUntil == ownerMessageUntil &&
       other.shopName == shopName &&
       other.plan == plan;
   @override
-  int get hashCode => Object.hash(type, until, active, note, paused, ownerMessage, shopName, plan);
+  int get hashCode => Object.hash(type, until, active, note, paused, ownerMessage, ownerMessageUntil, shopName, plan);
 }
 
 enum LicenseVerdict {

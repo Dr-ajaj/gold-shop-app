@@ -28,7 +28,7 @@ class PricesCard extends ConsumerWidget {
     // Plan without automatic prices (`auto_prices` closed): no refresh, the
     // prices are typed by hand through «تعديل يدوي».
     final auto = ref.watch(featureOpenProvider(Features.autoPrices));
-    final p = ps?.gold[karat];
+    final p = ps?.gram(karat);
     // The Saudi sample shows no Syrian lira lines.
     ref.watch(displayCurrencyProvider);
     final saudi = LocalCur.saudi;
@@ -463,7 +463,7 @@ Future<void> openKaratPicker(BuildContext context, WidgetRef ref) async {
         final usdHint = ref.watch(shopSettingsProvider.select((s) => s.value?.showUsdHint ?? true));
         return Column(
           children: [
-            for (final k in karats)
+            for (final k in karatsWith(ref.watch(karatsEnabledProvider) ?? const {}))
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Semantics(
@@ -487,8 +487,8 @@ Future<void> openKaratPicker(BuildContext context, WidgetRef ref) async {
                             Expanded(
                               child: _PriceValue(
                                 k: tr('شراء'),
-                                usd: ps?.gold[k]?.usdBuy,
-                                syp: LocalCur.showcase ? null : ps?.gold[k]?.sypBuy,
+                                usd: ps?.gram(k)?.usdBuy,
+                                syp: LocalCur.showcase ? null : ps?.gram(k)?.sypBuy,
                                 conv: conv,
                                 mode: mode,
                                 size: 16,
@@ -499,8 +499,8 @@ Future<void> openKaratPicker(BuildContext context, WidgetRef ref) async {
                             Expanded(
                               child: _PriceValue(
                                 k: tx('مبيع', 'بيع'),
-                                usd: ps?.gold[k]?.usdSell,
-                                syp: LocalCur.showcase ? null : ps?.gold[k]?.sypSell,
+                                usd: ps?.gram(k)?.usdSell,
+                                syp: LocalCur.showcase ? null : ps?.gram(k)?.sypSell,
                                 conv: conv,
                                 mode: mode,
                                 size: 16,

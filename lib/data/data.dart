@@ -14,7 +14,7 @@ export 'fake/fake_branches.dart' show BranchStore, Movement, MovementKind, Stock
 export 'providers.dart';
 export 'sync/app_language.dart' show AppLanguage, englishProvider, languageOpenProvider;
 export 'sync/app_theme_choice.dart' show AppThemeChoice, darkThemeProvider;
-export 'sync/feature_store.dart' show FeatureStore, Features, StaffQuota, staffLimitMessage, staffLimitError, isStaffLimitMessage, pieceLimitMessage, isFeatureLimitMessage;
+export 'sync/feature_store.dart' show FeatureStore, Features, StaffQuota, staffLimitMessage, staffLimitError, isStaffLimitMessage, pieceLimitMessage, karatLockedMessage, isFeatureLimitMessage;
 export 'sync/whats_new_store.dart' show WhatsNewStore, WhatsNewItem, WhatsNewState;
 export 'sync/seasonal_theme_store.dart' show SeasonalThemeState, SeasonalThemeStore;
 export 'sync/write_lock.dart' show WriteLock, WriteLockReason;

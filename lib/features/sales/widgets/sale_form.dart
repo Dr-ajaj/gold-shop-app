@@ -24,11 +24,9 @@ import '../entry_guard.dart';
 import '../sale_drafts.dart';
 import '../sale_form_logic.dart';
 import '../sales_providers.dart';
+import 'karat_box.dart';
 import 'shamcash_qr.dart';
 import 'ui.dart';
-
-/// Karat options in the page's order.
-const formKarats = [14, 18, 21, 22, 24];
 
 class SaleFormCard extends ConsumerStatefulWidget {
   const SaleFormCard({super.key, required this.request});
@@ -110,7 +108,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
     final s = _editing;
     final today = ref.read(clockProvider).today(); // fresh, not a cached day
     _date = s?.date ?? today;
-    _karat = s?.karat ?? widget.request.voice?.karat ?? ref.read(selKaratProvider);
+    _karat = s?.karat ?? widget.request.voice?.karat ?? startKarat(ref.read(karatsEnabledProvider), ref.read(selKaratProvider));
     _priceAuto = s == null;
     final d = _draft;
     if (d != null) {
@@ -815,7 +813,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
   Widget build(BuildContext context) {
     // A karat picked in the prices card fills a new sale (prototype behaviour).
     ref.listen(selKaratProvider, (_, k) {
-      if (_editing == null) _setKarat(k);
+      if (_editing == null) _setKarat(startKarat(ref.read(karatsEnabledProvider), k));
     });
     ref.listen(displayCurrencyProvider, (_, _) {
       // Amounts typed in the old currency would be read as the new one.
@@ -864,13 +862,7 @@ class _SaleFormCardState extends ConsumerState<SaleFormCard> {
           TwoCols(
             Field(
               label: tr('العيار'),
-              child: SelectBox<int>(
-                value: _karat,
-                items: [for (final k in formKarats) (k, '$k')],
-                onChanged: _setKarat,
-                numeric: true,
-                semanticsLabel: tr('العيار'),
-              ),
+              child: KaratBox(value: _karat, onChanged: _setKarat),
             ),
             Field(
               label: tx('سعر الغرام ${LocalCur.sym}', tr('سعر الجرام {0}', [LocalCur.sym])),

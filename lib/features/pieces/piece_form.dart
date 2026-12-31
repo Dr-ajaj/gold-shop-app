@@ -9,7 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/pieces/photo_shrink.dart';
-import 'package:gold_shop_app/features/sales/widgets/sale_form.dart' show formKarats;
+import 'package:gold_shop_app/features/sales/widgets/karat_box.dart';
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -59,7 +59,7 @@ class _PieceFormState extends ConsumerState<_PieceForm> {
   late final _weight = TextEditingController(text: _num(widget.piece?.weight ?? widget.data?.weight));
   late final _making = TextEditingController(text: _makingText());
   late PieceCategory _category = widget.piece?.category ?? PieceCategory.rings;
-  late int _karat = widget.piece?.karat ?? widget.data?.karat ?? ref.read(shopSettingsProvider).value?.selKarat ?? 21;
+  late int _karat = widget.piece?.karat ?? widget.data?.karat ?? startKarat(ref.read(karatsEnabledProvider), ref.read(shopSettingsProvider).value?.selKarat ?? 21);
   late Uint8List? _photo = widget.piece?.photo;
   String _err = '';
   bool _busy = false;
@@ -231,12 +231,9 @@ class _PieceFormState extends ConsumerState<_PieceForm> {
           ),
           Field(
             label: tr('العيار'),
-            child: SelectBox<int>(
+            child: KaratBox(
               value: _karat,
-              items: [for (final k in formKarats) (k, '$k')],
               onChanged: (k) => setState(() => _karat = k),
-              numeric: true,
-              semanticsLabel: tr('العيار'),
             ),
           ),
         ),

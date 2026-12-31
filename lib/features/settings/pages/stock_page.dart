@@ -113,7 +113,7 @@ class _StockPageState extends ConsumerState<StockPage> {
               ),
             ],
           ],
-          for (final k in karats)
+          for (final k in stockKarats(opening: opening, purchases: purchases, sales: sales, more: ref.watch(karatsEnabledProvider) ?? const {}))
             _KaratCard(
               key: ValueKey('karat$k${branches?.view ?? ''}'),
               karat: k,

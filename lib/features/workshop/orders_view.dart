@@ -13,7 +13,7 @@ import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:gold_shop_app/features/customers/customer_picker.dart';
 import 'package:gold_shop_app/features/sales/sales_providers.dart' show customersProvider, selKaratProvider;
-import 'package:gold_shop_app/features/sales/widgets/sale_form.dart' show formKarats;
+import 'package:gold_shop_app/features/sales/widgets/karat_box.dart';
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -327,9 +327,9 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
   void initState() {
     super.initState();
     final o = widget.editing;
-    final int? k = o?.karat ?? ref.read(selKaratProvider);
-    _karat = k != null && formKarats.contains(k) ? k : 21;
-    _addedKarat = o?.addedKarat != null && formKarats.contains(o!.addedKarat) ? o.addedKarat! : _karat;
+    final sel = ref.read(selKaratProvider);
+    _karat = o?.karat ?? (_repair ? sel : startKarat(ref.read(karatsEnabledProvider), sel));
+    _addedKarat = o?.addedKarat ?? _karat;
     if (o != null) {
       if (o.addedWeight > 0) _addedWeight.text = jsNum(o.addedWeight);
       if (o.addedCharge > 0) _addedCharge.text = LocalCur.input(o.addedCharge);
@@ -489,11 +489,9 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
             ),
             Field(
               label: tr('العيار'),
-              child: SelectBox<int>(
+              child: KaratBox(
+                selling: !r, // a repair is the customer's own gold
                 value: _karat,
-                numeric: true,
-                semanticsLabel: tr('العيار'),
-                items: [for (final k in formKarats) (k, '$k')],
                 onChanged: (k) => setState(() => _karat = k),
               ),
             ),
@@ -509,11 +507,10 @@ class _OrderFormCardState extends ConsumerState<OrderFormCard> {
               ),
               Field(
                 label: tr('عيار الذهب المضاف'),
-                child: SelectBox<int>(
+                child: KaratBox(
+                  selling: false,
                   value: _addedKarat,
-                  numeric: true,
                   semanticsLabel: tr('عيار الذهب المضاف'),
-                  items: [for (final k in formKarats) (k, '$k')],
                   onChanged: (k) => setState(() => _addedKarat = k),
                 ),
               ),

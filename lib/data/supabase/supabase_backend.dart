@@ -656,7 +656,7 @@ class SyncEngine implements SyncService {
         // A photo the store refuses must not hold back the rest of the queue.
         if (e is sb.StorageException) return photoRefused(e.statusCode);
         if (e is sb.PostgrestException && isFeatureLimitMessage(e.message)) {
-          toolLimit = pieceLimitMessage(e.hint, e.details);
+          toolLimit = e.hint == 'karats' && b.local.features.karatsEnabled != null ? karatLockedMessage : pieceLimitMessage(e.hint, e.details);
           return true;
         }
         final fail = syncFailOf(e);

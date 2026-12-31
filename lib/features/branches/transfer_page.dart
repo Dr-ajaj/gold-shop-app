@@ -128,7 +128,7 @@ class _TransferPageState extends ConsumerState<TransferPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    gap(Seg<int>(options: [for (final k in karats) (k, '$k')], value: _karat, onChanged: (v) => setState(() => _karat = v))),
+                    gap(Seg<int>(options: [for (final k in karatsWith(ref.watch(karatsEnabledProvider) ?? const {})) (k, '$k')], value: _karat, onChanged: (v) => setState(() => _karat = v))),
                     LabeledField(label: tr('الوزن (جم)'), controller: _grams, numeric: true, hint: '0', fieldKey: const ValueKey('trGrams'), onChanged: (_) => setState(() {})),
                     KvRow(tr('المتوفر'), _g(s.stockOf(from, _karat))),
                   ],

@@ -279,8 +279,9 @@ class ChatTranslation extends ChangeNotifier {
     super.dispose();
   }
 
-  /// Messages asked for at once, newest first.
-  static const _batch = 30;
+  /// Asked for at once, newest first: so many messages, and so many letters
+  /// (the translator takes at most 50,000 a request and frowns on bursts).
+  static const _batch = 30, _letters = 20000;
 
   void choose(String? language) {
     _to = language;
@@ -301,18 +302,31 @@ class ChatTranslation extends ChangeNotifier {
   Future<void> fill(List<ChatItem> incoming) async {
     final to = _to;
     if (to == null || _busy) return;
-    final need = [for (final m in incoming.reversed.take(_batch)) if (!m.mine && m.text.isNotEmpty && !_done.containsKey('$to|${m.id}')) m];
+    final need = <ChatItem>[];
+    var letters = 0;
+    for (final m in incoming.reversed) {
+      if (m.mine || m.text.trim().isEmpty || _done.containsKey('$to|${m.id}')) continue;
+      letters += m.text.length;
+      if (need.isNotEmpty && (need.length == _batch || letters > _letters)) break; // the rest right after
+      need.add(m);
+    }
     if (need.isEmpty) return;
     _busy = true;
     try {
       final r = await service.translate([for (final m in need) m.text], to);
       for (final (i, m) in need.indexed) {
-        if (i >= r.length) break;
+        // Never asked twice, even when the answer is short.
+        if (i >= r.length) {
+          _same.add('$to|${m.id}');
+          _done['$to|${m.id}'] = m.text;
+          continue;
+        }
         _done['$to|${m.id}'] = r[i];
         if (r[i].trim() == m.text.trim()) _same.add('$to|${m.id}');
       }
     } on DataException {
-      _to = null;
+      // Another language may have been chosen meanwhile: it gets its own try.
+      if (_to == to) _to = null;
       rethrow;
     } finally {
       _busy = false;

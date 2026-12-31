@@ -34,6 +34,7 @@ class FeatureStore {
   int? _staffLimit, _staffUsed;
   Map<String, Map<String, int>> _limits = const {};
   Set<int> _karats = const {};
+  Set<int>? _karatsEnabled;
   DateTime? _fetchedAt;
   final _hub = ChangeHub();
 
@@ -56,6 +57,10 @@ class FeatureStore {
 
   /// Karats the whole shop sells or shows (v172), told only when limited.
   Set<int> get karatsInUse => _karats;
+
+  /// Karats the hub lets the shop sell and show (v204); null = not told (an
+  /// older server, no answer yet): the app then works as before.
+  Set<int>? get karatsEnabled => _karatsEnabled;
 
   /// When the server last answered (device clock); null = never.
   DateTime? get fetchedAt => _fetchedAt;
@@ -88,6 +93,9 @@ class FeatureStore {
 
   static Set<int> _readKarats(Object? l) => {if (l is List) for (final k in l) if (k is num) k.toInt()};
 
+  /// Nothing readable, or an empty list, never locks everything.
+  static Set<int>? _readEnabled(Object? l) => switch (_readKarats(l)) { final s when s.isEmpty => null, final s => s };
+
   void _readStaff(Object? staff) {
     if (staff is Map) {
       _staffLimit = _int(staff['limit']);
@@ -108,6 +116,7 @@ class FeatureStore {
       _readStaff(j['staff']);
       _limits = _readLimits(j['limits']);
       _karats = _readKarats(j['karats']);
+      _karatsEnabled = _readEnabled(j['karats_enabled']);
       _fetchedAt = DateTime.tryParse('${j['fetched_at']}');
       _hub.notify();
     } catch (_) {}
@@ -132,6 +141,7 @@ class FeatureStore {
     _readStaff(answer['staff']);
     _limits = _readLimits(answer['limits']);
     _karats = _readKarats(answer['karats']);
+    _karatsEnabled = _readEnabled(answer['karats_enabled']);
     _fetchedAt = now;
     _hub.notify();
     await store.write(
@@ -142,6 +152,7 @@ class FeatureStore {
         if (answer['staff'] is Map) 'staff': {'limit': _staffLimit, 'used': _staffUsed},
         if (_limits.isNotEmpty) 'limits': _limits,
         if (_karats.isNotEmpty) 'karats': _karats.toList(),
+        if (_karatsEnabled != null) 'karats_enabled': _karatsEnabled!.toList(),
         'fetched_at': now.toUtc().toIso8601String(),
       }),
     );
@@ -190,6 +201,9 @@ String pieceLimitMessage(String? what, Object? limit) {
     _ => tr('وصلت إلى الحد الأقصى للقطع المعروضة في نسختك{0}. لزيادة العدد تواصل مع المطوّر.', [n]),
   };
 }
+
+/// A karat the hub has not opened for the shop (v204).
+String get karatLockedMessage => tr('هذا العيار غير مفعّل لمحلك. اختر عياراً مفعّلاً، أو تواصل مع المطوّر لتفعيله.');
 
 /// A server error that is a tool's limit (its hint says which one).
 bool isFeatureLimitMessage(String? message) => message != null && message.contains('feature_limit_reached');

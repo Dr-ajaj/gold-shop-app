@@ -34,7 +34,7 @@ class SeasonReport {
     return SeasonReport(
       grams: cg / 100,
       count: count,
-      byKarat: {for (final k in karats) if (byKarat[k] case final g?) k: g / 100},
+      byKarat: {for (final k in karatsWith(byKarat.keys)) if (byKarat[k] case final g?) k: g / 100},
       names: top.take(6).toList(),
       // Days with sales, so a shop that joined just before is not halved.
       usualPerDay: usualDays.isEmpty ? null : usual / 100 / usualDays.length,

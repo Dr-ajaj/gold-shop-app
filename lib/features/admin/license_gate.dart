@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -49,8 +51,24 @@ class _LicenseGateState extends ConsumerState<LicenseGate> with WidgetsBindingOb
     WidgetsBinding.instance.addObserver(this);
   }
 
+  /// The message goes at its end while the screen is open, offline too.
+  Timer? _endTimer;
+  DateTime? _end;
+  void _endMessageAt(DateTime? end, DateTime now) {
+    if (end == _end) return;
+    _end = end;
+    _endTimer?.cancel();
+    final left = end?.difference(now);
+    // A browser's timer holds about 24 days; a later end is met on a rebuild.
+    if (left == null || left.isNegative || left.inDays > 20) return;
+    _endTimer = Timer(left + const Duration(seconds: 1), () {
+      if (mounted) setState(() {});
+    });
+  }
+
   @override
   void dispose() {
+    _endTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -95,7 +113,9 @@ class _LicenseGateState extends ConsumerState<LicenseGate> with WidgetsBindingOb
     }
     final info = lic.info ?? LicenseInfo.permanent;
     final msg = info.ownerMessage.trim();
-    final showMsg = auth.role == Role.owner && msg.isNotEmpty && msg != _dismissedMsg;
+    final end = info.ownerMessageUntil, now = ref.watch(clockProvider).now();
+    _endMessageAt(end, now);
+    final showMsg = auth.role == Role.owner && msg.isNotEmpty && msg != _dismissedMsg && (end == null || end.isAfter(now));
     final showExpiry = chk.verdict == LicenseVerdict.expiringSoon && auth.role == Role.owner;
     if (showExpiry || showMsg) {
       final c = context.shop;

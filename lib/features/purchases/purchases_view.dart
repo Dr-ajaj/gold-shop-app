@@ -11,7 +11,7 @@ import 'package:gold_shop_app/core/theme/seasonal/snow_cap.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/customers/customer_picker.dart';
 import 'package:gold_shop_app/features/sales/sales_providers.dart';
-import 'package:gold_shop_app/features/sales/widgets/sale_form.dart' show formKarats;
+import 'package:gold_shop_app/features/sales/widgets/karat_box.dart';
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
 import 'package:gold_shop_app/features/settings/widgets/pay_out_field.dart';
 import 'package:gold_shop_app/features/tools/locked_tool.dart';
@@ -601,11 +601,9 @@ class _PurchaseFormCardState extends ConsumerState<PurchaseFormCard> {
         TwoCols(
           Field(
             label: tr('العيار'),
-            child: SelectBox<int>(
+            child: KaratBox(
+              selling: false,
               value: _karat,
-              numeric: true,
-              semanticsLabel: tr('العيار'),
-              items: [for (final k in formKarats) (k, '$k')],
               onChanged: (k) => setState(() {
                 _karat = k;
                 _auto = true;

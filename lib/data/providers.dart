@@ -394,6 +394,12 @@ final featureOpenProvider = Provider.family<bool, String>((ref, key) {
   return ref.watch(openFeaturesProvider).value?.contains(key) ?? Features.defaultOpen.contains(key);
 });
 
+/// Karats the hub lets the shop sell and show (v204); null = no say.
+final karatsEnabledProvider = Provider<Set<int>?>((ref) {
+  ref.watch(openFeaturesProvider); // a new answer of the server
+  return ref.watch(dataBackendProvider).features?.karatsEnabled;
+});
+
 /// The plan's employee limit (`my_features().staff`); no limit when unknown.
 final staffQuotaProvider = StreamProvider<StaffQuota>((ref) {
   final f = ref.watch(dataBackendProvider).features;

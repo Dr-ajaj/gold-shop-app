@@ -10,6 +10,24 @@ library;
 
 const karats = [24, 22, 21, 18, 14];
 
+/// [karats], then those of [others] that are not among them (a karat the hub
+/// added to a shop, v204), highest first.
+List<int> karatsWith(Iterable<int> others) => [...karats, ...{...others}.difference({...karats}).toList()..sort((a, b) => b - a)];
+
+/// The gram price of [karat] in [byKarat]. A karat outside [karats] has no
+/// price of its own in any source: it is the 24-karat gram × karat ÷ 24.
+KaratPrice? karatPriceOf(Map<int, KaratPrice> byKarat, int karat) {
+  final own = byKarat[karat], p24 = byKarat[24];
+  if (own != null || p24 == null || karats.contains(karat)) return own;
+  double part(double v) => v * karat / 24;
+  return KaratPrice(
+    usdBuy: part(p24.usdBuy),
+    usdSell: part(p24.usdSell),
+    sypBuy: p24.sypBuy == null ? null : part(p24.sypBuy!),
+    sypSell: p24.sypSell == null ? null : part(p24.sypSell!),
+  );
+}
+
 enum Side { buy, sell }
 
 class KaratPrice {
@@ -59,12 +77,12 @@ class GoldPrices {
   final FxRate usd;
 
   /// $ per gram used in calculations for [karat] on [side].
-  double? usdPerGram(int karat, Side side) => byKarat[karat]?.usd(side);
+  double? usdPerGram(int karat, Side side) => karatPriceOf(byKarat, karat)?.usd(side);
 
   /// SYP (new) per gram: the authority's official gram when known, else
   /// USD gram × dollar rate ([convSide] defaults to sell).
   double? sypPerGram(int karat, Side side, {Side convSide = Side.sell}) {
-    final o = byKarat[karat]?.syp(side);
+    final o = karatPriceOf(byKarat, karat)?.syp(side);
     if (o != null) return o;
     final u = usdPerGram(karat, side);
     return u == null ? null : sypOfUsd(u, usd.pick(convSide));

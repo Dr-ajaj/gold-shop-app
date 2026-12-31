@@ -128,6 +128,7 @@ const Map<String, String> english = {
   'وصلت إلى الحد الأقصى للتصنيفات في نسختك{0}. اختر تصنيفاً مستخدماً، أو تواصل مع المطوّر لزيادة العدد.': 'You have reached the category limit of your version{0}. Choose a category already in use, or contact the developer to raise it.',
   'وصلت إلى الحد الأقصى للأشكال في نسختك{0}. لزيادة العدد تواصل مع المطوّر.': 'You have reached the design limit of your version{0}. Contact the developer to raise it.',
   'وصلت إلى الحد الأقصى للورش في نسختك{0}. لزيادة العدد تواصل مع المطوّر.': 'You have reached the workshop limit of your version{0}. Contact the developer to raise it.',
+  'هذا العيار غير مفعّل لمحلك. اختر عياراً مفعّلاً، أو تواصل مع المطوّر لتفعيله.': 'This karat is not enabled for your shop. Choose an enabled one, or contact the developer to enable it.',
   'وصلت إلى الحد الأقصى للعيارات في نسختك{0}. اختر عياراً مستخدماً، أو تواصل مع المطوّر لزيادة العدد.': 'You have reached the karat limit of your version{0}. Choose a karat already in use, or contact the developer to raise it.',
   'وصلت إلى الحد الأقصى للقطع المعروضة في نسختك{0}. لزيادة العدد تواصل مع المطوّر.': 'You have reached the display piece limit of your version{0}. Contact the developer to raise it.',
   'لا يوجد اتصال منذ أكثر من 10 أيام — اتصل بالإنترنت لتتمكن من التسجيل': 'No connection for more than 10 days. Go online to be able to record',

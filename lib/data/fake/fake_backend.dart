@@ -213,6 +213,11 @@ class FakeBackend {
 
   /// Several new rows at once.
   void checkKarats(List<(int, String)> rows) {
+    // Since v204 the karats are named, not counted.
+    if (features.karatsEnabled case final on?) {
+      if (rows.any((r) => !on.contains(r.$1))) throw DataException('feature_limit', karatLockedMessage);
+      return;
+    }
     final max = features.limit(Features.shopLimits, 'karats');
     if (max == null) return;
     final ids = {for (final (_, id) in rows) id};

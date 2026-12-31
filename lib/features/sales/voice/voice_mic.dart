@@ -12,6 +12,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'package:gold_core/gold_core.dart';
 import 'package:gold_shop_app/core/theme/app_theme.dart';
 import 'package:gold_shop_app/core/widgets/display_currency.dart';
+import 'package:gold_shop_app/data/providers.dart' show karatsEnabledProvider;
 import 'package:gold_shop_app/features/sales/voice/voice_engine.dart';
 import 'package:gold_shop_app/features/sales/voice/voice_model_sheet.dart';
 import 'package:gold_shop_app/features/sales/voice/voice_parse.dart';
@@ -118,7 +119,7 @@ class _VoiceMicState extends ConsumerState<VoiceMic> {
         setState(() => _listening = false);
         if (words == null) return showToast(context, tr('التسجيل الصوتي غير متاح على هذا الجهاز'));
         if (words.trim().isEmpty) return showToast(context, tr('لم أسمع شيئاً، حاول مرة أخرى'));
-        final sale = parseVoiceSale(words);
+        final sale = parseVoiceSale(words, more: ref.read(karatsEnabledProvider) ?? const {});
         if (sale.isEmpty) return showToast(context, tr('لم أفهم البيعة: «{0}»', [words.trim()]));
         widget.onSale(sale);
       },

@@ -7,7 +7,7 @@ import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/customers/customer_picker.dart';
 import 'package:gold_shop_app/features/sales/sales_providers.dart';
-import 'package:gold_shop_app/features/sales/widgets/sale_form.dart' show formKarats;
+import 'package:gold_shop_app/features/sales/widgets/karat_box.dart';
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
@@ -23,7 +23,7 @@ class ExchangeView extends ConsumerStatefulWidget {
 class _ExchangeViewState extends ConsumerState<ExchangeView> {
   late String _date = ref.read(clockProvider).today();
   late int _oldKarat = ref.read(selKaratProvider);
-  late int _newKarat = ref.read(selKaratProvider);
+  late int _newKarat = startKarat(ref.read(karatsEnabledProvider), ref.read(selKaratProvider));
   final _oldW = TextEditingController();
   final _newW = TextEditingController();
   final _newPrice = TextEditingController();
@@ -175,12 +175,11 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
           TwoCols(
             Field(
               label: tr('العيار'),
-              child: SelectBox<int>(
+              child: KaratBox(
                 key: const ValueKey('exOldKarat'),
+                selling: false,
                 value: _oldKarat,
-                numeric: true,
                 semanticsLabel: tx('عيار الدهب القديم', 'عيار الذهب القديم'),
-                items: [for (final k in formKarats) (k, '$k')],
                 onChanged: (k) => setState(() => _oldKarat = k),
               ),
             ),
@@ -195,12 +194,10 @@ class _ExchangeViewState extends ConsumerState<ExchangeView> {
           TwoCols(
             Field(
               label: tr('العيار'),
-              child: SelectBox<int>(
+              child: KaratBox(
                 key: const ValueKey('exNewKarat'),
                 value: _newKarat,
-                numeric: true,
                 semanticsLabel: tr('عيار القطعة الجديدة'),
-                items: [for (final k in formKarats) (k, '$k')],
                 onChanged: (k) => setState(() {
                   _newKarat = k;
                   _fillPrice();

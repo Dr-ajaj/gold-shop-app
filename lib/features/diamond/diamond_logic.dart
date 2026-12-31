@@ -73,7 +73,7 @@ class Shield {
     final need = soldPure - boughtPure;
     return Shield(
       lines: [
-        for (final k in karats)
+        for (final k in karatsWith([...sold.keys, ...bought.keys]))
           if (sold[k] != null || bought[k] != null) ShieldLine(karat: k, sold: sold[k] ?? 0, bought: bought[k] ?? 0),
       ],
       needPure: need > .005 ? need : 0,

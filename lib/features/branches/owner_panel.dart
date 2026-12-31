@@ -74,7 +74,7 @@ class OwnerPanelPage extends ConsumerWidget {
     final all = store.view == null;
     final stock = [
       for (final id in !branches ? [store.main] : all ? store.names.keys : [store.view!])
-        for (final k in const [24, 22, 21, 18, 14])
+        for (final k in karatsWith(ref.watch(karatsEnabledProvider) ?? const {}))
           if (store.stockOf(id, k) case final g when g != 0) (id, k, g),
     ];
     // What each branch spent this month.

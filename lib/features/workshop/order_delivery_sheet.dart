@@ -9,7 +9,7 @@ import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart' show refuseHiddenWrite;
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/sales/sales_providers.dart' show customersProvider;
-import 'package:gold_shop_app/features/sales/widgets/sale_form.dart' show formKarats;
+import 'package:gold_shop_app/features/sales/widgets/karat_box.dart';
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -40,7 +40,7 @@ class OrderDeliverySheet extends ConsumerStatefulWidget {
 class _OrderDeliverySheetState extends ConsumerState<OrderDeliverySheet> {
   ShopOrder get _o => widget.order;
   bool get _custom => _o.kind == OrderKind.custom;
-  late int _karat = _o.karat != null && formKarats.contains(_o.karat) ? _o.karat! : 21;
+  late int _karat = _o.karat ?? startKarat(ref.read(karatsEnabledProvider), 21);
   late final _weight = TextEditingController(text: _o.weight > 0 ? jsNum(_o.weight) : '');
   late final _price = TextEditingController(text: _o.price > 0 ? LocalCur.input(_o.price) : '');
   DeliveryPay _pay = DeliveryPay.now;
@@ -124,11 +124,8 @@ class _OrderDeliverySheetState extends ConsumerState<OrderDeliverySheet> {
             ),
             Field(
               label: tr('العيار'),
-              child: SelectBox<int>(
+              child: KaratBox(
                 value: _karat,
-                numeric: true,
-                semanticsLabel: tr('العيار'),
-                items: [for (final k in formKarats) (k, '$k')],
                 onChanged: (k) => setState(() => _karat = k),
               ),
             ),

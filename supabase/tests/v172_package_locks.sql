@@ -108,8 +108,6 @@ select pg_temp.expect_err(format('select pg_temp.sale(%L, 3, 24)', :'shop'), 'P0
 select pg_temp.expect_err(format('insert into public.display_pieces (shop_id, name, category, karat, weight) values (%L, ''x'', ''rings'', 24, 1)', :'shop'), 'P0001');
 select pg_temp.sale(:'shop', 4, 21);
 select pg_temp.expect_err('update public.sales set karat = 24 where id = ''60000000-0000-0000-0000-000000000004''', 'P0001');
-update public.sales set karat = 24 where id = '60000000-0000-0000-0000-000000000002';
-select pg_temp.check((select count(*) = 1 from public.sales where karat = 24), 'the only sale of a karat may change to another');
 insert into public.purchases (shop_id, date, karat, price, weight, total) values (:'shop', current_date, 14, 50, 1, 50);
 select pg_temp.check((select count(*) = 1 from public.purchases), 'old gold of any karat is bought');
 

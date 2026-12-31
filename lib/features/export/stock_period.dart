@@ -37,7 +37,7 @@ StockPeriod stockPeriod(BranchStore store, String from, String to, List<StockCli
   // Changes of the opening grams are part of the opening, not of the period.
   final all = [for (final m in store.movements(store.view)) if (m.kind != MovementKind.opening) m].reversed.toList();
   final rows = <StockRow>[];
-  for (final k in karats) {
+  for (final k in karatsWith([...store.opening.keys, for (final m in all) m.karat])) {
     var opening = _cg(store.opening[k] ?? 0), added = 0, removed = 0;
     for (final m in all.where((m) => m.karat == k)) {
       final g = _cg(m.grams);

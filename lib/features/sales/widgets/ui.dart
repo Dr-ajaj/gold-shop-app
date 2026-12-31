@@ -1076,9 +1076,15 @@ class SelectBox<T> extends StatelessWidget {
     this.dense = false,
     this.numeric = false,
     this.fieldLabel,
+    this.locked = const {},
+    this.onLocked,
   });
   final T value;
   final List<(T, String)> items;
+
+  /// Shown with a small lock; a tap calls [onLocked] instead of [onChanged].
+  final Set<T> locked;
+  final ValueChanged<T>? onLocked;
 
   /// Shorter text for the closed box when the menu's text does not fit it.
   final String? fieldLabel;
@@ -1093,7 +1099,7 @@ class SelectBox<T> extends StatelessWidget {
     return PopupMenuButton<T>(
       tooltip: semanticsLabel ?? '',
       initialValue: value,
-      onSelected: onChanged,
+      onSelected: (v) => locked.contains(v) ? onLocked?.call(v) : onChanged(v),
       color: c.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
@@ -1103,13 +1109,24 @@ class SelectBox<T> extends StatelessWidget {
         for (final it in items)
           PopupMenuItem<T>(
             value: it.$1,
-            child: Text(
-              it.$2,
-              style: TextStyle(
-                color: c.text,
-                fontWeight: it.$1 == value ? FontWeight.w700 : FontWeight.w400,
-              ),
-            ),
+            child: locked.contains(it.$1)
+                ? Semantics(
+                    label: tr('{0}، غير مفعّل', [it.$2]),
+                    excludeSemantics: true,
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(it.$2, style: TextStyle(color: c.label))),
+                        Icon(Icons.lock_rounded, key: ValueKey('locked_${it.$1}'), size: 16, color: c.label),
+                      ],
+                    ),
+                  )
+                : Text(
+                    it.$2,
+                    style: TextStyle(
+                      color: c.text,
+                      fontWeight: it.$1 == value ? FontWeight.w700 : FontWeight.w400,
+                    ),
+                  ),
           ),
       ],
       child: IgnorePointer(

@@ -127,11 +127,15 @@ class PillButton extends StatelessWidget {
 
 /// Pill segmented control (`.seg`).
 class Seg<T> extends StatelessWidget {
-  const Seg({super.key, required this.options, required this.value, required this.onChanged, this.small = false});
+  const Seg({super.key, required this.options, required this.value, required this.onChanged, this.small = false, this.locked = const {}, this.onLocked});
   final List<(T, String)> options;
   final T value;
   final ValueChanged<T> onChanged;
   final bool small;
+
+  /// Drawn faint; a tap calls [onLocked] instead of [onChanged].
+  final Set<T> locked;
+  final ValueChanged<T>? onLocked;
 
   @override
   Widget build(BuildContext context) {
@@ -148,7 +152,7 @@ class Seg<T> extends StatelessWidget {
                 selected: v == value,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => onChanged(v),
+                  onTap: () => locked.contains(v) ? onLocked?.call(v) : onChanged(v),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 150),
                     height: small ? 36 : 42,
@@ -164,7 +168,7 @@ class Seg<T> extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: small ? 13 : 14,
-                        color: v == value ? c.value : c.label,
+                        color: v == value ? c.value : c.label.withValues(alpha: locked.contains(v) ? .4 : 1),
                         fontWeight: v == value ? FontWeight.w700 : FontWeight.w500,
                       ),
                     ),

@@ -9,9 +9,8 @@ import 'package:gold_shop_app/core/widgets/display_currency.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/core/widgets/number_mask.dart';
 
+import '../sales/widgets/karat_box.dart';
 import '../settings/widgets/kit.dart';
-
-const _karats = [14, 18, 21, 22, 24];
 
 /// Strong confirm, then deletes the customer and everything of theirs.
 Future<bool> confirmDeleteCustomer(BuildContext context, WidgetRef ref, Customer cust, {required int sales, required int purchases}) async {
@@ -57,7 +56,8 @@ class _RecordForm extends ConsumerStatefulWidget {
 class _RecordFormState extends ConsumerState<_RecordForm> {
   late final _isSale = widget.sale != null;
   late String _date = widget.sale?.date ?? widget.purchase!.date;
-  late int _karat = widget.sale?.karat ?? widget.purchase!.karat;
+  late final int _saved = widget.sale?.karat ?? widget.purchase!.karat;
+  late int _karat = _saved;
   late final _weight = TextEditingController(text: _n(widget.sale?.weight ?? widget.purchase!.weight));
   late final _price = TextEditingController(text: LocalCur.input(widget.sale?.price ?? widget.purchase!.price));
   late final _note = TextEditingController(text: widget.sale?.note ?? widget.purchase!.note);
@@ -109,7 +109,14 @@ class _RecordFormState extends ConsumerState<_RecordForm> {
       SheetTitle(_isSale ? tr('تعديل عملية بيع') : tr('تعديل عملية شراء')),
       Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: Seg<int>(key: const ValueKey('recKarat'), options: [for (final k in _karats) (k, '$k')], value: _karat, onChanged: (k) => setState(() => _karat = k)),
+        child: Seg<int>(
+          key: const ValueKey('recKarat'),
+          options: [for (final k in karatChoices(ref.watch(karatsEnabledProvider), _saved)) (k, '$k')],
+          value: _karat,
+          locked: _isSale ? (lockedKarats(ref.watch(karatsEnabledProvider))..remove(_saved)) : const {},
+          onLocked: (_) => showToast(context, karatLockedMessage),
+          onChanged: (k) => setState(() => _karat = k),
+        ),
       ),
       LabeledField(label: tx('الوزن (غ)', 'الوزن (جم)'), controller: _weight, numeric: true, fieldKey: const ValueKey('recWeight')),
       LabeledField(label: _isSale ? tx('سعر غرام الدهب ${LocalCur.sym} (الأساس)', tr('سعر جرام الذهب {0} (الأساس)', [LocalCur.sym])) : tx('سعر غرام الشراء ${LocalCur.sym}', tr('سعر جرام الشراء {0}', [LocalCur.sym])), controller: _price, numeric: true, fieldKey: const ValueKey('recPrice')),

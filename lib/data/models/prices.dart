@@ -129,7 +129,9 @@ class PricesState {
   /// The core model, when both halves are known.
   GoldPrices? get prices => (gold.isNotEmpty && fx != null) ? GoldPrices(byKarat: gold, usd: fx!) : null;
 
-  double? usdPerGram(int karat, Side side) => gold[karat]?.usd(side);
+  KaratPrice? gram(int karat) => karatPriceOf(gold, karat);
+
+  double? usdPerGram(int karat, Side side) => gram(karat)?.usd(side);
 
   /// SYP gram = USD gram × FX ([convSide]).
   double? sypPerGram(int karat, Side side) => prices?.sypPerGram(karat, side, convSide: convSide);

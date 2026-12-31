@@ -197,7 +197,8 @@ List<_Token> _tokens(String text) {
   return out;
 }
 
-VoiceSale parseVoiceSale(String text) {
+/// [more] = karats the hub added to the shop's five (v204).
+VoiceSale parseVoiceSale(String text, {Iterable<int> more = const []}) {
   final t = _tokens(text);
   final used = <int>{};
   bool isWord(int i, RegExp re) => i < t.length && t[i].word != null && re.hasMatch(t[i].word!);
@@ -226,7 +227,7 @@ VoiceSale parseVoiceSale(String text) {
     return null;
   }
 
-  bool isKarat(double n) => n == n.truncateToDouble() && karats.contains(n.toInt());
+  bool isKarat(double n) => n == n.truncateToDouble() && (karats.contains(n.toInt()) || more.contains(n.toInt()));
   var karat = after(RegExp(r'^(عيار|العيار|عياره|عيارو|عيارها|karat|carat)$'), isKarat);
   karat ??= before(RegExp(r'^(قيراط|k|karat|carat)$'));
   var weight = after(RegExp(r'^(وزن|الوزن|وزنه|وزنو|وزنها|بوزن|weight|weighs)$'));

@@ -35,13 +35,22 @@ StockLine stockLine(int karat, {required double opening, required Iterable<Purch
   return StockLine(karat: karat, opening: opening, purchased: pin / 100, sold: out / 100, moved: moved, toWorkshop: tools.out, fromWorkshop: tools.back, repairGold: tools.repair);
 }
 
+/// The karats of the stock: the five, and any other the shop holds or sold.
+List<int> stockKarats({required Map<int, double> opening, required Iterable<Purchase> purchases, required Iterable<Sale> sales, Iterable<int> more = const []}) => karatsWith([
+  for (final e in opening.entries) if (e.value != 0) e.key,
+  for (final p in purchases) if (p.deletedAt == null) p.karat,
+  for (final s in sales) if (s.counts) s.karat,
+  ...more,
+]);
+
 List<StockLine> stockLines({
   required Map<int, double> opening,
   required Iterable<Purchase> purchases,
   required Iterable<Sale> sales,
   double Function(int karat)? moved,
   ToolGrams Function(int karat)? tools,
-}) => [for (final k in karats) stockLine(k, opening: opening[k] ?? 0, purchases: purchases, sales: sales, moved: moved?.call(k) ?? 0, tools: tools?.call(k) ?? noToolGrams)];
+  Iterable<int>? more,
+}) => [for (final k in stockKarats(opening: opening, purchases: purchases, sales: sales, more: more ?? const [])) stockLine(k, opening: opening[k] ?? 0, purchases: purchases, sales: sales, moved: moved?.call(k) ?? 0, tools: tools?.call(k) ?? noToolGrams)];
 
 /// Workshop and repair grams of [karat] from the records themselves (the
 /// Saudi base): gold handed to workshops, finished work received, and shop

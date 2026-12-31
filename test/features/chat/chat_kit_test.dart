@@ -198,6 +198,19 @@ void main() {
     await done(t);
   });
 
+  test('a long conversation is translated whole, in parts the translator takes', () async {
+    final words = _Words(), t = ChatTranslation(words);
+    final items = [for (var i = 0; i < 70; i++) ChatItem(id: '$i', mine: i.isOdd, time: '', text: i < 40 ? 'x' * 2000 : 'k$i')];
+    t.choose('en');
+    for (var i = 0; i < 9; i++) {
+      await t.fill(items);
+    }
+    expect(words.asked.expand((x) => x), hasLength(35));
+    expect(words.asked.map((x) => x.join().length), everyElement(lessThanOrEqualTo(20000)));
+    expect(words.asked.first.first, 'k68', reason: 'the newest first');
+    expect(t.has('0'), isTrue);
+  });
+
   testWidgets('a translation that fails says why and leaves the words', (t) async {
     final words = _Words()..fails = 'انتهى رصيد الترجمة لهذا الشهر';
     await open(t, const ChatPage('m1'), words: words);

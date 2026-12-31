@@ -11,7 +11,7 @@ import 'package:gold_shop_app/core/widgets/number_mask.dart';
 import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/features/branches/branch_widgets.dart';
 import 'package:gold_shop_app/features/sales/sales_providers.dart' show selKaratProvider;
-import 'package:gold_shop_app/features/sales/widgets/sale_form.dart' show formKarats;
+import 'package:gold_shop_app/features/sales/widgets/karat_box.dart';
 import 'package:gold_shop_app/features/sales/widgets/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -258,7 +258,7 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
     super.initState();
     _ws = widget.workshopId ?? widget.workshops.first.id;
     final int? k = ref.read(selKaratProvider);
-    _karat = k != null && formKarats.contains(k) ? k : 21;
+    _karat = k ?? 21;
     _fillFrom(_ws);
     for (final t in [_weight, _lossRate, _wageRate, _amount]) {
       t.addListener(() => _tick.value++);
@@ -402,11 +402,9 @@ class _MoveFormCardState extends ConsumerState<MoveFormCard> {
                 ? const SizedBox.shrink()
                 : Field(
                     label: tr('العيار'),
-                    child: SelectBox<int>(
+                    child: KaratBox(
+                      selling: false,
                       value: _karat,
-                      numeric: true,
-                      semanticsLabel: tr('العيار'),
-                      items: [for (final k in formKarats) (k, '$k')],
                       onChanged: (k) => setState(() => _karat = k),
                     ),
                   ),
