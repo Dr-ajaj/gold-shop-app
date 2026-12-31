@@ -302,6 +302,30 @@ jobs:
           python3 distribution/scripts/update_manifests.py \
             --shop "$SHOP" --version "$VERSION" --build "$BUILD" --tag "$TAG" --required "${REQUIRED:-true}" \
             --repo "${{ github.repository }}" --assets dist --site https://dr-ajaj.github.io --web
+      - name: Arabic speech model on our own site (once)
+        # The Windows app takes it from here first. Never stops a release: the
+        # app falls back to the model's own home.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.SITE_TOKEN }}
+          SITE: Dr-ajaj/dr-ajaj.github.io
+        run: |
+          set -euo pipefail
+          have=$(gh release view voice-ar-v1 -R "$SITE" --json assets --jq '.assets[].name' 2>/dev/null || true)
+          from=https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main
+          mkdir -p voice
+          while read -r sum name; do
+            grep -qx "$name" <<<"$have" && continue
+            curl -sSfL --retry 3 -o "voice/$name" "$from/$name"
+            echo "$sum  voice/$name" | sha256sum -c -
+          done <<'LIST'
+          4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9 small-encoder.int8.onnx
+          acad50b5c782696e91b55914cc5ab4f756f1532f76e22aa6fc615f39fb69a8ee small-decoder.int8.onnx
+          b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126 small-tokens.txt
+          LIST
+          ls voice/* >/dev/null 2>&1 || exit 0
+          gh release view voice-ar-v1 -R "$SITE" >/dev/null 2>&1 || gh release create voice-ar-v1 -R "$SITE" --title "Arabic speech model (Whisper small, MIT)" --notes "Used by the Windows app for voice entry."
+          gh release upload voice-ar-v1 voice/* -R "$SITE" --clobber
       - name: Publish site + binaries (public repo Dr-ajaj/dr-ajaj.github.io)
         env:
           SITE_TOKEN: ${{ secrets.SITE_TOKEN }}

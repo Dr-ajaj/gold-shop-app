@@ -2,6 +2,8 @@
 /// what was said opens a new sale with its fields filled, to check and save.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -85,6 +87,21 @@ class VoiceMic extends ConsumerStatefulWidget {
 
 class _VoiceMicState extends ConsumerState<VoiceMic> {
   bool _listening = false;
+
+  /// On a computer the language file is fetched as soon as the mic is on
+  /// screen, so it is there before the first press.
+  @override
+  void initState() {
+    super.initState();
+    final engine = ref.read(voiceEngineProvider);
+    if (engine is ModelVoiceEngine) unawaited(_prepare(engine));
+  }
+
+  Future<void> _prepare(ModelVoiceEngine engine) async {
+    try {
+      if (!await engine.modelReady) await engine.fetchModel();
+    } catch (_) {}
+  }
 
   Future<void> _tap() async {
     final engine = ref.read(voiceEngineProvider);
