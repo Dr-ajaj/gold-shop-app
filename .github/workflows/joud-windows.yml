@@ -47,6 +47,18 @@ jobs:
           "VERSION=$env:VERSION" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           flutter build windows --release "--dart-define=SHOP=$env:SHOP" "--dart-define=APP_BUILD=$env:BUILD"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Arabic speech program (Windows itself understands no Arabic)
+        # «البيع بالصوت» on a computer: the offline recogniser ships beside the
+        # app, pinned by version and fingerprint. The language file is
+        # downloaded by the app itself on first use.
+        run: |
+          $name = "sherpa-onnx-v2.0.4-win-x64-static-MT-Release-no-tts"
+          Invoke-WebRequest "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/$name.tar.bz2" -OutFile "$env:RUNNER_TEMP/voice.tar.bz2"
+          $hash = (Get-FileHash "$env:RUNNER_TEMP/voice.tar.bz2" -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne "0bdaeb68b7677c710423493fd821f1a46c57b2b150622a3a2cf0107643c0e180") { Write-Host "Unexpected file: $hash"; exit 1 }
+          tar -xjf "$env:RUNNER_TEMP/voice.tar.bz2" -C $env:RUNNER_TEMP
+          New-Item -ItemType Directory -Force -Path build/windows/x64/runner/Release/voice | Out-Null
+          Copy-Item "$env:RUNNER_TEMP/$name/bin/sherpa-onnx-offline.exe" build/windows/x64/runner/Release/voice/
       - name: Zip and installer
         run: |
           New-Item -ItemType Directory -Force -Path out | Out-Null
