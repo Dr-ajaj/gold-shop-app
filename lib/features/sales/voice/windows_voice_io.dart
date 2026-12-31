@@ -69,6 +69,7 @@ class WindowsVoiceEngine implements ModelVoiceEngine {
   StreamSubscription<Amplitude>? _levels;
   SilenceWatch? _watch;
   void Function(String? words)? _done;
+  String _language = 'ar';
 
   @override
   final ValueNotifier<bool> thinking = ValueNotifier(false);
@@ -96,6 +97,7 @@ class WindowsVoiceEngine implements ModelVoiceEngine {
       if (!await rec.hasPermission()) return onDone(null);
       final dir = await _dir();
       _done = onDone;
+      _language = localeId.split('-').first;
       final watch = _watch = SilenceWatch();
       await rec.start(const RecordConfig(encoder: AudioEncoder.wav, sampleRate: 16000, numChannels: 1), path: '${dir.path}\\said.wav');
       _levels = rec.onAmplitudeChanged(watch.step).listen((a) {
@@ -121,7 +123,7 @@ class WindowsVoiceEngine implements ModelVoiceEngine {
       said = File(path);
       if (_watch?.heard ?? false) {
         thinking.value = true;
-        words = await readVoiceFile(_program, await _dir());
+        words = await readVoiceFile(_program, await _dir(), language: _language);
       }
     } catch (_) {
       words = null;
@@ -195,15 +197,15 @@ Stream<double> downloadVoiceModelFiles(Directory dir) async* {
 
 /// Reads «said.wav» in [dir]. Only relative names reach the command line, so a
 /// Windows user name written in Arabic does no harm.
-Future<String?> readVoiceFile(String program, Directory dir) async {
+Future<String?> readVoiceFile(String program, Directory dir, {String language = 'ar'}) async {
   const utf = Utf8Codec(allowMalformed: true);
   final r = await Process.run(
     program,
-    const [
+    [
       '--whisper-encoder=small-encoder.int8.onnx',
       '--whisper-decoder=small-decoder.int8.onnx',
       '--tokens=small-tokens.txt',
-      '--whisper-language=ar',
+      '--whisper-language=$language',
       '--whisper-task=transcribe',
       '--num-threads=4',
       'said.wav',
