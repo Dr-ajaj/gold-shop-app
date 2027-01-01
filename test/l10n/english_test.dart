@@ -15,7 +15,7 @@ final _arabic = RegExp('[\u0600-\u06FF]');
 
 /// Left Arabic on purpose: sample data, the developer's own panel, and the
 /// files the shop hands out (invoices, reports, backups).
-const _out = ['lib/data/fake/', 'lib/features/admin/', 'lib/features/export/', 'lib/shops/', 'lib/l10n/', 'lib/features/storage/backup_data.dart'];
+const _out = ['lib/data/fake/', 'lib/data/chat/detect_language.dart', 'lib/features/admin/', 'lib/features/export/', 'lib/shops/', 'lib/l10n/', 'lib/features/storage/backup_data.dart'];
 const _in = ['lib/features/admin/license_gate.dart', 'lib/features/export/home_export_slot.dart', 'packages/gold_core/lib/src/payments.dart', 'packages/gold_core/lib/src/format.dart'];
 
 /// Arabic that is data or a log line, never shown as a text of the app.

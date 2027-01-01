@@ -29,6 +29,8 @@ import '../sync/whats_new_store.dart';
 import '../sync/sync_errors.dart';
 import '../sync/sync_queue.dart';
 import '../storage/storage.dart';
+import '../chat/device_engine.dart';
+import '../chat/on_device.dart';
 import '../chat/translator.dart';
 import '../support_chat/mic_recorder.dart';
 import '../support_consent/support_consent.dart';
@@ -239,7 +241,7 @@ class SupabaseBackend {
     supportChat: SupabaseSupportChat(this),
     supportSessions: HomeShop.saudi ? SupabaseSupportSessions(this) : null,
     deviceHelp: HomeShop.saudi ? SupabaseDeviceHelp(this) : null,
-    translator: SupabaseTranslator(this),
+    translator: _translator(client),
     chat: HomeShop.saudi ? SupabaseChat(this) : null,
     daySummary: HomeShop.saudi ? SupabaseDaySummary(this) : null,
     devices: SupabaseDevices(this),
@@ -1838,27 +1840,14 @@ class SupabaseDeviceHelp implements DeviceHelpService {
   Future<DeviceHelp> request(String note) => _rpc('device_help_request', {'p_note': note.trim()});
 }
 
-/// The words of a chat in another language, through the shop's own `translate`
-/// function (v182). Nothing is kept on the server.
-class SupabaseTranslator implements Translator {
-  SupabaseTranslator(this.b);
-  final SupabaseBackend b;
-
-  @override
-  Future<List<String>> translate(List<String> texts, String to) async {
-    try {
-      final r = await b.client.functions.invoke('translate', body: {'shop': b.shopId, 'to': to, 'texts': texts}).timeout(const Duration(seconds: 20));
-      return [for (final x in (r.data as Map)['texts'] as List) '$x'];
-    } on sb.FunctionException catch (e) {
-      throw DataException('translate', switch (e.status) {
-        429 => tr('انتهى رصيد الترجمة لهذا الشهر'),
-        403 || 404 || 503 => tr('الترجمة غير مفعّلة لهذا المحل بعد'),
-        _ => tr('تعذّرت الترجمة، حاول بعد قليل'),
-      });
-    } catch (_) {
-      throw const DataException('network', 'لا يوجد اتصال — حاول بعد قليل');
-    }
-  }
+/// The chats translate on the device: the shop's server only hands
+/// over the files, through its `mt` function. Null where there is no engine.
+Translator? _translator(sb.SupabaseClient client) {
+  final engine = deviceEngine(client.rest.url.replaceFirst(RegExp(r'/rest/v1/?$'), '/functions/v1/mt'), () async {
+    if (client.auth.currentSession?.isExpired ?? false) await client.auth.refreshSession();
+    return {'Authorization': 'Bearer ${client.auth.currentSession?.accessToken ?? ''}'};
+  });
+  return engine == null ? null : OnDeviceTranslator(engine);
 }
 
 /// Activity log read from the server (written by DB triggers).

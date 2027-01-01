@@ -15,7 +15,8 @@ import 'package:gold_shop_app/data/data.dart';
 import 'package:gold_shop_app/data/support_chat/mic_recorder.dart' show voiceMime;
 import 'package:material_ui/material_ui.dart';
 
-import '../settings/widgets/kit.dart' show showToast;
+import '../settings/updater_providers.dart' show formatMb;
+import '../settings/widgets/kit.dart' show PillButton, SheetTitle, showShopSheet, showToast;
 
 /// One message as a bubble shows it.
 class ChatItem {
@@ -258,71 +259,83 @@ class _VoiceBarState extends State<VoiceBar> {
 // ---------------------------------------------------------------- language
 
 /// The reader's language in one conversation. Only the words of the other side
-/// are sent to be translated, each once; nothing is kept after the page.
+/// are translated, on the device, each once; nothing is kept after the page.
 class ChatTranslation extends ChangeNotifier {
-  ChatTranslation(this.service);
+  ChatTranslation(this.service, {List<ChatItem> Function()? items}) : _items = items ?? (() => const []);
   final Translator service;
+
+  /// The conversation as it is now: what a download is asked for.
+  final List<ChatItem> Function() _items;
 
   String? _to;
   String? get to => _to;
 
-  final _done = <String, String>{};
+  final _done = <String, Translated>{};
   final _original = <String>{};
-
-  /// Already in the reader's language.
-  final _same = <String>{};
   bool _busy = false, _gone = false;
+  bool get busy => _busy;
 
   @override
   void dispose() {
     _gone = true;
+    service.cancelDownload();
     super.dispose();
   }
 
-  /// Asked for at once, newest first: so many messages, and so many letters
-  /// (the translator takes at most 50,000 a request and frowns on bursts).
+  /// Translated at once, newest first: so many messages, and so many letters;
+  /// the first ones show while the rest is on the way.
   static const _batch = 30, _letters = 20000;
 
+  /// Also after a download: what waited for it is tried again.
   void choose(String? language) {
     _to = language;
     _original.clear();
+    _done.removeWhere((_, x) => x.state == TranslationState.waiting);
     notifyListeners();
   }
 
+  TranslationState? stateOf(String id) => _to == null ? null : _done['$_to|$id']?.state;
+
   /// [id]'s words in the chosen language; null = shown as written.
-  String? of(String id) => _to == null || _original.contains(id) ? null : _done['$_to|$id'];
-  bool has(String id) => _to != null && _done.containsKey('$_to|$id') && !_same.contains('$_to|$id');
+  String? of(String id) => has(id) && !_original.contains(id) ? _done['$_to|$id']!.text : null;
+  bool has(String id) => stateOf(id) == TranslationState.done;
 
   void flip(String id) {
     _original.contains(id) ? _original.remove(id) : _original.add(id);
     notifyListeners();
   }
 
-  /// Fetches what is missing of [incoming] (oldest first).
+  static bool _theirs(ChatItem m) => !m.mine && m.text.trim().isNotEmpty;
+  List<String> get _texts => [
+    for (final m in _items())
+      if (_theirs(m)) m.text,
+  ];
+
+  /// Bytes to download before this conversation can be read in [language].
+  Future<int> missing(String language) => service.missing(_texts, language);
+  Future<void> download(String language, void Function(int got) got) => service.download(_texts, language, got);
+
+  /// Translates what is missing of [incoming] (oldest first).
   Future<void> fill(List<ChatItem> incoming) async {
     final to = _to;
     if (to == null || _busy) return;
     final need = <ChatItem>[];
     var letters = 0;
     for (final m in incoming.reversed) {
-      if (m.mine || m.text.trim().isEmpty || _done.containsKey('$to|${m.id}')) continue;
+      if (!_theirs(m) || _done.containsKey('$to|${m.id}')) continue;
       letters += m.text.length;
       if (need.isNotEmpty && (need.length == _batch || letters > _letters)) break; // the rest right after
       need.add(m);
     }
     if (need.isEmpty) return;
     _busy = true;
+    notifyListeners();
     try {
       final r = await service.translate([for (final m in need) m.text], to);
       for (final (i, m) in need.indexed) {
         // Never asked twice, even when the answer is short.
-        if (i >= r.length) {
-          _same.add('$to|${m.id}');
-          _done['$to|${m.id}'] = m.text;
-          continue;
-        }
-        _done['$to|${m.id}'] = r[i];
-        if (r[i].trim() == m.text.trim()) _same.add('$to|${m.id}');
+        final x = i < r.length ? r[i] : Translated(m.text, TranslationState.same);
+        _done['$to|${m.id}'] = x.state == TranslationState.done && x.text.trim() == m.text.trim() ? Translated(m.text, TranslationState.same) : x;
       }
     } on DataException {
       // Another language may have been chosen meanwhile: it gets its own try.
@@ -332,6 +345,96 @@ class ChatTranslation extends ChangeNotifier {
       _busy = false;
       if (!_gone) notifyListeners();
     }
+  }
+}
+
+/// The download of a translation file, once for each language. True = it is on
+/// the device.
+class _DownloadSheet extends StatefulWidget {
+  const _DownloadSheet(this.translation, this.language, this.size);
+  final ChatTranslation translation;
+  final String language;
+  final int size;
+
+  static Future<bool> open(BuildContext context, ChatTranslation t, String language, int size) async =>
+      await showShopSheet<bool>(context, (_) => _DownloadSheet(t, language, size)) ?? false;
+
+  @override
+  State<_DownloadSheet> createState() => _DownloadSheetState();
+}
+
+class _DownloadSheetState extends State<_DownloadSheet> {
+  late int _all = widget.size;
+  int _got = 0;
+  String? _error;
+  bool _done = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_start());
+  }
+
+  @override
+  void dispose() {
+    // Closed before the end: what came is kept for the next time.
+    if (!_done && _error == null) widget.translation.service.cancelDownload();
+    super.dispose();
+  }
+
+  Future<void> _start() async {
+    try {
+      await widget.translation.download(widget.language, (got) {
+        if (mounted) setState(() => _got = got.clamp(0, _all));
+      });
+      _done = true;
+      if (mounted) Navigator.of(context).pop(true);
+    } on DataException catch (e) {
+      if (mounted) setState(() => _error = e.messageAr);
+    }
+  }
+
+  Future<void> _again() async {
+    setState(() => (_error = null, _got = 0));
+    try {
+      // The files that did arrive are not counted again.
+      final left = await widget.translation.missing(widget.language);
+      if (!mounted) return;
+      if (left > 0) setState(() => _all = left);
+    } on DataException catch (e) {
+      if (mounted) setState(() => _error = e.messageAr);
+      return;
+    }
+    await _start();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.shop;
+    final quiet = TextStyle(fontSize: 14, color: c.label, height: 1.7);
+    return Column(
+      key: const ValueKey('mtSheet'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SheetTitle(tr('ملف الترجمة')),
+        Text(tr('يُحمَّل مرة واحدة فقط ({0})، ثم تتم الترجمة على جهازك.', [formatMb(_all)]), textAlign: TextAlign.center, style: quiet),
+        const SizedBox(height: 18),
+        if (_error case final e?) ...[
+          Text(e, textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: c.value, height: 1.7)),
+          const SizedBox(height: 16),
+          PillButton(tr('إعادة المحاولة'), key: const ValueKey('mtRetry'), onPressed: _again),
+        ] else ...[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(key: const ValueKey('mtBar'), value: _all == 0 ? null : _got / _all, minHeight: 8, color: c.primary, backgroundColor: c.soft),
+          ),
+          const SizedBox(height: 10),
+          Text(_got >= _all ? tr('جارٍ التجهيز…') : tr('{0} من {1}', [formatMb(_got), formatMb(_all)]), textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: c.label)),
+          const SizedBox(height: 10),
+          TextButton(key: const ValueKey('mtCancel'), onPressed: () => Navigator.of(context).pop(false), child: Text(tr('إلغاء'))),
+        ],
+      ],
+    );
   }
 }
 
@@ -379,7 +482,21 @@ class TranslateButton extends StatelessWidget {
         ),
       ),
     );
-    if (v != null) t.choose(v.isEmpty ? null : v);
+    if (v == null) return;
+    if (v.isEmpty) return t.choose(null);
+    if (context.mounted) await read(context, t, v);
+  }
+
+  /// Shows the conversation in [language]; its file is downloaded first when it
+  /// is not on the device yet.
+  static Future<void> read(BuildContext context, ChatTranslation t, String language) async {
+    try {
+      final size = await t.missing(language);
+      if (!context.mounted) return;
+      if (size == 0 || await _DownloadSheet.open(context, t, language, size)) t.choose(language);
+    } on DataException catch (e) {
+      if (context.mounted) showToast(context, e.messageAr);
+    }
   }
 
   @override
@@ -400,7 +517,9 @@ class TranslateButton extends StatelessWidget {
             side: BorderSide(color: on ? c.primary : c.line, width: .8),
           ),
           onPressed: () => pick(context, translation),
-          icon: const Icon(Icons.translate_rounded, size: 18),
+          icon: on && translation.busy
+              ? SizedBox.square(dimension: 18, child: Padding(padding: const EdgeInsets.all(2), child: CircularProgressIndicator(strokeWidth: 2, color: c.onPrimary)))
+              : const Icon(Icons.translate_rounded, size: 18),
           label: Text(on ? chatLanguages[translation.to]! : tr('ترجمة'), style: const TextStyle(fontSize: 13)),
         ),
       );
@@ -531,17 +650,10 @@ class _ChatBubbleState extends State<ChatBubble> {
               Text(words, textDirection: _directionOf(words), style: TextStyle(color: ink, fontSize: 15, height: 1.55)),
             ],
             if (t != null && t.has(m.id))
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: InkWell(
-                  key: ValueKey('original_${m.id}'),
-                  onTap: () => t.flip(m.id),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Text(t.of(m.id) == null ? tr('عرض الترجمة') : tr('مُترجمة · عرض الأصل'), style: TextStyle(color: faint, fontSize: 11.5, decoration: TextDecoration.underline, decorationColor: faint)),
-                  ),
-                ),
-              ),
+              _Under(key: ValueKey('original_${m.id}'), t.of(m.id) == null ? tr('عرض الترجمة') : tr('مُترجمة · عرض الأصل'), faint, onTap: () => t.flip(m.id)),
+            if (!m.mine && t?.stateOf(m.id) == TranslationState.waiting)
+              _Under(key: ValueKey('wait_${m.id}'), tr('تحميل ملف الترجمة'), faint, onTap: () => TranslateButton.read(context, t!, t.to!)),
+            if (!m.mine && t?.stateOf(m.id) == TranslationState.none) _Under(key: ValueKey('none_${m.id}'), tr('لا تتوفر ترجمة لهذه اللغة'), faint),
             const SizedBox(height: 2),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
@@ -618,6 +730,8 @@ class _ChatBubbleState extends State<ChatBubble> {
                           if (t.of(m.id) == null) t.flip(m.id);
                         } else if (t.to == null) {
                           TranslateButton.pick(context, t);
+                        } else if (t.stateOf(m.id) == TranslationState.waiting) {
+                          TranslateButton.read(context, t, t.to!);
                         }
                       }),
                   ],
@@ -628,6 +742,26 @@ class _ChatBubbleState extends State<ChatBubble> {
       ),
     );
   }
+}
+
+/// The small line under a bubble's words.
+class _Under extends StatelessWidget {
+  const _Under(this.text, this.color, {super.key, this.onTap});
+  final String text;
+  final Color color;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Text(text, style: TextStyle(color: color, fontSize: 11.5, decoration: onTap == null ? null : TextDecoration.underline, decorationColor: color)),
+      ),
+    ),
+  );
 }
 
 class _Action extends StatelessWidget {

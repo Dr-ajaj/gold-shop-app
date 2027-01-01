@@ -59,7 +59,7 @@ final chatContactsProvider = Provider<AsyncValue<List<ChatContact>>>((ref) {
 
 final chatUnreadProvider = Provider<int>((ref) => (ref.watch(chatContactsProvider).value ?? const []).fold(0, (n, c) => n + c.unread));
 
-/// Null until the shop has its own translation account and the switch is open.
+/// Null while the switch is closed, and where this device cannot translate.
 final translatorProvider = Provider<Translator?>((ref) => ref.watch(featureOpenProvider(Features.chatTranslate)) ? ref.watch(dataBackendProvider).translator : null);
 
 /// The microphone (tests put a stand-in here).

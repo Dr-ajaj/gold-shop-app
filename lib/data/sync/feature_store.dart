@@ -249,8 +249,9 @@ abstract final class Features {
   /// to an employee, who then sees «الدعم الفني» in «المراسلة».
   static const supportStaff = 'support_staff';
 
-  /// «ترجمة المحادثات» (v182): closed until the shop has its own translation
-  /// account; the button is hidden till then.
+  /// «ترجمة المحادثات» (v182): closed until opened from the hub; the button is
+  /// hidden till then, and always where the device has no engine (only the web
+  /// version has one).
   static const chatTranslate = 'chat_translate';
 
   /// «ضغط صور القطع» (v164, default-open): photos of «المعروضات» are saved

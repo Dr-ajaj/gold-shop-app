@@ -274,7 +274,7 @@ class _SupportChatPageState extends ConsumerState<_SupportThread> {
   ChatItem? _reply;
   String? _selected;
   late final ChatTranslation? _translation = switch (ref.read(translatorProvider)) {
-    final t? => ChatTranslation(t)..addListener(_translate),
+    final t? => ChatTranslation(t, items: _items)..addListener(_translate),
     null => null,
   };
 
@@ -313,12 +313,14 @@ class _SupportChatPageState extends ConsumerState<_SupportThread> {
     }
   }
 
+  List<ChatItem> _items() => [for (final m in _msgs ?? const <SupportMessage>[]) _item(m)];
+
   Future<void> _translate() async {
     final t = _translation;
     if (t == null) return;
     if (mounted) setState(() {});
     try {
-      await t.fill([for (final m in _msgs ?? const <SupportMessage>[]) _item(m)]);
+      await t.fill(_items());
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
     }

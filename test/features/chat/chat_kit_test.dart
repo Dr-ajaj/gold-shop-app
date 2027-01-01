@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -20,11 +21,34 @@ final _png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
 class _Words implements Translator {
   final asked = <List<String>>[];
   String? fails;
+
+  /// Bytes still to download; the download ends when [go] does, or fails.
+  int left = 0;
+  String? cut;
+  Completer<void>? go;
+  var downloads = 0, cancelled = 0;
+  TranslationState state = TranslationState.done;
+
   @override
-  Future<List<String>> translate(List<String> texts, String to) async {
+  Future<int> missing(List<String> texts, String to) async => left;
+  @override
+  Future<void> download(List<String> texts, String to, void Function(int got) got) async {
+    downloads++;
+    got(left ~/ 2);
+    await go?.future;
+    if (cut != null) throw DataException('translate_network', cut!);
+    got(left);
+    left = 0;
+    state = TranslationState.done;
+  }
+
+  @override
+  void cancelDownload() => cancelled++;
+  @override
+  Future<List<Translated>> translate(List<String> texts, String to) async {
     if (fails != null) throw DataException('translate', fails!);
     asked.add(texts);
-    return [for (final t in texts) '$to: $t'];
+    return [for (final t in texts) state == TranslationState.done ? Translated('$to: $t') : Translated(t, state)];
   }
 }
 
@@ -161,7 +185,7 @@ void main() {
     await done(t);
   });
 
-  testWidgets('no translation account: no button', (t) async {
+  testWidgets('no engine on this device, or the switch closed: no button', (t) async {
     await open(t, const ChatPage('m1'));
     expect(k('chatTranslate'), findsNothing);
     await done(t);
@@ -212,16 +236,107 @@ void main() {
   });
 
   testWidgets('a translation that fails says why and leaves the words', (t) async {
-    final words = _Words()..fails = 'انتهى رصيد الترجمة لهذا الشهر';
+    final words = _Words()..fails = 'تعذّرت الترجمة، حاول بعد قليل';
     await open(t, const ChatPage('m1'), words: words);
     await t.tap(k('chatTranslate'));
     await t.pumpAndSettle();
     await t.tap(k('lang_en'));
     await t.pump();
     await t.pump(const Duration(milliseconds: 500));
-    expect(find.text('انتهى رصيد الترجمة لهذا الشهر'), findsOneWidget);
+    expect(find.text('تعذّرت الترجمة، حاول بعد قليل'), findsOneWidget);
     expect(find.text('ترجمة'), findsOneWidget);
     await t.pump(const Duration(seconds: 5));
+    await done(t);
+  });
+
+  for (final (name, size) in [('phone', const Size(390, 844)), ('tablet', const Size(820, 1180)), ('wide tablet', const Size(1180, 820)), ('phone aside', const Size(844, 390))]) {
+    testWidgets('the first press downloads the file once, then translates ($name)', (t) async {
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final words = _Words()
+        ..left = 50 * 1024 * 1024
+        ..go = Completer();
+      await open(t, const ChatPage('m1'), words: words);
+      await t.tap(k('chatTranslate'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(k('lang_ur'));
+      await t.tap(k('lang_ur'));
+      await t.pumpAndSettle();
+      expect(k('mtSheet'), findsOneWidget);
+      expect(find.textContaining('50.0 م.ب'), findsWidgets);
+      expect(t.widget<LinearProgressIndicator>(k('mtBar')).value, .5);
+      expect(words.asked, isEmpty);
+      words.go!.complete();
+      await t.pumpAndSettle();
+      expect(k('mtSheet'), findsNothing);
+      expect(words.asked, hasLength(1));
+      await t.tap(k('chatTranslate'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(k('lang_en'));
+      await t.tap(k('lang_en'));
+      await t.pumpAndSettle();
+      expect((words.downloads, words.cancelled), (1, 0), reason: 'straight away from now on');
+      expect(find.textContaining('en: '), findsWidgets);
+      await done(t);
+    });
+  }
+
+  testWidgets('a download that is cut offers another try; closing it translates nothing', (t) async {
+    final words = _Words()
+      ..left = 1 << 20
+      ..cut = 'انقطع';
+    await open(t, const ChatPage('m1'), words: words);
+    Future<void> ask() async {
+      await t.tap(k('chatTranslate'));
+      await t.pumpAndSettle();
+      await t.tap(k('lang_en'));
+      await t.pumpAndSettle();
+    }
+
+    await ask();
+    expect(find.text('انقطع'), findsOneWidget);
+    words
+      ..cut = null
+      ..go = Completer();
+    await t.tap(k('mtRetry'));
+    await t.pumpAndSettle();
+    expect(k('mtBar'), findsOneWidget);
+    await t.tap(k('mtCancel'));
+    await t.pumpAndSettle();
+    expect(words.cancelled, 1);
+    expect(words.asked, isEmpty);
+    expect(find.text('ترجمة'), findsOneWidget);
+    words.go!.complete();
+    await t.pump();
+    words.left = 1 << 20;
+    words.go = null;
+    await ask();
+    expect(words.asked, hasLength(1));
+    await done(t);
+  });
+
+  testWidgets('a message whose language has no file on the device yet, and one with none at all', (t) async {
+    final words = _Words()..state = TranslationState.waiting;
+    final f = await open(t, const ChatPage('m1'), words: words);
+    final theirs = (await t.runAsync(() => f.chat!.watch().first))!.firstWhere((c) => c.id == 'm1').messages.firstWhere((m) => !m.mine);
+    await t.tap(k('chatTranslate'));
+    await t.pumpAndSettle();
+    await t.tap(k('lang_en'));
+    await t.pumpAndSettle();
+    expect(find.text(theirs.text), findsOneWidget);
+    words.left = 1 << 20;
+    await t.tap(k('wait_${theirs.id}'));
+    await t.pumpAndSettle();
+    expect(words.downloads, 1);
+    expect(find.text('en: ${theirs.text}'), findsOneWidget);
+    words.state = TranslationState.none;
+    await t.tap(k('chatTranslate'));
+    await t.pumpAndSettle();
+    await t.tap(k('lang_tr'));
+    await t.pumpAndSettle();
+    expect(find.text('لا تتوفر ترجمة لهذه اللغة'), findsOneWidget);
+    expect(k('original_${theirs.id}'), findsNothing);
     await done(t);
   });
 

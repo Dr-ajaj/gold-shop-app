@@ -181,7 +181,7 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
   ChatItem? _reply;
   String? _selected;
   late final ChatTranslation? _translation = switch (ref.read(translatorProvider)) {
-    final t? => ChatTranslation(t)..addListener(_translate),
+    final t? => ChatTranslation(t, items: _items)..addListener(_translate),
     null => null,
   };
 
@@ -217,11 +217,17 @@ class _ChatPageState extends ConsumerState<ChatPage> with _Ticking {
   ChatItem _item(ChatMessage m) =>
       ChatItem(id: m.id, mine: m.mine, time: _hm(m.at), text: m.text, photo: m.photo, voice: m.voice, loading: m.loading, seen: m.mine ? m.seen : null, replyTo: m.replyTo);
 
+  List<ChatItem> _items() => [
+    for (final p in ref.read(chatContactsProvider).value ?? const <ChatContact>[])
+      if (p.id == widget.peer)
+        for (final m in p.messages) _item(m),
+  ];
+
   Future<void> _translate() async {
-    final p = (ref.read(chatContactsProvider).value ?? const <ChatContact>[]).where((x) => x.id == widget.peer).firstOrNull;
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
     try {
-      await _translation?.fill([for (final m in p?.messages ?? const <ChatMessage>[]) _item(m)]);
+      await _translation?.fill(_items());
     } on DataException catch (e) {
       if (mounted) showToast(context, e.messageAr);
     }
