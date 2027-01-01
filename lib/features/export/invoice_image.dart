@@ -273,7 +273,7 @@ Future<DeliveryResult> shareInvoiceImage({
     bytes: png,
     filename: '${_stem(shop)}_invoice_${sale.date}_${sale.id.substring(0, sale.id.length < 6 ? sale.id.length : 6)}.png',
     mime: 'image/png',
-    text: customerName == null ? null : 'فاتورة: $customerName · ${sale.itemLabel}',
+    text: shop.invoiceMessageFor(customerName) ?? (customerName == null ? null : 'فاتورة: $customerName · ${sale.itemLabel}'),
     sharePositionOrigin: sharePositionOrigin,
   );
 }
@@ -329,14 +329,19 @@ Future<DeliveryResult> shareSaleInvoice(WidgetRef ref, Sale sale, {Rect? sharePo
       if (d.saleId == sale.id) remaining = d.remainingUsd;
     }
   }
+  final shop = ref.read(shopConfigProvider);
   return shareInvoiceImage(
     sale: sale,
-    shop: ref.read(shopConfigProvider),
+    shop: shop,
     customerName: name,
     customerPhone: phone,
     remainingUsd: remaining,
     options: exportOptionsOf(ref),
-    delivery: WhatsAppDirectDelivery(base: ref.read(fileDeliveryProvider), phoneDigits: phone == null ? '' : waPhone(phone)),
+    delivery: WhatsAppDirectDelivery(
+      base: ref.read(fileDeliveryProvider),
+      phoneDigits: phone == null ? '' : waPhone(phone),
+      prefillChat: shop.invoiceMessage != null,
+    ),
     sharePositionOrigin: sharePositionOrigin,
     // «حساب العرض» is the Saudi sample: its invoice carries the e-invoice QR.
     zatca: ref.read(authServiceProvider).current.user?.email == Showcase.email ? ZatcaSeller.showcase : null,
@@ -364,12 +369,16 @@ Future<DeliveryResult> shareBasketInvoice(WidgetRef ref, List<Sale> sales, {Rect
   final png = await renderBasketInvoicePng(
     sales: sales, shop: shop, customerName: name, customerPhone: phone, remainingUsd: remaining, options: exportOptionsOf(ref),
   );
-  final delivery = WhatsAppDirectDelivery(base: ref.read(fileDeliveryProvider), phoneDigits: phone == null ? '' : waPhone(phone));
+  final delivery = WhatsAppDirectDelivery(
+    base: ref.read(fileDeliveryProvider),
+    phoneDigits: phone == null ? '' : waPhone(phone),
+    prefillChat: shop.invoiceMessage != null,
+  );
   return delivery.deliver(
     bytes: png,
     filename: '${_stem(shop)}_invoice_${sales.first.date}_${sales.length}pcs.png',
     mime: 'image/png',
-    text: name == null ? null : 'فاتورة: $name · ${sales.length} قطع',
+    text: shop.invoiceMessageFor(name) ?? (name == null ? null : 'فاتورة: $name · ${sales.length} قطع'),
     sharePositionOrigin: sharePositionOrigin,
   );
 }

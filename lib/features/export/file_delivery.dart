@@ -6,6 +6,7 @@
 ///   is picked, nothing is overwritten); the path is returned to be shown.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show Rect;
@@ -139,12 +140,118 @@ final fileDeliveryProvider = Provider<FileDelivery>((ref) => const PlatformFileD
 /// save the contact) — the user presses Ctrl+V then Send. Anything else
 /// (no number, not Windows, or a step fails) goes to [base] unchanged.
 class WhatsAppDirectDelivery implements FileDelivery {
-  const WhatsAppDirectDelivery({required this.base, required this.phoneDigits});
+  const WhatsAppDirectDelivery({required this.base, required this.phoneDigits, this.prefillChat = false});
 
   final FileDelivery base;
 
   /// International digits for wa.me (e.g. 9639xxxxxxxx); empty = no number.
   final String phoneDigits;
+
+  /// Also type [deliver]'s `text` into the chat's message box (invoices).
+  final bool prefillChat;
+
+  /// The chat link with [text] as the typed message. `'` is encoded too, so
+  /// the link can sit inside a PowerShell single-quoted string.
+  static String chatLink(String scheme, String phoneDigits, String text) {
+    final q = Uri.encodeComponent(text).replaceAll("'", '%27');
+    return scheme == 'whatsapp' ? 'whatsapp://send?phone=$phoneDigits&text=$q' : 'https://wa.me/$phoneDigits?text=$q';
+  }
+
+  /// `cmd start` would cut the link at `&`, so a link with words goes through
+  /// PowerShell.
+  Future<void> _openChat(String? text) async {
+    if (prefillChat && text != null) {
+      Future<ProcessResult> start(String scheme) => Process.run('powershell', [
+        '-NoProfile',
+        '-Command',
+        "\$ErrorActionPreference = 'Stop'; Start-Process '${chatLink(scheme, phoneDigits, text)}'",
+      ]);
+      if ((await start('whatsapp')).exitCode != 0) await start('https');
+      return;
+    }
+    final open = await Process.run('cmd', ['/c', 'start', '', 'whatsapp://send?phone=$phoneDigits']);
+    if (open.exitCode != 0) {
+      await Process.run('cmd', ['/c', 'start', '', 'https://wa.me/$phoneDigits']);
+    }
+  }
+
+  /// PowerShell that does the paste for the user: image on the clipboard, open
+  /// the chat, and only once WhatsApp is the window in front press Ctrl+V for
+  /// the image, then again for [text] in its caption. It never presses Enter.
+  /// Exit 0 = both are in place, 3 = image pasted but [text] is still on the
+  /// clipboard, anything else = nothing was pasted.
+  static String autoPasteScript(String imagePath, String phoneDigits, String text) {
+    final path = imagePath.replaceAll("'", "''");
+    final words = base64Encode(utf8.encode(text));
+    return r'''
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+Add-Type -Namespace GoldShop -Name Win -MemberDefinition @'
+[DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint id);
+[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, System.UIntPtr extra);
+'@
+function Test-WhatsAppInFront {
+  $id = [uint32]0
+  [void][GoldShop.Win]::GetWindowThreadProcessId([GoldShop.Win]::GetForegroundWindow(), [ref]$id)
+  $p = Get-Process -Id $id -ErrorAction SilentlyContinue
+  return [bool]($p -and ($p.ProcessName -like 'WhatsApp*' -or $p.MainWindowTitle -eq 'WhatsApp'))
+}
+# Virtual keys (Ctrl, V): the same under an Arabic keyboard layout.
+function Send-Paste {
+  [GoldShop.Win]::keybd_event(0x11, 0, 0, [System.UIntPtr]::Zero)
+  [GoldShop.Win]::keybd_event(0x56, 0, 0, [System.UIntPtr]::Zero)
+  [GoldShop.Win]::keybd_event(0x56, 0, 2, [System.UIntPtr]::Zero)
+  [GoldShop.Win]::keybd_event(0x11, 0, 2, [System.UIntPtr]::Zero)
+}
+$running = [bool](Get-Process -Name 'WhatsApp*' -ErrorAction SilentlyContinue)
+$image = [System.Drawing.Image]::FromFile('$path')
+[System.Windows.Forms.Clipboard]::SetImage($image)
+Start-Process 'whatsapp://send?phone=$phoneDigits'
+$until = (Get-Date).AddSeconds(15)
+while (-not (Test-WhatsAppInFront)) {
+  if ((Get-Date) -gt $until) { exit 2 }
+  Start-Sleep -Milliseconds 300
+}
+if ($running) { Start-Sleep -Milliseconds 2000 } else { Start-Sleep -Milliseconds 7000 }
+if (-not (Test-WhatsAppInFront)) { exit 2 }
+Send-Paste
+Start-Sleep -Milliseconds 1500
+$message = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('$words'))
+[System.Windows.Forms.Clipboard]::SetText($message)
+if (-not (Test-WhatsAppInFront)) { exit 3 }
+Send-Paste
+Start-Sleep -Milliseconds 700
+[System.Windows.Forms.Clipboard]::SetImage($image)
+$image.Dispose()
+exit 0
+'''
+        .replaceAll(r'$path', path)
+        .replaceAll(r'$phoneDigits', phoneDigits)
+        .replaceAll(r'$words', words);
+  }
+
+  /// Runs [autoPasteScript]; returns its exit code, or 1 if it could not run.
+  Future<int> _autoPaste(String imagePath, String text) async {
+    try {
+      final script = File('$imagePath.ps1');
+      await script.writeAsString('\uFEFF${autoPasteScript(imagePath, phoneDigits, text)}', flush: true);
+      final r = await Process.run('powershell', [
+        '-NoProfile',
+        '-STA',
+        '-WindowStyle',
+        'Hidden',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-File',
+        script.path,
+      ]);
+      return r.exitCode;
+    } on Object {
+      return 1;
+    }
+  }
 
   @override
   Future<DeliveryResult> deliver({
@@ -159,6 +266,16 @@ class WhatsAppDirectDelivery implements FileDelivery {
         final tmp = await getTemporaryDirectory();
         final f = File(p.join(tmp.path, filename));
         await f.writeAsBytes(bytes, flush: true);
+        if (prefillChat && text != null) {
+          final code = await _autoPaste(f.path, text);
+          if (code == 0) {
+            return DeliveryResult(message: tx('الفاتورة والرسالة جاهزين بواتساب — اضغط إرسال', 'الفاتورة والرسالة جاهزتان في واتساب — اضغط إرسال'), path: f.path);
+          }
+          if (code == 3) {
+            return DeliveryResult(message: tx('انلصقت الفاتورة — اضغط Ctrl+V للرسالة ثم إرسال', 'تم لصق الفاتورة — اضغط Ctrl+V للرسالة ثم إرسال'), path: f.path);
+          }
+          // nothing pasted: the manual way below
+        }
         final path = f.path.replaceAll("'", "''");
         final clip = await Process.run('powershell', [
           '-NoProfile',
@@ -169,10 +286,7 @@ class WhatsAppDirectDelivery implements FileDelivery {
               "[System.Windows.Forms.Clipboard]::SetImage(\$img); \$img.Dispose()",
         ]);
         if (clip.exitCode == 0) {
-          final open = await Process.run('cmd', ['/c', 'start', '', 'whatsapp://send?phone=$phoneDigits']);
-          if (open.exitCode != 0) {
-            await Process.run('cmd', ['/c', 'start', '', 'https://wa.me/$phoneDigits']);
-          }
+          await _openChat(text);
           return DeliveryResult(message: tx('فُتح واتساب على الزبون — اضغط Ctrl+V ثم إرسال', 'تم فتح محادثة العميل في واتساب — اضغط Ctrl+V ثم إرسال'), path: f.path);
         }
       } on Object {

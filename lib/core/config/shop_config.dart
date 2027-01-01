@@ -160,6 +160,7 @@ class ShopConfig {
     this.hubKey = '',
     this.screenThemes = const [],
     this.shamcashQrAsset,
+    this.invoiceMessage,
   });
 
   /// The shop's Sham Cash receive-code image (shop.json `shamcash_qr`), shown
@@ -169,6 +170,21 @@ class ShopConfig {
   /// Themes of the shop's TV price screen (shop.json `screen_themes`, id +
   /// Arabic name). Empty = the shop has no screen, so no picker is shown.
   final List<(String, String)> screenThemes;
+
+  /// The words that go into the WhatsApp message box beside the invoice image
+  /// (shop.json `invoice_message`, `{name}` = the customer). Null = the short
+  /// «فاتورة: name · item» caption.
+  final String? invoiceMessage;
+
+  /// [invoiceMessage] for one customer. Without a name the greeting line (the
+  /// one holding `{name}`) is left out. Null when the shop has no message.
+  String? invoiceMessageFor(String? customerName) {
+    final message = invoiceMessage;
+    if (message == null) return null;
+    final name = customerName?.trim() ?? '';
+    if (name.isNotEmpty) return message.replaceAll('{name}', name);
+    return message.split('\n').where((l) => !l.contains('{name}')).join('\n').trim();
+  }
 
   final String shopId, nameAr, nameEn, owner, taglineAr;
   final int customerNo;
@@ -209,6 +225,7 @@ class ShopConfig {
       googleEnabled: (j['google_enabled'] as bool?) ?? false,
       hubUrl: (j['hub_url'] as String?) ?? '',
       hubKey: (j['hub_key'] as String?) ?? '',
+      invoiceMessage: j['invoice_message'] as String?,
       shamcashQrAsset: j['shamcash_qr'] is String ? '$dir/${j['shamcash_qr']}' : null,
       screenThemes: [
         for (final t in (j['screen_themes'] as List?) ?? const [])
