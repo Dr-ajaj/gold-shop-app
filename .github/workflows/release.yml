@@ -263,7 +263,7 @@ jobs:
           gh release upload "$T" web.tgz -R "$GITHUB_REPOSITORY" --clobber
 
   publish:
-    if: ${{ needs.prepare.outputs.go == 'true' && github.event.inputs.android_preview != 'true' }}
+    if: false # temporary: keep the staged builds, the site is published by hand
     # iOS is built and published by its own workflow (release-ios.yml): a
     # macOS runner that is never acquired used to fail/cancel this whole run.
     needs: [prepare, android, windows, web]
